@@ -17,6 +17,7 @@ import "./style.css";
 import { BackendStatus } from "./BackendStatus";
 import { Activity } from "./Activity";
 import { importRecording } from "./recordings";
+import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
 const node = new NodeClient();
 node.tests = loadHistory();
@@ -634,6 +635,31 @@ function App() {
                 Transportcodes erlauben keine sichere Rückrechnung auf
                 Regionsnamen oder vollständige fremde Einstellungen.
               </p>
+            </article>
+            <article className="panel">
+              <h2>Routing- und Hashübersicht</h2>
+              <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Routingart</th><th>Beobachtete Pakete</th></tr></thead>
+                  <tbody>
+                    {packetTypeCounts(events).map((r) => <tr key={r.route}><td>{r.route}</td><td>{r.count}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+              {!packetTypeCounts(events).length && <p className="empty">Noch keine Funkpakete für eine Routingauswertung verfügbar.</p>}
+              <h3>Beobachtete Pfad-Hashes</h3>
+              {analyzeHashes(events, node.stations).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Hash</th><th>Beobachtungen</th><th>Lokale Zuordnung</th></tr></thead>
+                  <tbody>{analyzeHashes(events,node.stations).map((h) => <tr key={h.hash}>
+                    <td><code>{h.hash}</code></td>
+                    <td>{h.packets}</td>
+                    <td>{h.confidence === "unbekannt" ? "Keine bekannte Station" : h.confidence === "mehrdeutig" ? "Mehrdeutig: " + h.candidateNames.join(", ") : "Kennung passt lokal: " + h.candidateNames.join(", ")}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
+              <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
