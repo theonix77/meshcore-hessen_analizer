@@ -19,8 +19,9 @@ type inviteActivation struct {
  Password string `json:"password"`
 }
 func invitationEmail(raw string)(string,bool){
+ if strings.ContainsAny(raw,"\r\n"){return "",false}
  address:=strings.ToLower(strings.TrimSpace(raw))
- if len(address)<5||len(address)>254||strings.ContainsAny(address,"\r\n"){return "",false}
+ if len(address)<5||len(address)>254{return "",false}
  parsed,e:=mail.ParseAddress(address)
  return address,e==nil&&parsed.Address==address
 }
