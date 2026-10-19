@@ -18,12 +18,13 @@ export function analyzeHashes(events: Pick<LocalEvent, "packet">[], stations: Pi
   }
   return [...observations].map(([hash,packets]) => {
     const candidates = stations.filter(s => s.key.toLowerCase().startsWith(hash));
+    const confidence: HashInsight["confidence"] = candidates.length === 0 ? "unbekannt" :
+      candidates.length === 1 ? "lokaler-kennungsabgleich" : "mehrdeutig";
     return {
       hash,
       packets,
       candidateNames: candidates.map(s => s.name || s.key.slice(0, 12)),
-      confidence: candidates.length === 0 ? "unbekannt" :
-        candidates.length === 1 ? "lokaler-kennungsabgleich" : "mehrdeutig",
+      confidence,
     };
   }).sort((a,b) => b.packets - a.packets || a.hash.localeCompare(b.hash));
 }
