@@ -79,3 +79,22 @@ test("Parser und History-Import ohne Geräteverbindung", async ({ page }) => {
     page.getByText("Lokaler Import (nicht live verifiziert)", { exact: false }),
   ).toBeVisible();
 });
+
+test("Monitor lässt sich ohne Node pausieren und fortsetzen", async ({ page }) => {
+  await page.goto("/#Paketmonitor");
+  await page.getByRole("button", { name: "Anzeige anhalten" }).click();
+  await expect(page.getByRole("status")).toContainText("Anzeige angehalten");
+  await page.getByRole("button", { name: "Anzeige fortsetzen" }).click();
+  await expect(page.getByRole("button", { name: "Anzeige anhalten" })).toBeVisible();
+});
+test("Hell ist Standard, Dunkel wird unabhängig vom Systemwunsch gespeichert", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Farbschema umschalten" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Farbschema umschalten" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
