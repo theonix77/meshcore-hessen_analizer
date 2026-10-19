@@ -27,7 +27,10 @@ jobs:
           ANALYZER_XAMPP_FOLDER='MeshCore Hessen Analizer' npm run build -- --mode xampp
           echo "HTML-Asset-Referenzen:"
           grep -oE '(src|href)="[^"]+"' dist/index.html
-          grep -q '/MeshCore%20Hessen%20Analizer/assets/' dist/index.html
+          # Vite writes the quoted HTML URL with literal spaces; the browser
+          # percent-encodes them when requesting it.
+          grep -q 'src="/MeshCore Hessen Analizer/assets/' dist/index.html
+          grep -q 'href="/MeshCore Hessen Analizer/assets/' dist/index.html
       - run: npm test
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
