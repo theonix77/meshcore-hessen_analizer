@@ -64,6 +64,37 @@ func verifyAnalyzerSchema(ctx context.Context) error {
  if tables!=3{return fmt.Errorf("Analyzer schema verification: expected three core tables, got %d",tables)}
  return nil
 }
+// A restore file is executable SQL. A suffix in DB_NAME does NOT sandbox SQL.
+// Refuse to run it unless the connected account has only target-schema grants.
+// This is defense in depth; use a dedicated disposable database and user.
+func verifyRestorePrivileges(ctx context.Context,name string) error {
+ cfg,err:=mysqlConfig()
+ if err!=nil{return err}
+ db,err:=sql.Open("mysql",cfg.FormatDSN())
+ if err!=nil{return err}
+ defer db.Close()
+ rows,err:=db.QueryContext(ctx,"SHOW GRANTS")
+ if err!=nil{return fmt.Errorf("restore privileges cannot be verified: %w",err)}
+ defer rows.Close()
+ hasSchemaGrant:=false
+ allowedScope:=" ON `"+name+"`."
+ for rows.Next(){
+  var grant string
+  if err=rows.Scan(&grant);err!=nil{return err}
+  normalized:=strings.ToUpper(grant)
+  if strings.Contains(normalized,"WITH GRANT OPTION"){
+   return errors.New("restore user must not have GRANT OPTION")
+  }
+  if strings.HasPrefix(normalized,"GRANT USAGE ON *.* TO "){continue}
+  if !strings.HasPrefix(normalized,"GRANT ") || !strings.Contains(grant,allowedScope){
+   return errors.New("restore refused: database user has privileges outside the isolated target schema or unverified roles")
+  }
+  hasSchemaGrant=true
+ }
+ if err=rows.Err();err!=nil{return err}
+ if !hasSchemaGrant{return errors.New("restore refused: no target-schema grants")}
+ return nil
+}
 func databaseTool(action,path string,confirm bool) error {
  name:=os.Getenv("DB_NAME")
  if !dbIdentifier.MatchString(name){return errors.New("Invalid DB_NAME; only explicit application database identifiers allowed")}
@@ -78,6 +109,7 @@ func databaseTool(action,path string,confirm bool) error {
  ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute)
  defer cancel()
  if action=="backup" {if err=verifyAnalyzerSchema(ctx);err!=nil{return fmt.Errorf("refusing backup without verified source schema: %w",err)}}
+ if action=="restore" {if err=verifyRestorePrivileges(ctx,name);err!=nil{return err}}
  if action=="backup" {
   output,err:=os.OpenFile(path,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600)
   if err!=nil{return err}
