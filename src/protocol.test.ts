@@ -195,3 +195,14 @@ describe("Datensparsamer Import und Export", () => {
     ).toContain("'=cmd");
   });
 });
+
+it("Serieller Decoder verarbeitet 200 kB fehlerhafte Gerätebytes ohne großen Spread und synchronisiert neu",()=>{
+  const decoder=new SerialDecoder();
+  const garbage=new Uint8Array(200_000).fill(0xff);
+  const valid=Uint8Array.of(62,3,0,5,17,33);
+  const all=new Uint8Array(garbage.length+valid.length);
+  all.set(garbage);all.set(valid,garbage.length);
+  expect(decoder.push(all)).toEqual([Uint8Array.of(5,17,33)]);
+  expect(decoder.push(Uint8Array.of(62,2))).toEqual([]);
+  expect(decoder.push(Uint8Array.of(0,8,9))).toEqual([Uint8Array.of(8,9)]);
+});
