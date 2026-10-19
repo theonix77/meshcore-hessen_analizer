@@ -43,13 +43,31 @@ export async function openBLE(
     throw e;
   }
 }
+export function serialError(error: unknown): Error {
+  const e = error instanceof Error ? error : new Error(String(error));
+  if (e.name === "NotFoundError") return new Error("Keine serielle Schnittstelle ausgewählt. Geräteauswahl erneut öffnen.");
+  if (e.name === "SecurityError") return new Error("Serieller Zugriff blockiert. HTTPS/localhost, Browserberechtigungen und Richtlinien prüfen.");
+  if (e.name === "InvalidStateError") return new Error("Serielle Schnittstelle ist bereits geöffnet. Andere Verbindung in diesem Browser zuerst trennen.");
+  if (e.name === "NetworkError" || /failed to open serial port/i.test(e.message))
+    return new Error("USB-Port konnte nicht geöffnet werden. Mögliche Ursachen: anderer Prozess hält den Port, Betriebssystemberechtigung, Gerät getrennt oder ungeeignete Firmware. Portbelegung und Geräte-Manager prüfen; aus dieser Meldung allein ist die Ursache nicht bestimmbar.");
+  return new Error("Serielle Verbindung fehlgeschlagen: " + e.message);
+}
 export async function openSerial(
   receive: Receiver,
   disconnected: () => void,
 ): Promise<Transport> {
-  const port = await navigator.serial.requestPort();
-  await port.open({ baudRate: 115200 });
-  const reader = port.readable!.getReader();
+  let port: SerialPort;
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (error) {
+    throw serialError(error);
+  }
+  if (!port.readable || !port.writable) {
+    await port.close().catch(() => {});
+    throw new Error("Gerät hat keinen nutzbaren seriellen Lese-/Schreibkanal. Firmwaremodus prüfen.");
+  }
+  const reader = port.readable.getReader();
   const decoder = new SerialDecoder();
   let closing = false;
   const loop = (async () => {
