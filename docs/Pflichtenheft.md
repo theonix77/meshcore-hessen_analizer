@@ -1,5 +1,7 @@
 # Pflichtenheft
 
+> **Verbindliche DB-Änderung R1:** **MariaDB/MySQL** ist primäre Datenbank auf KeyHelp sowie XAMPP. Dokument [`docs/DATENBANK_MARIADB_R1.md`](DATENBANK_MARIADB_R1.md) übersteuert sämtliche SQLite-als-Standard-Aussagen dieser älteren Spezifikation. Verbindliche Admin-GUI mit E-Mail-Code gemäß [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md).
+
 > **ACHTUNG – AKTUELLE UMSETZUNGSFREIGABE R1:** [docs/UMSETZUNGSFREIGABE.md](UMSETZUNGSFREIGABE.md) gilt vorrangig. **Observer werden nur als deaktivierte interne Schnittstellen vorbereitet und sind für Benutzer vollständig unsichtbar.** Observer-basierte Anforderungen dieses ursprünglichen Katalogs und die produktive Pi-Integration sind auf R2 verschoben. Die übrigen Funktionen sind nach Möglichkeit vollständig für R1 zu implementieren. Der [Einmalauftrag an Codex](CODEX_MASTER_AUFTRAG.md) und [AGENTS.md](../AGENTS.md) bestimmen die operative Umsetzung.
 
 ## MeshCore Hessen – Analyzer & Hop-Tester
