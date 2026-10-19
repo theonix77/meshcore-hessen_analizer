@@ -174,6 +174,14 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Einladung zur Administration"
   body="Sie wurden zur Verwaltung von MeshCore Hessen eingeladen.\r\nEinladungskennung: "+parts[0]+"\r\nEinmalcode: "+parts[1]+"\r\nÖffnen Sie die Analyzer-Administration und wählen Sie Einladung annehmen. Kennung und Code werden getrennt eingegeben; der Code ist nur zehn Minuten gültig und kann einmal verwendet werden. Legen Sie dabei ein eigenes Passwort fest. Falls Sie diese Einladung nicht angefordert haben, ignorieren Sie sie.\r\n"
  }
+ if code=="NOTICE-ACCOUNT-DISABLED"{
+  subject="MeshCore Hessen - Administratorkonto deaktiviert"
+  body="Ihr Administratorkonto wurde nach erneuter Bestätigung durch einen Administrator deaktiviert. Vorhandene Sitzungen wurden beendet. Wenn Sie dies für unberechtigt halten, wenden Sie sich an den Betreiber.\r\n"
+ }
+ if code=="NOTICE-ACCOUNT-ENABLED"{
+  subject="MeshCore Hessen - Administratorkonto aktiviert"
+  body="Ihr vorhandenes Administratorkonto wurde nach erneuter Bestätigung wieder aktiviert. Für die Anmeldung sind weiterhin Ihr Passwort und ein Einmalcode an diese Mailbox erforderlich.\r\n"
+ }
  if code=="ALERT-LOGIN"{
   subject="MeshCore Hessen - Sicherheitsalarm"
   body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
@@ -337,6 +345,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
  s.registerInviteRoutes(mux)
+ s.registerAccountStateRoutes(mux)
  s.registerAdminMetrics(mux)
  s.registerSecurityAlertRoutes(mux)
  s.registerStepUpRoutes(mux)
