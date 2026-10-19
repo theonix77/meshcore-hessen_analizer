@@ -76,3 +76,12 @@ func TestRateLimit(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
+func TestOriginValidation(t *testing.T) {
+ for _, value:=range []string{"https://analyzer.example", "https://analyzer.example:443", "http://localhost", "http://localhost:5173", "http://127.0.0.1:8080", "http://[::1]:8080"} {
+  if !validOrigin(value){t.Errorf("safe origin rejected: %q",value)}
+ }
+ for _, value:=range []string{"http://example.com", "http://localhost.evil.com", "http://localhost@evil.com", "http://localhost/extra", "https://", "ftp://localhost", "https://test.example?x=1"} {
+  if validOrigin(value){t.Errorf("unsafe origin accepted: %q",value)}
+ }
+}
