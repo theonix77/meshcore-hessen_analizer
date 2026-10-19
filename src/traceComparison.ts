@@ -16,8 +16,11 @@ export type TraceComparison = {
 };
 
 export function compareTraces(before: Test, after: Test): TraceComparison {
+  const sourceWarning = before.source !== after.source ||
+    before.source.toLowerCase().includes("import") ||
+    after.source.toLowerCase().includes("import");
   const reject = (reason: string): TraceComparison =>
-    ({ comparable: false, reason, hops: [], sourceWarning: true });
+    ({ comparable: false, reason, hops: [], sourceWarning });
 
   if (before.route.length === 0 || before.route.join(",") !== after.route.join(",")) {
     return reject("Nur Tests mit genau derselben geordneten Repeaterroute vergleichen.");
@@ -47,8 +50,6 @@ export function compareTraces(before: Test, after: Test): TraceComparison {
       delta: Number((b.snrs[i] - snr).toFixed(2)),
     })),
     lastSnrChange: Number((b.lastSnr - a.lastSnr).toFixed(2)),
-    sourceWarning: before.source !== after.source ||
-      before.source.toLowerCase().includes("import") ||
-      after.source.toLowerCase().includes("import"),
+    sourceWarning,
   };
 }
