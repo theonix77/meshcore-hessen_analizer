@@ -1,13 +1,13 @@
 # MeshCore Hessen – Analyzer & Hop-Tester
 
-Geplantes, selbst hostbares Analysewerkzeug für MeshCore mit deutschsprachiger Weboberfläche.
+Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Weboberfläche. **Aktuell wird die erste Version ohne aktive Observer entwickelt.**
 
-> **Projektstand:** Konzept und Pflichtenheft. In diesem Repository ist noch keine lauffähige Analyzer-Implementierung veröffentlicht.
+> **Projektstand:** Entwicklung vorbereitet; Codex-Auftrag und Pflichtenheft vorhanden. Eine fertige Webanwendung oder erfolgreiche Hardware-Tests werden hier nicht behauptet.
 
 ## Projektziel
 
 - **Hop-Tester über den eigenen Companion-Node:** Bluetooth/USB, Trace-Tests, Hop-Auswertung, SNR-Werte und Routenhistorie.
-- **Netzwerkanalyse:** Observer-Daten, Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte.
+- **Netzwerkanalyse:** Lokaler Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte. Ohne verfügbare reale Daten keine erfundene öffentliche Live-Netzkarte.
 - **Fehlersuche:** Klare Trennung von beobachteten Paketen, bestätigten Zustellungen und nur vermuteten Funkwegen.
 - **Vorhandene Netzplanung erhalten:** Keine Neuentwicklung der Planungsfunktionen der MeshCore-Hessen-Webseite.
 - **Selbst hostbar:** Apache als HTTPS-/Reverse-Proxy; Backend-Dienste und Datenerfassung separat.
@@ -16,13 +16,16 @@ Geplantes, selbst hostbares Analysewerkzeug für MeshCore mit deutschsprachiger 
 ## Datenquellen
 
 1. Persönlicher Companion-Node des Benutzers (lokal im Browser, ohne automatischen Upload).
-2. Freiwillig angebundene Observer (passive Funkbeobachtungen, optional über MQTT).
-3. Optional der bestehende Raspberry Pi mit Hessen-Testbot – erst nach Prüfung der tatsächlich verfügbaren Daten und einer konfliktfreien Zugriffsschicht.
+2. **Observer sind für Release R1 deaktiviert und öffentlich unsichtbar.** Nur interne Schnittstellen-Platzhalter ohne MQTT-Datenaufnahme.
+3. **Raspberry Pi/Hessen-Testbot bleiben unverändert.** Eine spätere Anbindung wird technisch dokumentiert, aber in R1 nicht aktiviert.
 
 Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfangen werden. Das belegt weder eine vollständige Netzsicht noch automatisch die Zustellung einer Nachricht.
 
 ## Dokumentation
 
+- [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
+- [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
+- [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
 - [Pflichtenheft](docs/Pflichtenheft.md)
 - [Observer – Zweck und Grenzen](docs/Observer.md)
 
