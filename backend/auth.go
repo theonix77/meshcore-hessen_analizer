@@ -19,7 +19,6 @@ import (
  "net/http"
  "net/smtp"
  "os"
- "strconv"
  "strings"
  "time"
 
@@ -251,7 +250,9 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/login",s.login)
  mux.HandleFunc("POST /api/admin/verify",s.verify)
  mux.HandleFunc("GET /api/admin/session",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
-  writeJSON(w,map[string]any{"status":"authenticated","role":sess.role,"admin_id":sess.id})
+  csrf,e:=randomHex(32);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  if _,e=s.adminDB().ExecContext(r.Context(),"UPDATE admin_sessions SET csrf_hash=? WHERE admin_id=? AND csrf_hash=?",digest(csrf),sess.id,sess.csrfHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  writeJSON(w,map[string]any{"status":"authenticated","role":sess.role,"admin_id":sess.id,"csrf":csrf})
  },false))
  mux.HandleFunc("GET /api/admin/audit",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
   rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT event_type,at FROM security_audit ORDER BY id DESC LIMIT 100");if e!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return}
@@ -273,4 +274,3 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   writeJSON(w,map[string]string{"status":"logged_out"})
  },true))
 }
-var _=strconv.Itoa
