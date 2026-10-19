@@ -1,5 +1,8 @@
 # AGENTS.md — Verbindliche Codex-Projektregeln
 
+## Verbindliche Hosting-Ergänzung (Release R1)
+Der Hosting-Server ist **Apache mit KeyHelp und vorhandenen produktiven Webseiten**. Die Vorschriften in `docs/DEPLOYMENT_KEYHELP.md` sind verbindlich: separate KeyHelp-Subdomain, keine Änderung bestehender Seiten/Zertifikate/Ports, Go+SQLite+REST/WebSocket, Docker Compose nur als Entwicklungs-/Testoption. Observer ist intern deaktiviert.
+
 ## Auftrag und Reihenfolge
 Lies **vor jeder Implementierung** `docs/CODEX_MASTER_AUFTRAG.md`, `docs/UMSETZUNGSFREIGABE.md`, `docs/Pflichtenheft.md` und `docs/Observer.md`. Prüfe den tatsächlichen Repository-Stand. Verwirkliche alle für die aktuelle Freigabe vorgesehenen Funktionen, nicht nur ein Mockup, Proof-of-Concept oder einen Umsetzungsplan. Dokumentiere nachvollziehbare Ergebnisse und begrenzte Blocker.
 
