@@ -37,7 +37,7 @@ export function planTrace(
     if (![1, 2, 4, 8].includes(width)) continue;
     const hash = key.slice(0, width * 2).toLowerCase();
     if (stations.filter((s) => s.key.toLowerCase().startsWith(hash)).length !== 1)
-      errors.push(`Hash ${hash} ist in den lokalen Kontakten nicht eindeutig.`);
+      errors.push(`Hash ${hash} ist in den lokalen Kontakten mehrdeutig.`);
     forward.push(hash);
   }
   const path = [...forward, ...forward.slice(0, -1).reverse()];
