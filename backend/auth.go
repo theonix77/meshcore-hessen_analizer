@@ -168,6 +168,12 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Sicherheitsinformation"
   body="Andere Administratorsitzungen Ihres Kontos wurden nach erneuter E-Mail-Bestätigung beendet. Falls Sie dies nicht veranlasst haben, prüfen Sie Ihr Konto.\r\n"
  }
+ if strings.HasPrefix(code,"INVITE-"){
+  parts:=strings.SplitN(strings.TrimPrefix(code,"INVITE-"),"-",2)
+  if len(parts)!=2 {return errors.New("invalid invitation mail payload")}
+  subject="MeshCore Hessen - Einladung zur Administration"
+  body="Sie wurden zur Verwaltung von MeshCore Hessen eingeladen.\r\nEinladungskennung: "+parts[0]+"\r\nEinmalcode: "+parts[1]+"\r\nÖffnen Sie die Analyzer-Administration und wählen Sie Einladung annehmen. Kennung und Code werden getrennt eingegeben; der Code ist nur zehn Minuten gültig und kann einmal verwendet werden. Legen Sie dabei ein eigenes Passwort fest. Falls Sie diese Einladung nicht angefordert haben, ignorieren Sie sie.\r\n"
+ }
  if code=="ALERT-LOGIN"{
   subject="MeshCore Hessen - Sicherheitsalarm"
   body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
@@ -330,6 +336,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   s.audit(r.Context(),sess.id,"smtp_test_sent")
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
+ s.registerInviteRoutes(mux)
  s.registerAdminMetrics(mux)
  s.registerSecurityAlertRoutes(mux)
  s.registerStepUpRoutes(mux)
