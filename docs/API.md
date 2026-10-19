@@ -51,3 +51,14 @@ Die Step-up-Prüfung gilt fünf Minuten, erlaubt maximal fünf fehlerhafte Codee
 - Empfänger: ältestes aktives Adminkonto mit protokolliertem vollständig erfolgreichem Login. Unbestätigte Bootstrap-Adressen werden nicht angeschrieben.
 - Keine IP-Adressen, Kennungen, Passwörter oder Tokens in der Alarmnachricht. Fehlgeschlagene SMTP-Versuche werden auditiert und die Sperre bleibt bestehen. `sent` bedeutet Übergabe an SMTP, **nicht bestätigte Zustellung**.
 - Alarmversandstatus werden bis zu sieben Tage gespeichert und beim Dienststart bereinigt. Echte SMTP- und KeyHelp-Tests stehen noch aus.
+
+## Neu: Admin-Kontoeinladung und Kontostatus (MariaDB-Migration 004)
+
+| Methode | Route | Absicherung |
+|---|---|---|
+| GET | `/api/admin/invitations` | Adminsession, zeigt nur ausstehende E-Mail-Adressen und Ablaufzeit |
+| POST | `/api/admin/accounts/invite` | Adminsession + CSRF + unbenutzte Step-up-Freigabe; Versand ausschließlich an eingeladene Mailbox |
+| POST | `/api/admin/accounts/activate` | Nicht angemeldete Einladungsempfänger: ID + 8-stelliger HMAC-geschützter Einmalcode + selbst gewähltes Passwort; zehn Minuten Ablauf, max. fünf Fehlversuche |
+| POST | `/api/admin/accounts/status` | Adminsession + CSRF + unbenutzte Step-up-Freigabe; aktiviert/deaktiviert fremdes Konto, nicht das eigene; bei Deaktivierung werden Sitzungen widerrufen |
+
+Passwort und Einmalcode werden nicht zusammen per E-Mail verschickt. Es existiert kein öffentlicher Registrierungsendpunkt. Den vollen Rollen- und Recovery-Workflow bilden diese Endpunkte **noch nicht** ab. Schutz- und Funktionstests laufen synthetisch gegen MariaDB.

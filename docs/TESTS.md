@@ -52,3 +52,11 @@ Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 
 - **GitHub-Lauf 39295297952 (Commit `cb37ba29`): erfolgreich**, inklusive der ersten Step-up-Sitzungsverwaltung, Go- und Frontendprüfungen.
 
 **GitHub-Lauf 39296589914 (Commit `4c0b080b`): erfolgreich.** Einschließlich Passwortrotation/Session-Invalidierung, Sicherheits- und OTP-Tests, neuem Mobile-Navigations-Browsertest, isoliertem MariaDB-Restore und CI-Sicherheitsprüfungen. Echte SMTP-/Hardware-/Produktivserver-Abnahme bleibt offen.
+
+## Neues überprüftes CI-Ergebnis
+
+**[GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786), Commit `232e32b7`, erfolgreich.** Frontend inklusive Node-Verbindungs-Mocks, responsiven Browser-Tests und expliziten Einladungs-Screenshots; Backend inklusive MariaDB 11.4, Migration 004, Einladungs-/Aktivierungs- und Admin-Kontostatus-Tests, `go test -race`, `go vet`, Build und isoliertem SQL-Dump/Restore.
+
+Die erzeugten Screenshots `admin-einladung-desktop.png` und `admin-einladung-mobile.png` wurden aus dem CI-Artefakt abgerufen und **visuell geprüft**; Einladungstext, Eingaben, Buttons und Mobile-Umbrüche sind sichtbar und nicht abgeschnitten. Es gibt keine Aussage über echte Browserhardware-Funktionen; echter Windows-Node und KeyHelp-/SMTP-Abnahme sind weiterhin offen.
+
+Die XAMPP-Pfadprüfung nutzt **literale Leerzeichen in den generierten HTML-Asset-Attributen**, weil dies durch den konkreten Vite-7.3.7-Build nachgewiesen wurde. Der Browser kodiert diese bei HTTP-Anfragen; `%20` muss nicht im HTML stehen.

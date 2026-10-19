@@ -32,3 +32,11 @@ MariaDB-Migration 002 führt getrennte Tabellen für an die Session gebundene St
 ## Ergänzung R1 – Sicherheitsalarmierung (Schema-Version 3)
 
 **Neu zur CI-Prüfung:** Global deduplizierte, in MariaDB persistierte Alarmierung nach serverseitiger Admin-Login-Sperre, ohne benutzerkontrollierte Kennungen in der E-Mail; geschützte Adminansicht mit Alarmversandstatus und automatisierte Integrationstests. CI und realer SMTP-Empfang sind getrennt nachzuweisen; bis dahin **keine Freigabe**. Unverändert offen: Konten-/Rollenverwaltung, Recovery, Backup-GUI und reale Geräte-/Hosting-Abnahmen.
+
+## Neue belegte Teilabnahme – [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786)
+
+- **Codeseitig korrigiert:** Companion `APP_START` vor Geräteversion, freigegebene Transportreferenz nach unerwartetem USB-Abbruch, präzise Diagnose von fehlendem Secure Context/Berechtigungen (Simulations-Tests). Die ursprüngliche PC-Portfehler-Ursache ist ohne echte Hardware **nicht abschließend verifiziert**.
+- **Backend real in CI getestet:** MariaDB-Migration 004; zeitlich begrenzte Administrator-Einladungen, einmalige Aktivierung und das abgesicherte Aktivieren/Deaktivieren vorhandener Konten. Keine neue Rolle wird ohne Prüfung vergeben.
+- **XAMPP-Build:** Standard-Unterordner und separater Build mit dem tatsächlichen Verzeichnisnamen `MeshCore Hessen Analizer`, einschließlich HTML-Assetpfadprüfung.
+- **UI:** Neue Einladungsform auf Desktop und Smartphone visuell anhand des aktuellen CI-Artefakts kontrolliert.
+- **Ausdrücklich nicht abgenommen:** Echtgerät/Funk-Trace, KeyHelp/Apache, echtes SMTP, Rollen-/E-Mail-Änderungen, Recovery, produktive Backup-/Restore-UI. PR #4 bleibt Draft, kein Merge und kein Eingriff in Pi/Hessen-Testbot.

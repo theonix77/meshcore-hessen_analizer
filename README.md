@@ -15,7 +15,7 @@ Eigenständige deutschsprachige React/TypeScript/Vite-Anwendung mit lokalem Mesh
 
 Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. Es fehlen unter anderem die vollständige Benutzer-/Rollenverwaltung, abgesicherte Änderungen der Admin-E-Mail, Recovery, Web-Backup/Restore und Sicherheitsalarme. Passwort- und E-Mail-Step-up, SMTP-Testseite und isolierter CLI-Restore sind inzwischen programmiert. Die Abnahme gegen echte SMTP-/KeyHelp-Konfiguration steht noch aus. Vor öffentlicher produktiver Nutzung sind diese Punkte Pflicht.
 
-**Build-/Testergebnisse:** GitHub-Actions-Lauf **39296589914** für Commit **4c0b080b** ist erfolgreich: Frontend-Build, XAMPP-Build/Assetpfade, Unit-Tests, Chromium Desktop/Mobil, MariaDB-11.4-/Go-Tests, vet, Sicherheitscheck und SQL-Dump-/isolierter Restore-Test. Reale Geräte-, SMTP- und Produktivserverabnahme bleibt offen.
+**Build-/Testergebnisse:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) für Commit **232e32b7** ist erfolgreich: Frontend, XAMPP-Assetpfade einschließlich des tatsächlichen Ordners mit Leerzeichen, Node-Mocktests, Admin-Browserprüfungen, MariaDB-Go-Tests und isolierter Restore. Die reale PC-Node-Verbindung und Hosting sind noch nicht abgenommen.
 
 ## Lokaler Start
 
@@ -62,3 +62,11 @@ Der lokale Companion initialisiert zuerst `APP_START` und dann `DEVICE_QUERY`. S
 MariaDB-Migration 004 ergänzt zeitlich begrenzte Administrator-Einladungen: Versand nur nach Step-up, aktiviertes Konto erst nach Mailcode und selbst gesetztem Passwort. Rollenverwaltung, E-Mail-Wechsel und Recovery bleiben offen.
 
 Für das tatsächliche XAMPP-Verzeichnis mit Leerzeichen ist eine einzelne Ordnerkonfiguration vorhanden: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Pi-Testbot und Observer bleiben unangetastet.
+
+## Verifizierter Entwicklungsstand 19.10.2026
+
+**Neuer bestätigter CI-Stand:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) – Commit `232e32b7`, beide Jobs erfolgreich. Enthält MariaDB-Migration 004, geschützte Administrator-Einladungen mit Einmalcode und selbst gewähltem Passwort sowie das Aktivieren/Deaktivieren vorhandener Admin-Konten mit Step-up und Session-Widerruf. Der gesonderte Windows-PC-Companion initialisiert jetzt vor DEVICE_QUERY mit APP_START; Simulations-Tests prüfen Portverlust und Wiederverbindung.
+
+**XAMPP:** Für den Projektordner `MeshCore Hessen Analizer` überprüft der CI-Build die echten HTML-Asset-Referenzen mit Leerzeichen. Der Browser führt das URL-Encoding aus; es ist falsch, schon im generierten HTML zwingend `%20` zu erwarten.
+
+**Weiterhin offen:** tatsächlicher USB-/Bluetooth-Test mit dem **PC-Node**, echte SMTP-Zustellung, KeyHelp-/XAMPP-Webserverintegration, Rechte-/Recovery-/E-Mail-Änderung, geschützte Backup-/Restore-Weboberfläche und produktive Sicherheitsabnahme. Der separate Pi-Node bleibt ausschließlich dem Hessen-Testbot zugeordnet und unverändert.
