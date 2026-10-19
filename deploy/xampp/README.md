@@ -17,3 +17,16 @@ analyzer -listen 127.0.0.1:8081 -origin http://localhost
 Der Proxy ist **nicht durch CI auf der tatsächlichen XAMPP-Installation geprüft**. Vor Aktivierung Apache-Version, Modulverfügbarkeit, Zugriffsrechte sowie `/api/health` und `/ws/status` testen. Fehlfunktionen der Beispiel-`.htaccess` dürfen andere Projekte nicht beeinflussen; Datei ausschließlich in diesem Unterordner entfernen, falls nötig.
 
 Primärquellen: [Apache RewriteRule-Proxyflag](https://httpd.apache.org/docs/2.4/rewrite/flags.html#flag_p), [Apache WebSocket-Proxy](https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html).
+
+## Alternativer tatsächlicher Ordner aus Issue #3
+
+Der frühere Projektordner laut Fehlerliste war `C:\xampp\htdocs\MeshCore Hessen Analizer\`. Dieser Unterordner lässt sich jetzt bei einem **separaten** Analyzer-Build gezielt verwenden (PowerShell):
+
+```powershell
+$env:ANALYZER_XAMPP_FOLDER = 'MeshCore Hessen Analizer'
+npm run build -- --mode xampp
+```
+
+Nur `dist/` in das **passende** Analyzer-Verzeichnis übertragen. URL: `http://localhost/MeshCore%20Hessen%20Analizer/`. Ohne diese Variable bleibt der unveränderte Standard `meshcore-analyzer`. Der CI-Check prüft beide Assetpfade. Keine globalen VHosts, Rewrite- oder Proxyregeln verändern. Lokale Apache-Funktionalität bleibt gesondert abzunehmen.
+
+Vite-`base`: https://vite.dev/config/shared-options.html#base

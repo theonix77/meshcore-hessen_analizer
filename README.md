@@ -54,3 +54,11 @@ Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companio
 Die Administrationsansicht zeigt jetzt ausschließlich nach vollständigem Login Betriebskennzahlen und eine auf die eigene Kennung begrenzte Sitzungsliste. `POST /api/admin/step-up/request` und `POST /api/admin/step-up/verify` verlangen für kritische Änderungen **erneut Passwort und frischen fünf Minuten gültigen E-Mail-Code**. Die Freigabe ist an die Sitzung gebunden und pro Aktion nur einmal nutzbar. Implementierte geschützte Aktionen sind das Beenden anderer Sitzungen und der Wechsel des eigenen Passworts (anschließend Abmeldung aller Sitzungen).
 
 Ein funktionierendes SMTP-Konto ist für diese Änderungen zwingend. Die CI verwendet synthetische E-Mail-Zustellung statt echter Mailbox. Die vollständige Verwaltung zusätzlicher Konten und Rollen sowie ein Produktions-Restore in der Admin-GUI **sind weiterhin nicht fertiggestellt**.
+
+## Weiterentwicklung: PC-Node, Einladungen, XAMPP
+
+Der lokale Companion initialisiert zuerst `APP_START` und dann `DEVICE_QUERY`. Simulierte Tests kontrollieren Abbruch, Portfreigabe und Wiederverbinden. [Realer PC-Test](docs/PC_NODE_ABNAHME.md).
+
+MariaDB-Migration 004 ergänzt zeitlich begrenzte Administrator-Einladungen: Versand nur nach Step-up, aktiviertes Konto erst nach Mailcode und selbst gesetztem Passwort. Rollenverwaltung, E-Mail-Wechsel und Recovery bleiben offen.
+
+Für das tatsächliche XAMPP-Verzeichnis mit Leerzeichen ist eine einzelne Ordnerkonfiguration vorhanden: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Pi-Testbot und Observer bleiben unangetastet.
