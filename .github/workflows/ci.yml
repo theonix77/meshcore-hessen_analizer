@@ -1,4 +1,7 @@
 name: R1 verification
+concurrency:
+  group: analyzer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on: [push, pull_request]
 permissions:
   contents: read
