@@ -133,7 +133,12 @@ jobs:
           # The restore user can access only the disposable target database.
           DB_NAME=analyzer_restore DB_USER=analyzer_restore_ci DB_PASSWORD=ci-only-restore-secret \
             ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore
-          echo "Source tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_test'"
-          echo "Restored tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_restore'"
-          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT version FROM analyzer_restore.schema_version" | grep -qx 1
+          source_tables=$(docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_test'")
+          restored_tables=$(docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_restore'")
+          source_schema=$(docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT MAX(version) FROM analyzer_test.schema_version")
+          restored_schema=$(docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT MAX(version) FROM analyzer_restore.schema_version")
+          echo "Backup: $source_tables Tabellen, Schema $source_schema; Restore: $restored_tables Tabellen, Schema $restored_schema"
+          test "$source_tables" = "$restored_tables"
+          test "$source_schema" = "$restored_schema"
+          test "$restored_schema" = 5
           rm -f "$BACKUP_FILE"
