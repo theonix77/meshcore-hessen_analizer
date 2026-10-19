@@ -1,15 +1,19 @@
-# REST-API und Statusstream
+# REST, WebSocket und Adminzugang (Entwicklungsstand)
 
-R1 verarbeitet serverseitig ausschließlich Betriebsmetadaten. Keine Registrierung, kein Upload lokaler Funkdaten und keine Fernsteuerung. API ist optional; das Frontend arbeitet ohne Backend.
-
-| Methode / Pfad | Antwort |
+| Methode / Pfad | Funktion und Zugriff |
 |---|---|
-| GET `/api/health` | `{"status":"ok"}` bei erreichbarer Datenbank; sonst 503 |
-| GET `/api/status` | `status`, `source: "backend"`, UTC-`time`, `uptime_seconds`, `recorded_starts` |
-| WebSocket `/ws/status` | Sofort und alle 15 Sekunden dieselben echten Betriebswerte |
+| GET `/api/health` | Öffentlicher DB-Healthcheck |
+| GET `/api/status` | Öffentlicher Backendstatus; keine Node-Daten |
+| WebSocket `/ws/status` | Öffentlicher Echtzeit-Backendstatus (Origin-Prüfung, begrenzte Verbindungen) |
+| POST `/api/admin/login` | Individuelles Passwort prüfen, Einmalcode versenden |
+| POST `/api/admin/verify` | E-Mail-Code prüfen, Session erst nach Erfolg ausstellen |
+| GET `/api/admin/session` | Sitzung prüfen, CSRF-Token rotieren (Adminsession nötig) |
+| GET `/api/admin/system` | Backend-/DB-Status (Adminsession nötig) |
+| GET `/api/admin/audit` | Letzte Sicherheitsereignisse (Adminsession nötig) |
+| POST `/api/admin/logout` | Session widerrufen (Adminsession + CSRF erforderlich) |
 
-Exakte Origin über `-origin` konfigurieren. Fremde Origin wird mit 403 abgelehnt. WebSocket benötigt eine passende Origin, maximal 32 gleichzeitige Verbindungen. Prozessweites HTTP-Limit: 600 Anfragen pro Minute (429, Retry-After 60). Es werden keine ungesicherten Forwarded-For-Header als Identitätsnachweis ausgewertet. Unbekannte Routen liefern 404, unzulässige Methoden 405. Keine schreibenden öffentlichen Endpunkte.
+Loginantworten tragen keine geheimen OTP-Inhalte. Sessions liegen serverseitig in MariaDB und werden über `__Host-meshcore_admin`-Cookie mit Secure/HttpOnly/SameSite=Strict zugeordnet; sie gelten maximal acht Stunden, bei 30 Minuten Inaktivität werden sie abgewiesen. Der Code gilt maximal fünf Minuten und höchstens fünf Versuche; der SMTP-Versand muss verfügbar sein. Rate-Limit-Buckets werden serverseitig in MariaDB gespeichert.
 
-Alle Antworten sind `no-store`. UTC-Zeitangaben sind RFC3339. WebSocket liefert ausschließlich Dienststatus, keine Radio-Ereignisse. Clients müssen Abbruch und Fehler anzeigen und dürfen keine erfolgreichen Funkmessungen daraus ableiten.
+Die URL-Pfade sind im vollständigen Betrieb über den ausschließlich für diese Anwendung konfigurierten Apache-/Vite-Proxy erreichbar. Backend auf Loopback, niemals öffentlich freigegeben. Die Anwendung sendet keine privaten Funkdaten an REST oder WebSocket.
 
-Start: `analyzer -listen 127.0.0.1:8081 -db /privat/analyzer.db -origin https://analyzer.example.invalid`. Nicht-Loopback-Adressen werden zurückgewiesen.
+**Offen:** Admin-Konten- und Rollenverwaltung mit starker Bestätigung, SMTP-Test, Backup/Restore, Security-Alerts sowie der vollständige Sicherheitsintegrationstest. Bis zur Abnahme kein öffentliches Produktionsdeployment.
