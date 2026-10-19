@@ -86,11 +86,19 @@ export class NodeClient {
         (b) => this.receive(b),
         () => this.lost(),
       );
+      // Official Companion protocol: APP_START must be the first command.
+      // Await its self-info response before querying the firmware version.
+      const start = new Uint8Array([
+        1, 0, 0, 0, 0, 0, 0, 0,
+        ...new TextEncoder().encode("Hessen Analyzer"),
+      ]);
+      this.info = selfInfo(await this.request(start, (b) => b[0] === 5));
       const device = await this.request(
         new Uint8Array([22, 3]),
         (b) => b[0] === 13,
       );
-      this.protocol = device[1] ?? 0;
+      if (device.length < 2) throw Error("Unvollständige Geräteinformation.");
+      this.protocol = device[1];
       this.firmware =
         new TextDecoder()
           .decode(
@@ -98,18 +106,6 @@ export class NodeClient {
           )
           .split("\0")[0]
           .trim() || "Nicht geliefert";
-      const start = new Uint8Array([
-        1,
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        ...new TextEncoder().encode("Hessen Analyzer"),
-      ]);
-      this.info = selfInfo(await this.request(start, (b) => b[0] === 5));
       await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
       this.connected = true;
       this.event("Verbindung", "Gerätedaten gelesen.");
@@ -315,6 +311,11 @@ export class NodeClient {
     this.emit();
   }
   private lost() {
+    // An unexpected USB/BLE disconnect must release the transport so the
+    // user can reconnect instead of being stuck at "already connected".
+    const stale = this.transport;
+    this.transport = undefined;
+    if (stale) void stale.close().catch(() => {});
     this.connected = false;
     this.finish("Abgebrochen", "Verbindung verloren.");
     if (this.pending) {
