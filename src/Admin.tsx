@@ -43,6 +43,9 @@ export function AdminPanel() {
   const [stepUpChallenge, setStepUpChallenge] = useState("");
   const [stepUpCode, setStepUpCode] = useState("");
   const [sessionNotice, setSessionNotice] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [accountNotice, setAccountNotice] = useState("");
   const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions">("status");
   useEffect(() => {
     let cancelled = false;
@@ -133,6 +136,23 @@ export function AdminPanel() {
     } catch (error){setError(error instanceof Error ? error.message : String(error));}
     finally {setBusy(false);}
   }
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setAccountNotice("");
+    if (newPassword !== repeatPassword) {setError("Die neuen Passwörter stimmen nicht überein.");return;}
+    setBusy(true);
+    try {
+      const result = await api<{status: string; notice_sent: boolean}>("password/change", {
+        method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({password:newPassword})
+      });
+      setNewPassword("");setRepeatPassword("");setStepUpPhase("password");
+      setCsrf("");setSessions([]);setAudit([]);setSystem(undefined);
+      setPhase("login");setActive("status");
+      setAccountNotice(result.notice_sent
+        ? "Passwort geändert. Alle Administratorsitzungen wurden beendet. Bitte erneut anmelden."
+        : "Passwort geändert und alle Sitzungen beendet. Die Sicherheits-E-Mail konnte nicht zugestellt werden.");
+    } catch (error) {setError(error instanceof Error ? error.message : String(error));}
+    finally {setBusy(false);}
+  }
   async function logout() {
     setBusy(true); setError("");
     try {
@@ -202,6 +222,16 @@ export function AdminPanel() {
         {stepUpPhase === "confirmed" && <div>
           <p role="status">Erneute Bestätigung erfolgreich. Diese Freigabe kann einmalig verwendet werden.</p>
           <button className="primary" disabled={busy} onClick={()=>void revokeOthers()}>Andere Administratorsitzungen beenden</button>
+          <div className="divider" />
+          <h3>Mein Adminpasswort ändern</h3>
+          <p>Nach der Änderung werden alle Sitzungen abgemeldet. Der neue Zugang erfordert wieder Passwort und E-Mail-Code.</p>
+          <form className="admin-form" onSubmit={(event)=>void changePassword(event)}>
+            <label>Neues Passwort (mindestens 12 Zeichen)<input type="password" minLength={12} maxLength={1024} required
+              autoComplete="new-password" value={newPassword} onChange={(e)=>setNewPassword(e.target.value)} /></label>
+            <label>Neues Passwort bestätigen<input type="password" minLength={12} maxLength={1024} required
+              autoComplete="new-password" value={repeatPassword} onChange={(e)=>setRepeatPassword(e.target.value)} /></label>
+            <button className="primary" disabled={busy} type="submit">Passwort ändern und alle Sitzungen beenden</button>
+          </form>
         </div>}
         {sessionNotice && <p role="status">{sessionNotice}</p>}
       </div>}
@@ -240,6 +270,7 @@ export function AdminPanel() {
       </form>
       <p className="caption">E-Mail-Einmalcodes sind eine zusätzliche Überprüfung, aber kein phishing-resistenter zweiter Authentifizierungsfaktor.</p>
     </>}
+    {accountNotice && <p role="status">{accountNotice}</p>}
     {error && <p role="alert" className="error">{error}</p>}
   </section>;
 }
