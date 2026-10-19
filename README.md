@@ -48,3 +48,9 @@ Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companio
 ## Isolierte Datenbanksicherung (Operator-CLI)
 
 `backend/database_cli.go` ergänzt `-backup-db /absoluter/pfad.sql` für lokale MariaDB-Dumps und `-restore-db /absoluter/pfad.sql -confirm-test-restore` **ausschließlich** für separate Datenbanken mit Suffix `_test` bzw. `_restore`. Die Bedienung erfolgt außerhalb der Weboberfläche mit eigenen eingeschränkten Datenbankzugängen. Das Backup ist vertraulich und nur lokal abzulegen. Ein produktiver Restore ist ausdrücklich noch nicht freigegeben; CLI-Integrations- und Wiederherstellungstests stehen aus.
+
+## Ergänzungen im Adminbereich
+
+Die Administrationsansicht zeigt jetzt ausschließlich nach vollständigem Login Betriebskennzahlen und eine auf die eigene Kennung begrenzte Sitzungsliste. `POST /api/admin/step-up/request` und `POST /api/admin/step-up/verify` verlangen für kritische Änderungen **erneut Passwort und frischen fünf Minuten gültigen E-Mail-Code**. Die Freigabe ist an die Sitzung gebunden und pro Aktion nur einmal nutzbar. Implementierte geschützte Aktionen sind das Beenden anderer Sitzungen und der Wechsel des eigenen Passworts (anschließend Abmeldung aller Sitzungen).
+
+Ein funktionierendes SMTP-Konto ist für diese Änderungen zwingend. Die CI verwendet synthetische E-Mail-Zustellung statt echter Mailbox. Die vollständige Verwaltung zusätzlicher Konten und Rollen sowie ein Produktions-Restore in der Admin-GUI **sind weiterhin nicht fertiggestellt**.

@@ -190,3 +190,48 @@ test("Sitzungsschutz benötigt nach Login erneut Passwort und Code (synthetische
   expect(revoked).toBe(true);
   await page.screenshot({path: `test-results/admin-sessions-synthetisch-${info.project.name}.png`,fullPage:true});
 });
+
+test("Admin-Passwortwechsel erzwingt nach Step-up eine neue Anmeldung (synthetisch)", async ({ page }) => {
+  let authenticated = false;
+  let changed = false;
+  await page.route("**/api/admin/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let status = 200;
+    let result: Record<string, unknown> = {};
+    if (path.endsWith("/session")) {
+      status = 401;
+    } else if (path.endsWith("/login")) result = {challenge:"f".repeat(64)};
+    else if (path.endsWith("/verify") && !path.includes("step-up")) {
+      authenticated = true; result = {status:"authenticated",csrf:"c".repeat(64)};
+    } else if (path.endsWith("/step-up/request")) result = {challenge:"a".repeat(64)};
+    else if (path.endsWith("/step-up/verify")) result = {status:"confirmed"};
+    else if (path.endsWith("/password/change")) {
+      changed = true; authenticated = false; result = {status:"password_changed",notice_sent:true};
+    } else if (path.endsWith("/sessions")) result = {sessions:[]};
+    else if (path.endsWith("/system")) result = {status:"ok",database:"MariaDB/MySQL",uptime_seconds:1,recorded_starts:1};
+    else if (path.endsWith("/metrics")) result = {active_sessions:1,audit_events:2,service_starts:1,pending_login_codes:0,schema_version:2};
+    else if (path.endsWith("/audit")) result = {events:[]};
+    else if (path.endsWith("/accounts")) result = {accounts:[]};
+    else if (path.endsWith("/config")) result = {smtp_configured:true,smtp_tls_mode:"starttls",otp_enabled:true};
+    await route.fulfill({status,contentType:"application/json",body:JSON.stringify(result)});
+  });
+  await page.goto("/#Administration");
+  await page.getByLabel("E-Mail-Adresse").fill("admin@example.invalid");
+  await page.getByLabel("Passwort", {exact:true}).fill("synthetische-eingabe");
+  await page.getByRole("button",{name:"Code anfordern"}).click();
+  await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
+  await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
+  await page.getByRole("button",{name:"Sitzungen"}).click();
+  await expect(page.getByRole("button",{name:"Passwort ändern und alle Sitzungen beenden"})).toHaveCount(0);
+  await page.getByLabel("Passwort erneut eingeben").fill("erneute-synthetische-eingabe");
+  await page.getByRole("button",{name:"E-Mail-Code zur Sicherheitsbestätigung anfordern"}).click();
+  await page.getByLabel("Neuer achtstelliger E-Mail-Code").fill("12345678");
+  await page.getByRole("button",{name:"Bestätigung abschließen"}).click();
+  await page.getByLabel("Neues Passwort (mindestens 12 Zeichen)").fill("langes-neues-passwort-123");
+  await page.getByLabel("Neues Passwort bestätigen").fill("langes-neues-passwort-123");
+  await page.getByRole("button",{name:"Passwort ändern und alle Sitzungen beenden"}).click();
+  await expect(page.getByRole("heading",{name:"Administrationszugang"})).toBeVisible();
+  await expect(page.getByText("Passwort geändert. Alle Administratorsitzungen wurden beendet.",{exact:false})).toBeVisible();
+  expect(changed).toBe(true);
+  expect(authenticated).toBe(false);
+});

@@ -2,7 +2,6 @@ package main
 
 import (
  "encoding/json"
- "net/http"
  "strings"
  "testing"
 )
@@ -56,4 +55,3 @@ func TestPasswordRotationRequiresStepUpAndInvalidatesSessions(t *testing.T) {
  var events int
  if e:=db.db.QueryRow("SELECT COUNT(*) FROM security_audit WHERE event_type='admin_password_changed' AND admin_id=(SELECT id FROM admin_accounts WHERE email=?)",email).Scan(&events);e!=nil||events!=1{t.Fatalf("missing audit event %d %v",events,e)}
 }
-var _ *http.Cookie

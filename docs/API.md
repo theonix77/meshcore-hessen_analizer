@@ -30,3 +30,16 @@ Die URL-Pfade sind im vollständigen Betrieb über den ausschließlich für dies
 Bei Reverse-Proxies berücksichtigt die IP-Ermittlung `X-Forwarded-For` **nur**, wenn der unmittelbare Proxy in `TRUSTED_PROXY_IPS` ausdrücklich als vertrauenswürdig konfiguriert wurde. Weitergeleitete Adressen werden von rechts nach links geprüft.
 
 Offline-Datenbankbackup und Wiederherstellung sind **keine** öffentlich erreichbaren HTTP-Endpunkte, sondern eingeschränkte Betreiber-CLI-Funktionen. Ein Restore ist derzeit nur in separat angelegte Testdatenbanken möglich.
+
+## Sitzungsschutz und Step-up (Schema-Version 2)
+
+| Methode | Route | Voraussetzung |
+|---|---|---|
+| GET | `/api/admin/metrics` | Adminsession; nur Zähler und Schema-Version |
+| GET | `/api/admin/sessions` | Adminsession; Sitzungen nur des eigenen Kontos, keine Tokens |
+| POST | `/api/admin/step-up/request` | Adminsession, CSRF und erneutes Passwort; begrenzter Mailversand |
+| POST | `/api/admin/step-up/verify` | Adminsession, CSRF, zu dieser Sitzung gehörender Einmalcode |
+| POST | `/api/admin/sessions/revoke-other` | Adminsession, CSRF und frische unbenutzte Step-up-Freigabe |
+| POST | `/api/admin/password/change` | Adminsession, CSRF und frische unbenutzte Step-up-Freigabe; beendet anschließend alle Sessions |
+
+Die Step-up-Prüfung gilt fünf Minuten, erlaubt maximal fünf fehlerhafte Codeeingaben und erzeugt nur einen einmalig verbrauchbaren Autorisierungseintrag. E-Mail-Codes liegen ausschließlich als serverseitiger HMAC vor. Nach Passwortänderungen werden der neue Argon2id-Hash und die Sitzungsinvalidierung transaktional gespeichert; eine Sicherheitsbenachrichtigung wird versucht, Versandfehler werden auditiert. Diese Methode ist keine phishing-resistente MFA.

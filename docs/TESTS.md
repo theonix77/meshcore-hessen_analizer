@@ -45,3 +45,10 @@ Ein früherer MariaDB-Lauf zeigte zunächst falsch gequotete Docker-Healthcheck-
 **Wichtig:** Erfolgreiche aktuelle Gesamttests nach diesen Korrekturen sind noch nicht durch einen vollständigen CI-Lauf nachgewiesen. Die GitHub-Läufe im Draft-PR sind die maßgeblichen aktuellen Ergebnisse.
 
 Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 falsche OTP-Versuche, Login-Limits und gefälschte Proxy-Header, strikt validierte Origins, Backup-CLI-Schutzbedingungen und synthetischer Zwei-Schritt-Admin-Browsertest.
+
+## Neu ausgeführte Integrationstests
+
+- **GitHub-Lauf 39294128270 (Commit `0767ccf0`): alle Frontend-/Backendjobs erfolgreich**, inklusive echtem MariaDB-Dump, Wiederherstellung in `analyzer_restore`, 8 Tabellen auf beiden Seiten, geprüfter Schema-Version und Go-`vet`.
+- **GitHub-Lauf 39295297952 (Commit `cb37ba29`): erfolgreich**, inklusive der ersten Step-up-Sitzungsverwaltung, Go- und Frontendprüfungen.
+
+Die anschließenden Erweiterungen für Passwortwechsel, Sicherheitshinweise und zusätzliche Tests sind erst freigegeben, wenn der eigene aktuelle CI-Lauf erfolgreich abgeschlossen wurde. Echte SMTP-/Hardware-/Produktivserver-Abnahme bleibt offen.
