@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { NodeClient, type Test } from "./node";
+import { NodeClient, type Test, type LocalEvent } from "./node";
 import { capabilities } from "./transport";
 import { packet, unhex, type Station } from "./protocol";
 import {
@@ -46,7 +46,9 @@ function App() {
     [confirm, setConfirm] = useState(false),
     [width, setWidth] = useState(1),
     [persist, setPersist] = useState(false),
-    [selected, setSelected] = useState<string[]>([]);
+    [selected, setSelected] = useState<string[]>([]),
+    [monitorPaused, setMonitorPaused] = useState(false),
+    [snapshotEvents, setSnapshotEvents] = useState<LocalEvent[]>([]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("meshcore-theme", theme);
@@ -93,7 +95,7 @@ function App() {
   const stations = node.stations.filter((s) =>
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
   );
-  const events = node.events.filter(
+  const events = (monitorPaused ? snapshotEvents : node.events).filter(
     (e) =>
       (!type || e.type === type) &&
       (!since || e.at >= new Date(since).toISOString()) &&
@@ -268,6 +270,17 @@ function App() {
                 </article>
               ))}
             </div>
+            <article className="panel">
+              <h2>Mein Companion · aktueller Gerätestatus</h2>
+              <dl>
+                <dt>Verbindung</dt><dd>{node.connected ? "Aktiv" : node.busy ? "Verbindungsaufbau / Anfrage" : "Nicht verbunden"}</dd>
+                <dt>Firmware</dt><dd>{node.connected ? node.firmware : "Ohne Node nicht verfügbar"}</dd>
+                <dt>Protokoll</dt><dd>{node.connected ? node.protocol : "Unbekannt"}</dd>
+                <dt>Bekannte Repeater</dt><dd>{node.stations.filter((s) => s.type === 2).length}</dd>
+                <dt>Letzter Hop-Test</dt><dd>{node.tests[0] ? node.tests[0].status + " · " + new Date(node.tests[0].at).toLocaleString("de-DE") : "Noch kein Test"}</dd>
+              </dl>
+              <p className="caption">Die Angaben stammen ausschließlich aus der lokalen Verbindung und ausdrücklich gespeicherten Tests.</p>
+            </article>
             <Activity events={node.events} />
             <div className="columns">
               <article className="panel">
@@ -524,6 +537,22 @@ function App() {
         {page === "Paketmonitor" && (
           <article className="panel">
             <h2>Lokale Empfangsereignisse</h2>
+            <div className="actions">
+              <button aria-pressed={monitorPaused} onClick={() => {
+                if (!monitorPaused) setSnapshotEvents([...node.events]);
+                setMonitorPaused(!monitorPaused);
+              }}>{monitorPaused ? "Anzeige fortsetzen" : "Anzeige anhalten"}</button>
+              <button onClick={() => download("meshcore-ereignisse.json", JSON.stringify({
+                version: 1, source: "Lokaler Browserexport", events,
+              }, null, 2))}>Ereignisse als JSON exportieren</button>
+              <button onClick={() => {
+                const safe = (value: string) => '"' + (/^[=+@-]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"';
+                const rows = ["Zeit;Typ;Quelle;SNR;RSSI;Hinweis",
+                  ...events.map((e) => [e.at,e.type,e.source,String(e.snr ?? ""),String(e.rssi ?? ""),e.detail].map(safe).join(";"))];
+                download("meshcore-ereignisse.csv", rows.join("\r\n"), "text/csv;charset=utf-8");
+              }}>Ereignisse als CSV exportieren</button>
+            </div>
+            {monitorPaused && <p role="status">Anzeige angehalten: neu eintreffende Ereignisse werden weiter lokal empfangen, erscheinen aber erst nach dem Fortsetzen.</p>}
             <label>
               Empfangsaufzeichnung importieren
               <input
