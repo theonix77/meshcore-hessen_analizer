@@ -17,7 +17,7 @@ function fakeCompanion() {
   device[0] = 13;
   device[1] = 3;
   device.set(new TextEncoder().encode("v1.12.0"), 60);
-  const self = new Uint8Array(64);
+  const self = new Uint8Array(80);
   self[0] = 5;
   self.set(new TextEncoder().encode("PC Node"), 58);
   const transport: Transport = {
