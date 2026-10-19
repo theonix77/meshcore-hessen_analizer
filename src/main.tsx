@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NodeClient, type Test, type LocalEvent } from "./node";
 import { capabilities } from "./transport";
@@ -49,7 +49,7 @@ function App() {
     [selected, setSelected] = useState<string[]>([]),
     [monitorPaused, setMonitorPaused] = useState(false),
     [snapshotEvents, setSnapshotEvents] = useState<LocalEvent[]>([]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("meshcore-theme", theme);
   }, [theme]);
