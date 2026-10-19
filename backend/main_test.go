@@ -19,6 +19,8 @@ func fixture(t *testing.T) (*MariaDB, *server) {
 	}
 	t.Cleanup(func() { s.db.Close() })
 	if _, e = s.db.Exec("DELETE FROM service_events"); e != nil { t.Fatal(e) }
+ // Test cases share an ephemeral CI schema; isolate persistent rate limits per fixture.
+ if _, e = s.db.Exec("DELETE FROM login_limits"); e != nil { t.Fatal(e) }
 	if e = s.start(); e != nil {
 		t.Fatal(e)
 	}
