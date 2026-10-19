@@ -79,3 +79,14 @@ jobs:
       - run: go vet ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go build -trimpath -o analyzer .
+      - name: MariaDB-Backup und isolierte Wiederherstellung
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mariadb-client
+          export BACKUP_FILE="$RUNNER_TEMP/meshcore-analyzer-${GITHUB_RUN_ID}.sql"
+          ./analyzer -backup-db "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -e "CREATE DATABASE analyzer_restore CHARACTER SET utf8mb4"
+          DB_NAME=analyzer_restore ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT version FROM analyzer_restore.schema_version" | grep -qx 1
+          rm -f "$BACKUP_FILE"
