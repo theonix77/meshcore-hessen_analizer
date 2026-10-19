@@ -59,9 +59,11 @@ func TestAdminOTPAndSession(t *testing.T) {
   return d.Challenge
  }
  challenge:=login()
+ firstWrongOTP:="00000000"
+ if mailed==firstWrongOTP {firstWrongOTP="11111111"}
  if result:=authCall(s,"GET","/api/admin/system",nil,nil,"");result.Code!=401 {t.Fatal("password-only bypass")}
  for i:=0;i<4;i++ {
-  result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:"00000000"},nil,"")
+  result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:firstWrongOTP},nil,"")
   if result.Code!=401 {t.Fatalf("wrong OTP accepted: %d",result.Code)}
  }
  var attempts int
