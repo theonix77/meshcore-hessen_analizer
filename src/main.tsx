@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NodeClient, type Test, type LocalEvent } from "./node";
 import { capabilities } from "./transport";
@@ -33,6 +33,7 @@ const pages = [
   "Administration",
 ];
 function App() {
+  const navRef = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -84,6 +85,10 @@ function App() {
     addEventListener("hashchange", cb);
     return () => removeEventListener("hashchange", cb);
   }, []);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLAnchorElement>('a[aria-current="page"]')
+      ?.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+  }, [page]);
   const run = async (fn: () => Promise<unknown>) => {
     setError("");
     try {
@@ -206,7 +211,7 @@ function App() {
           MESHCORE <strong>HESSEN</strong>
           <small>NETZWERK ANALYZER</small>
         </a>
-        <nav aria-label="Hauptnavigation">
+        <nav ref={navRef} aria-label="Hauptnavigation">
           {pages.map((p, i) => (
             <a
               key={p}
@@ -239,9 +244,9 @@ function App() {
             <h1>{pages.includes(page) ? page : "Seite nicht gefunden"}</h1>
             <p>Funkwege verstehen. Messungen nachvollziehen.</p>
           </div>
-          <a className="button primary" href="#Mein Node">
+          {page !== "Administration" && <a className="button primary" href="#Mein Node">
             Node verbinden ↗
-          </a>
+          </a>}
         </section>
         {error && (
           <div className="error" role="alert">
