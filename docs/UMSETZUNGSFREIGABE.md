@@ -1,5 +1,7 @@
 # Verbindliche Entwicklungsfreigabe — Stand 19.10.2026
 
+> **R1-DATENBANK ENTSCHEIDUNG:** MariaDB/MySQL als primäre Pflichtdatenbank. `docs/DATENBANK_MARIADB_R1.md` übersteuert alle SQLite-Hauptstack-Aussagen. Admin/2FA/Brute-Force auf dieser DB. XAMPP/KeyHelp inklusive korrektem Asset-Basispfad unterstützen.
+
 **SICHERHEITSPRÄZISIERUNG R1 (verbindlich):** Ein voll funktionsfähiger Adminbereich ist **MUSS**. Admin-Login benötigt Passwort plus E-Mail-Einmalcode, Brute-Force-/Rate-Limit-Schutz, sichere Sessions und Sicherheitsabnahmetests. Die neuere [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) bzw. [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md) hat Vorrang vor älteren optionalen Admin-Formulierungen. Kein Account/SMTP-Zugang wird erfunden; Observer bleibt verborgen. Sicherheitsgrenzen des E-Mail-Codes gemäß NIST dokumentieren.
 
 
