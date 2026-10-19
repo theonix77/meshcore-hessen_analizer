@@ -1,0 +1,36 @@
+# AGENTS.md — Verbindliche Codex-Projektregeln
+
+## Auftrag und Reihenfolge
+Lies **vor jeder Implementierung** `docs/CODEX_MASTER_AUFTRAG.md`, `docs/UMSETZUNGSFREIGABE.md`, `docs/Pflichtenheft.md` und `docs/Observer.md`. Prüfe den tatsächlichen Repository-Stand. Verwirkliche alle für die aktuelle Freigabe vorgesehenen Funktionen, nicht nur ein Mockup, Proof-of-Concept oder einen Umsetzungsplan. Dokumentiere nachvollziehbare Ergebnisse und begrenzte Blocker.
+
+**Bei Konflikten gilt:** (1) diese Arbeitsregeln und `docs/UMSETZUNGSFREIGABE.md`, (2) `docs/CODEX_MASTER_AUFTRAG.md`, (3) Pflichtenheft v1.0 als vollständiger Funktionskatalog, (4) README.
+
+## Fixe Produktentscheidungen
+- MeshCore Hessen: deutschsprachig, responsiv, quelloffen, selbst hostbar, eigenständige Web-App neben WordPress.
+- Persönlicher Hop-/Trace-Test erfolgt **über den Companion-Node des Besuchers**, durch den Browser via unterstütztem BLE oder USB/Web Serial. Keine Pflicht-Registrierung.
+- **Observer: vorerst nur interne, deaktivierte Schnittstellen-Platzhalter.** Keine Observer-Verbindung, MQTT-Broker-Abhängigkeit, Observer-UI, öffentlichen Observer-Endpunkte, Onboarding-Option, Observer-Menüpunkte, Nutzerhinweise oder simulierte Echtzeitdaten. Ein manuell aktivierbares Feature-Flag muss standardmäßig aus sein; ohne neue ausdrückliche Projektfreigabe nicht aktivieren. Verwaltungsinterne Modell-/Adapter-Interfaces dürfen testbar vorbereitet sein.
+- Der vorhandene Raspberry Pi 4 B (1 GB RAM) mit Hessen-Testbot und USB-Companion, Uptime Kuma und Docker bleibt unangetastet. Weder Agent noch Setup ändern das System, den Bot, die Firmware oder den seriellen Gerätezugriff. Pi-Integration nur als unabhängiger, deaktivierter Adapterentwurf.
+- Apache ist HTTPS-Einstiegspunkt/Reverse Proxy. Kein SSH-Zugang, kein VPS-OS, kein Domain-Setup oder Administrationsrecht voraussetzen. Reproduzierbare Entwicklungs-/Deploymentbeispiele liefern, produktive Installation erst bei echten Zugangsdaten.
+- Bereits vorhandene Netzplanung der MeshCore-Hessen-Webseite **nicht** nachbauen. Karten für tatsächlich bekannte/bestätigte Node- und Trace-Daten dürfen entstehen; keine neue Gelände-/Fresnel-/Reichweitensimulation.
+- **Keine Fantasiedaten als Echtwerte**: Demo separat opt-in, deutlich markiert; leere reale Datenansichten sind ehrlich leer, ohne Observer keine observerbasierte Live-Netzkarte.
+- Kein automatischer Upload lokaler Daten, Kontakte, Schlüssel oder Nachrichten. Keine lokale Node-Verbindung ohne Nutzeraktion.
+- Keine irreführenden Aussagen zu Repeater-Online-Status, Paketweiterleitung und Nachrichten-Zustellung. Messwerte/Traces versions- und quellenbezogen behandeln.
+- Keine automatische Firmware-/Funkparameteränderung. Aktive Sendetests nur manuell, limitiert und mit bestätigender UI.
+
+## Technische Umsetzung und Qualität
+- Zunächst verfügbare, aktuell dokumentierte MeshCore-JavaScript-Bibliothek, Firmware-Kompatibilitäten und Trace-Unterstützung inklusive multibyte path hashes prüfen. Offizielle Primärquellen verwenden: docs.meshcore.io, github.com/meshcore-dev/meshcore.js, github.com/meshcore-dev/meshcore_py und tatsächliche Paket-Spezifikation. **Fehlende SDK-Funktionalität nicht erfinden**; stattdessen getesteten isolierten Adapter implementieren und begründen.
+- Bibliotheken nach Lizenz, Aktualität und Wartbarkeit auswählen; keine unlizenzierte Übernahme fremder Analyzer-/HopRadar-Codes.
+- UI und Backend modular trennen; Typen und validierte Schemas; keine Hardcoded Secrets; Dependencies pinnen; keine ungeprüften Shellskripte.
+- Erstelle tatsächlich funktionierende Browser-Feature-Erkennung (BLE/Serial/HTTPS), Disconnect/Reconnect, begrenzte Requests und Fehlermeldungen.
+- Implementiere Unit-/Parser-/API-/Integrationstests, Simulations- und Replay-Fixtures ohne echte personenbezogene Daten, Browser-E2E-Tests und CI; führe die verfügbaren Tests selbst aus und behebe Fehler.
+- Teste Navigation, mobile Ansicht und Darstellungsfehler möglichst visuell mit echten Render-/Screenshot-Tools, falls Laufzeitumgebung vorhanden. Keine nicht durchgeführte Prüfung behaupten.
+- Alles Benutzerseitige in gut verständlichem Deutsch; Dokumentation, Anleitung, Apache-Konfigurationsbeispiel, Umgebungsvariablen, Backup und Betriebskonzept auf Deutsch.
+- Arbeite in einer Arbeits-Branch, committe stimmige Ergebnisse, öffne wenn möglich einen PR. Keine ungetesteten Behauptungen als „fertig“ ausgeben.
+- Nur bei zwingender externer Entscheidung oder erforderlichem Hardware-/Serverzugriff pausieren; restliche unabhängige Teile trotzdem abschließen. Keine Dialogschleife für selbständig lösbare Fragen.
+
+## Definition „fertig“
+1. Reales startbares Frontend **und** Backend inklusive dokumentierter Konfiguration.
+2. Funktionsfähige lokale Node-Anbindung auf mindestens nachweislich unterstütztem Browser (Hardware-E2E nur mit Gerät prüfbar), einschließlich Trace-Verarbeitung und Testhistorie.
+3. Paketanzeige, Routing-/Scope-Analyse und netzbezogene Auswertungen funktionieren nachweisbar mit den tatsächlich zugänglichen lokalen Daten und mit gekennzeichneten Test-Fixtures.
+4. Observer hinter Feature-Flag komplett aus öffentlichem UI verschwunden und nicht aktiv.
+5. Automatisierte Tests grün; CI und deutscher Installationsleitfaden vorhanden; offene reale Hardware-Abnahmen explizit benannt.
