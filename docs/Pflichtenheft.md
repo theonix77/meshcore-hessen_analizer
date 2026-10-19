@@ -1,0 +1,421 @@
+# Pflichtenheft
+
+## MeshCore Hessen – Analyzer & Hop-Tester
+
+**Version:** 1.0 · **Stand:** 19. Oktober 2026  
+**Status:** Umsetzungsgrundlage / fachliche Arbeitsfassung  
+**Projektart:** Öffentlich zugängliche, selbst hostbare Open-Source-Webanwendung  
+**Auftraggeber / Projekt:** MeshCore Hessen
+
+> **Projektziel:** Ein gemeinsames Werkzeug für die Analyse beobachtbarer MeshCore-Funkverbindungen und für aktive Hop-Tests über den eigenen Node des Benutzers – ohne die vorhandene Netz- und Reichweitenplanung von MeshCore Hessen erneut zu entwickeln.
+
+---
+
+# Inhalt
+
+1. Verbindliche Ausgangslage und Abgrenzung
+2. Zielgruppen, Rollen und Anwendungsszenarien
+3. Fachliches Gesamtkonzept
+4. Funktionale Anforderungen
+5. Technische Architektur und Schnittstellen
+6. Datenschutz, IT-Sicherheit und Funkregeln
+7. Qualität, Betrieb und Bedienbarkeit
+8. Konkrete Abnahmetests
+9. Umsetzungsetappen und Liefergegenstände
+10. Open Source, Quellcode und Lieferumfang
+11. Noch verbindlich zu klärende Punkte
+12. Quellen- und Prüfgrundlage
+
+---
+
+# 1. Verbindliche Ausgangslage und Abgrenzung
+
+## 1.1 Bereits vorhanden
+
+- **Webhosting:** Der Projektbetreiber kann einen Apache-Webserver bereitstellen. Betriebssystem, Administrationsrechte und Unterstützung dauerhaft laufender Hintergrunddienste sind noch zu klären.
+- **Raspberry Pi:** Ein vorhandener Pi betreibt bereits den **Hessen-Testbot** und verfügt über einen angeschlossenen MeshCore-Node. Die laufende Bot-Funktion muss erhalten bleiben.
+- **MeshCore-Hessen-Webseite:** Funktionen zur Netz- und Reichweitenplanung sind bereits vorhanden. Sie werden **nicht** als eigenes neues Analyzer-Modul nachprogrammiert.
+- **MeshCore-Funknetz:** Die überregional ausbleibende Weiterleitung von Testnachrichten ist ein bereits bestehendes praktisches Diagnoseproblem; das Pflichtenheft behauptet keine bekannte Ursache.
+- **Referenzprodukte:** Das bisher besprochene Webangebot `analyzer.hessenmesh.de` und die Hop-Test-Funktionen von **HopRadar** dienen als Funktionsreferenzen. Die konkrete HessenMesh-Seite war bei der Recherche nicht direkt abrufbar; eine vollständige Eins-zu-eins-Funktionsinventur dieser Seite ist daher nicht bestätigt.
+
+## 1.2 Verbindliche Entscheidungen
+
+1. Der Analyzer ist ein **eigenständiges Open-Source-Projekt** und wird über die bestehende Webseite erreichbar gemacht, ohne WordPress als Laufzeitvoraussetzung.
+2. Der **eigene Companion-Node des Benutzers ist die primäre Quelle** für persönliche Hop-Tests und lokale Live-Daten.
+3. Der **Raspberry Pi ist eine optionale zentrale Daten- und Diagnoseschnittstelle**, kein Ersatz für den jeweiligen Benutzer-Node.
+4. **Apache** dient als HTTPS-Einstiegspunkt und – soweit benötigt – als Reverse Proxy für API und WebSocket.
+5. Die Funktionen der **bereits vorhandenen Netzplanung** werden nicht dupliziert. Bei Bedarf entstehen nur Links, Schnittstellen oder Messdaten-Overlays.
+6. Ein aktiver Funk-Test darf niemals als bestätigt angezeigt werden, wenn lediglich ein Befehl an den Node übergeben wurde.
+7. Die Anwendung muss auch bei unvollständigen Daten, fehlenden externen Observern und erfolglosen Traces verständliche, technisch ehrliche Ergebnisse liefern.
+
+## 1.3 Nicht Bestandteil des Projekts
+
+- Neuimplementierung der vorhandenen Standort-, Reichweiten-, Gelände- und Funkplanungswerkzeuge.
+- Aufbau oder zentraler Betrieb des gesamten hessischen MeshCore-Funknetzes.
+- Garantie einer vollständigen Netzkarte oder einer beweisbaren lückenlosen Paketverfolgung.
+- Unkontrollierte öffentliche Fernsteuerung des am Pi angeschlossenen Nodes.
+- Übernahme fremder geschlossener Software oder fremder Observer-Daten ohne Rechteklärung.
+- Automatische Änderungen von Funkparametern, Repeater-Einstellungen oder Firmware ohne ausdrückliche Autorisierung.
+
+# 2. Zielgruppen, Rollen und Anwendungsszenarien
+
+| Rolle | Rechte / Aufgabe |
+|---|---|
+| Gast | Öffentliche, freigegebene Netzkarte und aggregierte Statistiken ansehen; Dokumentation nutzen. |
+| Benutzer mit eigenem Node | Node lokal verbinden, Kontakte ansehen, Hop-Tests durchführen, Ergebnisse lokal speichern/exportieren. Keine Registrierung als Pflicht. |
+| Freiwilliger Observer-Betreiber | Eigene Empfangsdaten nach ausdrücklicher Freigabe übermitteln, Umfang selbst steuern. |
+| Administrator | Datenquellen, Freigaben, Aufbewahrung, Systemstatus und optional den Pi-Gateway verwalten. |
+| Technischer Mitwirkender | Quellcode, Tests, Dokumentation und Übersetzungen im öffentlichen Repository bearbeiten. |
+
+**Hauptszenarien:** (A) Ein Benutzer prüft direkt am eigenen Standort eine manuell gewählte Repeaterroute. (B) Ein Benutzer empfängt Nachrichten, aber seine Nachrichten erreichen offenbar kein weiter entferntes Gebiet. (C) Ein Administrator vergleicht denselben Test mit unabhängigen Observer-Beobachtungen. (D) Besucher informieren sich über aktuell beobachtete Aktivität, ohne daraus eine flächendeckende Verfügbarkeit abzuleiten. (E) Der bestehende Testbot läuft unverändert weiter, obwohl zusätzliche Diagnosedaten verfügbar werden.
+
+# 3. Fachliches Gesamtkonzept
+
+## 3.1 Drei getrennte Datenwege
+
+**Datenweg A – lokal und privat:** Browser – Bluetooth/USB – eigener MeshCore-Companion – Funknetz. Testausführung und persönliche Daten bleiben grundsätzlich im Browser. Ohne Einwilligung findet **kein Upload** statt.
+
+**Datenweg B – zentral und passiv:** Freigegebene Observer / geeignete Gateways → abgesicherte Datenerfassung (z. B. MQTT) → Analyzer-Backend → öffentliche bzw. administrative Ansichten. Ein Observer sieht ausschließlich Pakete, die seine Empfangsstation tatsächlich erfasst.
+
+**Datenweg C – bestehender Raspberry Pi:** Hessen-Testbot – **gemeinsamer Gerätezugriffs-Dienst** – seriell angeschlossener Companion. Nur freigegebene Ereignisse gehen über eine gesicherte ausgehende Verbindung zum Server. Öffentliche Besucher erhalten **keine** direkte Sendefunktion über den Pi.
+
+Ein Companion mit Bot-Firmware ist nicht automatisch ein vollwertiger Rohpaket-Observer. Welche Informationen das vorhandene Gerät tatsächlich bereitstellen kann, wird vor der Anbindung anhand von Firmware und Schnittstelle geprüft.
+
+## 3.2 Erkenntnisstufen für alle Anzeigen
+
+Jeder Auswertung werden Datenquelle, Zeitstempel und Erkenntnisgrad zugeordnet:
+
+1. **Gemessen/beobachtet:** konkretes Ereignis an einem definierten Node oder Observer.
+2. **Protokolliert/bestätigt:** passende Trace-Antwort oder tatsächlich eingegangene Empfangsbestätigung.
+3. **Abgeleitet:** Rekonstruktion anhand mehrerer Messungen; Unsicherheit und Zuordnung dokumentiert.
+4. **Unbekannt/nicht nachweisbar:** keine ausreichenden Daten.
+
+Besonders wichtig: „Befehl angenommen“, „Paket gesendet“, „von Observer gehört“ und „beim Empfänger bestätigt“ sind **vier unterschiedliche Zustände**. Ein ausbleibender Trace belegt nicht die konkrete Ursache.
+
+# 4. Funktionale Anforderungen
+
+**Prioritäten:** **M** = Muss (erste produktive Version), **S** = Soll (geplante Ausbaustufe), **K** = Kann (optionale Erweiterung). Jede Anforderung besitzt eine feste Kennung für Entwicklung und Abnahme.
+
+## 4.1 Einstieg, Dashboard und Navigation
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| UI-01 | M | Einheitliche, deutschsprachige und mobil bedienbare Oberfläche; auf technischem Niveau auch für Einsteiger verständlich. |
+| UI-02 | M | Startansicht mit den Bereichen **Live-Netz**, **Mein Node**, **Hop-Test**, **Paketmonitor**, **Regionen/Routing**, **Testhistorie**, **Hilfe**. |
+| UI-03 | M | Immer sichtbare Kennzeichnung: **Lokale Node-Daten** oder **zentrale Observer-Daten**; keine Vermischung ohne Herkunftsangabe. |
+| UI-04 | M | Verbindungsstatus, letzte Datenaktualisierung, Status der aktiven Datenquelle und Fehlermeldungen anzeigen. |
+| UI-05 | M | Leerer Zustand und Demodatenmodus ohne verbundenen Node; Demodaten klar als solche markieren. |
+| UI-06 | S | Helle und dunkle Darstellung; barrierearme Farben, Tastaturbedienbarkeit und erklärende Hilfetexte. |
+
+## 4.2 Lokale Verbindung mit dem eigenen Node
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| NODE-01 | M | Direkte Verbindung zu kompatiblen Companion-Geräten über **Web Bluetooth** oder **Web Serial/USB**, soweit der Browser dies bereitstellt. |
+| NODE-02 | M | Verbindung ausschließlich nach bewusster Nutzeraktion; keine automatische Verbindung mit unbekannten Geräten. |
+| NODE-03 | M | Geräteinformationen, kompatible Firmware-/Protokollmerkmale, eigene Kennung sowie verfügbare Kontakte und Funkparameter lesend erfassen. |
+| NODE-04 | M | Verbindung trennen, Verbindungsverlust erkennen und einen kontrollierten Wiederverbindungsversuch anbieten. |
+| NODE-05 | M | Unterstützte Funktionen zur Laufzeit anhand von Gerät/Protokoll ermitteln; nicht unterstützte Aktionen deaktivieren. |
+| NODE-06 | M | Keine Übertragung von Kontakten, Nachrichten, geheimen Kanalschlüsseln oder Rohlogs an den Server ohne gesonderte Einwilligung. |
+| NODE-07 | S | Browserseitige Favoriten für Repeater, Kontakte und häufige Routen. |
+| NODE-08 | S | Lokaler Import/Export von Einstellungen und Testberichten; vertrauliche Schlüssel standardmäßig ausschließen. |
+| NODE-09 | S | Optionaler lokaler Kanal-/Nachrichtenmonitor für unterstützte Ereignisse; kein stillschweigendes serverseitiges Chat-Archiv. |
+
+**Browsergrenze:** Web Bluetooth und Web Serial sind nicht in allen Browsern verfügbar. Auf iOS ist eine funktionierende direkte Browseranbindung nicht vorauszusetzen; die Anwendung zeigt kompatible Alternativen und einen Hinweis auf den tatsächlich getesteten Unterstützungsstand.
+
+## 4.3 Hop-Tester nach dem Funktionsprinzip von HopRadar
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| HOP-01 | M | Interaktive Auswahl eines Ziel-Repeaters auf der Karte oder aus einer durchsuchbaren Liste. |
+| HOP-02 | M | Manuell definierbare geordnete Hop-Route; Reihenfolge sichtbar und vor dem Senden veränderbar. |
+| HOP-03 | M | Zulässigkeit und technisch unterstützte Pfadlänge vor jedem Trace prüfen; keine unzulässigen Routen stillschweigend senden. |
+| HOP-04 | M | Trace über **den eigenen verbundenen Node** auslösen, nicht über den zentralen Pi. |
+| HOP-05 | M | Trace-Status differenzieren: vorbereitet, an Gerät übergeben, Antwort empfangen, Zeitüberschreitung, Protokollfehler, abgebrochen. |
+| HOP-06 | M | Vorhandene Antwortdaten je Hop darstellen, insbesondere Reihenfolge und SNR, soweit das Protokoll diese liefert. |
+| HOP-07 | M | Route und bestätigte Antworten auf der Live-Karte darstellen; unsichere Abschnitte deutlich kennzeichnen. |
+| HOP-08 | M | Fehleranalyse mit technischen Hinweisen, ohne einen nicht nachgewiesenen defekten Repeater zu behaupten. |
+| HOP-09 | M | Nutzerinitiierte Einzeltests; sichere Sperre gegen versehentliches mehrfaches Senden. |
+| HOP-10 | M | Eigene Hop-Testhistorie im Browser: Zeitpunkt, gewählte Route, verfügbare Messwerte und Ergebnisstatus. |
+| HOP-11 | S | Zwei oder mehr Tests für dieselbe Route gegenüberstellen, Änderungen zeitlich anzeigen. |
+| HOP-12 | S | Empfangsergebnisse mehrerer ausdrücklich freigegebener Observer zu einem Test zuordnen. |
+| HOP-13 | S | Ergebnisbericht als JSON/CSV und lesbarer Bericht zum Teilen, mit datensparsamer Voreinstellung. |
+| HOP-14 | S | Getrennte Anzeige von Hin- und Rückweg, **nur** soweit technisch nachweisbare Daten vorliegen. |
+| HOP-15 | K | Optionaler wiederholter Test mit einstellbarem Abstand, begrenzter Anzahl und Schutz vor übermäßiger Funkbelastung. |
+
+**Abgrenzung zur bestehenden Planung:** Kartenlinien für tatsächlich gemessene Traces sind neu. Ein eigenständiger Geländeprofil-, Fresnel- und Reichweitenplaner wird **nicht** neu entwickelt; bei Bedarf wird zur vorhandenen Planung verlinkt.
+
+## 4.4 Live-Pakete, Empfangsmonitor und Observer
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| RX-01 | M | Lokalen Ereignismonitor für vom Companion bereitgestellte Meldungen, Adverts, Trace-Antworten und Empfangslogs anbieten, sofern unterstützt. |
+| RX-02 | M | Ereignisse nach Typ, Zeit, Quelle und Kennung filtern; Empfangsqualität nur anzeigen, wenn Messwerte tatsächlich vorhanden sind. |
+| RX-03 | M | Öffentliche, freigegebene Observer-Daten über eine dokumentierte Server-Schnittstelle aufnehmen. |
+| RX-04 | M | Je Beobachtung Observer-Kennung, Empfangszeit, Pakettyp, verfügbare Signalwerte, Herkunft und Verarbeitungsstatus speichern. |
+| RX-05 | M | Mehrfach beobachtete Pakete zusammenführen, ohne die einzelnen Observer-Perspektiven zu verlieren. |
+| RX-06 | M | Kein automatisches Entschlüsseln, Speichern oder Veröffentlichen privater Nachrichteninhalte oder privater Schlüssel. |
+| RX-07 | S | Pausieren, Zeitraumauswahl, aggregierte Statistiken und nachvollziehbarer Paket-Detaildialog. |
+| RX-08 | S | Import zuvor aufgezeichneter, zulässiger Testdaten für Reproduktion und Fehlerdiagnose. |
+| RX-09 | S | Observer-Qualität, letzte Meldung, Verfügbarkeit der Datenverbindung und Datenlücken anzeigen. |
+
+## 4.5 Repeater, Karten und Netzwerkanalyse
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| NET-01 | M | Eine **beobachtete** Netzkarte mit bekannten Repeatern, Room Servern, Companions und Observern darstellen. |
+| NET-02 | M | Stationstypen, Zeitfenster und Datenquellen filtern; unbestätigte Positionen nicht als präzise Standorte ausgeben. |
+| NET-03 | M | Pro Station eine Detailansicht mit letzter Beobachtung, Quellen, verfügbaren Empfangswerten und eindeutiger Datenherkunft. |
+| NET-04 | M | „Zuletzt gesehen“ von „online“ unterscheiden; nicht gemeldete Stationen nicht pauschal als ausgefallen deklarieren. |
+| NET-05 | S | Zeitlicher Verlauf der beobachteten Aktivität, RSSI/SNR und Observer-Vergleich. |
+| NET-06 | S | Sichtbare Kennzeichnung, ob ein Streckenabschnitt durch Trace bestätigt oder lediglich aus Beobachtungen abgeleitet ist. |
+| NET-07 | S | Öffentliche Karte ohne persönliche Inhalte; Funktionen der bestehenden Planung lediglich verlinken bzw. über definierte Schnittstellen anbinden. |
+
+## 4.6 Regionen, Scopes und Routing
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| ROUTE-01 | M | Unterstützte MeshCore-Pakettypen und Routing-/Transportmerkmale gemäß der jeweiligen Protokollversion dekodieren. |
+| ROUTE-02 | M | Beobachtbare Scopes/Transportcodes erfassen und mit Herkunftsangabe auswerten. |
+| ROUTE-03 | M | Bekannte Repeater und dokumentierte Hash-Zuordnungen anzeigen; Mehrdeutigkeit und Kollisionen kenntlich machen. |
+| ROUTE-04 | M | Paketbeobachtungen nach Scope, Repeater und Observer filtern. |
+| ROUTE-05 | S | Beobachtete Weiterleitung mit **separat und berechtigt erfasster** Soll-Konfiguration vergleichen. |
+| ROUTE-06 | S | Warnungen über mögliche Fehlkonfigurationen als **Hinweis**, nicht als unbelegte Tatsache, formulieren. |
+| ROUTE-07 | S | Diagnosebericht „Warum wird das Paket außerhalb meines Bereichs nicht beobachtet?“ aus Trace- und Observer-Belegen generieren. |
+
+Ein empfangenes Funkpaket offenbart nicht zuverlässig die vollständige Regions- und Repeaterkonfiguration fremder Stationen. Der Analyzer darf das nicht suggerieren.
+
+## 4.7 Raspberry Pi, Hessen-Testbot und optionaler Gateway
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| PI-01 | M | Der bereits laufende Hessen-Testbot muss beim Rollout weiterarbeiten; **keine ungeplante Umstellung oder Neuinstallation**. |
+| PI-02 | M | Nur **ein kontrollierter Besitzer** verwaltet die serielle Verbindung zum Pi-Node. Zwei unabhängig konkurrierende Prozesse auf demselben seriellen Port sind ausgeschlossen. |
+| PI-03 | M | Vor einer Integration werden vorhandener Bot-Code, Zugriffsmodell, Geräteschnittstelle und Firmwareversion geprüft. |
+| PI-04 | M | Die Integration erfolgt über eine gemeinsame Zugriffsschicht, ein Bot-internes Ereignisinterface oder einen einzeln gestarteten Broker mit geordneter Befehlswarteschlange. Die konkrete Variante wird nach Ist-Aufnahme festgelegt. |
+| PI-05 | M | Der Gateway liefert zunächst nur autorisierte, datensparsame Status- und Ereignisinformationen; standardmäßig **keine öffentliche Sendemöglichkeit**. |
+| PI-06 | M | Bei Ausfall von Apache, API oder Internet arbeitet der Hessen-Testbot lokal unverändert weiter. |
+| PI-07 | M | Jede Erweiterung besitzt Rückbauoption, Protokollierung und einen erfolgreichen Test auf Ping-/Help-/Bot-Funktionen. |
+| PI-08 | S | Sichere, vom Pi nach außen initiierte TLS-Verbindung zur Server-API; keine pauschale eingehende Portfreigabe am Pi erforderlich. |
+| PI-09 | S | Administratoren können freigegebene Pi-Messdaten separat von Benutzer-Messungen sehen. |
+| PI-10 | K | Administrative aktive Testanforderungen am Pi nur mit gesonderter Freigabe, Berechtigung, Warteschlange, Rate-Limit und sichtbarem Messstandort. |
+
+**Betriebsgrundsatz:** Der Pi wird **nicht** zur verpflichtenden Vermittlungsstation aller Benutzer. Ein Trace vom Pi aus misst die Funkbedingungen am Pi und kann einen lokalen Trace am Standort des Besuchers nicht ersetzen.
+
+## 4.8 Nachrichtentests, Chat und Geräteeinstellungen
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| TEST-01 | M | Lokale Anzeige vorhandener Kontakte und empfangener Ereignisse, soweit die jeweilige Companion-Firmware sie liefert. |
+| TEST-02 | S | Optional ein bewusst ausgelöster, eindeutig markierter Testversand über den eigenen Node an einen vorgesehenen Testkontakt/Kanal. |
+| TEST-03 | S | Test-ID, lokaler Versandstatus, gegebenenfalls bestätigter Empfang und externe Observer-Beobachtungen getrennt darstellen. |
+| TEST-04 | S | Lokale Kanalansicht und manuelles Senden nach ausdrücklicher Freigabe; keine Veröffentlichung vertraulicher Nachrichten in der zentralen Netzkarte. |
+| TEST-05 | S | Node-Funkparameter **lesend** anzeigen, einschließlich Frequenz/Bandbreite/Spreading Factor/Coding Rate, soweit verfügbar. |
+| TEST-06 | K | Änderungen an Node-Parametern nur in einem gesonderten Expertenmodus mit Bestätigung, zulässiger Werteprüfung, Backup und klarer Warnung. Keine automatischen „Reparatur“-Einstellungen. |
+
+## 4.9 Historie, Diagnoseberichte und Datenaustausch
+
+| ID | Prio | Anforderung |
+|---|---|---|
+| DATA-01 | M | Verlauf lokaler Tests vom zentralen Observer-Archiv logisch und technisch trennen. |
+| DATA-02 | M | Zeitangaben eindeutig einschließlich Zeitzone speichern und korrekt in der Oberfläche darstellen. |
+| DATA-03 | M | Bei jedem Ergebnis Quelle, Messzeit, Unsicherheit und verwendete Firmware-/Protokollversion hinterlegen, soweit bekannt. |
+| DATA-04 | S | Testhistorie nach Route, Zeitraum, Node/Observer und Erfolgskriterium durchsuchen. |
+| DATA-05 | S | Freigegebene Daten und aggregierte Statistiken per dokumentierter REST-API und CSV/JSON bereitstellen. |
+| DATA-06 | S | Exportierte Diagnoseberichte enthalten keine geheimen Schlüssel und standardmäßig keine persönlichen Nachrichteninhalte. |
+| DATA-07 | S | Aufbewahrungs- und Löschfristen für zentrale Daten administrierbar machen. Konkrete Werte vor Produktivbetrieb festlegen. |
+
+# 5. Technische Architektur und Schnittstellen
+
+## 5.1 Systemkomponenten
+
+| Baustein | Umsetzung / Aufgabe |
+|---|---|
+| Browser-Frontend | React + TypeScript als geeigneter Architekturvorschlag; lokale Node-Verbindung, Karten, Trace-Steuerung, Diagnose. |
+| Lokaler MeshCore-Adapter | Offizielle `meshcore.js`-Bibliothek, soweit mit der eingesetzten Firmware kompatibel; BLE und Web Serial. |
+| Web-Einstieg | Vom Projektbetreiber gestellter **Apache 2.4** mit HTTPS und Reverse-Proxy-Funktion. |
+| Analyzer-Backend | Eigenständiger, dauerhaft laufender API-/WebSocket-Dienst; mögliche Umsetzung mit Go oder Python. Endgültige Sprache nach Prototyp-/Fork-Prüfung. |
+| Datenbank | SQLite als mögliche Pilotlösung, PostgreSQL als Option für größere Installationen; Auswahl nach Lasttest. |
+| Observer-Eingang | MQTT und/oder abgesicherte HTTPS-Ingest-API; konkretes Nachrichtenschema dokumentieren und versionieren. |
+| Pi-Integration | Separater, lokal laufender Adapter am bestehenden Bot-Prozess oder kontrollierter gemeinsamer Gerätezugriff. |
+| Netzkarte | Kartenbibliothek wie Leaflet/MapLibre; geeignet lizenzierter Karten-/Tile-Dienst. |
+| Betrieb | Systemdienste oder Container, sofern die Serverumgebung es erlaubt; automatisiertes Backup und Updateverfahren. |
+
+**Wichtig:** Apache allein stellt keinen dauerhaft laufenden Analyzer-Prozess, MQTT-Subscriber, WebSocket-Backend oder eine Datenbank bereit. Für die vollständige zentrale Analyse müssen entsprechende Ausführungs- und Speicherressourcen vorhanden sein. Eine statische Apache-Installation reicht lediglich für die browserlokalen Funktionen aus.
+
+## 5.2 Vorgesehene Kommunikationswege
+
+| Weg | Ursprung und Ablauf | Servernutzung |
+|---|---|---|
+| **A: Persönlicher Hop-Test** | Browser → BLE/USB → eigener Companion-Node → MeshCore-Funknetz | Keine notwendig; Übermittlung eines Testberichts nur nach freiwilliger Freigabe. |
+| **B: Öffentliche Netzanalyse** | Freigegebener Observer → MQTT/TLS oder HTTPS → Analyzer-Backend → Datenbank | Apache stellt HTTPS bereit und leitet bei Bedarf API-/WebSocket-Anfragen an den Backend-Dienst weiter. |
+| **C: Vorhandener Hessen-Testbot** | Angeschlossener Node → gemeinsam koordinierter Gerätezugriff → Pi-Adapter → ausgehende TLS-Verbindung | Nur explizit freigegebene Mess-/Statusdaten; keine öffentliche Fernsteuerung. |
+
+Der Browser kann persönliche Funkdaten auch dann lokal auswerten, wenn keine zentralen Beobachter erreichbar sind. Umgekehrt erlaubt eine öffentliche Karte keinen Zugriff auf den Node des Besuchers.
+
+## 5.3 Schnittstellenverträge
+
+- **Lokale Geräteschnittstelle:** Verbindung, Capabilities, Kontakte, Adverts, eingehende Ereignisse, Trace-Anfrage und Trace-Antwort; Protokoll- und Firmwareversion prüfen.
+- **Observer-Ingest:** signierter/authentifizierter Sender, Quellenkennung, Zeitstempel, Originalbeobachtung, optionale Funkwerte, eindeutiges Schema, Duplikat-Erkennung und Rückweisung fehlerhafter Daten.
+- **Pi-Gateway:** explizite Ereignisfreigabe, keine Schlüsselübertragung, Zustandsmeldung des Gateways, Wiederhol-/Pufferverhalten bei Serverausfall und einheitliche Gerätewarteschlange.
+- **Öffentliche API:** ausschließlich freigegebene Netzmetadaten und Aggregate; Filter nach Zeitraum, Region und Observer; Rate-Limit und Datenherkunft.
+- **Administrator-API:** Authentifizierung, Rollenprüfung, Protokollierung, Quellenfreigabe, Löschvorgänge und Konfigurationsverwaltung.
+
+## 5.4 Datenmodell – Mindestobjekte
+
+| Objekt | Wesentliche Inhalte |
+|---|---|
+| Station | Typ, öffentliche Kennung bzw. datensparsame Referenz, veröffentlichte Position optional, Metadatenherkunft. |
+| Observer | Eindeutige Quelle, Einwilligung/Freigabe, Empfangsstatus, zuletzt eingegangenes Ereignis. |
+| Paketbeobachtung | Beobachter, Empfangszeit, Paketmerkmal, Messwerte, Rohdatenreferenz nur falls zulässig. |
+| Logisches Paket | Zusammengeführte Beobachtungen mit nachvollziehbarer, nicht als sicher behaupteter Zuordnung. |
+| Trace-Test | Test-ID, Startpunkt/Node, Sollroute, Zeit, Rückmeldung, Timeout-/Fehlerstatus. |
+| Trace-Hop | Reihenfolge, identifizierte Station soweit möglich, vorhandene SNR-Werte, Qualität der Zuordnung. |
+| Regions-/Scope-Beobachtung | Scope/Transportcode, Version, Zeitpunkt, Beobachter und Interpretationsstand. |
+| Audit-Ereignis | Administrative Aktion, Zeitpunkt, Ergebnis; keine Geheimnisse im Log. |
+
+# 6. Datenschutz, IT-Sicherheit und Funkregeln
+
+1. **Datenminimierung:** Zentral nur erheben, was für öffentliche Netzanalyse erforderlich und freigegeben ist. Persönliche Kontakte, Nachrichten, Positionsdaten und Schlüssel bleiben grundsätzlich lokal.
+2. **Privacy by Default:** Kein automatischer Upload lokaler Node-Daten. Freigaben sind widerrufbar. Private Kanal- und Administratorschlüssel werden nicht an den Server übertragen.
+3. **Klare Trennung:** Öffentliche Karte, persönliche lokale Diagnose und administrative Ansicht sind getrennte Berechtigungs- und Datenbereiche.
+4. **Transportschutz:** HTTPS/TLS, gesicherter MQTT-Zugang, keine ungeschützten Management-Endpunkte. Secrets außerhalb des Quellcodes verwalten.
+5. **Missbrauchsschutz:** Rate-Limits, Warteschlangen, Protokollprüfung und Freigabeverfahren für jede aktive Funkaktion – insbesondere für den Pi.
+6. **Schutz fremder Daten:** Nur legitim bereitgestellte Quellen nutzen; keine stillschweigende Übernahme fremder Rohdaten und keine Veröffentlichung vertraulicher Kommunikationsinhalte.
+7. **Standortschutz:** Koordinaten dürfen nicht allein aus indirekten Beobachtungen als exakt oder vom Betreiber freigegeben dargestellt werden.
+8. **Löschen/Export:** Transparente Lösch- und Exportfunktionen nach rechtlich geprüfter Datenkategorie; Protokollierung notwendiger administrativer Eingriffe.
+9. **Funkrecht:** Aktive Tests sparsam gestalten; Konfiguration und Nutzung müssen den für Standort/Frequenz geltenden gesetzlichen Vorgaben entsprechen. Keine pauschalen Leistungs- oder Duty-Cycle-Zusagen ohne konkrete Prüfung.
+10. **Rechtsprüfung vor Veröffentlichung:** Datenschutzhinweise, Impressum, Aufbewahrung, Verantwortlichkeit und ggf. Einwilligungstexte für den tatsächlichen Produktivbetrieb gesondert prüfen.
+
+# 7. Qualität, Betrieb und Bedienbarkeit
+
+| ID | Kategorie | Muss-Anforderung / Prüfprinzip |
+|---|---|---|
+| Q-01 | Stabilität | Verbindungsabbruch eines Nodes führt nicht zum Absturz des Dashboards. |
+| Q-02 | Bot-Betrieb | Hessen-Testbot funktioniert nach Einbindung weiterhin; keine dauerhafte serielle Port-Sperre durch den Analyzer. |
+| Q-03 | Diagnoserichtigkeit | Keine Zustellbestätigung ohne passenden Protokollbeleg. Keine erfundene Offline-Markierung. |
+| Q-04 | Sicherheit | Ohne Administratorrecht sind Pi-Sendefunktion, Quellenverwaltung und Konfigurationsänderung nicht zugänglich. |
+| Q-05 | Datenintegrität | Observer-Beobachtungen behalten Herkunft und Zeit; Duplikate bleiben nachvollziehbar. |
+| Q-06 | Wiederherstellung | Dokumentiertes Backup-/Restore-Verfahren für zentrale Konfiguration und Datenbank. |
+| Q-07 | Updatefähigkeit | Festgelegte Abhängigkeiten, reproduzierbare Builds, dokumentierte Migrationen und Rollback-Plan. |
+| Q-08 | Plattformen | Desktop und Smartphone responsiv; Verbindungsarten nur dort als verfügbar anzeigen, wo der Browser sie technisch anbietet. |
+| Q-09 | Performance | Messbare Zielwerte für gleichzeitige Nutzer, Observer-Ereignisrate, Aktualisierung und Aufbewahrung **nach Kenntnis der Serverressourcen** im Lasttest festlegen. |
+| Q-10 | Nachvollziehbarkeit | Jede Statistik zeigt Zeitfenster, Filter, Datenquelle und ggf. Abdeckungsgrenze. |
+| Q-11 | Testbarkeit | Automatisierte Protokoll-/Parser-, API-, Rechte-, UI- und Integrationstests; Simulation ohne Funkhardware möglich. |
+| Q-12 | Dokumentation | Installations-, Betriebs-, API-, Datenmodell-, Entwickler- und Anwenderdokumentation vollständig auf Deutsch; technische Quellen verlinken. |
+
+# 8. Konkrete Abnahmetests
+
+| Test-ID | Prüfung | Bestanden, wenn … |
+|---|---|---|
+| AT-01 | Aufruf über Apache | Startseite per HTTPS erreichbar ist und Frontend, API und WebSocket korrekt zusammenarbeiten. |
+| AT-02 | Ohne Node | Öffentliche Ansicht / Demo verständlich funktioniert und keine reale Funkverbindung vorgetäuscht wird. |
+| AT-03 | Lokaler Node | Unterstützter Node nach Benutzerfreigabe verbunden, Informationen ausgelesen und sauber getrennt werden kann. |
+| AT-04 | Reale Hop-Route | Route manuell gewählt, technisch zulässige Trace-Anfrage ausgelöst und echte Antworten strukturiert dargestellt werden. |
+| AT-05 | Keine Antwort | Timeout als nicht bestätigter Test statt „Repeater defekt“ oder „Zustellung erfolgreich“ erscheint. |
+| AT-06 | Mehrere Observer | Dasselbe Ereignis mit getrennten Empfangswerten pro Observer erhalten bleibt und als mögliches Duplikat zugeordnet wird. |
+| AT-07 | Fremde Daten | Privater Kanalinhalt, Schlüssel und persönliche Kontaktliste ohne Opt-in nicht am Backend ankommen. |
+| AT-08 | Pi mit Bot | Vorher/nachher dieselben vorhandenen Bot-Testbefehle erfolgreich funktionieren und die Zugriffskoordination nachweisbar ist. |
+| AT-09 | Pi offline | Bot ohne Analyzer-Verbindung lokal weiterläuft; Dashboard zeigt nur einen Gateway-/Datenquellenausfall. |
+| AT-10 | Routingdiagnose | Scope-/Hash-Analyse Unsicherheiten anzeigt und keine unbekannten Repeater-Konfigurationen erfindet. |
+| AT-11 | Fehlende Browser-API | Benutzer eine verständliche Meldung mit unterstützten Alternativen statt eines Absturzes erhält. |
+| AT-12 | Rollenrechte | Öffentliche Besucher keinerlei serverseitige Funk-Sendebefehle oder Administrationsfunktionen auslösen können. |
+| AT-13 | Historie/Export | Lokale Tests nur lokal vorhanden sind; Export nur bewusst erfolgt und keine geheimen Schlüssel enthält. |
+| AT-14 | Backup/Restore | Gesicherte Konfiguration und Datenbank auf einer frischen Testumgebung korrekt wiederhergestellt werden können. |
+| AT-15 | Unabhängigkeit | Die bestehenden Netzplanungswerkzeuge unverändert funktionieren und der neue Analyzer sie nicht ersetzt. |
+
+**Freigaberegel:** Produktivabnahme erst nach dokumentiertem Bestehen aller Tests mit Muss-Priorität. Soll-/Kann-Funktionen werden je Entwicklungsphase gesondert abgenommen. Messergebnisse mit fehlender Datenbasis dürfen nicht durch geschätzte Erfolgswerte ersetzt werden.
+
+# 9. Umsetzungsetappen und Liefergegenstände
+
+## Etappe 0 – Ist-Aufnahme und technischer Nachweis
+
+- Apache-Umgebung und Rechte dokumentieren; klären, ob API/WebSocket-Dienste dauerhaft betrieben werden können.
+- Pi-Betrieb, Hessen-Testbot, genutzte Bibliotheken, seriellen Gerätepfad und Companion-Firmware **lesen, nicht verändern**.
+- Kompatibilität der offiziellen MeshCore-Bibliotheken und Browser prüfen.
+- CoreScope/liteScope hinsichtlich Funktionen, Änderungsaufwand, Sicherheit und Lizenzen prototypisch vergleichen.
+- Repräsentative echte Testdaten, Mock-Frames und Abnahmeszenarien bestimmen.
+
+**Liefergegenstand:** Architekturentscheidung, verbindliche Kompatibilitätsmatrix und abgesicherter Integrationsplan.
+
+## Etappe 1 – Eigenständiger lokaler Hop-Tester (MVP)
+
+- Apache-Frontend, responsives Dashboard und deutschsprachige Nutzerführung.
+- Node-Anbindung über unterstütztes BLE/USB, Kontaktübersicht, manuelle Routen, Trace, SNR-Ergebnis, lokaler Ereignismonitor.
+- Lokale Historie und klarer Umgang mit Timeouts, Browserproblemen und nicht verfügbaren Daten.
+
+**Liefergegenstand:** Nutzbarer Hop-Tester ohne Pi, Registrierung oder zentrale Observer.
+
+## Etappe 2 – Zentraler Netz-Analyzer
+
+- Separates Backend, Datenbank und freigegebene Observer-Aufnahme.
+- Live-Pakete, Datenquellenverwaltung, beobachtete Netzkarte, Repeater-Detailseiten, Statistiken, Scope-/Routinganalyse.
+- WebSocket-Livedaten, Basisschutz, Diagnosequalität und Datenherkunft.
+
+**Liefergegenstand:** Zentral nutzbarer Analyzer, auch wenn ein einzelner Nutzer keinen Node verbunden hat.
+
+## Etappe 3 – Sichere Pi-Integration
+
+- Vorherigen Bot-Betrieb dokumentieren und sichern.
+- Exklusiven seriellen Zugriff durch gemeinsam genutzten Dienst oder Bot-internen Adapter herstellen.
+- Ausschließlich freigegebene Diagnosedaten übertragen, keine allgemeine öffentliche Node-Fernsteuerung.
+- Ausfall- und Regressionstests für den Hessen-Testbot bestehen.
+
+**Liefergegenstand:** Optionale weitere Messquelle mit unverändert funktionsfähigem Testbot.
+
+## Etappe 4 – Erweiterungen und Veröffentlichung
+
+- Zusammenführen lokaler Tests mit nachweislich passenden Observer-Messungen.
+- Erweiterte Hop-Historie, Vergleich, Berichte, optionale Tests und API.
+- Vollständige Open-Source-Veröffentlichung mit nachvollziehbaren Lizenzen, Build-Prozess und Dokumentation.
+
+**Liefergegenstand:** Stabil veröffentlichte Version mit dokumentierter Wartung und Community-Beitragsverfahren.
+
+# 10. Open Source, Quellcode und Lieferumfang
+
+**Lizenzentscheidung vor Entwicklungsstart:** Ein Fork von **CoreScope** ist unter dessen **GPL-3.0-or-later**-Bedingungen zu behandeln; **liteScope** ist MIT-lizenziert. Die offiziellen Bibliotheken **meshcore.js** und **meshcore_py** sind als MIT-lizenzierte Komponenten beschrieben. Ein neues eigenständiges Projekt könnte beispielsweise AGPL-3.0-or-later verwenden; eine Lizenzkombination ist vor Codeübernahme im Einzelfall zu prüfen.
+
+Das öffentliche Projekt muss liefern:
+
+- vollständigen editierbaren Quellcode einschließlich Frontend, Backend, Pi-Adapter und Schemas;
+- `README`, Lizenztexte, Herkunftshinweise, Installations- und Updateanleitungen;
+- reproduzierbare Build-/Deploymentdateien für Apache-Reverse-Proxy und Hintergrunddienste;
+- `example`-Konfigurationen ohne reale Schlüssel, keine eingecheckten Kennwörter;
+- API-Spezifikation, Migrationsskripte, Demo-/Testdatensätze ohne persönliche Daten;
+- automatisierte Tests, Sicherheitsmeldestelle, Changelog und Mitwirkungsrichtlinien;
+- Dokumentation von Plattformgrenzen, Firmwareabhängigkeiten und bewusst nicht gelösten Fällen.
+
+# 11. Noch verbindlich zu klärende Punkte
+
+Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden in Etappe 0 geprüft bzw. festgelegt:
+
+| Nr. | Entscheidung / fehlende Information | Auswirkung |
+|---|---|---|
+| O-01 | Apache-Host: Betriebssystem, Root-/Shell-Zugriff, Reverse Proxy, HTTPS und dauerhafte Prozesse? | Auswahl der Backend- und Deploymentlösung. |
+| O-02 | Pi: Modell/OS, bestehender Bot-Code, Geräteanbindung, Dienste und Firmwareversion des Nodes? | Sichere Integration ohne Unterbrechung des Testbots. |
+| O-03 | Sollen weitere Community-Observer eigene Daten freiwillig einspeisen dürfen? Unter welcher Lizenz/Berechtigung? | Umfang und Qualität der zentralen Netzkarte. |
+| O-04 | Welche zentralen Daten dürfen öffentlich sein, wie lange bleiben sie gespeichert? | Datenschutzkonzept, Datenbank und Löschroutine. |
+| O-05 | Soll es Benutzerkonten geben oder ausschließlich lokale Tests plus Adminzugang? | Authentifizierung und Rechteverwaltung. |
+| O-06 | Welche iOS-Browser/Geräte sollen als verbindliche Zielplattform getestet werden? | Native Unterstützung, Fallback oder spätere Companion-App. |
+| O-07 | Welcher Originalcode wird übernommen und unter welcher endgültigen Projektlizenz veröffentlicht? | Rechtmäßige Open-Source-Veröffentlichung. |
+| O-08 | Welche konkrete Datenlast und erwartete öffentliche Nutzung liegt vor? | Dimensionierung, Lasttest und Aufbewahrung. |
+| O-09 | Wie sind die bereits vorhandenen Planungsseiten technisch integrierbar (Links, API, Datenstruktur)? | Vermeidung von Doppelentwicklung. |
+
+# 12. Quellen- und Prüfgrundlage
+
+**Projektvorgaben:** Aktuelles MeshCore-Hessen-Projektgespräch einschließlich Apache-Server, Raspberry Pi, bestehendem Hessen-Testbot, gewünschter Node-Verbindung, Hop-Test-Funktionen und bereits vorhandener Netzplanung; ergänzend der bereitgestellte Projektplan *MeshCore Hessen – Projektplan für die Informationsplattform*.
+
+**Extern geprüfte technische Referenzen (Stand der Recherche: Oktober 2026):**
+
+1. MeshCore – offizielle Dokumentation und Companion Protocol: https://docs.meshcore.io/companion_protocol/
+2. MeshCore – Packet Format: https://docs.meshcore.io/packet_format/
+3. Offizielle JavaScript-Bibliothek für BLE/Web Serial: https://github.com/meshcore-dev/meshcore.js
+4. Offizielle Python-Bibliothek mit `send_trace()`: https://github.com/meshcore-dev/meshcore_py
+5. HopRadar – öffentlich dokumentierter Funktionsumfang: https://hopradar.net/
+6. CoreScope – Funktions- und Lizenzreferenz: https://github.com/Kpa-clawbot/CoreScope
+7. liteScope – Funktions- und Lizenzreferenz: https://github.com/RikoDEV/litescope
+8. Apache HTTP Server 2.4 – WebSocket-Proxy: https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html
+9. MDN – Web Bluetooth / Web Serial: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API und https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API
+10. Bundesnetzagentur: https://www.bundesnetzagentur.de/
+
+**Prüfhinweis:** Dieses Pflichtenheft legt Anforderungen und Prüfbedingungen fest. Es bestätigt weder die unbekannte aktuelle Firmware des Pi-Nodes noch das tatsächliche Verhalten des vorhandenen Bot-Codes oder des nicht direkt abrufbaren HessenMesh-Analyzers. Diese Nachweise sind ausdrücklich Gegenstand von Etappe 0.
