@@ -66,7 +66,8 @@ func TestAdminOTPAndSession(t *testing.T) {
  }
  var attempts int
  if e:=db.db.QueryRow("SELECT attempts FROM otp_challenges WHERE id=?",challenge).Scan(&attempts);e!=nil||attempts!=4{t.Fatalf("attempts: %d %v",attempts,e)}
- valid:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:mailed},nil,"")
+ originalOTP:=mailed
+ valid:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:originalOTP},nil,"")
  if valid.Code!=200 {t.Fatalf("valid OTP rejected: %d %s",valid.Code,valid.Body.String())}
  c:=valid.Result().Cookies()
  if len(c)!=1||!c[0].Secure||!c[0].HttpOnly||c[0].SameSite!=http.SameSiteStrictMode{t.Fatal("session cookie unsafe")}
@@ -86,7 +87,7 @@ func TestAdminOTPAndSession(t *testing.T) {
  result:=authCall(s,"POST","/api/admin/logout",nil,c[0],verified.Csrf)
  if result.Code!=200{t.Fatalf("logout %d",result.Code)}
  if result:=authCall(s,"GET","/api/admin/system",nil,c[0],"");result.Code!=401{t.Fatal("session survives logout")}
- if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:mailed},nil,"");result.Code!=401{t.Fatal("OTP replay accepted")}
+ if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:originalOTP},nil,"");result.Code!=401{t.Fatalf("OTP replay returned unexpected HTTP %d",result.Code)}
  next:=login()
  if next==challenge{t.Fatal("challenge reused")}
  if _,e:=db.db.Exec("UPDATE otp_challenges SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",next);e!=nil{t.Fatal(e)}
