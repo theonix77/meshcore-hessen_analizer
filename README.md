@@ -10,7 +10,7 @@ Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Webober
 - **Netzwerkanalyse:** Lokaler Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte. Ohne verfügbare reale Daten keine erfundene öffentliche Live-Netzkarte.
 - **Fehlersuche:** Klare Trennung von beobachteten Paketen, bestätigten Zustellungen und nur vermuteten Funkwegen.
 - **Vorhandene Netzplanung erhalten:** Keine Neuentwicklung der Planungsfunktionen der MeshCore-Hessen-Webseite.
-- **Selbst hostbar:** Apache als HTTPS-/Reverse-Proxy; Backend-Dienste und Datenerfassung separat.
+- **Selbst hostbar:** Bereits genutzter **Apache-Server unter KeyHelp** (separate Subdomain, vorhandene Websites bleiben unberührt); Go-Backend/SQLite nur bei geeigneten Rechten als separater Dienst.
 - **Hessen-Testbot erhalten:** Raspberry Pi mit angeschlossenem Companion bleibt zunächst unverändert. Keine konkurrierenden seriellen Verbindungen oder öffentlich zugängliche Sendefunktion.
 
 ## Datenquellen
@@ -24,6 +24,7 @@ Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfange
 ## Dokumentation
 
 - [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
+- [Verbindliche KeyHelp-/Apache-Hostingvorgaben](docs/DEPLOYMENT_KEYHELP.md)
 - [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
 - [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
 - [Pflichtenheft](docs/Pflichtenheft.md)
