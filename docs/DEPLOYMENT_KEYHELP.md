@@ -1,5 +1,7 @@
 # Apache + KeyHelp: verbindliches Hosting- und Deploymentkonzept (Release R1)
 
+> **Aktuelle R1-Datenbankvorgabe:** KeyHelp stellt MySQL/MariaDB bereit; die Analyzer-Standarddatenbank ist **MariaDB/MySQL**, siehe [`DATENBANK_MARIADB_R1.md`](DATENBANK_MARIADB_R1.md). Früher genannte SQLite-Beschreibungen und Backupwege gelten nicht mehr als primäre Betriebsanleitung. XAMPP-Unterordner `/meshcore-analyzer/` bei Vite-Build berücksichtigen.
+
 **Stand:** 19.10.2026. Diese Datei gehört zum verbindlichen Codex-Auftrag und ergänzt `AGENTS.md`, `docs/UMSETZUNGSFREIGABE.md` und das Pflichtenheft.
 
 ## Verifizierte Ausgangslage
