@@ -1,8 +1,10 @@
 # Pflichtenheft
 
+> **ACHTUNG – AKTUELLE UMSETZUNGSFREIGABE R1:** [docs/UMSETZUNGSFREIGABE.md](UMSETZUNGSFREIGABE.md) gilt vorrangig. **Observer werden nur als deaktivierte interne Schnittstellen vorbereitet und sind für Benutzer vollständig unsichtbar.** Observer-basierte Anforderungen dieses ursprünglichen Katalogs und die produktive Pi-Integration sind auf R2 verschoben. Die übrigen Funktionen sind nach Möglichkeit vollständig für R1 zu implementieren. Der [Einmalauftrag an Codex](CODEX_MASTER_AUFTRAG.md) und [AGENTS.md](../AGENTS.md) bestimmen die operative Umsetzung.
+
 ## MeshCore Hessen – Analyzer & Hop-Tester
 
-**Version:** 1.0 · **Stand:** 19. Oktober 2026  
+**Version:** 1.1 (Entwicklungsfreigabe R1 ergänzt; ursprünglicher Anforderungskatalog vollständig erhalten) · **Stand:** 19. Oktober 2026  
 **Status:** Umsetzungsgrundlage / fachliche Arbeitsfassung  
 **Projektart:** Öffentlich zugängliche, selbst hostbare Open-Source-Webanwendung  
 **Auftraggeber / Projekt:** MeshCore Hessen
