@@ -113,3 +113,30 @@ test("API-Pfade folgen dem Vite-Basispfad", async ({ page }) => {
   await page.getByRole("button", { name: "Backend und Statusstream prüfen" }).click();
   expect(requests.some(url => new URL(url).pathname === "/api/status")).toBe(true);
 });
+
+test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Backend", async ({ page }, info) => {
+  await page.route("**/api/admin/**", async (route) => {
+    const req = route.request(), path = new URL(req.url()).pathname;
+    const data = path.endsWith("/session") ? { status: "error" } :
+      path.endsWith("/login") ? { challenge: "f".repeat(64) } :
+      path.endsWith("/verify") ? { csrf: "c".repeat(64), status: "authenticated" } :
+      path.endsWith("/system") ? { status: "ok", database: "MariaDB/MySQL", uptime_seconds: 15, recorded_starts: 1 } :
+      path.endsWith("/accounts") ? { accounts: [] } :
+      path.endsWith("/config") ? { smtp_configured: false, otp_enabled: true, smtp_tls_mode: "starttls" } :
+      { events: [] };
+    await route.fulfill({ status: path.endsWith("/session") ? 401 : 200,
+      contentType: "application/json", body: JSON.stringify(data) });
+  });
+  await page.goto("/#Administration");
+  await expect(page.getByRole("heading", { name: "Administrationszugang" })).toBeVisible();
+  await expect(page.getByText("Systemverwaltung")).toHaveCount(0);
+  await page.getByLabel("E-Mail-Adresse").fill("admin@example.invalid");
+  await page.getByLabel("Passwort").fill("nur-für-synthetischen-ui-test");
+  await page.getByRole("button", { name: "Code anfordern" }).click();
+  await expect(page.getByText("Gib den achtstelligen Code")).toBeVisible();
+  await expect(page.getByText("Systemverwaltung")).toHaveCount(0);
+  await page.getByLabel("Einmalcode").fill("12345678");
+  await page.getByRole("button", { name: "Anmeldung abschließen" }).click();
+  await expect(page.getByRole("heading", { name: "Systemverwaltung" })).toBeVisible();
+  await page.screenshot({ path: `test-results/admin-synthetisch-${info.project.name}.png`, fullPage: true });
+});
