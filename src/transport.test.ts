@@ -1,7 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { capabilities, openBLE, openSerial, serialError } from "./transport";
 afterEach(() => vi.unstubAllGlobals());
-vi.stubGlobal("isSecureContext", true);
 it("erkennt fehlende Browser-APIs und unsicheren Kontext", () => {
   vi.stubGlobal("navigator", {});
   vi.stubGlobal("isSecureContext", true);
@@ -68,6 +67,7 @@ it("USB umrahmt Befehle und gibt Reader/Writer beim Schließen frei", async () =
     readable: { getReader: () => reader },
     writable: { getWriter: () => writer },
   };
+  vi.stubGlobal("isSecureContext", true);
   vi.stubGlobal("navigator", {
     serial: { requestPort: vi.fn(async () => port) },
   });
