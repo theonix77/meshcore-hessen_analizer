@@ -5,6 +5,7 @@ type Audit = { type: string; at: string };
 type Account = { email: string; role: string; active: boolean };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
+type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiBase + "admin/" + path, {
     credentials: "same-origin",
@@ -30,6 +31,7 @@ export function AdminPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [system, setSystem] = useState<System>();
+  const [metrics, setMetrics] = useState<Metrics>();
   const [audit, setAudit] = useState<Audit[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
@@ -45,6 +47,7 @@ export function AdminPanel() {
   useEffect(() => {
     if (phase !== "session") return;
     void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
+    void api<Metrics>("metrics").then(setMetrics).catch((e) => setError(String(e)));
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
     void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
     void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
@@ -107,6 +110,10 @@ export function AdminPanel() {
           <dt>Datenbank</dt><dd>{system.database}</dd>
           <dt>Laufzeit</dt><dd>{system.uptime_seconds} Sekunden</dd>
           <dt>Registrierte Starts</dt><dd>{system.recorded_starts}</dd>
+          <dt>Schema-Version</dt><dd>{metrics?.schema_version ?? "Noch nicht verfügbar"}</dd>
+          <dt>Aktive Admin-Sessions</dt><dd>{metrics?.active_sessions ?? "Noch nicht verfügbar"}</dd>
+          <dt>Ausstehende Anmeldecodes</dt><dd>{metrics?.pending_login_codes ?? "Noch nicht verfügbar"}</dd>
+          <dt>Sicherheitsereignisse</dt><dd>{metrics?.audit_events ?? "Noch nicht verfügbar"}</dd>
         </dl> : <p>Systeminformationen werden geladen.</p>}
       </div>}
       {active === "accounts" && <div>

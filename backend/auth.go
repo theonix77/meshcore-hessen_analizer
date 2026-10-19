@@ -247,7 +247,10 @@ func (s *server) session(r *http.Request)(adminSession,bool){
  var sess adminSession
  e=db.QueryRowContext(r.Context(),"SELECT a.id,a.role,s.csrf_hash FROM admin_sessions s JOIN admin_accounts a ON s.admin_id=a.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value)).Scan(&sess.id,&sess.role,&sess.csrfHash)
  if e!=nil{return adminSession{},false}
- _,_=db.ExecContext(r.Context(),"UPDATE admin_sessions SET seen_at=UTC_TIMESTAMP(6) WHERE token_hash=?",digest(cookie.Value))
+ changed,e:=db.ExecContext(r.Context(),"UPDATE admin_sessions SET seen_at=UTC_TIMESTAMP(6) WHERE token_hash=? AND expires_at>UTC_TIMESTAMP(6)",digest(cookie.Value))
+ if e!=nil {return adminSession{},false}
+ affected,e:=changed.RowsAffected()
+ if e!=nil||affected!=1 {return adminSession{},false}
  return sess,true
 }
 func (s *server) protected(next func(http.ResponseWriter,*http.Request,adminSession),modify bool) http.HandlerFunc{
@@ -266,7 +269,11 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/verify",s.verify)
  mux.HandleFunc("GET /api/admin/session",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   csrf,e:=randomHex(32);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
-  if _,e=s.adminDB().ExecContext(r.Context(),"UPDATE admin_sessions SET csrf_hash=? WHERE admin_id=? AND csrf_hash=?",digest(csrf),sess.id,sess.csrfHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  cookie,_:=r.Cookie(adminCookie)
+  changed,e:=s.adminDB().ExecContext(r.Context(),"UPDATE admin_sessions SET csrf_hash=? WHERE token_hash=? AND csrf_hash=?",digest(csrf),digest(cookie.Value),sess.csrfHash)
+  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  n,e:=changed.RowsAffected()
+  if e!=nil||n!=1{http.Error(w,"Sitzung nicht mehr gültig",401);return}
   writeJSON(w,map[string]any{"status":"authenticated","role":sess.role,"admin_id":sess.id,"csrf":csrf})
  },false))
  mux.HandleFunc("GET /api/admin/audit",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
@@ -308,6 +315,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   s.audit(r.Context(),sess.id,"smtp_test_sent")
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
+ s.registerAdminMetrics(mux)
  mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   cookie,_:=r.Cookie(adminCookie)
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE token_hash=?",digest(cookie.Value))

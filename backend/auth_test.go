@@ -76,8 +76,18 @@ func TestAdminOTPAndSession(t *testing.T) {
  var verified struct{Csrf string}
  if e:=json.Unmarshal(valid.Body.Bytes(),&verified);e!=nil||len(verified.Csrf)!=64{t.Fatal("CSRF missing",e)}
  if result:=authCall(s,"GET","/api/admin/system",nil,c[0],"");result.Code!=200 {t.Fatal("authorized status failed",result.Code)}
+ metrics:=authCall(s,"GET","/api/admin/metrics",nil,c[0],"")
+ if metrics.Code!=200 || !strings.Contains(metrics.Body.String(),"active_sessions"){t.Fatal("protected metrics missing")}
+ rotated:=authCall(s,"GET","/api/admin/session",nil,c[0],"")
+ if rotated.Code!=200 {t.Fatal("session refresh failed")}
+ var newSession struct{Csrf string}
+ if e:=json.Unmarshal(rotated.Body.Bytes(),&newSession);e!=nil||len(newSession.Csrf)!=64 {t.Fatal("CSRF rotation missing")}
+ if newSession.Csrf==verified.Csrf{t.Fatal("CSRF not rotated")}
+ if result:=authCall(s,"POST","/api/admin/smtp-test",nil,c[0],verified.Csrf);result.Code!=403{t.Fatal("stale CSRF remains valid")}
+ verified.Csrf=newSession.Csrf
  if result:=authCall(s,"GET","/api/admin/accounts",nil,nil,"");result.Code!=401{t.Fatal("accounts accessible without session")}
  if result:=authCall(s,"GET","/api/admin/config",nil,nil,"");result.Code!=401{t.Fatal("config accessible without session")}
+ if result:=authCall(s,"GET","/api/admin/metrics",nil,nil,"");result.Code!=401{t.Fatal("metrics accessible without session")}
  users:=authCall(s,"GET","/api/admin/accounts",nil,c[0],"")
  if users.Code!=200 || !strings.Contains(users.Body.String(),email) || strings.Contains(users.Body.String(),"password_hash"){t.Fatal("accounts endpoint leaks or fails")}
  config:=authCall(s,"GET","/api/admin/config",nil,c[0],"")
