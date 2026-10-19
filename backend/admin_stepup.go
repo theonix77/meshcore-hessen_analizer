@@ -18,6 +18,7 @@ func (s *server) registerStepUpRoutes(mux *http.ServeMux) {
  mux.HandleFunc("POST /api/admin/step-up/verify",s.protected(s.verifyStepUp,true))
  mux.HandleFunc("GET /api/admin/sessions",s.protected(s.listAdminSessions,false))
  mux.HandleFunc("POST /api/admin/sessions/revoke-other",s.protected(s.revokeOtherSessions,true))
+ mux.HandleFunc("POST /api/admin/password/change",s.protected(s.changeAdminPassword,true))
 }
 func (s *server) requestStepUp(w http.ResponseWriter,r *http.Request,sess adminSession){
  var input stepUpRequest
@@ -121,4 +122,35 @@ func (s *server) revokeOtherSessions(w http.ResponseWriter,r *http.Request,sess 
   if s.mailCode(email,"NOTICE-SESSIONS")==nil{notified=true}else{s.audit(r.Context(),sess.id,"session_revoke_notice_failed")}
  }
  writeJSON(w,map[string]any{"status":"revoked","other_sessions":count,"notice_sent":notified})
+}
+
+type passwordChange struct{ Password string `json:"password"` }
+func (s *server) changeAdminPassword(w http.ResponseWriter,r *http.Request,sess adminSession){
+ var input passwordChange
+ if readBody(r,&input)!=nil {http.Error(w,"Ungültige Anfrage",400);return}
+ if len(input.Password)<12 || len(input.Password)>1024 {http.Error(w,"Neues Passwort muss mindestens 12 Bytes enthalten",400);return}
+ cookie,e:=r.Cookie(adminCookie);if e!=nil{http.Error(w,"Nicht angemeldet",401);return}
+ key:=digest(cookie.Value)
+ tx,e:=s.adminDB().BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ defer tx.Rollback()
+ // Lock sensitive one-time grant and account until mutation commits.
+ var expires time.Time
+ e=tx.QueryRowContext(r.Context(),"SELECT expires_at FROM admin_stepup_grants WHERE session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",key).Scan(&expires)
+ if errors.Is(e,sql.ErrNoRows){http.Error(w,"Erneute Passwort- und E-Mail-Bestätigung erforderlich",403);return}
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ var oldHash,email string
+ e=tx.QueryRowContext(r.Context(),"SELECT password_hash,email FROM admin_accounts WHERE id=? AND active=TRUE FOR UPDATE",sess.id).Scan(&oldHash,&email)
+ if e!=nil{http.Error(w,"Konto nicht verfügbar",503);return}
+ if validPassword(oldHash,input.Password){http.Error(w,"Neues Passwort muss vom bisherigen Passwort abweichen",400);return}
+ newHash,e:=makePassword(input.Password)
+ if e!=nil{http.Error(w,"Ungültiges Passwort",400);return}
+ if _,e=tx.ExecContext(r.Context(),"UPDATE admin_accounts SET password_hash=? WHERE id=?",newHash,sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_password_changed',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ notified:=s.mailCode(email,"NOTICE-PASSWORD")==nil
+ if !notified{s.audit(r.Context(),sess.id,"password_change_notice_failed")}
+ http.SetCookie(w,&http.Cookie{Name:adminCookie,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:-1})
+ writeJSON(w,map[string]any{"status":"password_changed","sessions_revoked":true,"notice_sent":notified})
 }
