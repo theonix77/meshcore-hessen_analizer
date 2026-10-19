@@ -256,3 +256,26 @@ test("Neue Admin-Einladung kann ohne öffentliche Registrierung nur eingelöst w
  await page.getByRole("button",{name:"Zur Anmeldung"}).click();
  await expect(page.getByRole("heading",{name:"Administrationszugang"})).toBeVisible();
 });
+
+test("Historie zeigt belastbaren SNR-Vergleich ausschließlich aus gleichartigen Trace-Antworten", async ({page},info)=>{
+  const keys=["a".repeat(64),"b".repeat(64)];
+  const make=(id:string,at:string,snrs:number[])=>({
+    id,at,route:keys,status:"Antwort empfangen",firmware:"v1.12.0",hashWidth:1,
+    source:"Lokaler Companion",detail:"Synthetische Messdaten",
+    reply:{tag:Number(id),auth:0,flags:0,hashes:["aa","bb","aa"],snrs,lastSnr:-8}
+  });
+  await page.addInitScript((data)=>{
+    localStorage.setItem("meshcore-hessen-history-v1",JSON.stringify({version:1,tests:data}));
+  },[make("1","2026-10-19T15:00:00.000Z",[-9,-8,-12]),
+      make("2","2026-10-19T16:00:00.000Z",[-7,-8,-15])]);
+  await page.goto("/#Testhistorie");
+  const comparisons=page.locator('article.panel .actions input[type="checkbox"]');
+  await expect(comparisons).toHaveCount(2);
+  await comparisons.nth(0).check();
+  await comparisons.nth(1).check();
+  const section=page.getByRole("region",{name:"Trace-Vergleich"});
+  await expect(section).toBeVisible();
+  await expect(section.getByText("Die Hop-SNR-Werte stammen aus zwei passenden Trace-Antworten",{exact:false})).toBeVisible();
+  await expect(section.getByRole("columnheader",{name:"Änderung (dB)"})).toBeVisible();
+  await page.screenshot({path:`test-results/trace-vergleich-${info.project.name}.png`,fullPage:true});
+});
