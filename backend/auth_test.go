@@ -91,6 +91,13 @@ func TestAdminOTPAndSession(t *testing.T) {
  if next==challenge{t.Fatal("challenge reused")}
  if _,e:=db.db.Exec("UPDATE otp_challenges SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",next);e!=nil{t.Fatal(e)}
  if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:next,Code:mailed},nil,"");result.Code!=401{t.Fatal("expired OTP accepted")}
+ locked:=login()
+ wrong:="99999999"
+ if mailed==wrong {wrong="88888888"}
+ for i:=0;i<5;i++ {
+  if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:locked,Code:wrong},nil,"");result.Code!=401 {t.Fatalf("wrong OTP #%d not rejected: %d",i,result.Code)}
+ }
+ if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:locked,Code:mailed},nil,"");result.Code!=401 {t.Fatal("OTP lockout bypassed")}
 }
 func TestSMTPFailureAndRateLimits(t *testing.T) {
  t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("a",32))
@@ -114,4 +121,26 @@ func TestOldSessionsExpire(t *testing.T){
  _,s:=fixture(t)
  if !time.Now().After(time.Now().Add(-time.Second)){t.Fatal("invalid clock")}
  if _,ok:=s.session(httptest.NewRequest("GET","/api/admin/session",nil));ok {t.Fatal("missing cookie allowed")}
+}
+
+func TestLoginBruteForceWithForwardedHeaderSpoof(t *testing.T){
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("z",32))
+ db,s:=fixture(t)
+ id,_:=randomHex(6)
+ email:="bruteforce-"+id+"@example.invalid"
+ if e:=bootstrapAdmin(db.db,email,"correct horse battery staple");e!=nil{t.Fatal(e)}
+ for i:=0;i<12;i++{
+  payload,_:=json.Marshal(credentials{Email:email,Password:"wrong password"})
+  req:=httptest.NewRequest("POST","/api/admin/login",bytes.NewReader(payload))
+  req.Header.Set("X-Forwarded-For", "198.51.100."+string(rune('a'+i%10)))
+  w:=httptest.NewRecorder()
+  s.handler().ServeHTTP(w,req)
+  if w.Code!=401{t.Fatalf("failed login %d unexpectedly returned %d",i,w.Code)}
+ }
+ result:=authCall(s,"POST","/api/admin/login",credentials{Email:email,Password:"wrong password"},nil,"")
+ if result.Code!=429{t.Fatalf("account/IP brute force not limited: %d",result.Code)}
+ // Time-window expiry permits later access (no permanent administrator lock).
+ if _,e:=db.db.Exec("UPDATE login_limits SET reset_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE bucket IN (?,?)",digest("ip:192.0.2.1"),digest("account:"+email));e!=nil{t.Fatal(e)}
+ allowed,e:=s.limit(context.Background(),"account:"+email,12,false)
+ if e!=nil||!allowed{t.Fatalf("failed login remains permanently locked: %v",e)}
 }
