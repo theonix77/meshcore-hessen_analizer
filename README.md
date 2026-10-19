@@ -1,45 +1,67 @@
-# MeshCore Hessen – Analyzer & Hop-Tester
+# MeshCore Hessen Analyzer
 
-Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Weboberfläche. **Aktuell wird die erste Version ohne aktive Observer entwickelt.**
+Deutschsprachige React-/Go-Anwendung für lokale MeshCore-Companions, Hop-/Trace-Tests und Funkdiagnose.
 
-> **Projektstand:** Entwicklung vorbereitet; Codex-Auftrag und Pflichtenheft vorhanden. Eine fertige Webanwendung oder erfolgreiche Hardware-Tests werden hier nicht behauptet.
+**Stand: R1-Prüfkandidat.** Softwaretests nutzen synthetische Protokolldaten und echte lokale HTTP-/WebSocket-Verbindungen. Reale Funkhardware und produktives KeyHelp-Hosting sind noch nicht abgenommen. Keine erfundenen Live-Messungen.
 
-## Projektziel
+## Start
 
-- **Hop-Tester über den eigenen Companion-Node:** Bluetooth/USB, Trace-Tests, Hop-Auswertung, SNR-Werte und Routenhistorie.
-- **Netzwerkanalyse:** Lokaler Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte. Ohne verfügbare reale Daten keine erfundene öffentliche Live-Netzkarte.
-- **Fehlersuche:** Klare Trennung von beobachteten Paketen, bestätigten Zustellungen und nur vermuteten Funkwegen.
-- **Vorhandene Netzplanung erhalten:** Keine Neuentwicklung der Planungsfunktionen der MeshCore-Hessen-Webseite.
-- **Selbst hostbar:** Bereits genutzter **Apache-Server unter KeyHelp** (separate Subdomain, vorhandene Websites bleiben unberührt); Go-Backend/SQLite nur bei geeigneten Rechten als separater Dienst.
-- **Hessen-Testbot erhalten:** Raspberry Pi mit angeschlossenem Companion bleibt zunächst unverändert. Keine konkurrierenden seriellen Verbindungen oder öffentlich zugängliche Sendefunktion.
+Voraussetzungen: Node.js 24 mit npm, optional Go 1.26.9.
 
-## Datenquellen
+```sh
+npm ci
+npm run dev
+```
 
-1. Persönlicher Companion-Node des Benutzers (lokal im Browser, ohne automatischen Upload).
-2. **Observer sind für Release R1 deaktiviert und öffentlich unsichtbar.** Nur interne Schnittstellen-Platzhalter ohne MQTT-Datenaufnahme.
-3. **Raspberry Pi/Hessen-Testbot bleiben unverändert.** Eine spätere Anbindung wird technisch dokumentiert, aber in R1 nicht aktiviert.
+Unter http://localhost:5173 öffnen. Node per Bluetooth oder USB bewusst auswählen. Browser-API, sichere Umgebung und kompatible Companion-Firmware sind erforderlich. Ohne Node bleiben Messansichten leer. Synthetische Empfangsaufzeichnung: fixtures/receive-log.json bewusst im Paketmonitor importieren.
 
-Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfangen werden. Das belegt weder eine vollständige Netzsicht noch automatisch die Zustellung einer Nachricht.
+Optionales Backend im zweiten Terminal:
+
+```sh
+cd backend
+go run . -listen 127.0.0.1:8081 -db data/analyzer.db -origin http://localhost:5173
+```
+
+Vite proxyt /api/ und /ws/. Auf der Hilfeseite kann REST/WebSocket bewusst geprüft werden. Die Browser-Origin muss exakt zur Konfiguration passen.
+
+## Funktionen
+
+- Dashboard, Empfangsstatistik und Zeitverlauf.
+- Web Bluetooth/Serial, Geräte-/Kontakt-/Funkparameterabfrage, Trennen und manuelles Wiederverbinden.
+- Geordnete Repeaterroute, bestätigter Einzeltest, Trace-Tag/Pfad/SNR-Prüfung, Timeout und Abbruch. Einbyte-Hashes standardmäßig; Mehrbyte-Traces bei erkennbarer Firmware ab 1.11.
+- Lokaler Paketmonitor, Filter, RSSI/SNR und abgesicherter Recording-Import.
+- Header, Transportcodes, Mehrbyte-Paketpfade und Hash-Mehrdeutigkeiten.
+- Leaflet-Kontaktkarte mit geplanten und empfangenen Trace-Pfaden, ohne externe Kachelabfragen oder Reichweitensimulation.
+- Optionale lokale Historie, Vergleich, JSON/CSV-/Diagnoseexport und Löschung.
+- Go/SQLite, Migration, REST-/WebSocket-Betriebsstatus und konsistenter Snapshot.
+
+Keine Registrierung oder automatischen Uploads. Bestehender Pi, Hessen-Testbot, Uptime Kuma und Planungswerkzeuge bleiben unverändert.
+
+## Build und Tests
+
+```sh
+npm run build
+npm test
+npx playwright install chromium
+npm run test:e2e
+cd backend
+go test ./...
+go vet ./...
+go build -trimpath -o analyzer .
+```
+
+dist/ ist statisch hostbar; Go ist für Browserfunktionen nicht erforderlich. Optionales docker compose up --build startet das Backend mit Linux-Host-Netzwerk; native Ausführung ist vorzuziehen. Docker wurde hier nicht geprüft und ist keine Produktivvoraussetzung.
 
 ## Dokumentation
 
-- [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
-- [Verbindliche KeyHelp-/Apache-Hostingvorgaben](docs/DEPLOYMENT_KEYHELP.md)
-- [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
-- [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
-- [Pflichtenheft](docs/Pflichtenheft.md)
-- [Observer – Zweck und Grenzen](docs/Observer.md)
+- [KeyHelp, Update, Backup und Rückbau](deploy/keyhelp/README.md)
+- [Architektur und Protokollentscheidungen](docs/ARCHITEKTUR.md)
+- [REST und WebSocket](docs/API.md)
+- [Tests und offene Abnahmen](docs/TESTS.md)
+- [Anforderungsabdeckung](docs/ABNAHME_R1.md)
+- [Sicherheit](SECURITY.md), [Mitwirken](CONTRIBUTING.md), [Änderungen](CHANGELOG.md)
+- [R1-Freigabe](docs/UMSETZUNGSFREIGABE.md), [Pflichtenheft](docs/Pflichtenheft.md)
 
-## Datenschutz und Sicherheit
+## Lizenzentscheidung
 
-Keine privaten Schlüssel, Zugangsdaten oder persönlichen Nachrichten in Git einchecken. Beobachtungen und Standorte werden nicht automatisch öffentlich veröffentlicht. Aktive Tests über den Raspberry Pi sind nicht öffentlich freigegeben.
-
-## Open-Source-Status
-
-**Ziel ist eine Open-Source-Veröffentlichung.** Das Repository ist derzeit privat. Die endgültige Softwarelizenz ist noch nicht festgelegt; vor einer öffentlichen Codeveröffentlichung wird eine passende Lizenzdatei ergänzt.
-
-## Technische Referenzen
-
-- [Offizielle MeshCore-Dokumentation](https://docs.meshcore.io/)
-- [MeshCore-Python-Bibliothek](https://github.com/meshcore-dev/meshcore_py)
-- [meshcore-packet-capture](https://github.com/agessaman/meshcore-packet-capture)
+Eigenständige Neuimplementierung unter [MIT](LICENSE). Keine Codeübernahme aus HopRadar, CoreScope oder liteScope. MeshCore-SDK nur als Protokollreferenz geprüft; Adapterentscheidung in der Architektur. React/ReactDOM/Scheduler: MIT; Leaflet: BSD-2-Clause. Go-Komponenten besitzen eigene permissive Lizenztexte. [Drittanbieterhinweise](THIRD_PARTY_NOTICES.md) bei Distribution beilegen. Lockdateien pinnen Versionen. Die Repository-Sichtbarkeit bleibt unverändert.

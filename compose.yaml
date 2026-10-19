@@ -1,0 +1,16 @@
+# Lokaler Entwicklungspfad. Kein Produktivserver-Installationsskript.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    # Loopback bleibt auch im Container isoliert; Frontend über native Vite-Proxies
+    # erfordert eine bewusst gewählte lokale Netzkonfiguration. Kein Port 80/443.
+    network_mode: host
+    command: ["-db", "/data/analyzer.db", "-listen", "127.0.0.1:8081", "-origin", "http://localhost:5173"]
+    volumes: ["analyzer-data:/data"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  analyzer-data:
