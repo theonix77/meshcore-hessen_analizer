@@ -1,0 +1,276 @@
+package main
+
+import (
+ "context"
+ "crypto/hmac"
+ "crypto/rand"
+ "crypto/sha256"
+ "crypto/subtle"
+ "crypto/tls"
+ "database/sql"
+ "encoding/base64"
+ "encoding/hex"
+ "encoding/json"
+ "errors"
+ "fmt"
+ "io"
+ "math/big"
+ "net"
+ "net/http"
+ "net/smtp"
+ "os"
+ "strconv"
+ "strings"
+ "time"
+
+ "golang.org/x/crypto/argon2"
+)
+
+const adminCookie="__Host-meshcore_admin"
+const genericLogin="Anmeldung konnte nicht abgeschlossen werden. Zugangsdaten, E-Mail-Versand oder Zugriffslimit prüfen."
+type credentials struct{ Email string `json:"email"`; Password string `json:"password"` }
+type codeInput struct{ Challenge string `json:"challenge"`; Code string `json:"code"` }
+type account struct { id uint64; email,hash,role string }
+type adminSession struct{ id uint64; role string; csrfHash string }
+
+func readBody(r *http.Request, v any) error {
+ r.Body=http.MaxBytesReader(nil,r.Body,4096)
+ defer r.Body.Close()
+ dec:=json.NewDecoder(r.Body);dec.DisallowUnknownFields()
+ if err:=dec.Decode(v);err!=nil{return err}
+ var extra any
+ if err:=dec.Decode(&extra);err!=io.EOF{return errors.New("zusätzliche Daten")}
+ return nil
+}
+func randomHex(n int)(string,error){
+ b:=make([]byte,n)
+ if _,err:=rand.Read(b);err!=nil{return "",err}
+ return hex.EncodeToString(b),nil
+}
+func digest(s string) string{
+ sum:=sha256.Sum256([]byte(s));return hex.EncodeToString(sum[:])
+}
+func makePassword(password string)(string,error){
+ if len(password)<12 || len(password)>1024{return "",errors.New("Passwortlänge muss 12 bis 1024 Bytes sein")}
+ salt:=make([]byte,16)
+ if _,err:=rand.Read(salt);err!=nil{return "",err}
+ hash:=argon2.IDKey([]byte(password),salt,2,19*1024,1,32)
+ return "argon2id$v=19$m=19456,t=2,p=1$"+base64.RawStdEncoding.EncodeToString(salt)+"$"+base64.RawStdEncoding.EncodeToString(hash),nil
+}
+func validPassword(encoded,password string) bool {
+ parts:=strings.Split(encoded,"$")
+ if len(parts)!=5 || parts[0]!="argon2id" || parts[1]!="v=19" || parts[2]!="m=19456,t=2,p=1" {return false}
+ salt,e:=base64.RawStdEncoding.DecodeString(parts[3]);if e!=nil || len(salt)!=16{return false}
+ want,e:=base64.RawStdEncoding.DecodeString(parts[4]);if e!=nil || len(want)!=32{return false}
+ got:=argon2.IDKey([]byte(password),salt,2,19*1024,1,32)
+ return subtle.ConstantTimeCompare(got,want)==1
+}
+func otpSecret()([]byte,error){
+ s:=os.Getenv("ADMIN_OTP_SECRET")
+ if len(s)<32 {return nil,errors.New("ADMIN_OTP_SECRET fehlt oder ist kürzer als 32 Zeichen")}
+ return []byte(s),nil
+}
+func otpMAC(challenge,code string)(string,error){
+ key,err:=otpSecret();if err!=nil{return "",err}
+ h:=hmac.New(sha256.New,key)
+ h.Write([]byte(challenge+":"+code))
+ return hex.EncodeToString(h.Sum(nil)),nil
+}
+func newCode()(string,error){
+ n,e:=rand.Int(rand.Reader,big.NewInt(100000000))
+ if e!=nil{return "",e}
+ return fmt.Sprintf("%08d",n.Int64()),nil
+}
+func bootstrapAdmin(db *sql.DB,email,password string) error {
+ email=strings.ToLower(strings.TrimSpace(email))
+ if len(email)<5 || len(email)>254 || !strings.Contains(email,"@"){return errors.New("gültige Admin-E-Mail erforderlich")}
+ hash,e:=makePassword(password);if e!=nil{return e}
+ // Explicit CLI only. Does not reset existing accounts.
+ _,e=db.Exec("INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)",email,hash,"admin")
+ return e
+}
+func (s *server) audit(ctx context.Context,id any,event string) {
+ if db:=s.adminDB();db!=nil {_,_=db.ExecContext(ctx,"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))",id,event)}
+}
+func (s *server) adminDB() *sql.DB {
+ db,ok:=s.store.(*MariaDB);if !ok{return nil};return db.db
+}
+func clientIP(r *http.Request) string {
+ // Intentionally ignore X-Forwarded-For. Reverse-proxy trust requires explicit deployment configuration.
+ host,_,err:=net.SplitHostPort(r.RemoteAddr)
+ if err!=nil{return r.RemoteAddr}
+ return host
+}
+// Windowed database counters survive restarts. No unbounded permanent lockouts.
+func (s *server) limit(ctx context.Context,key string,max int,increment bool)(bool,error){
+ db:=s.adminDB();if db==nil{return false,errors.New("Datenbank fehlt")}
+ bucket:=digest(key)
+ if increment {
+  _,err:=db.ExecContext(ctx,"INSERT INTO login_limits(bucket,failures,reset_at) VALUES (?,1,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE failures=IF(reset_at<UTC_TIMESTAMP(6),1,failures+1),reset_at=IF(reset_at<UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 15 MINUTE),reset_at)",bucket)
+  if err!=nil{return false,err}
+ }
+ var n int
+ err:=db.QueryRowContext(ctx,"SELECT CASE WHEN reset_at < UTC_TIMESTAMP(6) THEN 0 ELSE failures END FROM login_limits WHERE bucket=?",bucket).Scan(&n)
+ if errors.Is(err,sql.ErrNoRows){return true,nil}
+ return n<=max,err
+}
+func (s *server) mailCode(email,code string) error {
+ if s.smtpSender!=nil{return s.smtpSender(email,code)}
+ host:=os.Getenv("SMTP_HOST");port:=os.Getenv("SMTP_PORT");user:=os.Getenv("SMTP_USER");password:=os.Getenv("SMTP_PASSWORD");from:=os.Getenv("SMTP_FROM")
+ if host==""||port==""||user==""||password==""||from==""{return errors.New("SMTP unvollständig")}
+ addr:=net.JoinHostPort(host,port)
+ var conn net.Conn;var err error
+ dial:=&net.Dialer{Timeout:8*time.Second}
+ if os.Getenv("SMTP_TLS_MODE")=="implicit" {
+  conn,err=tls.DialWithDialer(dial,"tcp",addr,&tls.Config{ServerName:host,MinVersion:tls.VersionTLS12})
+ }else {
+  conn,err=dial.Dial("tcp",addr)
+ }
+ if err!=nil{return err}
+ defer conn.Close()
+ client,err:=smtp.NewClient(conn,host);if err!=nil{return err}
+ defer client.Close()
+ if os.Getenv("SMTP_TLS_MODE")!="implicit" {
+  supported,_:=client.Extension("STARTTLS")
+  if !supported {return errors.New("SMTP-Server unterstützt kein STARTTLS")}
+  if err=client.StartTLS(&tls.Config{ServerName:host,MinVersion:tls.VersionTLS12});err!=nil{return err}
+ }
+ if err=client.Auth(smtp.PlainAuth("",user,password,host));err!=nil{return err}
+ if strings.ContainsAny(from,"
+") || strings.ContainsAny(email,"
+"){return errors.New("ungültige E-Mail")}
+ if err=client.Mail(from);err!=nil{return err}
+ if err=client.Rcpt(email);err!=nil{return err}
+ writer,err:=client.Data();if err!=nil{return err}
+ text:="From: "+from+"
+To: "+email+"
+Subject: MeshCore Hessen - Admin-Einmalcode
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Ihr einmaliger Code: "+code+"
+Gültig für maximal 5 Minuten. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.
+"
+ if _,err=io.WriteString(writer,text);err!=nil{writer.Close();return err}
+ return writer.Close()
+}
+func (s *server) login(w http.ResponseWriter,r *http.Request) {
+ var input credentials
+ if readBody(r,&input)!=nil || len(input.Email)>254 || len(input.Password)>1024 {http.Error(w,genericLogin,400);return}
+ email:=strings.ToLower(strings.TrimSpace(input.Email))
+ ip:=clientIP(r)
+ for _,k:=range []struct{ key string; max int }{{"ip:"+ip,12},{"account:"+email,25}} {
+  ok,e:=s.limit(r.Context(),k.key,k.max,false)
+  if e!=nil{http.Error(w,"Anmeldedienst nicht verfügbar",503);return}
+  if !ok {http.Error(w,genericLogin,429);return}
+ }
+ db:=s.adminDB()
+ var a account
+ e:=db.QueryRowContext(r.Context(),"SELECT id,email,password_hash,role FROM admin_accounts WHERE email=? AND active=TRUE",email).Scan(&a.id,&a.email,&a.hash,&a.role)
+ authenticated:=e==nil && validPassword(a.hash,input.Password)
+ if !authenticated {
+  // Avoid account-specific timing differences as far as feasible.
+  if e!=nil {_,_=makePassword("dummy-password-that-is-never-accepted")}
+  for _,k:=range []string{"ip:"+ip,"account:"+email}{_,_=s.limit(r.Context(),k,12,true)}
+  s.audit(r.Context(),nil,"login_failed")
+  http.Error(w,genericLogin,401);return
+ }
+ allowed,e:=s.limit(r.Context(),"otp-send:"+email,5,true)
+ if e!=nil||!allowed {http.Error(w,genericLogin,429);return}
+ challenge,e:=randomHex(32);if e!=nil{http.Error(w,genericLogin,503);return}
+ code,e:=newCode();if e!=nil{http.Error(w,genericLogin,503);return}
+ mac,e:=otpMAC(challenge,code);if e!=nil{http.Error(w,"Admin-Konfiguration unvollständig",503);return}
+ tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,genericLogin,503);return}
+ defer tx.Rollback()
+ var lock uint64
+ if e=tx.QueryRow("SELECT id FROM admin_accounts WHERE id=? FOR UPDATE",a.id).Scan(&lock);e!=nil{http.Error(w,genericLogin,503);return}
+ if _,e=tx.Exec("DELETE FROM otp_challenges WHERE admin_id=?",a.id);e!=nil{http.Error(w,genericLogin,503);return}
+ if _,e=tx.Exec("INSERT INTO otp_challenges(id,admin_id,code_mac,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE))",challenge,a.id,mac);e!=nil{http.Error(w,genericLogin,503);return}
+ if e=tx.Commit();e!=nil{http.Error(w,genericLogin,503);return}
+ if e=s.mailCode(a.email,code);e!=nil{
+  _,_=db.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE id=?",challenge)
+  s.audit(r.Context(),a.id,"otp_delivery_failed")
+  http.Error(w,genericLogin,503);return
+ }
+ s.audit(r.Context(),a.id,"otp_sent")
+ writeJSON(w,map[string]string{"status":"code_sent","challenge":challenge})
+}
+func (s *server) verify(w http.ResponseWriter,r *http.Request) {
+ var input codeInput
+ if readBody(r,&input)!=nil || len(input.Challenge)!=64 || len(input.Code)!=8 {http.Error(w,"Code ungültig",400);return}
+ for _,ch:=range input.Code {if ch<'0'||ch>'9'{http.Error(w,"Code ungültig",400);return}}
+ ip:=clientIP(r)
+ allowed,e:=s.limit(r.Context(),"otp-ip:"+ip,20,true)
+ if e!=nil||!allowed{http.Error(w,"Zu viele Versuche",429);return}
+ db:=s.adminDB()
+ tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ defer tx.Rollback()
+ var id uint64
+ var mac string
+ var attempts int
+ e=tx.QueryRow("SELECT admin_id,code_mac,attempts FROM otp_challenges WHERE id=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",input.Challenge).Scan(&id,&mac,&attempts)
+ if e!=nil || attempts>=5 {http.Error(w,"Code ungültig oder abgelaufen",401);return}
+ got,e:=otpMAC(input.Challenge,input.Code)
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if subtle.ConstantTimeCompare([]byte(mac),[]byte(got))!=1{
+  if _,e=tx.Exec("UPDATE otp_challenges SET attempts=attempts+1 WHERE id=?",input.Challenge);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  s.audit(r.Context(),id,"otp_failed")
+  http.Error(w,"Code ungültig oder abgelaufen",401);return
+ }
+ token,e:=randomHex(32);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ csrf,e:=randomHex(32);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.Exec("DELETE FROM otp_challenges WHERE id=?",input.Challenge);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.Exec("INSERT INTO admin_sessions(token_hash,admin_id,csrf_hash,created_at,seen_at,expires_at) VALUES (?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 8 HOUR))",digest(token),id,digest(csrf));e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ s.audit(r.Context(),id,"login_success")
+ http.SetCookie(w,&http.Cookie{Name:adminCookie,Value:token,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:8*3600})
+ writeJSON(w,map[string]string{"status":"authenticated","csrf":csrf})
+}
+func (s *server) session(r *http.Request)(adminSession,bool){
+ cookie,e:=r.Cookie(adminCookie);if e!=nil || len(cookie.Value)!=64{return adminSession{},false}
+ db:=s.adminDB()
+ var sess adminSession
+ e=db.QueryRowContext(r.Context(),"SELECT a.id,a.role,s.csrf_hash FROM admin_sessions s JOIN admin_accounts a ON s.admin_id=a.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value)).Scan(&sess.id,&sess.role,&sess.csrfHash)
+ if e!=nil{return adminSession{},false}
+ _,_=db.ExecContext(r.Context(),"UPDATE admin_sessions SET seen_at=UTC_TIMESTAMP(6) WHERE token_hash=?",digest(cookie.Value))
+ return sess,true
+}
+func (s *server) protected(next func(http.ResponseWriter,*http.Request,adminSession),modify bool) http.HandlerFunc{
+ return func(w http.ResponseWriter,r *http.Request){
+  sess,ok:=s.session(r);if !ok{http.Error(w,"Nicht angemeldet",401);return}
+  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
+  if modify {
+   csrf:=r.Header.Get("X-CSRF-Token")
+   if len(csrf)!=64 || subtle.ConstantTimeCompare([]byte(digest(csrf)),[]byte(sess.csrfHash))!=1{http.Error(w,"CSRF-Schutz: Token fehlt oder ungültig",403);return}
+  }
+  next(w,r,sess)
+ }
+}
+func (s *server) adminRoutes(mux *http.ServeMux){
+ mux.HandleFunc("POST /api/admin/login",s.login)
+ mux.HandleFunc("POST /api/admin/verify",s.verify)
+ mux.HandleFunc("GET /api/admin/session",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
+  writeJSON(w,map[string]any{"status":"authenticated","role":sess.role,"admin_id":sess.id})
+ },false))
+ mux.HandleFunc("GET /api/admin/audit",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
+  rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT event_type,at FROM security_audit ORDER BY id DESC LIMIT 100");if e!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return}
+  defer rows.Close()
+  type event struct {Type string `json:"type"`; At time.Time `json:"at"` }
+  result:=[]event{}
+  for rows.Next(){var v event;if rows.Scan(&v.Type,&v.At)!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return};result=append(result,v)}
+  writeJSON(w,map[string]any{"events":result})
+ },false))
+ mux.HandleFunc("GET /api/admin/system",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
+  info,e:=s.status(r.Context());if e!=nil{http.Error(w,"Status nicht verfügbar",503);return}
+  info["database"]="MariaDB/MySQL";writeJSON(w,info)
+ },false))
+ mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
+  cookie,_:=r.Cookie(adminCookie)
+  _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE token_hash=?",digest(cookie.Value))
+  s.audit(r.Context(),sess.id,"logout")
+  http.SetCookie(w,&http.Cookie{Name:adminCookie,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:-1})
+  writeJSON(w,map[string]string{"status":"logged_out"})
+ },true))
+}
+var _=strconv.Itoa
