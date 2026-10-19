@@ -10,6 +10,9 @@
 | GET `/api/admin/session` | Sitzung prüfen, CSRF-Token rotieren (Adminsession nötig) |
 | GET `/api/admin/system` | Backend-/DB-Status (Adminsession nötig) |
 | GET `/api/admin/audit` | Letzte Sicherheitsereignisse (Adminsession nötig) |
+| GET `/api/admin/accounts` | Administratorkonten (nur lesen, keine Passwort-Hashes) |
+| GET `/api/admin/config` | Nicht geheime Betriebsmerkmale von SMTP/OTP |
+| POST `/api/admin/smtp-test` | Gedrosselte SMTP-Testnachricht an das angemeldete Admin-Konto (CSRF) |
 | POST `/api/admin/logout` | Session widerrufen (Adminsession + CSRF erforderlich) |
 
 Loginantworten tragen keine geheimen OTP-Inhalte. Sessions liegen serverseitig in MariaDB und werden über `__Host-meshcore_admin`-Cookie mit Secure/HttpOnly/SameSite=Strict zugeordnet; sie gelten maximal acht Stunden, bei 30 Minuten Inaktivität werden sie abgewiesen. Der Code gilt maximal fünf Minuten und höchstens fünf Versuche; der SMTP-Versand muss verfügbar sein. Rate-Limit-Buckets werden serverseitig in MariaDB gespeichert.

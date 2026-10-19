@@ -6,7 +6,7 @@
 - `src/transport.test.ts`: Browser-API-Mocks für BLE/Serial, Reader-Cancel und Einordnung des USB-Port-Öffnungsfehlers.
 - `tests/browser.spec.ts`: Desktop/Mobile Navigation, Parser, Imports, Hell-/Dunkelmodus und pausierbarer Monitor.
 - `backend/main_test.go`: MariaDB-Backendstatus, Migrationsmarker, Rate-Limit, WebSocket/Origin.
-- `backend/auth_test.go`: Argon2id-Salt/Prüfung, OTP-MAC, fehlerhafte/abgelaufene/wiederholte Codes, CSRF, Logout, SMTP-Ausfall und Datenbank-Ratelimits.
+- `backend/auth_test.go`: Argon2id-Salt/Prüfung, OTP-MAC, fehlerhafte/abgelaufene/wiederholte Codes, CSRF, Logout, SMTP-Ausfall, gedrosselten SMTP-Test und Datenbank-Ratelimits.
 
 ## Prüfkommandos
 

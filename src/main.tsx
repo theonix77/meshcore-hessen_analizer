@@ -31,7 +31,10 @@ const pages = [
   "Administration",
 ];
 function App() {
-  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"),
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
+    catch { return "light"; }
+  }),
     [, render] = useState(0),
     [page, setPage] = useState(
       decodeURIComponent(location.hash.slice(1)) || "Dashboard",
@@ -51,7 +54,7 @@ function App() {
     [snapshotEvents, setSnapshotEvents] = useState<LocalEvent[]>([]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("meshcore-theme", theme);
+    try { localStorage.setItem("meshcore-theme", theme); } catch { /* No persistent storage permitted */ }
   }, [theme]);
   const caps = capabilities();
   useEffect(() => {

@@ -82,6 +82,18 @@ func (s *MariaDB) Starts(ctx context.Context)(int,error){
  return n,err
 }
 func (s *MariaDB) start()error{
- _,err:=s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (UTC_TIMESTAMP(6),?)","started")
- return err
+ if _,err:=s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (UTC_TIMESTAMP(6),?)","started");err!=nil{return err}
+ // Limit server-side metadata retention; private node content is not stored.
+ ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
+ defer cancel()
+ for _,stmt:=range []string{
+  "DELETE FROM admin_sessions WHERE expires_at<UTC_TIMESTAMP(6)",
+  "DELETE FROM otp_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+  "DELETE FROM login_limits WHERE reset_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY)",
+  "DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
+  "DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
+ }{
+  if _,err:=s.db.ExecContext(ctx,stmt);err!=nil{return fmt.Errorf("metadata maintenance: %w",err)}
+ }
+ return nil
 }

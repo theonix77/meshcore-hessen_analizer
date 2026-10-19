@@ -98,3 +98,10 @@ test("Hell ist Standard, Dunkel wird unabhängig vom Systemwunsch gespeichert", 
   await page.getByRole("button", { name: "Farbschema umschalten" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+test("Administration ist ohne freigegebene Sitzung nur ein Anmeldeformular", async ({ page }) => {
+  await page.goto("/#Administration");
+  await expect(page.getByRole("heading", { name: "Administrationszugang" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Code anfordern" })).toBeVisible();
+  await expect(page.getByText("Administratorkonten (nur Ansicht)")).toHaveCount(0);
+});
