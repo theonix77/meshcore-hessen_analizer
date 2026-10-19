@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -121,6 +122,16 @@ func (s *server) handler() http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 }
+func validOrigin(value string) bool {
+ u,err:=url.Parse(value)
+ if err!=nil || u.User!=nil || u.RawQuery!="" || u.Fragment!="" || u.Path!="" || u.Opaque!="" || u.Host=="" {return false}
+ if u.Scheme=="https" {return u.Hostname()!=""}
+ if u.Scheme!="http" {return false}
+ if u.Hostname()=="localhost" {return true}
+ ip:=net.ParseIP(u.Hostname())
+ return ip!=nil && ip.IsLoopback()
+}
+
 func main() {
 	
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
@@ -134,7 +145,7 @@ func main() {
 	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
 		log.Fatal("Backend darf nur an Loopback binden")
 	}
-	if !strings.HasPrefix(*origin, "https://") && *origin != "http://localhost" && !strings.HasPrefix(*origin, "http://localhost:") {
+	if !validOrigin(*origin) {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
 	if *backupFile!="" && *restoreFile!=""{log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")}
