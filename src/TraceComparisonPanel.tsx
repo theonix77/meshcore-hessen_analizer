@@ -1,0 +1,28 @@
+import type { Test } from "./node";
+import { compareTraces } from "./traceComparison";
+
+export function TraceComparisonPanel({ selected }: { selected: Test[] }) {
+  if (selected.length < 2) return null;
+  if (selected.length !== 2) {
+    return <p className="caption">Wähle genau zwei Tests, damit die SNR-Differenzen eindeutig zugeordnet werden können.</p>;
+  }
+  const [left,right] = [...selected].sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  const comparison = compareTraces(left,right);
+  return <section aria-label="Trace-Vergleich" className="route-preview">
+    <h3>Trace-Vergleich</h3>
+    <p>Früher: {new Date(left.at).toLocaleString("de-DE")} · Später: {new Date(right.at).toLocaleString("de-DE")}</p>
+    <p role="status">{comparison.reason}</p>
+    {comparison.sourceWarning && <p>Mindestens eine Quelle ist importiert oder unterscheidet sich. Importierte Messwerte wurden nicht live verifiziert.</p>}
+    {comparison.comparable && <div className="table-wrap">
+      <table>
+        <thead><tr><th>Hop</th><th>Hash</th><th>Früher (dB)</th><th>Später (dB)</th><th>Änderung (dB)</th></tr></thead>
+        <tbody>{comparison.hops.map(h=><tr key={h.hop}>
+          <td>{h.hop}</td><td><code>{h.hash}</code></td><td>{h.before}</td><td>{h.after}</td>
+          <td>{h.delta>0?"+":""}{h.delta}</td>
+        </tr>)}</tbody>
+      </table>
+      <p>Änderung des zuletzt empfangenen SNR-Werts am eigenen Node: {comparison.lastSnrChange!>0?"+":""}{comparison.lastSnrChange} dB.</p>
+      <p className="caption">Zwei Einzelmessungen belegen keine dauerhafte Signalverbesserung oder -verschlechterung.</p>
+    </div>}
+  </section>;
+}
