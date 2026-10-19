@@ -134,7 +134,7 @@ func main() {
 	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
 		log.Fatal("Backend darf nur an Loopback binden")
 	}
-	if !strings.HasPrefix(*origin, "https://") && !strings.HasPrefix(*origin, "http://localhost:") {
+	if !strings.HasPrefix(*origin, "https://") && *origin != "http://localhost" && !strings.HasPrefix(*origin, "http://localhost:") {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
 	if *backupFile!="" && *restoreFile!=""{log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")}
