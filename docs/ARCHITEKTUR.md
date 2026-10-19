@@ -4,7 +4,11 @@
 
 React/TypeScript/Vite stellt die gesamte lokale Anwendung bereit. `transport.ts` kapselt bewusst angeforderte Web-Bluetooth-/Serial-Zugriffe. `protocol.ts` dekodiert ausschließlich benötigte Companion-Daten und Paketmetadaten mit Längenprüfungen. `node.ts` verwaltet die sequenzielle Geräteabfrage, bounded Ereignisliste und Trace-Zustände. Persistenz/Import/Export liegen getrennt in `storage.ts` und `recordings.ts`.
 
-Die Go-API kennt keine Node-Kontakte, Nachrichten, Schlüssel oder Funkbefehle. SQLite speichert ausschließlich bis zu 1.000 Dienststarts. REST und WebSocket liefern echten Backendstatus. `Store` ist die Grenze für einen späteren PostgreSQL-Adapter. Keine PostgreSQL-Pflicht.
+Die Go-API kennt keine Node-Kontakte, Nachrichten, Schlüssel oder Funkbefehle. MariaDB/MySQL ist die primäre Datenbank für Betriebsereignisse, Admin-Konten, Codeprüfungen, Sessions, Ratelimits und Auditereignisse. REST und WebSocket liefern echten Backendstatus. `Store` trennt Backendstatus und Persistenz. Im aktuellen Release ist MariaDB/MySQL verbindlich; SQLite ist keine Hauptdatenbank.
+
+## Sicherheits- und Administrationsschicht
+
+`backend/store.go` nutzt den offiziellen Go-MySQL-Treiber mit parametrierten Abfragen und versioniertem SQL-Schema. `backend/auth.go` verarbeitet Adminanmeldungen mit Argon2id (19 MiB, 2 Durchläufe), E-Mail-Einmalcode über TLS-SMTP, MAC-Schutz des Codes, DB-gestützten Anfragelimits, Sessions und CSRF. Keine produktive Freigabe: Rollenverwaltung, Wiederherstellung und Admin-Backup fehlen derzeit noch.
 
 ## SDK-Entscheidung
 
