@@ -1,5 +1,7 @@
 # MeshCore Hessen – Analyzer & Hop-Tester
 
+> **Hosting/Datenbank R1:** Produktivserver **Apache/KeyHelp + MariaDB/MySQL**; XAMPP-Tests unter Windows ebenfalls MariaDB/MySQL. Die frühere SQLite-Entscheidung ist durch [DATENBANK_MARIADB_R1.md](docs/DATENBANK_MARIADB_R1.md) aufgehoben. PR #2 wird noch angepasst; keine bereits abgeschlossene Datenbankumstellung behaupten.
+
 Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Weboberfläche. **Aktuell wird die erste Version ohne aktive Observer entwickelt.**
 
 > **Projektstand:** Entwicklung vorbereitet; Codex-Auftrag und Pflichtenheft vorhanden. Eine fertige Webanwendung oder erfolgreiche Hardware-Tests werden hier nicht behauptet.
@@ -25,6 +27,8 @@ Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfange
 
 - [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
 - [Verbindliche KeyHelp-/Apache-Hostingvorgaben](docs/DEPLOYMENT_KEYHELP.md)
+- [Verbindliche MariaDB/MySQL-Entscheidung und XAMPP-Tests](docs/DATENBANK_MARIADB_R1.md)
+- [Admin- und Sicherheitsfreigabe R1](docs/SICHERHEIT_ADMIN_R1.md)
 - [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
 - [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
 - [Pflichtenheft](docs/Pflichtenheft.md)
