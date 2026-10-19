@@ -2,6 +2,7 @@ package main
 
 import (
  "context"
+ "database/sql"
  "errors"
  "fmt"
  "os"
@@ -44,6 +45,25 @@ func temporaryDBOptions() (string,func(),error){
  if e=os.WriteFile(file,[]byte(strings.Join(lines,"\n")+"\n"),0600);e!=nil {clean();return "",nil,e}
  return file,clean,nil
 }
+// Verify that a dump/restore concerns an initialized Analyzer schema.
+// Exit codes from external database clients alone do not prove correct data placement.
+func verifyAnalyzerSchema(ctx context.Context) error {
+ cfg,err:=mysqlConfig()
+ if err!=nil{return err}
+ db,err:=sql.Open("mysql",cfg.FormatDSN())
+ if err!=nil{return err}
+ defer db.Close()
+ if err=db.PingContext(ctx);err!=nil{return err}
+ var version int
+ if err=db.QueryRowContext(ctx,"SELECT version FROM schema_version WHERE version=1").Scan(&version);err!=nil {
+  return fmt.Errorf("Analyzer schema verification failed: %w",err)
+ }
+ var tables int
+ err=db.QueryRowContext(ctx,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('admin_accounts','service_events','schema_version')").Scan(&tables)
+ if err!=nil{return err}
+ if tables!=3{return fmt.Errorf("Analyzer schema verification: expected three core tables, got %d",tables)}
+ return nil
+}
 func databaseTool(action,path string,confirm bool) error {
  name:=os.Getenv("DB_NAME")
  if !dbIdentifier.MatchString(name){return errors.New("Invalid DB_NAME; only explicit application database identifiers allowed")}
@@ -56,6 +76,7 @@ func databaseTool(action,path string,confirm bool) error {
  if err!=nil{return err}
  defer cleanup()
  ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute)
+ if action=="backup" {if err=verifyAnalyzerSchema(ctx);err!=nil{return fmt.Errorf("refusing backup without verified source schema: %w",err)}}
  defer cancel()
  if action=="backup" {
   output,err:=os.OpenFile(path,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600)
@@ -82,5 +103,6 @@ func databaseTool(action,path string,confirm bool) error {
  command.Stdout=nil
  command.Stderr=nil
  if err=command.Run();err!=nil{return fmt.Errorf("test database restore failed: %w",err)}
+ if err=verifyAnalyzerSchema(ctx);err!=nil{return fmt.Errorf("restore command completed but target schema is invalid: %w",err)}
  return nil
 }
