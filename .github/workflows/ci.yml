@@ -105,8 +105,20 @@ jobs:
             exit 1
           fi
           echo "Dump includes schema DDL and no top-level database switch"
-          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -e "CREATE DATABASE analyzer_restore CHARACTER SET utf8mb4"
-          DB_NAME=analyzer_restore ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -e "
+            CREATE DATABASE analyzer_restore CHARACTER SET utf8mb4;
+            CREATE USER 'analyzer_restore_ci'@'%' IDENTIFIED BY 'ci-only-restore-secret';
+            GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP
+              ON analyzer_restore.* TO 'analyzer_restore_ci'@'%';
+          "
+          # A root account with database-wide privileges MUST be rejected.
+          if DB_NAME=analyzer_restore ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore; then
+            echo "Unsafe root-level restore was allowed" >&2
+            exit 1
+          fi
+          # The restore user can access only the disposable target database.
+          DB_NAME=analyzer_restore DB_USER=analyzer_restore_ci DB_PASSWORD=ci-only-restore-secret \
+            ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore
           echo "Source tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_test'"
           echo "Restored tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_restore'"
           docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT version FROM analyzer_restore.schema_version" | grep -qx 1
