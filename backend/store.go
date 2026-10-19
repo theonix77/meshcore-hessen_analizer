@@ -16,6 +16,8 @@ import (
 
 //go:embed migrations/001.sql
 var migration string
+//go:embed migrations/002.sql
+var migration2 string
 
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
@@ -66,14 +68,16 @@ func migrate(ctx context.Context,db *sql.DB) error {
  var current int
  err:=db.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
  if err!=nil{return err}
- if current>=1 {return nil}
- for _,query:=range strings.Split(migration,";"){
-  query=strings.TrimSpace(query)
-  if query=="" {continue}
-  if _,err:=db.ExecContext(ctx,query);err!=nil{return fmt.Errorf("MariaDB-Migration 001: %w",err)}
+ for _,step:=range []struct{version int; sql string}{{1,migration},{2,migration2}} {
+  if current>=step.version {continue}
+  for _,query:=range strings.Split(step.sql,";"){
+   query=strings.TrimSpace(query)
+   if query==""{continue}
+   if _,err:=db.ExecContext(ctx,query);err!=nil{return fmt.Errorf("MariaDB-Migration %03d: %w",step.version,err)}
+  }
+  if _,err:=db.ExecContext(ctx,"INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))",step.version);err!=nil{return err}
  }
- _,err=db.ExecContext(ctx,"INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))",1)
- return err
+ return nil
 }
 func (s *MariaDB) Ping(ctx context.Context) error {return s.db.PingContext(ctx)}
 func (s *MariaDB) Starts(ctx context.Context)(int,error){
@@ -89,6 +93,8 @@ func (s *MariaDB) start()error{
  for _,stmt:=range []string{
   "DELETE FROM admin_sessions WHERE expires_at<UTC_TIMESTAMP(6)",
   "DELETE FROM otp_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+  "DELETE FROM admin_stepup_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+  "DELETE FROM admin_stepup_grants WHERE expires_at<UTC_TIMESTAMP(6)",
   "DELETE FROM login_limits WHERE reset_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY)",
   "DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
   "DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
