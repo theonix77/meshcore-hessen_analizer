@@ -86,7 +86,19 @@ jobs:
           export BACKUP_FILE="$RUNNER_TEMP/meshcore-analyzer-${GITHUB_RUN_ID}.sql"
           ./analyzer -backup-db "$BACKUP_FILE"
           test -s "$BACKUP_FILE"
+          # The dump must carry schema SQL, never print secrets or data.
+          if ! grep -Eqi 'CREATE TABLE.*schema_version' "$BACKUP_FILE"; then
+            echo "Backup contains no schema_version DDL" >&2
+            exit 1
+          fi
+          if grep -Eqi '^[[:space:]]*(USE[[:space:]]+|CREATE[[:space:]]+DATABASE|DROP[[:space:]]+DATABASE)' "$BACKUP_FILE"; then
+            echo "Dump contains database-switching DDL; isolated restore prohibited" >&2
+            exit 1
+          fi
+          echo "Dump includes schema DDL and no top-level database switch"
           docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -e "CREATE DATABASE analyzer_restore CHARACTER SET utf8mb4"
           DB_NAME=analyzer_restore ./analyzer -restore-db "$BACKUP_FILE" -confirm-test-restore
+          echo "Source tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_test'"
+          echo "Restored tables:"; docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_restore'"
           docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT version FROM analyzer_restore.schema_version" | grep -qx 1
           rm -f "$BACKUP_FILE"
