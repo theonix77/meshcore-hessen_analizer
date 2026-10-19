@@ -1,13 +1,14 @@
 [Unit]
 Description=MeshCore Hessen Analyzer API
-After=network.target
+After=network.target mariadb.service
 
 [Service]
 Type=simple
 User=meshcore-analyzer
 Group=meshcore-analyzer
-WorkingDirectory=/var/lib/meshcore-analyzer
-ExecStart=/opt/meshcore-analyzer/analyzer -db /var/lib/meshcore-analyzer/analyzer.db -listen 127.0.0.1:8081 -origin https://analyzer.example.invalid
+WorkingDirectory=/opt/meshcore-analyzer
+EnvironmentFile=/etc/meshcore-analyzer/environment
+ExecStart=/opt/meshcore-analyzer/analyzer -listen 127.0.0.1:8081 -origin https://analyzer.example.invalid
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -15,7 +16,6 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/meshcore-analyzer
 
 [Install]
 WantedBy=multi-user.target
