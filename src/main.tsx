@@ -17,6 +17,7 @@ import "./style.css";
 import { BackendStatus } from "./BackendStatus";
 import { Activity } from "./Activity";
 import { importRecording } from "./recordings";
+import { AdminPanel } from "./Admin";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -27,6 +28,7 @@ const pages = [
   "Regionen & Routing",
   "Testhistorie",
   "Hilfe",
+  "Administration",
 ];
 function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"),
@@ -244,6 +246,7 @@ function App() {
             </button>
           </div>
         )}
+        {page === "Administration" && <AdminPanel />}
         {page === "Dashboard" && (
           <>
             <div className="metrics">
