@@ -6,6 +6,7 @@ type Account = { email: string; role: string; active: boolean };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
+type SessionRow = { current: boolean; created: string; seen: string; expires: string };
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiBase + "admin/" + path, {
     credentials: "same-origin",
@@ -36,7 +37,13 @@ export function AdminPanel() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
-  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp">("status");
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [stepUpPhase, setStepUpPhase] = useState<"password" | "code" | "confirmed">("password");
+  const [stepUpPassword, setStepUpPassword] = useState("");
+  const [stepUpChallenge, setStepUpChallenge] = useState("");
+  const [stepUpCode, setStepUpCode] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions">("status");
   useEffect(() => {
     let cancelled = false;
     void api<{ status: string; csrf: string }>("session")
@@ -82,11 +89,56 @@ export function AdminPanel() {
       setError(error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   }
+  async function refreshSessions() {
+    setError("");
+    try {
+      const result = await api<{ sessions: SessionRow[] }>("sessions");
+      setSessions(result.sessions);
+    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+  }
+  async function requestStepUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setSessionNotice("");
+    try {
+      const result = await api<{ challenge: string }>("step-up/request",{
+        method: "POST", headers: { "X-CSRF-Token": csrf },
+        body: JSON.stringify({ password: stepUpPassword }),
+      });
+      setStepUpPassword("");
+      setStepUpChallenge(result.challenge);
+      setStepUpPhase("code");
+    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    finally {setBusy(false);}
+  }
+  async function verifyStepUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api("step-up/verify", { method:"POST",
+        headers: { "X-CSRF-Token": csrf },
+        body: JSON.stringify({ challenge:stepUpChallenge, code:stepUpCode }) });
+      setStepUpCode("");
+      setStepUpPhase("confirmed");
+    } catch (error) {setError(error instanceof Error ? error.message : String(error));}
+    finally {setBusy(false);}
+  }
+  async function revokeOthers() {
+    setBusy(true); setError("");
+    try {
+      const result = await api<{other_sessions: number; notice_sent: boolean}>("sessions/revoke-other", {
+        method:"POST",headers:{"X-CSRF-Token":csrf},body:"{}"
+      });
+      setStepUpPhase("password");setStepUpChallenge("");
+      setSessionNotice(result.other_sessions + " weitere Sitzung(en) wurden beendet. " +
+        (result.notice_sent ? "Benachrichtigung wurde an die Admin-Mailbox übergeben." : "E-Mail-Benachrichtigung konnte nicht gesendet werden."));
+      await refreshSessions();
+    } catch (error){setError(error instanceof Error ? error.message : String(error));}
+    finally {setBusy(false);}
+  }
   async function logout() {
     setBusy(true); setError("");
     try {
       await api("logout", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
       setCsrf(""); setSystem(undefined); setAudit([]); setPhase("login");
+      setSessions([]); setStepUpPhase("password"); setStepUpPassword("");setStepUpCode("");
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
@@ -102,6 +154,7 @@ export function AdminPanel() {
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
         <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>
         <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>
+        <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>
       </div>
       {active === "status" && <div>
         <h3>Backend und Datenbank</h3>
@@ -122,6 +175,35 @@ export function AdminPanel() {
         {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead>
           <tbody>{accounts.map((a) => <tr key={a.email}><td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td></tr>)}</tbody>
         </table></div> : <p>Keine Konten verfügbar.</p>}
+      </div>}
+      {active === "sessions" && <div>
+        <h3>Meine Administratorsitzungen</h3>
+        <p>Hier kannst du andere Sitzungen deines Kontos nach erneuter Passwort- und E-Mail-Bestätigung beenden. Die aktuelle Sitzung bleibt bestehen.</p>
+        <div className="table-wrap"><table><thead><tr><th>Erstellt</th><th>Letzter Zugriff</th><th>Status</th></tr></thead>
+          <tbody>{sessions.map((item,i) => <tr key={i}>
+            <td>{new Date(item.created).toLocaleString("de-DE")}</td>
+            <td>{new Date(item.seen).toLocaleString("de-DE")}</td>
+            <td>{item.current ? "Dieses Gerät" : "Andere Sitzung"}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="caption">Sitzungskennungen und Sicherheitscodes werden nicht angezeigt. Sicherheitscodes sind nur fünf Minuten gültig.</p>
+        {stepUpPhase === "password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Passwort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={(e)=>setStepUpPassword(e.target.value)} /></label>
+          <button disabled={busy} className="primary" type="submit">E-Mail-Code zur Sicherheitsbestätigung anfordern</button>
+        </form>}
+        {stepUpPhase === "code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Neuer achtstelliger E-Mail-Code<input inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required value={stepUpCode}
+            onChange={(e)=>setStepUpCode(e.target.value)} /></label>
+          <div className="actions"><button disabled={busy} className="primary" type="submit">Bestätigung abschließen</button>
+            <button type="button" onClick={()=>{setStepUpPhase("password");setStepUpCode("");}}>Abbrechen</button></div>
+        </form>}
+        {stepUpPhase === "confirmed" && <div>
+          <p role="status">Erneute Bestätigung erfolgreich. Diese Freigabe kann einmalig verwendet werden.</p>
+          <button className="primary" disabled={busy} onClick={()=>void revokeOthers()}>Andere Administratorsitzungen beenden</button>
+        </div>}
+        {sessionNotice && <p role="status">{sessionNotice}</p>}
       </div>}
       {active === "smtp" && <div>
         <h3>SMTP- und Einmalcodeprüfung</h3>
