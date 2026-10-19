@@ -49,6 +49,11 @@ export function AdminPanel() {
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
   const [accountNotice, setAccountNotice] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [emailChangePhase, setEmailChangePhase] = useState<"idle" | "code">("idle");
+  const [emailChangeChallenge, setEmailChangeChallenge] = useState("");
+  const [emailChangeCode, setEmailChangeCode] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [inviteNotice, setInviteNotice] = useState("");
@@ -68,6 +73,7 @@ export function AdminPanel() {
     if (phase !== "session") return;
     void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
     void api<Metrics>("metrics").then(setMetrics).catch((e) => setError(String(e)));
+    void api<{email:string}>("profile").then(x => setProfileEmail(x.email)).catch(e => setError(String(e)));
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch((e) => setError(String(e)));
     void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
@@ -203,6 +209,36 @@ export function AdminPanel() {
     }catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
+  async function requestAdminEmailChange(event: FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");setAccountNotice("");
+    try{
+      const result=await api<{challenge:string}>("email/request",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:newAdminEmail})
+      });
+      setEmailChangeChallenge(result.challenge);
+      setEmailChangePhase("code");
+      setStepUpPhase("password");
+      setAccountNotice("Einmalcode an die neue Mailbox gesendet. Die bisherige Adresse bleibt bis zur Bestätigung gültig.");
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
+  async function confirmAdminEmailChange(event: FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");
+    try{
+      const result=await api<{notice_sent:boolean}>("email/confirm",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({challenge:emailChangeChallenge,code:emailChangeCode})
+      });
+      setEmailChangeCode("");setEmailChangeChallenge("");setEmailChangePhase("idle");
+      setProfileEmail("");setNewAdminEmail("");setCsrf("");setSessions([]);
+      setStepUpPhase("password");setActive("status");setPhase("login");
+      setAccountNotice(result.notice_sent
+        ?"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox wurde benachrichtigt. Bitte mit der neuen Adresse erneut anmelden."
+        :"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox konnte nicht benachrichtigt werden. Bitte mit der neuen Adresse erneut anmelden.");
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function logout() {
     setBusy(true); setError("");
     try {
@@ -312,7 +348,23 @@ export function AdminPanel() {
               autoComplete="new-password" value={repeatPassword} onChange={(e)=>setRepeatPassword(e.target.value)} /></label>
             <button className="primary" disabled={busy} type="submit">Passwort ändern und alle Sitzungen beenden</button>
           </form>
+          <div className="divider" />
+          <h3>Meine Admin-E-Mail ändern</h3>
+          <p>Aktuell: {profileEmail || "Wird geladen"}. Die neue Mailbox muss bestätigt werden. Anschließend werden alle Administratorsitzungen beendet.</p>
+          {emailChangePhase === "idle" && <form className="admin-form" onSubmit={(event)=>void requestAdminEmailChange(event)}>
+            <label>Neue E-Mail-Adresse<input type="email" required maxLength={254}
+              value={newAdminEmail} onChange={e=>setNewAdminEmail(e.target.value)} /></label>
+            <button type="submit" className="primary" disabled={busy}>Bestätigung an neue Mailbox senden</button>
+          </form>}
         </div>}
+        {emailChangePhase === "code" && <form className="admin-form" onSubmit={(event)=>void confirmAdminEmailChange(event)}>
+          <h3>Neue Mailbox bestätigen</h3>
+          <p>Die Änderung wird erst nach Eingabe des achtstelligen Codes aus der neuen Mailbox wirksam. Der Code gilt zehn Minuten.</p>
+          <label>Code an neue E-Mail<input type="text" inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required
+            value={emailChangeCode} onChange={e=>setEmailChangeCode(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>E-Mail ändern und alle Sitzungen beenden</button>
+        </form>}
         {sessionNotice && <p role="status">{sessionNotice}</p>}
       </div>}
       {active === "smtp" && <div>
