@@ -76,8 +76,8 @@ func databaseTool(action,path string,confirm bool) error {
  if err!=nil{return err}
  defer cleanup()
  ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute)
- if action=="backup" {if err=verifyAnalyzerSchema(ctx);err!=nil{return fmt.Errorf("refusing backup without verified source schema: %w",err)}}
  defer cancel()
+ if action=="backup" {if err=verifyAnalyzerSchema(ctx);err!=nil{return fmt.Errorf("refusing backup without verified source schema: %w",err)}}
  if action=="backup" {
   output,err:=os.OpenFile(path,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600)
   if err!=nil{return err}
