@@ -94,10 +94,28 @@ func (s *server) audit(ctx context.Context,id any,event string) {
 func (s *server) adminDB() *sql.DB {
  db,ok:=s.store.(*MariaDB);if !ok{return nil};return db.db
 }
+func trustedProxy(ip string) bool {
+ parsed:=net.ParseIP(ip)
+ if parsed==nil{return false}
+ for _, raw:=range strings.Split(os.Getenv("TRUSTED_PROXY_IPS"),",") {
+  raw=strings.TrimSpace(raw)
+  if raw!="" && raw==parsed.String(){return true}
+ }
+ return false
+}
 func clientIP(r *http.Request) string {
- // Intentionally ignore X-Forwarded-For. Reverse-proxy trust requires explicit deployment configuration.
  host,_,err:=net.SplitHostPort(r.RemoteAddr)
- if err!=nil{return r.RemoteAddr}
+ if err!=nil || net.ParseIP(host)==nil {return r.RemoteAddr}
+ // Never trust client-supplied forwarding headers from an untrusted immediate peer.
+ if !trustedProxy(host){return host}
+ forwarded:=strings.Split(r.Header.Get("X-Forwarded-For"),",")
+ // Rightmost untrusted address is the real peer before the trusted proxy chain.
+ for i:=len(forwarded)-1;i>=0;i--{
+  ip:=strings.TrimSpace(forwarded[i])
+  parsed:=net.ParseIP(ip)
+  if parsed==nil{return host}
+  if !trustedProxy(ip){return parsed.String()}
+ }
  return host
 }
 // Windowed database counters survive restarts. No unbounded permanent lockouts.
