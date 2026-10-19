@@ -244,3 +244,14 @@ test("Mobile Navigation zeigt den tatsächlich aktiven Adminbereich ohne irrefü
   await expect(active).toBeInViewport();
   await expect(page.getByRole("link", {name:"Node verbinden ↗"})).toHaveCount(0);
 });
+
+test("Neue Admin-Einladung kann ohne öffentliche Registrierung nur eingelöst werden", async ({page})=>{
+ await page.goto("/#Administration");
+ await page.getByRole("button",{name:"Ich habe eine Einladung erhalten"}).click();
+ await expect(page.getByRole("heading",{name:"Admin-Einladung annehmen"})).toBeVisible();
+ await expect(page.getByLabel("Einladungskennung")).toBeVisible();
+ await expect(page.getByLabel("Einmalcode der Einladung")).toBeVisible();
+ await expect(page.getByLabel("Eigenes Passwort (mindestens 12 Zeichen)")).toBeVisible();
+ await page.getByRole("button",{name:"Zur Anmeldung"}).click();
+ await expect(page.getByRole("heading",{name:"Administrationszugang"})).toBeVisible();
+});
