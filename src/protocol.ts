@@ -150,17 +150,25 @@ export function traceCommand(tag: number, hashes: string[], width = 1) {
 export class SerialDecoder {
   private buffer = new Uint8Array(0);
   push(chunk: Uint8Array): Uint8Array[] {
-    this.buffer = new Uint8Array([...this.buffer, ...chunk]);
     const frames: Uint8Array[] = [];
-    while (this.buffer.length >= 3) {
-      const length = this.buffer[1] + 256 * this.buffer[2];
-      if (this.buffer[0] !== 62 || length < 1 || length > 512) {
-        this.buffer = this.buffer.slice(1);
-        continue;
+    // Process incoming data in bounded blocks. An untrusted USB device must
+    // not trigger an unbounded array spread or giant pending-frame allocation.
+    for (let offset = 0; offset < chunk.length; offset += 1024) {
+      const part = chunk.subarray(offset, offset + 1024);
+      const combined = new Uint8Array(this.buffer.length + part.length);
+      combined.set(this.buffer);
+      combined.set(part, this.buffer.length);
+      this.buffer = combined;
+      while (this.buffer.length >= 3) {
+        const length = this.buffer[1] + 256 * this.buffer[2];
+        if (this.buffer[0] !== 62 || length < 1 || length > 512) {
+          this.buffer = this.buffer.slice(1);
+          continue;
+        }
+        if (this.buffer.length < length + 3) break;
+        frames.push(this.buffer.slice(3, 3 + length));
+        this.buffer = this.buffer.slice(3 + length);
       }
-      if (this.buffer.length < length + 3) break;
-      frames.push(this.buffer.slice(3, 3 + length));
-      this.buffer = this.buffer.slice(3 + length);
     }
     return frames;
   }
