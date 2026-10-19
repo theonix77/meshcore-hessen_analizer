@@ -144,3 +144,19 @@ func TestLoginBruteForceWithForwardedHeaderSpoof(t *testing.T){
  allowed,e:=s.limit(context.Background(),"account:"+email,12,false)
  if e!=nil||!allowed{t.Fatalf("failed login remains permanently locked: %v",e)}
 }
+
+func TestTrustedProxyIPParsing(t *testing.T) {
+ t.Setenv("TRUSTED_PROXY_IPS","127.0.0.1, ::1")
+ request:=httptest.NewRequest("GET","/api/health",nil)
+ request.RemoteAddr="127.0.0.1:1234"
+ request.Header.Set("X-Forwarded-For","203.0.113.99, 198.51.100.24")
+ if got:=clientIP(request);got!="198.51.100.24" {t.Fatalf("wrong last non-trusted peer: %q",got)}
+ request.Header.Set("X-Forwarded-For","203.0.113.99, 127.0.0.1")
+ if got:=clientIP(request);got!="203.0.113.99"{t.Fatalf("trusted chain traversal failed: %q",got)}
+ request.RemoteAddr="198.51.100.12:4321"
+ request.Header.Set("X-Forwarded-For","192.0.2.200")
+ if got:=clientIP(request);got!="198.51.100.12"{t.Fatalf("spoofed untrusted proxy header used: %q",got)}
+ request.RemoteAddr="127.0.0.1:1234"
+ request.Header.Set("X-Forwarded-For","bad-user-input")
+ if got:=clientIP(request);got!="127.0.0.1"{t.Fatalf("invalid forwarded address accepted: %q",got)}
+}
