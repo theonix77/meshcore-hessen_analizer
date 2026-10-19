@@ -6,7 +6,9 @@
 
 **Version:** 1.1 (Entwicklungsfreigabe R1 ergänzt; ursprünglicher Anforderungskatalog vollständig erhalten) · **Stand:** 19. Oktober 2026  
 **Status:** Umsetzungsgrundlage / fachliche Arbeitsfassung  
-**Projektart:** Öffentlich zugängliche, selbst hostbare Open-Source-Webanwendung  
+**Projektart:** Öffentlich zugängliche, selbst hostbare Open-Source-Webanwendung
+
+**Verbindlicher Hosting-Nachtrag R1:** Bereits produktiv genutzter **Apache-Server unter KeyHelp**. Die KeyHelp-spezifischen Vorgaben (separate Subdomain, Schutz bestehender Websites/SSL/ACME, Reverse-Proxy nur nach Bestandsaufnahme, kein Dockerzwang) und die festgelegte Architektur React/TypeScript/Vite + Go + SQLite + REST/WebSocket stehen in [`docs/DEPLOYMENT_KEYHELP.md`](DEPLOYMENT_KEYHELP.md) und gehen früheren offenen Technologie-Vorschlägen vor.  
 **Auftraggeber / Projekt:** MeshCore Hessen
 
 > **Projektziel:** Ein gemeinsames Werkzeug für die Analyse beobachtbarer MeshCore-Funkverbindungen und für aktive Hop-Tests über den eigenen Node des Benutzers – ohne die vorhandene Netz- und Reichweitenplanung von MeshCore Hessen erneut zu entwickeln.
@@ -34,7 +36,7 @@
 
 ## 1.1 Bereits vorhanden
 
-- **Webhosting:** Der Projektbetreiber kann einen Apache-Webserver bereitstellen. Betriebssystem, Administrationsrechte und Unterstützung dauerhaft laufender Hintergrunddienste sind noch zu klären.
+- **Webhosting:** Der Projektbetreiber betreibt **einen produktiven Apache-Webserver mit KeyHelp, auf dem bereits seine Webseiten liegen**. Für den Analyzer ist eine eigene, über KeyHelp verwaltete Subdomain vorgesehen; bestehende Seiten und Konfiguration bleiben unangetastet. Betriebssystem, Versionen, Administrationsrechte und Unterstützung dauerhaft laufender Hintergrunddienste sind noch zu klären. Details: [`KeyHelp-Deployment`](DEPLOYMENT_KEYHELP.md).
 - **Raspberry Pi:** Ein vorhandener Pi betreibt bereits den **Hessen-Testbot** und verfügt über einen angeschlossenen MeshCore-Node. Die laufende Bot-Funktion muss erhalten bleiben.
 - **MeshCore-Hessen-Webseite:** Funktionen zur Netz- und Reichweitenplanung sind bereits vorhanden. Sie werden **nicht** als eigenes neues Analyzer-Modul nachprogrammiert.
 - **MeshCore-Funknetz:** Die überregional ausbleibende Weiterleitung von Testnachrichten ist ein bereits bestehendes praktisches Diagnoseproblem; das Pflichtenheft behauptet keine bekannte Ursache.
@@ -233,15 +235,15 @@ Ein empfangenes Funkpaket offenbart nicht zuverlässig die vollständige Regions
 
 | Baustein | Umsetzung / Aufgabe |
 |---|---|
-| Browser-Frontend | React + TypeScript als geeigneter Architekturvorschlag; lokale Node-Verbindung, Karten, Trace-Steuerung, Diagnose. |
+| Browser-Frontend | React + TypeScript + Vite als **festgelegter R1-Stack**; lokale Node-Verbindung, Karten, Trace-Steuerung, Diagnose. |
 | Lokaler MeshCore-Adapter | Offizielle `meshcore.js`-Bibliothek, soweit mit der eingesetzten Firmware kompatibel; BLE und Web Serial. |
-| Web-Einstieg | Vom Projektbetreiber gestellter **Apache 2.4** mit HTTPS und Reverse-Proxy-Funktion. |
-| Analyzer-Backend | Eigenständiger, dauerhaft laufender API-/WebSocket-Dienst; mögliche Umsetzung mit Go oder Python. Endgültige Sprache nach Prototyp-/Fork-Prüfung. |
-| Datenbank | SQLite als mögliche Pilotlösung, PostgreSQL als Option für größere Installationen; Auswahl nach Lasttest. |
+| Web-Einstieg | **Produktiver Apache unter KeyHelp**; statisches Frontend auf eigener KeyHelp-Subdomain, HTTPS, domainspezifischer Reverse Proxy nur nach Serverprüfung. |
+| Analyzer-Backend | **Go** als verbindliche R1-Umsetzung, eigenständiger abgesicherter REST-/WebSocket-Dienst, getrennt von KeyHelp/Apache; dauerhaft laufender Dienst nur bei geklärter Berechtigung. |
+| Datenbank | **SQLite** als verbindliche R1-Datenbank (Migrationen/Backup außerhalb des Webroots), PostgreSQL erst später als Skalierungsoption. |
 | Observer-Eingang | MQTT und/oder abgesicherte HTTPS-Ingest-API; konkretes Nachrichtenschema dokumentieren und versionieren. |
 | Pi-Integration | Separater, lokal laufender Adapter am bestehenden Bot-Prozess oder kontrollierter gemeinsamer Gerätezugriff. |
 | Netzkarte | Kartenbibliothek wie Leaflet/MapLibre; geeignet lizenzierter Karten-/Tile-Dienst. |
-| Betrieb | Systemdienste oder Container, sofern die Serverumgebung es erlaubt; automatisiertes Backup und Updateverfahren. |
+| Betrieb | Native Go-Service-Anleitung bei geeigneten Serverrechten; Docker Compose verbindlich nur für **Entwicklung/Tests**, auf KeyHelp optional; automatisiertes Backup und Updateverfahren. |
 
 **Wichtig:** Apache allein stellt keinen dauerhaft laufenden Analyzer-Prozess, MQTT-Subscriber, WebSocket-Backend oder eine Datenbank bereit. Für die vollständige zentrale Analyse müssen entsprechende Ausführungs- und Speicherressourcen vorhanden sein. Eine statische Apache-Installation reicht lediglich für die browserlokalen Funktionen aus.
 
