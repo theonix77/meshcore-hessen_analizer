@@ -33,3 +33,13 @@ Restore nur in eine **isolierte Testdatenbank** nach dokumentierter Prüfung von
 ## Abnahmegrenzen
 
 Automatisierte Tests können API, Authentifizierung, SQL-Schema, TypeScript und UI mit synthetischen Daten prüfen. Browser-Node-Anbindung, echte Trace-Antworten, KeyHelp und echtes SMTP benötigen zusätzliche Tests unter Betreiberkontrolle. Observer/Pi bleiben deaktiviert.
+
+## Bedienergeführte MariaDB-Sicherung im Go-Dienst (neu, nicht produktiv abgenommen)
+
+Der Go-Dienst bietet jetzt die **explizit gestartete** Offline-Funktion `-backup-db /absoluter/privater/pfad.sql`. Sie setzt ein lokal laufendes MariaDB-System, `DB_TLS_MODE=disabled` und das separat installierte `mariadb-dump`-Programm voraus. Der Befehl öffnet den HTTP-Port nicht. Das Ziel muss **neu** sein; Dateien werden mit Berechtigung 0600 angelegt. Zugangsdaten stehen nicht als Kommandozeilenargumente zur Verfügung, sondern temporär in einer privaten Optionsdatei. Sämtliche Sicherungen enthalten vertrauliche Administratordaten und gehören verschlüsselt an einen Ort außerhalb des Webroots. Auf allen Tabellen wird InnoDB vorausgesetzt; während des Dumps keine DDL-/Schemaänderungen durchführen.
+
+Wiederherstellung ist absichtlich nur in einer **eigens vorbereiteten isolierten Testdatenbank** mit Namen auf `_test` oder `_restore` und dem zusätzlichen Schalter `-confirm-test-restore` zugelassen. Es werden dabei SQL-Anweisungen aus der angegebenen Datei ausgeführt, die das Testschema überschreiben können. Die zu verwendenden MariaDB-Zugangsdaten müssen deshalb auf dieses Testschema begrenzt sein. Beispiel: `analyzer -restore-db /absoluter/privater/pfad.sql -confirm-test-restore` mit `DB_NAME=analyzer_restore`. Einen Restore in die Produktionsdatenbank gibt es **bewusst nicht** als öffentliches Web-Feature.
+
+**Abnahme offen:** Es wurden noch keine tatsächlich erfolgreichen Dump-/Restore-Durchläufe mit realem MariaDB-Client dieses Entwicklungsbranches nachgewiesen. Die automatisierten CLI-Sicherheitstests prüfen derzeit nur Schutzbedingungen und Dateiberechtigungen.
+
+Primärquelle: [MariaDB-Dokumentation zu mariadb-dump](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump).
