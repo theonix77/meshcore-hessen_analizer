@@ -139,7 +139,13 @@ func (s *server) mailCode(email,code string) error {
  if err=client.Mail(from);err!=nil{return err}
  if err=client.Rcpt(email);err!=nil{return err}
  writer,err:=client.Data();if err!=nil{return err}
- text:="From: "+from+"\r\nTo: "+email+"\r\nSubject: MeshCore Hessen - Admin-Einmalcode\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nIhr einmaliger Code: "+code+"\r\nGültig für maximal 5 Minuten. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\r\n"
+ subject:="MeshCore Hessen - Admin-Einmalcode"
+ body:="Ihr einmaliger Code: "+code+"\r\nGültig für maximal 5 Minuten. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\r\n"
+ if strings.HasPrefix(code,"TEST-"){
+  subject="MeshCore Hessen - SMTP-Test"
+  body="Dies ist eine SMTP-Testnachricht. Sie enthält KEINEN gültigen Anmeldecode.\r\n"
+ }
+ text:="From: "+from+"\r\nTo: "+email+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+body
  if _,err=io.WriteString(writer,text);err!=nil{writer.Close();return err}
  return writer.Close()
 }
@@ -256,6 +262,33 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   info,e:=s.status(r.Context());if e!=nil{http.Error(w,"Status nicht verfügbar",503);return}
   info["database"]="MariaDB/MySQL";writeJSON(w,info)
  },false))
+ mux.HandleFunc("GET /api/admin/accounts",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
+  rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT email,role,active FROM admin_accounts ORDER BY id ASC LIMIT 100")
+  if e!=nil{http.Error(w,"Konten nicht verfügbar",503);return}
+  defer rows.Close()
+  type entry struct{ Email string `json:"email"`; Role string `json:"role"`; Active bool `json:"active"` }
+  accounts:=[]entry{}
+  for rows.Next(){var x entry;if rows.Scan(&x.Email,&x.Role,&x.Active)!=nil{http.Error(w,"Konten nicht verfügbar",503);return};accounts=append(accounts,x)}
+  writeJSON(w,map[string]any{"accounts":accounts})
+ },false))
+ mux.HandleFunc("GET /api/admin/config",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
+  writeJSON(w,map[string]any{
+   "smtp_configured":os.Getenv("SMTP_HOST")!="" && os.Getenv("SMTP_USER")!="" && os.Getenv("SMTP_PASSWORD")!="" && os.Getenv("SMTP_FROM")!="",
+   "smtp_tls_mode":os.Getenv("SMTP_TLS_MODE"),
+   "database":"MariaDB/MySQL",
+   "otp_enabled":len(os.Getenv("ADMIN_OTP_SECRET"))>=32,
+  })
+ },false))
+ mux.HandleFunc("POST /api/admin/smtp-test",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
+  allowed,e:=s.limit(r.Context(),fmt.Sprintf("smtp-test:%d",sess.id),3,true)
+  if e!=nil||!allowed{http.Error(w,"SMTP-Testlimit erreicht",429);return}
+  var email string
+  if e=s.adminDB().QueryRowContext(r.Context(),"SELECT email FROM admin_accounts WHERE id=?",sess.id).Scan(&email);e!=nil{http.Error(w,"Konto nicht verfügbar",503);return}
+  id,e:=randomHex(4);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  if e=s.mailCode(email,"TEST-"+id);e!=nil{s.audit(r.Context(),sess.id,"smtp_test_failed");http.Error(w,"SMTP-Test fehlgeschlagen",503);return}
+  s.audit(r.Context(),sess.id,"smtp_test_sent")
+  writeJSON(w,map[string]string{"status":"sent"})
+ },true))
  mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   cookie,_:=r.Cookie(adminCookie)
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE token_hash=?",digest(cookie.Value))
