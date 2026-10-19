@@ -73,6 +73,15 @@ func TestAdminOTPAndSession(t *testing.T) {
  var verified struct{Csrf string}
  if e:=json.Unmarshal(valid.Body.Bytes(),&verified);e!=nil||len(verified.Csrf)!=64{t.Fatal("CSRF missing",e)}
  if result:=authCall(s,"GET","/api/admin/system",nil,c[0],"");result.Code!=200 {t.Fatal("authorized status failed",result.Code)}
+ if result:=authCall(s,"GET","/api/admin/accounts",nil,nil,"");result.Code!=401{t.Fatal("accounts accessible without session")}
+ if result:=authCall(s,"GET","/api/admin/config",nil,nil,"");result.Code!=401{t.Fatal("config accessible without session")}
+ users:=authCall(s,"GET","/api/admin/accounts",nil,c[0],"")
+ if users.Code!=200 || !strings.Contains(users.Body.String(),email) || strings.Contains(users.Body.String(),"password_hash"){t.Fatal("accounts endpoint leaks or fails")}
+ config:=authCall(s,"GET","/api/admin/config",nil,c[0],"")
+ if config.Code!=200 || !strings.Contains(config.Body.String(),"otp_enabled"){t.Fatal("admin config endpoint failed")}
+ if result:=authCall(s,"POST","/api/admin/smtp-test",nil,c[0],"invalid");result.Code!=403{t.Fatal("SMTP CSRF bypass")}
+ if result:=authCall(s,"POST","/api/admin/smtp-test",nil,c[0],verified.Csrf);result.Code!=200||!strings.HasPrefix(mailed,"TEST-"){t.Fatalf("SMTP test failed: %d",result.Code)}
+
  if result:=authCall(s,"POST","/api/admin/logout",nil,c[0],"wrong");result.Code!=403 {t.Fatal("CSRF bypass",result.Code)}
  result:=authCall(s,"POST","/api/admin/logout",nil,c[0],verified.Csrf)
  if result.Code!=200{t.Fatalf("logout %d",result.Code)}
