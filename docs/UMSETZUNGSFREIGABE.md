@@ -1,0 +1,31 @@
+# Verbindliche Entwicklungsfreigabe — Stand 19.10.2026
+
+**Freigabe R1: Alle nicht-observerabhängigen Analyzer- und Hop-Test-Funktionen zuerst vollständig entwickeln.**
+
+Diese konkrete spätere Nutzerentscheidung hat **Vorrang vor dem Pflichtenheft v1.0**, soweit dieses für die erste Version öffentliche/aktive Observer-Funktionen als Muss bezeichnet. Andere Anforderungen bleiben erhalten, soweit sie ohne echte Observer- oder Pi-Daten sinnvoll erfüllbar sind.
+
+## Observer (nur vorbereiten, nicht veröffentlichen)
+- Ausschließlich minimale interne Typen/Adapter-Schnittstellen plus Feature-Flag, standardmäßig strikt **deaktiviert**.
+- Kein Observer-Datenimport, kein MQTT-Broker oder MQTT-Subscriber, keine Registrierung/Verwaltung, kein Stream, kein echter Ingest-Endpunkt, keine öffentliche Observer-Statistik, keine Observer-Onboarding-Strecke.
+- **Nutzeroberfläche:** Kein Wort „Observer“, kein Menüpunkt, keine Karte/Legende, kein Hinweis „kommt bald“, keine Umschaltoption. Selbst in leeren Zuständen keine Observer-Abhängigkeit als Fehler melden.
+- Auch nicht in öffentlich generierter Hilfe/API-Referenz als verwendbare Funktion darstellen. Ein technisches Entwicklerdokument darf die vorbereiteten Schnittstellen nennen.
+- Interne Struktur so halten, dass reale Observer später ergänzt werden können, ohne die anderen Funktionen umbauen zu müssen. Zusätzliche Aktivierung erfordert eine neue ausdrückliche Freigabe.
+
+## Übersteuerte Anforderungen und Tests
+- **RX-03–RX-09:** Für Release R1 nicht implementieren, nicht öffentlich; nur passende schlanke interne Datentypen anlegen. RX-01–RX-02 bleiben aktiv, soweit lokaler Companion echte Daten bereitstellt. RX-06 (Privatsphäre) bleibt als Sicherheitsvorgabe allgemein aktiv.
+- **NET-01–NET-07:** Netzansicht ausschließlich aus lokalen/ausdrücklich freigegebenen realen oder als Demo markierten Importdaten; keine angeblich vollständige öffentliche Live-Netzkarte ohne Datenquelle.
+- **HOP-12:** Abgleich mit fremden Observern zurückgestellt; andere Hop-Funktionen umsetzen, soweit technisch/versionsbedingt möglich.
+- **ROUTE-04 bis ROUTE-07:** Nur aus eigener Node-/Testdatenquelle erreichbare Auswertungen, kein behaupteter Fremd-Observer-Vergleich.
+- **PI-01 bis PI-10:** Schutz des laufenden Bots gilt ab sofort. Keine Pi-Integration in R1 – nur deaktiviertes Gateway-Interface, keine Beeinträchtigung/Änderung des Pi oder seines seriellen Anschlusses.
+- **AT-06, AT-08, AT-09 und observerbasierte Teile weiterer Abnahmetests:** Auf späteres Release R2 verschoben, ohne sie als bestanden zu kennzeichnen; reale Hardware-Abnahmen bleiben explizit offen, wenn keine Hardware in Testumgebung.
+- **Rollen:** R1 nur öffentlicher Benutzer (mit/ohne eigenen Node) und lokale Funktionen; Observerbetreiber-/Observer-Admin-Oberflächen entfallen vollständig. Admin-Rechte nur, falls das konkrete Backend tatsächlich Verwaltungsaktionen benötigt.
+
+## Technische Randbedingungen
+- Apache-Server verfügbar, Details unbekannt. Webserver kann statische Oberfläche liefern und Backend reverse-proxyen, **ist kein automatisch verfügbares Backend**.
+- Für den produktiven Pi bekannt: Raspberry Pi 4 B Rev 1.5, 1 GB RAM, ARM64, Hessen-Testbot unter `/opt/meshcore-hessen/hessen-testbot.py`, Uptime Kuma in Docker. **Keine Änderungen oder Portkonkurrenz**.
+- Für lokale Nutzer wird nur die Browser-API verwendet, die tatsächlich unterstützt wird; keine ungeprüfte iOS-/Safari-Zusage.
+- Bereits vorhandene Reichweiten-/Standortplanung der Projektseite bleibt unverändert.
+- Software soll von Anfang an ohne Observer-MQTT und ohne Pi erreichbar und benutzbar sein.
+
+## Fertigstellungsziel
+Ein Ende-zu-Ende startbarer Analyzer mit wirklicher UI, Backend, lokalem Companion/Hop-Trace, Diagnose, lokaler Historie, Test-Fixtures, Tests, Apache-Deploymentbeispiel und deutscher Dokumentation, nicht nur ein optischer Prototyp.
