@@ -173,3 +173,13 @@ func TestTrustedProxyIPParsing(t *testing.T) {
  request.Header.Set("X-Forwarded-For","bad-user-input")
  if got:=clientIP(request);got!="127.0.0.1"{t.Fatalf("invalid forwarded address accepted: %q",got)}
 }
+
+func TestBootstrapRejectsInvalidAdminMailbox(t *testing.T) {
+ db,s:=fixture(t)
+ _=s
+ for _,addr:=range []string{"example.invalid","Name <name@example.invalid>","admin@example.invalid\\r\\nBcc:another@example.invalid"}{
+  if err:=bootstrapAdmin(db.db,addr,"long bootstrap password 12345");err==nil{
+   t.Fatalf("accepted malformed bootstrap mailbox %q",addr)
+  }
+ }
+}

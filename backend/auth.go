@@ -81,8 +81,9 @@ func newCode()(string,error){
  return fmt.Sprintf("%08d",n.Int64()),nil
 }
 func bootstrapAdmin(db *sql.DB,email,password string) error {
- email=strings.ToLower(strings.TrimSpace(email))
- if len(email)<5 || len(email)>254 || !strings.Contains(email,"@"){return errors.New("gültige Admin-E-Mail erforderlich")}
+ validated,ok:=invitationEmail(email)
+ if !ok {return errors.New("gültige Admin-E-Mail erforderlich")}
+ email=validated
  hash,e:=makePassword(password);if e!=nil{return e}
  // Explicit CLI only. Does not reset existing accounts.
  _,e=db.Exec("INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)",email,hash,"admin")
@@ -286,7 +287,9 @@ func (s *server) session(r *http.Request)(adminSession,bool){
  var sess adminSession
  e=db.QueryRowContext(r.Context(),"SELECT a.id,a.role,s.csrf_hash FROM admin_sessions s JOIN admin_accounts a ON s.admin_id=a.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value)).Scan(&sess.id,&sess.role,&sess.csrfHash)
  if e!=nil{return adminSession{},false}
- changed,e:=db.ExecContext(r.Context(),"UPDATE admin_sessions SET seen_at=UTC_TIMESTAMP(6) WHERE token_hash=? AND expires_at>UTC_TIMESTAMP(6)",digest(cookie.Value))
+ // The idle limit and account state must still be valid at the update.
+ // Rechecking closes the gap between the preceding SELECT and this write.
+ changed,e:=db.ExecContext(r.Context(),"UPDATE admin_sessions s JOIN admin_accounts a ON a.id=s.admin_id SET s.seen_at=UTC_TIMESTAMP(6) WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value))
  if e!=nil {return adminSession{},false}
  affected,e:=changed.RowsAffected()
  if e!=nil||affected!=1 {return adminSession{},false}
