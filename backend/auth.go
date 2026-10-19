@@ -135,21 +135,11 @@ func (s *server) mailCode(email,code string) error {
   if err=client.StartTLS(&tls.Config{ServerName:host,MinVersion:tls.VersionTLS12});err!=nil{return err}
  }
  if err=client.Auth(smtp.PlainAuth("",user,password,host));err!=nil{return err}
- if strings.ContainsAny(from,"
-") || strings.ContainsAny(email,"
-"){return errors.New("ungültige E-Mail")}
+ if strings.ContainsAny(from,"\r\n") || strings.ContainsAny(email,"\r\n"){return errors.New("ungültige E-Mail")}
  if err=client.Mail(from);err!=nil{return err}
  if err=client.Rcpt(email);err!=nil{return err}
  writer,err:=client.Data();if err!=nil{return err}
- text:="From: "+from+"
-To: "+email+"
-Subject: MeshCore Hessen - Admin-Einmalcode
-MIME-Version: 1.0
-Content-Type: text/plain; charset=utf-8
-
-Ihr einmaliger Code: "+code+"
-Gültig für maximal 5 Minuten. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.
-"
+ text:="From: "+from+"\r\nTo: "+email+"\r\nSubject: MeshCore Hessen - Admin-Einmalcode\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nIhr einmaliger Code: "+code+"\r\nGültig für maximal 5 Minuten. Falls Sie sich nicht angemeldet haben, ignorieren Sie diese E-Mail.\r\n"
  if _,err=io.WriteString(writer,text);err!=nil{writer.Close();return err}
  return writer.Close()
 }
