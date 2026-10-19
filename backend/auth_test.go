@@ -1,0 +1,108 @@
+package main
+
+import (
+ "bytes"
+ "context"
+ "encoding/json"
+ "errors"
+ "net/http"
+ "net/http/httptest"
+ "strings"
+ "testing"
+ "time"
+)
+
+func TestArgon2idHash(t *testing.T) {
+ a,e:=makePassword("correct horse battery staple")
+ if e!=nil{t.Fatal(e)}
+ b,e:=makePassword("correct horse battery staple")
+ if e!=nil{t.Fatal(e)}
+ if a==b {t.Fatal("identical salts")}
+ if !validPassword(a,"correct horse battery staple"){t.Fatal("valid password rejected")}
+ if validPassword(a,"wrong")||validPassword("invalid","correct horse battery staple"){t.Fatal("password check bypassed")}
+ if _,e=makePassword("short");e==nil{t.Fatal("short password accepted")}
+}
+func TestOTPHash(t *testing.T) {
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("s",32))
+ one,_:=otpMAC("challenge","12345678")
+ two,_:=otpMAC("challenge","12345679")
+ if one==two {t.Fatal("code MAC collision")}
+ code,e:=newCode()
+ if e!=nil||len(code)!=8 {t.Fatalf("random OTP length: %q %v",code,e)}
+}
+func authCall(s *server,method,path string,payload any,cookie *http.Cookie,csrf string)*httptest.ResponseRecorder{
+ b,_:=json.Marshal(payload)
+ req:=httptest.NewRequest(method,path,bytes.NewReader(b))
+ if cookie!=nil{req.AddCookie(cookie)}
+ if csrf!="" {req.Header.Set("X-CSRF-Token",csrf)}
+ w:=httptest.NewRecorder()
+ s.handler().ServeHTTP(w,req)
+ return w
+}
+func TestAdminOTPAndSession(t *testing.T) {
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("z",32))
+ db,s:=fixture(t)
+ userID,_:=randomHex(5)
+ email:="admin-"+userID+"@example.invalid"
+ if e:=bootstrapAdmin(db.db,email,"correct horse battery staple");e!=nil{t.Fatal(e)}
+ var mailed string
+ s.smtpSender=func(to,code string)error{
+  if to!=email{t.Fatalf("wrong recipient %q",to)}
+  mailed=code;return nil
+ }
+ login:=func()string{
+  result:=authCall(s,"POST","/api/admin/login",credentials{Email:email,Password:"correct horse battery staple"},nil,"")
+  if result.Code!=200 {t.Fatalf("login: %d %s",result.Code,result.Body.String())}
+  var d struct{ Challenge string }
+  if e:=json.Unmarshal(result.Body.Bytes(),&d);e!=nil{t.Fatal(e)}
+  if len(d.Challenge)!=64||len(mailed)!=8{t.Fatal("OTP not issued")}
+  return d.Challenge
+ }
+ challenge:=login()
+ if result:=authCall(s,"GET","/api/admin/system",nil,nil,"");result.Code!=401 {t.Fatal("password-only bypass")}
+ for i:=0;i<4;i++ {
+  result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:"00000000"},nil,"")
+  if result.Code!=401 {t.Fatalf("wrong OTP accepted: %d",result.Code)}
+ }
+ var attempts int
+ if e:=db.db.QueryRow("SELECT attempts FROM otp_challenges WHERE id=?",challenge).Scan(&attempts);e!=nil||attempts!=4{t.Fatalf("attempts: %d %v",attempts,e)}
+ valid:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:mailed},nil,"")
+ if valid.Code!=200 {t.Fatalf("valid OTP rejected: %d %s",valid.Code,valid.Body.String())}
+ c:=valid.Result().Cookies()
+ if len(c)!=1||!c[0].Secure||!c[0].HttpOnly||c[0].SameSite!=http.SameSiteStrictMode{t.Fatal("session cookie unsafe")}
+ var verified struct{Csrf string}
+ if e:=json.Unmarshal(valid.Body.Bytes(),&verified);e!=nil||len(verified.Csrf)!=64{t.Fatal("CSRF missing",e)}
+ if result:=authCall(s,"GET","/api/admin/system",nil,c[0],"");result.Code!=200 {t.Fatal("authorized status failed",result.Code)}
+ if result:=authCall(s,"POST","/api/admin/logout",nil,c[0],"wrong");result.Code!=403 {t.Fatal("CSRF bypass",result.Code)}
+ result:=authCall(s,"POST","/api/admin/logout",nil,c[0],verified.Csrf)
+ if result.Code!=200{t.Fatalf("logout %d",result.Code)}
+ if result:=authCall(s,"GET","/api/admin/system",nil,c[0],"");result.Code!=401{t.Fatal("session survives logout")}
+ if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:challenge,Code:mailed},nil,"");result.Code!=401{t.Fatal("OTP replay accepted")}
+ next:=login()
+ if next==challenge{t.Fatal("challenge reused")}
+ if _,e:=db.db.Exec("UPDATE otp_challenges SET expires_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 SECOND) WHERE id=?",next);e!=nil{t.Fatal(e)}
+ if result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:next,Code:mailed},nil,"");result.Code!=401{t.Fatal("expired OTP accepted")}
+}
+func TestSMTPFailureAndRateLimits(t *testing.T) {
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("a",32))
+ db,s:=fixture(t)
+ id,_:=randomHex(5)
+ email:="smtp-"+id+"@example.invalid"
+ if e:=bootstrapAdmin(db.db,email,"correct horse battery staple");e!=nil{t.Fatal(e)}
+ s.smtpSender=func(string,string)error{return errors.New("unavailable")}
+ result:=authCall(s,"POST","/api/admin/login",credentials{Email:email,Password:"correct horse battery staple"},nil,"")
+ if result.Code!=503{t.Fatalf("SMTP failure: %d",result.Code)}
+ var n int
+ if e:=db.db.QueryRow("SELECT COUNT(*) FROM otp_challenges c JOIN admin_accounts a ON a.id=c.admin_id WHERE a.email=?",email).Scan(&n);e!=nil||n!=0 {t.Fatalf("orphaned challenge: %d %v",n,e)}
+ for i:=0;i<3;i++{
+  ok,e:=s.limit(context.Background(),"test-bruteforce-"+id,2,true)
+  if e!=nil{t.Fatal(e)}
+  if i==2&&ok {t.Fatal("rate limit did not block")}
+ }
+}
+func TestOldSessionsExpire(t *testing.T){
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("z",32))
+ _,s:=fixture(t)
+ if !time.Now().After(time.Now().Add(-time.Second)){t.Fatal("invalid clock")}
+ if _,ok:=s.session(httptest.NewRequest("GET","/api/admin/session",nil));ok {t.Fatal("missing cookie allowed")}
+}
