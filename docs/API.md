@@ -19,7 +19,7 @@ Loginantworten tragen keine geheimen OTP-Inhalte. Sessions liegen serverseitig i
 
 Die URL-Pfade sind im vollständigen Betrieb über den ausschließlich für diese Anwendung konfigurierten Apache-/Vite-Proxy erreichbar. Backend auf Loopback, niemals öffentlich freigegeben. Die Anwendung sendet keine privaten Funkdaten an REST oder WebSocket.
 
-**Offen:** Admin-Konten- und Rollenverwaltung mit starker Bestätigung, SMTP-Test, Backup/Restore, Security-Alerts sowie der vollständige Sicherheitsintegrationstest. Bis zur Abnahme kein öffentliches Produktionsdeployment.
+**Offen:** Admin-Konten- und Rollenverwaltung mit starker Bestätigung, SMTP-Test, Backup/Restore, der vollständige Sicherheitsintegrationstest. Bis zur Abnahme kein öffentliches Produktionsdeployment.
 
 ## Zusätzliche geschützte Adminendpunkte
 
@@ -43,3 +43,11 @@ Offline-Datenbankbackup und Wiederherstellung sind **keine** öffentlich erreich
 | POST | `/api/admin/password/change` | Adminsession, CSRF und frische unbenutzte Step-up-Freigabe; beendet anschließend alle Sessions |
 
 Die Step-up-Prüfung gilt fünf Minuten, erlaubt maximal fünf fehlerhafte Codeeingaben und erzeugt nur einen einmalig verbrauchbaren Autorisierungseintrag. E-Mail-Codes liegen ausschließlich als serverseitiger HMAC vor. Nach Passwortänderungen werden der neue Argon2id-Hash und die Sitzungsinvalidierung transaktional gespeichert; eine Sicherheitsbenachrichtigung wird versucht, Versandfehler werden auditiert. Diese Methode ist keine phishing-resistente MFA.
+
+## Admin-Sicherheitsalarme (Schema-Version 3)
+
+- `GET /api/admin/security-alerts`: nur nach vollständiger Administratoranmeldung, letzte 25 Alarmversandstatus ohne Empfängeradressen und Client-IP.
+- Maximal **ein globaler Sicherheitsalarm je UTC-Stunde** nach serverseitig gesperrter Admin-Passwortanmeldung. MariaDB-Primärschlüssel erzwingt dies auch über mehrere Instanzen.
+- Empfänger: ältestes aktives Adminkonto mit protokolliertem vollständig erfolgreichem Login. Unbestätigte Bootstrap-Adressen werden nicht angeschrieben.
+- Keine IP-Adressen, Kennungen, Passwörter oder Tokens in der Alarmnachricht. Fehlgeschlagene SMTP-Versuche werden auditiert und die Sperre bleibt bestehen. `sent` bedeutet Übergabe an SMTP, **nicht bestätigte Zustellung**.
+- Alarmversandstatus werden bis zu sieben Tage gespeichert und beim Dienststart bereinigt. Echte SMTP- und KeyHelp-Tests stehen noch aus.

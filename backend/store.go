@@ -18,6 +18,8 @@ import (
 var migration string
 //go:embed migrations/002.sql
 var migration2 string
+//go:embed migrations/003.sql
+var migration3 string
 
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
@@ -68,7 +70,7 @@ func migrate(ctx context.Context,db *sql.DB) error {
  var current int
  err:=db.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
  if err!=nil{return err}
- for _,step:=range []struct{version int; sql string}{{1,migration},{2,migration2}} {
+ for _,step:=range []struct{version int; sql string}{{1,migration},{2,migration2},{3,migration3}} {
   if current>=step.version {continue}
   for _,query:=range strings.Split(step.sql,";"){
    query=strings.TrimSpace(query)
@@ -97,6 +99,7 @@ func (s *MariaDB) start()error{
   "DELETE FROM admin_stepup_grants WHERE expires_at<UTC_TIMESTAMP(6)",
   "DELETE FROM login_limits WHERE reset_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY)",
   "DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
+  "DELETE FROM security_alert_delivery WHERE created_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY)",
   "DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
  }{
   if _,err:=s.db.ExecContext(ctx,stmt);err!=nil{return fmt.Errorf("metadata maintenance: %w",err)}

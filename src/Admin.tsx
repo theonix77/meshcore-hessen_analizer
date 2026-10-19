@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiBase } from "./apiPaths";
 
 type Audit = { type: string; at: string };
+type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
 type Account = { email: string; role: string; active: boolean };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
@@ -34,6 +35,7 @@ export function AdminPanel() {
   const [system, setSystem] = useState<System>();
   const [metrics, setMetrics] = useState<Metrics>();
   const [audit, setAudit] = useState<Audit[]>([]);
+  const [securityAlerts, setSecurityAlerts] = useState<SecurityAlert[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
@@ -59,6 +61,7 @@ export function AdminPanel() {
     void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
     void api<Metrics>("metrics").then(setMetrics).catch((e) => setError(String(e)));
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
+    void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch((e) => setError(String(e)));
     void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
     void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
   }, [phase]);
@@ -247,7 +250,15 @@ export function AdminPanel() {
         <p className="caption">Maximal drei SMTP-Tests je 15 Minuten. Der Testcode kann keine Anmeldung freischalten.</p>
       </div>}
       {active === "security" && <div>
-        <h3>Letzte Sicherheitsereignisse</h3>
+        <h3>Automatische Sicherheitsalarme</h3>
+         <p>Nach einer Rate-Limit-Sperre beim Adminlogin wird höchstens ein Alarm pro Stunde an ein durch eine vollständige Anmeldung bestätigtes Adminkonto versendet. Die tatsächliche Mailzustellung muss beim SMTP-Anbieter geprüft werden.</p>
+         {securityAlerts.length ? <div className="table-wrap"><table><thead><tr><th>Zeit</th><th>Alarmversand</th></tr></thead><tbody>
+           {securityAlerts.map((alert, i) => <tr key={i}>
+             <td>{new Date(alert.at).toLocaleString("de-DE")}</td>
+             <td>{alert.status === "sent" ? "An SMTP übergeben" : alert.status === "failed" ? "Versand fehlgeschlagen" : alert.status === "no_recipient" ? "Kein bestätigter Empfänger" : "In Bearbeitung"}</td>
+           </tr>)}
+         </tbody></table></div> : <p>Bisher keine Rate-Limit-Sicherheitsalarme protokolliert.</p>}
+         <h3>Letzte Sicherheitsereignisse</h3>
         {audit.length === 0 ? <p>Keine Ereignisse verfügbar.</p> : <div className="table-wrap"><table>
           <thead><tr><th>Zeit</th><th>Ereignis</th></tr></thead>
           <tbody>{audit.map((e,i) => <tr key={i}><td>{new Date(e.at).toLocaleString("de-DE")}</td><td>{e.type}</td></tr>)}</tbody>

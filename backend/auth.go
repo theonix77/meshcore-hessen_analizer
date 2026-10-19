@@ -168,6 +168,10 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Sicherheitsinformation"
   body="Andere Administratorsitzungen Ihres Kontos wurden nach erneuter E-Mail-Bestätigung beendet. Falls Sie dies nicht veranlasst haben, prüfen Sie Ihr Konto.\r\n"
  }
+ if code=="ALERT-LOGIN"{
+  subject="MeshCore Hessen - Sicherheitsalarm"
+  body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
+ }
  if code=="NOTICE-PASSWORD"{
   subject="MeshCore Hessen - Adminpasswort geändert"
   body="Das Passwort Ihres Administratorkontos wurde nach erneuter Bestätigung geändert. Alle Sitzungen wurden beendet. Falls Sie diese Änderung nicht veranlasst haben, prüfen Sie unverzüglich den Zugang zu Ihrem Konto und Ihrer Mailbox.\r\n"
@@ -184,7 +188,10 @@ func (s *server) login(w http.ResponseWriter,r *http.Request) {
  for _,k:=range []struct{ key string; max int }{{"ip:"+ip,12},{"account:"+email,25}} {
   ok,e:=s.limit(r.Context(),k.key,k.max,false)
   if e!=nil{http.Error(w,"Anmeldedienst nicht verfügbar",503);return}
-  if !ok {http.Error(w,genericLogin,429);return}
+  if !ok {
+   s.notifyLoginRateLimit(r.Context())
+   http.Error(w,genericLogin,429);return
+  }
  }
  db:=s.adminDB()
  var a account
@@ -324,6 +331,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
  s.registerAdminMetrics(mux)
+ s.registerSecurityAlertRoutes(mux)
  s.registerStepUpRoutes(mux)
  mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   cookie,_:=r.Cookie(adminCookie)
