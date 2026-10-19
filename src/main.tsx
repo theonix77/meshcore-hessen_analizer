@@ -20,6 +20,7 @@ import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
+import { TraceComparisonPanel } from "./TraceComparisonPanel";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -836,6 +837,7 @@ function App() {
                   </label>
                 ))}
               </div>
+              <TraceComparisonPanel selected={tests.filter(t=>selected.includes(t.id))} />
               {selected.length >= 2 && (
                 <div className="table-wrap">
                   <table>
