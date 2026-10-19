@@ -19,6 +19,7 @@ import (
 )
 
 type server struct {
+	smtpSender func(string,string) error
 	store    Store
 	origin   string
 	started  time.Time
@@ -38,6 +39,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
+	s.adminRoutes(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.Ping(r.Context()); err != nil {
 			http.Error(w, "Dienst nicht bereit", 503)
@@ -96,6 +98,8 @@ func (s *server) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
+        w.Header().Set("Referrer-Policy", "no-referrer")
+        w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		if o := r.Header.Get("Origin"); o != "" && o != s.origin {
 			http.Error(w, "Origin nicht erlaubt", 403)
@@ -121,6 +125,7 @@ func main() {
 	
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
 	origin := flag.String("origin", "http://localhost:5173", "Exakte öffentliche Origin")
+	bootstrapEmail := flag.String("bootstrap-admin", "", "Admin per CLI anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
 	if e != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
@@ -134,6 +139,11 @@ func main() {
 		log.Fatal(e)
 	}
 	defer store.db.Close()
+ if *bootstrapEmail!="" {
+  if e=bootstrapAdmin(store.db,*bootstrapEmail,os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"));e!=nil{log.Fatal(e)}
+  log.Println("Admin-Konto angelegt; Passwort wurde nicht ausgegeben.")
+  return
+ }
 	if e = store.start(); e != nil {
 		log.Fatal(e)
 	}
