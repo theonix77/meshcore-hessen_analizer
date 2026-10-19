@@ -1,0 +1,87 @@
+package main
+
+import (
+ "context"
+ "database/sql"
+ "errors"
+ "fmt"
+ "net"
+ "os"
+ "strings"
+ "time"
+ _ "embed"
+
+ mysql "github.com/go-sql-driver/mysql"
+)
+
+//go:embed migrations/001.sql
+var migration string
+
+// Store exposes only backend metadata. Private companion data remains browser-local.
+type Store interface {
+ Ping(context.Context) error
+ Starts(context.Context) (int,error)
+}
+type MariaDB struct { db *sql.DB }
+
+func mysqlConfig() (*mysql.Config,error) {
+ name,user := os.Getenv("DB_NAME"), os.Getenv("DB_USER")
+ if name=="" || user=="" { return nil,errors.New("DB_NAME und DB_USER müssen gesetzt sein") }
+ host:=os.Getenv("DB_HOST");if host=="" {host="127.0.0.1"}
+ port:=os.Getenv("DB_PORT");if port=="" {port="3306"}
+ mode:=os.Getenv("DB_TLS_MODE");if mode=="" {mode="required"}
+ if mode!="required" && mode!="disabled" {return nil,errors.New("DB_TLS_MODE muss required oder disabled sein")}
+ if mode=="disabled" && host!="localhost" && host!="127.0.0.1" && host!="::1" {
+  return nil,errors.New("unverschlüsselte DB-Verbindung nur über lokalen Host zugelassen")
+ }
+ cfg:=mysql.NewConfig()
+ cfg.User=user
+ cfg.Passwd=os.Getenv("DB_PASSWORD")
+ cfg.DBName=name
+ cfg.Net="tcp"
+ cfg.Addr=net.JoinHostPort(host,port)
+ cfg.ParseTime=true
+ cfg.Loc=time.UTC
+ cfg.Timeout=5*time.Second
+ cfg.ReadTimeout=10*time.Second
+ cfg.WriteTimeout=10*time.Second
+ cfg.TLSConfig="true"
+ if mode=="disabled" {cfg.TLSConfig="false"}
+ return cfg,nil
+}
+func openStore() (*MariaDB,error) {
+ cfg,err:=mysqlConfig();if err!=nil{return nil,err}
+ db,err:=sql.Open("mysql",cfg.FormatDSN());if err!=nil{return nil,err}
+ db.SetMaxOpenConns(8);db.SetMaxIdleConns(4);db.SetConnMaxLifetime(3*time.Minute)
+ fail:=func(e error)(*MariaDB,error){db.Close();return nil,e}
+ ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
+ if err=db.PingContext(ctx);err!=nil{return fail(fmt.Errorf("MariaDB-Verbindung: %w",err))}
+ if err=migrate(ctx,db);err!=nil{return fail(err)}
+ return &MariaDB{db:db},nil
+}
+// MySQL DDL implicitly commits. CREATE IF NOT EXISTS is idempotent; the version
+// marker is stored only after every DDL statement succeeded.
+func migrate(ctx context.Context,db *sql.DB) error {
+ if _,err:=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS schema_version (version INT NOT NULL PRIMARY KEY, installed_at DATETIME(6) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");err!=nil{return err}
+ var current int
+ err:=db.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
+ if err!=nil{return err}
+ if current>=1 {return nil}
+ for _,query:=range strings.Split(migration,";"){
+  query=strings.TrimSpace(query)
+  if query=="" {continue}
+  if _,err:=db.ExecContext(ctx,query);err!=nil{return fmt.Errorf("MariaDB-Migration 001: %w",err)}
+ }
+ _,err=db.ExecContext(ctx,"INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))",1)
+ return err
+}
+func (s *MariaDB) Ping(ctx context.Context) error {return s.db.PingContext(ctx)}
+func (s *MariaDB) Starts(ctx context.Context)(int,error){
+ var n int
+ err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM service_events").Scan(&n)
+ return n,err
+}
+func (s *MariaDB) start()error{
+ _,err:=s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (UTC_TIMESTAMP(6),?)","started")
+ return err
+}
