@@ -177,7 +177,7 @@ func TestTrustedProxyIPParsing(t *testing.T) {
 func TestBootstrapRejectsInvalidAdminMailbox(t *testing.T) {
  db,s:=fixture(t)
  _=s
- for _,addr:=range []string{"example.invalid","Name <name@example.invalid>","admin@example.invalid\\r\\nBcc:another@example.invalid"}{
+ for _,addr:=range []string{"example.invalid","Name <name@example.invalid>","admin@example.invalid\r\nBcc:another@example.invalid"}{
   if err:=bootstrapAdmin(db.db,addr,"long bootstrap password 12345");err==nil{
    t.Fatalf("accepted malformed bootstrap mailbox %q",addr)
   }
