@@ -60,3 +60,11 @@ Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 
 Die erzeugten Screenshots `admin-einladung-desktop.png` und `admin-einladung-mobile.png` wurden aus dem CI-Artefakt abgerufen und **visuell geprüft**; Einladungstext, Eingaben, Buttons und Mobile-Umbrüche sind sichtbar und nicht abgeschnitten. Es gibt keine Aussage über echte Browserhardware-Funktionen; echter Windows-Node und KeyHelp-/SMTP-Abnahme sind weiterhin offen.
 
 Die XAMPP-Pfadprüfung nutzt **literale Leerzeichen in den generierten HTML-Asset-Attributen**, weil dies durch den konkreten Vite-7.3.7-Build nachgewiesen wurde. Der Browser kodiert diese bei HTTP-Anfragen; `%20` muss nicht im HTML stehen.
+
+## Neuer Entwicklungsstand – externe Schutzprüfung und Hop-Test-Vergleich
+
+- **CI-Lauf 39309634349, Commit `aa72811a`: beide Jobs erfolgreich.** Backend-MariaDB-Integration bestätigt: Root-Benutzer kann den isolierten Restore nicht ausführen; dedizierter Benutzer mit ausschließlich Rechten auf `analyzer_restore` kann ihn durchführen. Schema-Verifikation und bisherige Tests weiterhin erfolgreich.
+- HOP-11 erweitert: Zwei Messungen derselben geordneten Route und derselben Hashbreite können hopweise SNR-Differenzen zeigen. Die neuen automatisierten Prüfungen lehnen fehlende Trace-Antworten, abweichende Pfade und Hashbreiten ab und warnen bei importierten/nicht live bestätigten Quellen.
+- `SerialDecoder` verarbeitet seriellen Datenstrom in kleinen Speicherblöcken, bei Fehldaten linear statt über sehr große Array-Spreads. Synthetischer Test mit 200 kB Fehldaten und anschließendem gültigen Frame.
+- Session-Inaktivitätszeit und aktiver Kontostatus werden beim Session-Refresh erneut geprüft; CLI-Bootstrap lehnt ungültige E-Mail-/Header-Injection-Adressen ab.
+- Nächster CI-Durchlauf zusätzlich mit prüfender `go mod tidy`-Abweichung und Schutz vor versehentlich getrackten Geheimdateien. Kein vollständiger Secret-Scanner.

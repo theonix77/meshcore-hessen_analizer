@@ -17,6 +17,20 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - name: Sensible Dateien im Git-Verzeichnis ausschließen
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          suspicious = []
+          for name in filter(None, paths):
+              base = pathlib.PurePosixPath(name).name.lower()
+              if base in {"id_rsa", "id_ed25519", "server.key", "private.key"} or (base == ".env" or (base.startswith(".env.") and not base.endswith(".example"))):
+                  suspicious.append(name)
+          if suspicious:
+              print("Sensible Dateinamen im Repository: " + ", ".join(suspicious), file=sys.stderr)
+              sys.exit(1)
+          PY
       - run: npm ci
       - run: npm run build
       - run: npm run build -- --mode xampp
@@ -82,8 +96,8 @@ jobs:
           echo "MariaDB ist nicht bereit" >&2
           exit 1
       - run: go mod tidy
-      - name: Go-Abhängigkeitsabgleich
-        run: git diff -- go.mod go.sum
+      - name: Go-Abhängigkeiten sind reproduzierbar
+        run: git diff --exit-code -- go.mod go.sum
       - run: go test -race ./...
       - run: go vet ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...

@@ -40,3 +40,11 @@ MariaDB-Migration 002 führt getrennte Tabellen für an die Session gebundene St
 - **XAMPP-Build:** Standard-Unterordner und separater Build mit dem tatsächlichen Verzeichnisnamen `MeshCore Hessen Analizer`, einschließlich HTML-Assetpfadprüfung.
 - **UI:** Neue Einladungsform auf Desktop und Smartphone visuell anhand des aktuellen CI-Artefakts kontrolliert.
 - **Ausdrücklich nicht abgenommen:** Echtgerät/Funk-Trace, KeyHelp/Apache, echtes SMTP, Rollen-/E-Mail-Änderungen, Recovery, produktive Backup-/Restore-UI. PR #4 bleibt Draft, kein Merge und kein Eingriff in Pi/Hessen-Testbot.
+
+## Weitere überprüfte Zwischenstände – Sicherheit und HOP-11
+
+MariaDB-Backup/Restore hat einen Test mit einem nur für `analyzer_restore` berechtigten Konto bestanden (GitHub Actions **39309634349**). Dass ein SQL-Dump ausführbarer SQL-Code ist, bleibt eine Sicherheitsgrenze: nur vertrauenswürdige Daten und Testdatenbank verwenden. Kein produktiver Restore freigegeben.
+
+Historienvergleich für HOP-11 wurde um berechnete SNR-Differenzen identischer Antwortpfade erweitert. Bei fehlenden Messungen wird keine 0-dB-Messung erfunden. Ebenso wurde das Web-Serial-Framing gegen unkontrollierte Eingabepuffer und Stacküberläufe gehärtet. Synthetische Testdaten ersetzen die noch offene PC- und reale Funkabnahme ausdrücklich nicht.
+
+Der jüngste Commit für Dokumentation/CI muss erneut erfolgreich durch GitHub Actions laufen, bevor sein Ergebnis als bestätigt gilt.
