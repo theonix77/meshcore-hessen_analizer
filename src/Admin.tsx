@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { apiBase } from "./apiPaths";
 
 type Audit = { type: string; at: string };
 type Account = { email: string; role: string; active: boolean };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch("/api/admin/" + path, {
+  const response = await fetch(apiBase + "admin/" + path, {
     credentials: "same-origin",
     cache: "no-store",
     ...init,

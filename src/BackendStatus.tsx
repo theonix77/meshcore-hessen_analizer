@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { apiBase, wsStatusUrl } from "./apiPaths";
 export function BackendStatus() {
   const [status, setStatus] = useState("Nicht verbunden"),
     socket = useRef<WebSocket | null>(null);
@@ -11,13 +12,13 @@ export function BackendStatus() {
   async function connect() {
     socket.current?.close();
     try {
-      const r = await fetch("/api/status");
+      const r = await fetch(apiBase + "status");
       if (!r.ok) throw Error();
       const v = await r.json();
       if (v.source !== "backend") throw Error();
       setStatus(`Erreichbar · ${v.recorded_starts} gespeicherte Dienststarts`);
       const ws = new WebSocket(
-        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/status`,
+        wsStatusUrl(),
       );
       socket.current = ws;
       ws.onmessage = (e) => {

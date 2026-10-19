@@ -105,3 +105,11 @@ test("Administration ist ohne freigegebene Sitzung nur ein Anmeldeformular", asy
   await expect(page.getByRole("button", { name: "Code anfordern" })).toBeVisible();
   await expect(page.getByText("Administratorkonten (nur Ansicht)")).toHaveCount(0);
 });
+
+test("API-Pfade folgen dem Vite-Basispfad", async ({ page }) => {
+  await page.goto("/#Hilfe");
+  const requests: string[] = [];
+  page.on("request", req => { if (req.url().includes("/api/status")) requests.push(req.url()); });
+  await page.getByRole("button", { name: "Backend und Statusstream prüfen" }).click();
+  expect(requests.some(url => new URL(url).pathname === "/api/status")).toBe(true);
+});

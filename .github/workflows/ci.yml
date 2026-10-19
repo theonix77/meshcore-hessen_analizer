@@ -16,6 +16,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run build -- --mode xampp
+      - name: XAMPP-Unterordner-Assetpfade prüfen
+        run: grep -q "/meshcore-analyzer/assets/" dist/index.html
       - run: npm test
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
