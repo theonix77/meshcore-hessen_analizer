@@ -2,88 +2,21 @@ package main
 
 import (
 	"context"
-	"database/sql"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
-	_ "modernc.org/sqlite"
 )
-
-//go:embed migrations/001.sql
-var migration string
-
-// Store deliberately contains only service metadata in R1. A PostgreSQL adapter
-// can implement this boundary without changing HTTP handlers.
-type Store interface {
-	Ping(context.Context) error
-	Starts(context.Context) (int, error)
-}
-type SQLite struct{ db *sql.DB }
-
-func openStore(path string) (*SQLite, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-		return nil, err
-	}
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		return nil, err
-	}
-	db.SetMaxOpenConns(1)
-	fail := func(e error) (*SQLite, error) { db.Close(); return nil, e }
-	if _, err = db.Exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;"); err != nil {
-		return fail(err)
-	}
-	tx, err := db.Begin()
-	if err != nil {
-		return fail(err)
-	}
-	if _, err = tx.Exec(migration); err != nil {
-		tx.Rollback()
-		return fail(err)
-	}
-	if err = tx.Commit(); err != nil {
-		return fail(err)
-	}
-	if err = os.Chmod(path, 0600); err != nil {
-		return fail(err)
-	}
-	return &SQLite{db}, nil
-}
-func (s *SQLite) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
-func (s *SQLite) Starts(ctx context.Context) (int, error) {
-	var n int
-	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM service_events").Scan(&n)
-	return n, err
-}
-func (s *SQLite) start() error {
-	_, err := s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (?, 'started'); DELETE FROM service_events WHERE id NOT IN (SELECT id FROM service_events ORDER BY id DESC LIMIT 1000)", time.Now().UTC().Format(time.RFC3339))
-	return err
-}
-func (s *SQLite) backup(path string) error {
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("backup target must not exist")
-	}
-	// SQLite produces a consistent snapshot including committed WAL contents.
-	_, err := s.db.Exec("VACUUM INTO ?", path)
-	if err != nil {
-		return err
-	}
-	return os.Chmod(path, 0600)
-}
 
 type server struct {
 	store    Store
@@ -185,10 +118,9 @@ func (s *server) handler() http.Handler {
 	})
 }
 func main() {
-	dbPath := flag.String("db", "data/analyzer.db", "SQLite-Datei außerhalb des Webroots")
+	
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
 	origin := flag.String("origin", "http://localhost:5173", "Exakte öffentliche Origin")
-	backup := flag.String("backup", "", "Konsistente Sicherung erstellen und beenden")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
 	if e != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
@@ -197,17 +129,11 @@ func main() {
 	if !strings.HasPrefix(*origin, "https://") && !strings.HasPrefix(*origin, "http://localhost:") {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
-	store, e := openStore(*dbPath)
+	store, e := openStore()
 	if e != nil {
 		log.Fatal(e)
 	}
 	defer store.db.Close()
-	if *backup != "" {
-		if e = store.backup(*backup); e != nil {
-			log.Fatal(e)
-		}
-		return
-	}
 	if e = store.start(); e != nil {
 		log.Fatal(e)
 	}
