@@ -45,7 +45,10 @@ export async function openBLE(
 }
 export function serialError(error: unknown): Error {
   const e = error instanceof Error ? error : new Error(String(error));
-  if (e.name === "NotFoundError") return new Error("Keine serielle Schnittstelle ausgewählt. Geräteauswahl erneut öffnen.");
+  if (e.name === "NotFoundError") return new Error("Keine serielle Schnittstelle ausgewählt oder Auswahl abgebrochen. Geräteauswahl erneut öffnen.");
+  if (e.name === "NotAllowedError") return new Error("Zugriff auf die serielle Schnittstelle wurde verweigert. Browserberechtigung für dieses Gerät prüfen.");
+  if (e.name === "AbortError") return new Error("Die serielle Geräteauswahl oder Portöffnung wurde abgebrochen.");
+  if (e.name === "NotSupportedError") return new Error("Serielle Schnittstelle wird in diesem Browser oder durch dieses Gerät nicht unterstützt.");
   if (e.name === "SecurityError") return new Error("Serieller Zugriff blockiert. HTTPS/localhost, Browserberechtigungen und Richtlinien prüfen.");
   if (e.name === "InvalidStateError") return new Error("Serielle Schnittstelle ist bereits geöffnet. Andere Verbindung in diesem Browser zuerst trennen.");
   if (e.name === "NetworkError" || /failed to open serial port/i.test(e.message))
@@ -56,6 +59,12 @@ export async function openSerial(
   receive: Receiver,
   disconnected: () => void,
 ): Promise<Transport> {
+  if (typeof isSecureContext === "undefined" || !isSecureContext) {
+    throw new Error("Web Serial benötigt einen sicheren Browserkontext: localhost oder gültiges HTTPS. HTTP über eine LAN-IP genügt nicht.");
+  }
+  if (!("serial" in navigator) || !navigator.serial) {
+    throw new Error("Dieser Browser unterstützt Web Serial nicht. Für den PC-Node einen geeigneten Chromium-Browser verwenden.");
+  }
   let port: SerialPort;
   try {
     port = await navigator.serial.requestPort();
@@ -67,9 +76,23 @@ export async function openSerial(
     await port.close().catch(() => {});
     throw new Error("Gerät hat keinen nutzbaren seriellen Lese-/Schreibkanal. Firmwaremodus prüfen.");
   }
-  const reader = port.readable.getReader();
+  let reader: ReadableStreamDefaultReader<Uint8Array>;
+  try {
+    reader = port.readable.getReader();
+  } catch (e) {
+    await port.close().catch(() => {});
+    throw serialError(e);
+  }
   const decoder = new SerialDecoder();
   let closing = false;
+  let reported = false;
+  const notifyDisconnect = () => {
+    if (closing || reported) return;
+    reported = true;
+    disconnected();
+  };
+  // Browser USB detach can occur while a reader is waiting for data.
+  port.addEventListener?.("disconnect", notifyDisconnect);
   const loop = (async () => {
     try {
       while (!closing) {
@@ -79,7 +102,7 @@ export async function openSerial(
       }
     } finally {
       reader.releaseLock();
-      if (!closing) disconnected();
+      notifyDisconnect();
     }
   })();
   void loop.catch(() => {});
@@ -98,6 +121,7 @@ export async function openSerial(
       closing = true;
       await reader.cancel().catch(() => {});
       await loop.catch(() => {});
+      port.removeEventListener?.("disconnect", notifyDisconnect);
       await port.close();
     },
   };
