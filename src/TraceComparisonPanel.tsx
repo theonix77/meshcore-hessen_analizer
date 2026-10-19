@@ -21,7 +21,7 @@ export function TraceComparisonPanel({ selected }: { selected: Test[] }) {
           <td>{h.delta>0?"+":""}{h.delta}</td>
         </tr>)}</tbody>
       </table>
-      <p>Änderung des zuletzt empfangenen SNR-Werts am eigenen Node: {comparison.lastSnrChange!>0?"+":""}{comparison.lastSnrChange} dB.</p>
+      <p>Änderung des zuletzt empfangenen SNR-Werts am eigenen Node: {(comparison.lastSnrChange ?? 0)>0?"+":""}{comparison.lastSnrChange} dB.</p>
       <p className="caption">Zwei Einzelmessungen belegen keine dauerhafte Signalverbesserung oder -verschlechterung.</p>
     </div>}
   </section>;
