@@ -37,3 +37,11 @@ Für die Go-Integrationstests sind `DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSW
 - Visuelle Prüfung des real gebauten Frontends auf Desktop/Smartphone.
 
 Synthetische Tests werden nicht als Funkmessungen ausgegeben. An Raspberry Pi, Hessen-Testbot und Produktivserver wurden keine Änderungen vorgenommen.
+
+## Konkrete GitHub-CI-Befunde dieser Entwicklung
+
+Ein früherer MariaDB-Lauf zeigte zunächst falsch gequotete Docker-Healthcheck-Optionen; der Workflow nutzt jetzt einen expliziten `docker exec healthcheck.sh`-Test. Ein Lauf am Commit `fba343c8` erreichte MariaDB 11.4 und die Go-Tests; dabei zeigte sich, dass der SMTP-Test die Testvariable für den ursprünglichen OTP-Wiederverwendungscode überschrieben hatte. Die Testvariable wurde korrigiert. Ein weiterer Lauf an `2dab78c9` zeigte eine Typverbreiterung in `src/routeAnalysis.ts` (TS2322) und eine Off-by-one-Grenze beim Brute-Force-Limit. Beide Codefehler wurden gezielt behoben.
+
+**Wichtig:** Erfolgreiche aktuelle Gesamttests nach diesen Korrekturen sind noch nicht durch einen vollständigen CI-Lauf nachgewiesen. Die GitHub-Läufe im Draft-PR sind die maßgeblichen aktuellen Ergebnisse.
+
+Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 falsche OTP-Versuche, Login-Limits und gefälschte Proxy-Header, strikt validierte Origins, Backup-CLI-Schutzbedingungen und synthetischer Zwei-Schritt-Admin-Browsertest.

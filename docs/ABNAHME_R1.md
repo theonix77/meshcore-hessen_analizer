@@ -16,3 +16,9 @@
 | Observer/Pi | Weiterhin deaktiviert | Keine Freigabe vorgesehen |
 
 **Go-/TS-/Browser-Tests der neuen Version nicht als erfolgreich dokumentieren, bevor GitHub Actions ein Ergebnis veröffentlicht.** Alte R1-Ergebnisse beziehen sich auf einen anderen Softwarestand.
+
+## Noch offene Pflichtpunkte – Aktualisierung
+
+Die Routingansicht besitzt nun eine lokale Hash- und Pakettypenaggregation; sie ist kein Nachweis der realen Fremdweiterleitung. Admin-Endpunkte listen Konten und System-/SMTP-Status; Konto- und Rollenänderungen mit erneuter E-Mail-Prüfung bleiben ausdrücklich offen. Ein privater SQL-Dump und Testdatenbank-Restore wurden als CLI ergänzt; ein **vollständiger produktiver Admin-Backup-/Restorebereich** fehlt weiterhin. Keine fremden Webseiten oder produktiven Dienste wurden geändert.
+
+Die neueren Korrekturen an TypeScript-Typen und Brute-Force-Grenzen sind zwar auf dem Entwicklungsbranch committet, aber noch nicht mit vollständig erfolgreichem aktuellem CI-Lauf freigegeben. Kein Merge nach `main` und keine Produktivfreigabe.
