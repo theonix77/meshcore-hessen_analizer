@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { capabilities, openBLE, openSerial } from "./transport";
+import { capabilities, openBLE, openSerial, serialError } from "./transport";
 afterEach(() => vi.unstubAllGlobals());
 it("erkennt fehlende Browser-APIs und unsicheren Kontext", () => {
   vi.stubGlobal("navigator", {});
@@ -77,4 +77,12 @@ it("USB umrahmt Befehle und gibt Reader/Writer beim Schließen frei", async () =
   expect(reader.cancel).toHaveBeenCalledOnce();
   expect(reader.releaseLock).toHaveBeenCalledOnce();
   expect(port.close).toHaveBeenCalledOnce();
+});
+
+it("unterscheidet Portbelegung und Auswahlabbruch ohne Hardwareursache zu erfinden", async () => {
+  expect(serialError(new DOMException("User cancelled", "NotFoundError")).message).toContain("ausgewählt");
+  expect(serialError(new Error("Failed to execute 'open' on 'SerialPort': Failed to open serial port.")).message).toContain("Mögliche Ursachen");
+  const port = { open: vi.fn(async () => { throw new Error("Failed to open serial port."); }) };
+  vi.stubGlobal("navigator", { serial: { requestPort: vi.fn(async () => port) } });
+  await expect(openSerial(vi.fn(), vi.fn())).rejects.toThrow("USB-Port konnte nicht geöffnet");
 });
