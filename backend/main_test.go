@@ -6,19 +6,19 @@ import (
 	"github.com/coder/websocket"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
 
-func fixture(t *testing.T) (*SQLite, *server) {
+func fixture(t *testing.T) (*MariaDB, *server) {
 	t.Helper()
-	s, e := openStore(filepath.Join(t.TempDir(), "test.db"))
+	s, e := openStore()
 	if e != nil {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { s.db.Close() })
+	if _, e = s.db.Exec("DELETE FROM service_events"); e != nil { t.Fatal(e) }
 	if e = s.start(); e != nil {
 		t.Fatal(e)
 	}
@@ -39,25 +39,13 @@ func TestAPI(t *testing.T) {
 		}
 	}
 }
-func TestBackupRestore(t *testing.T) {
-	db, _ := fixture(t)
-	p := filepath.Join(t.TempDir(), "backup.db")
-	if e := db.backup(p); e != nil {
-		t.Fatal(e)
-	}
-	copy, e := openStore(p)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer copy.db.Close()
-	n, e := copy.Starts(context.Background())
-	if e != nil || n != 1 {
-		t.Fatalf("restore: %d %v", n, e)
-	}
-	if db.backup(p) == nil {
-		t.Fatal("overwrote backup")
-	}
+func TestMariaDBMigrationIdempotent(t *testing.T) {
+ db, _ := fixture(t)
+ if e := migrate(context.Background(),db.db); e != nil {t.Fatal(e)}
+ var n int
+ if e:=db.db.QueryRow("SELECT COUNT(*) FROM schema_version WHERE version=1").Scan(&n);e!=nil || n!=1 {t.Fatalf("migration versions: %d %v",n,e)}
 }
+
 func TestWebSocket(t *testing.T) {
 	_, s := fixture(t)
 	ts := httptest.NewServer(s.handler())
