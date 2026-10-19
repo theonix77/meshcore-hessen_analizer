@@ -29,7 +29,8 @@ const pages = [
   "Hilfe",
 ];
 function App() {
-  const [, render] = useState(0),
+  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"),
+    [, render] = useState(0),
     [page, setPage] = useState(
       decodeURIComponent(location.hash.slice(1)) || "Dashboard",
     ),
@@ -44,6 +45,10 @@ function App() {
     [width, setWidth] = useState(1),
     [persist, setPersist] = useState(false),
     [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("meshcore-theme", theme);
+  }, [theme]);
   const caps = capabilities();
   useEffect(() => {
     node.onChange = () => {
@@ -211,9 +216,12 @@ function App() {
       <main>
         <header>
           <span>HESSEN / FUNKDIAGNOSE</span>
-          <span className="badge">
-            {node.connected ? "● Verbunden" : "○ Kein Node verbunden"}
-          </span>
+          <div className="header-actions">
+            <button className="theme-toggle" type="button" aria-label="Farbschema umschalten" aria-pressed={theme === "dark"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
+              {theme === "light" ? "☾ Dunkel" : "☀ Hell"}
+            </button>
+            <span className="badge">{node.connected ? "● Verbunden" : "○ Kein Node verbunden"}</span>
+          </div>
         </header>
         <section className="heading">
           <div>
@@ -326,7 +334,7 @@ function App() {
                 {caps.serial ? "Browser-API verfügbar" : "nicht verfügbar"}
               </p>
               <p className="caption">
-                Browser und Betriebssystem begrenzen die Unterstützung.
+                Bei „Failed to open serial port“ prüfe, ob ein anderes Programm (z. B. ein Terminal) den Anschluss belegt, ob die Geräte-Firmware USB-Companion unterstützt und ob der Zugriff vom Browser erlaubt ist. Der Fehler allein beweist keine bestimmte Ursache. Browser und Betriebssystem begrenzen die Unterstützung.
                 Safari/iOS bietet diese APIs häufig nicht an; prüfe einen
                 Browser mit tatsächlich verfügbarer API. Hardwaretests sind noch
                 offen.
