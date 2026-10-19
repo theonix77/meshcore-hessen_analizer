@@ -1,51 +1,35 @@
-# Installation neben bestehenden KeyHelp-Webseiten
+# MeshCore Hessen Analyzer – XAMPP und KeyHelp
 
-Diese Anleitung ist ein Bereitstellungsentwurf. Am Produktivserver wurde nichts geändert oder getestet. Die Beispiele sind keine automatisch ausführbare Installation.
+**Entwicklungsstand.** Keine Änderungen an laufenden Webseiten, virtuellen Hosts, Ports, Zertifikaten oder interner KeyHelp-Datenbank vornehmen. Diese Anleitung ist noch nicht auf dem Produktivserver abgenommen.
 
-## 1. Bestandsaufnahme durch den Betreiber
+## Lokal unter Windows/XAMPP
 
-KeyHelp-/Apache-/OS-Version, erlaubte eigene Dienste, Shell-/Administrationsrechte, freie Ressourcen, Backup, Domain und Zertifikatserneuerung feststellen. Bestehende Websites dokumentieren und Konfiguration sichern. Keine generierten KeyHelp-VHosts direkt überschreiben. Der passende Weg für domainspezifische Apache-Direktiven ist versionsabhängig; es wird kein Menüpfad vorausgesetzt.
+1. Eigene MariaDB/MySQL-Datenbank und **eigenen, ausschließlich dafür berechtigten Benutzer** für den Analyzer anlegen. Die MySQL-Rootkennung nicht für die Anwendung einsetzen.
+2. Backend-Variablen gemäß `backend/.env.example` setzen. Für lokale TCP-Verbindung an XAMPP `DB_HOST=127.0.0.1` und `DB_TLS_MODE=disabled`; keine Passwörter in öffentlich erreichbaren Ordnern aufbewahren.
+3. Im Verzeichnis `backend` zunächst `go mod tidy`, `go test ./...`, anschließend `go run . -listen 127.0.0.1:8081 -origin http://localhost:5173`. Für einen autorisierten Admin-Einmalstart `go run . -bootstrap-admin name@beispiel.de` mit gesetztem `ADMIN_BOOTSTRAP_PASSWORD`; keine öffentliche Setup-Route.
+4. Im Projektordner `npm ci` und `npm run dev` für den lokalen Browserbetrieb. `http://localhost:5173/` verwendet den lokalen Vite-Proxy.
+5. Für XAMPP-Unterordner: `npm run build -- --mode xampp` erzeugt `dist/` mit `/meshcore-analyzer/` als Basispfad. Nur **den Inhalt von dist** unter `C:\xampp\htdocs\meshcore-analyzer\` kopieren. Aufruf über `http://localhost/meshcore-analyzer/`, nicht über eine LAN-IP. Für API/WS ist eine zusätzlich geprüfte, **nur für dieses Verzeichnis** geltende Apache-Proxyzuordnung nötig; ohne sie sind nur die browserlokalen Funktionen verfügbar. Keine Änderung der globalen Apache-Konfiguration.
+6. Web Serial/Bluetooth benötigen einen sicheren Browserkontext. `localhost` wird von geeigneten Browsern als potenziell vertrauenswürdig eingestuft; normales HTTP über `192.168.x.x` nicht.
 
-## 2. Statischer Modus (ohne Backend)
+## KeyHelp-Subdomain
 
-Lokal Node.js 24 installieren, im Repository `npm ci` und `npm run build` ausführen. Ausschließlich den Inhalt von `dist/` in das Webroot einer eigens in KeyHelp verwalteten Analyzer-Subdomain kopieren. Niemals Repository, `.env`, Datenbank oder Go-Quellen ins Webroot laden.
+1. Eigene Analyzer-Subdomain und HTTPS-Zertifikat über die vorhandene KeyHelp-Verwaltung konfigurieren. Bereits vorhandene ACME-Challenges/VHosts/SSL-Einstellungen bleiben unverändert.
+2. Statischen Frontendbuild mit `npm run build` erzeugen und **nur dist/** in den Subdomain-Webroot deployen.
+3. Falls eigene Hintergrunddienste erlaubt sind, Go-Binärdatei außerhalb des Webroots betreiben. Credentials nur in privater Environment-Datei (Berechtigung 0600, Eigentümer Dienstkonto), Anwendungsdatenbank getrennt von KeyHelp-Interna.
+4. Erreichbarkeit des Go-Dienstes auf Loopback prüfen; das mitgelieferte Apache-Direktivenfragment nur auf der **eigenen Subdomain** nach KeyHelp-kompatibler Bestandsaufnahme und Apache-Konfigurationstest verwenden. `/api/` und `/ws/` müssen korrekt zum Go-Dienst weitergeleitet werden.
+5. SMTP mit vom Betreiber eingerichteter TLS-Mailbox konfigurieren. `SMTP_TLS_MODE=starttls` verlangt STARTTLS, `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierenden SMTP-Versand kann keine Administratoranmeldung abgeschlossen werden.
+6. Passwort-Hashes verwenden Argon2id (19 MiB, 2 Durchläufe, Parallelität 1). E-Mail-Codes gelten fünf Minuten und können nur einmal verwendet werden. Sie sind **nicht phishing-resistente MFA**.
 
-HTTPS über die bestehende KeyHelp-Verwaltung einrichten. Vorhandene Zertifikate und ACME-Einstellungen unverändert lassen. Hash-Routing (`/#Hop-Test`) funktioniert ohne Rewrite. API-/Proxyregeln sind im statischen Modus nicht nötig. Lokale Node-Verbindung, Traces, Karte, Parser und Historie bleiben browserseitig nutzbar. Der optionale Backendtest meldet dort ehrlich fehlende Erreichbarkeit.
+## Backup und Wiederherstellung
 
-## 3. Optionaler Go-Dienst
+MariaDB/MySQL verlangt ein transaktional konsistentes SQL-Backup der eigenen Analyzer-Datenbank. Per geeignetem `mariadb-dump --single-transaction` mit **privat** hinterlegten Zugangsdaten sichern; keine Passwortparameter im Shellverlauf. Beispiel für lokale Datenbank, ohne Benutzerdaten auf die Konsole zu schreiben:
 
-Nur falls eigene dauerhafte Prozesse erlaubt sind: Go 1.26.9 oder kompatible Sicherheitsaktualisierung verwenden. In `backend/` zunächst `go test ./...`, anschließend `go build -trimpath -o analyzer .` auf der Zielarchitektur bauen. Alternativ passend cross-kompilieren; SQLite benötigt kein CGO.
+```sh
+mariadb-dump --single-transaction --databases analyzer > analyzer-backup.sql
+```
 
-Ein eigener unprivilegierter Dienstbenutzer erhält ein privates Datenverzeichnis außerhalb des Webroots, beispielsweise `/var/lib/meshcore-analyzer` (0700). Die Binärdatei liegt beispielsweise unter `/opt/meshcore-analyzer`. Die Beispiel-Unit nach Bestandsaufnahme an Pfade, Benutzer und echte HTTPS-Origin anpassen. `127.0.0.1:8081` auf Portkonflikte prüfen. Keine globale Portänderung; keine öffentlichen Backend-Ports öffnen.
+Restore nur in eine **isolierte Testdatenbank** nach dokumentierter Prüfung von Inhalt, Berechtigungen und Schema durchführen. Es existiert noch kein freigegebener Web-Restore-Endpunkt. Die alten SQLite-Backupbefehle sind nicht mehr gültig. Auch Migration und Wiederherstellung benötigen eine eigenständige Abnahme.
 
-Der Dienst wird separat gestartet, nicht durch Apache. Ohne Rechte für systemd ist eine vom Hoster unterstützte Prozessverwaltung nötig; andernfalls beim statischen Modus bleiben. Der produktive Raspberry Pi ist keine Ausweichplattform.
+## Abnahmegrenzen
 
-## 4. Nur die neue Subdomain anbinden
-
-`apache-domain.conf.example` ist ein Direktivenfragment für die Analyzer-Domain. Apache >= 2.4.47 mit `mod_proxy` und `mod_proxy_http` kann das WebSocket-Upgrade übernehmen. Ältere Versionen vor Einsatz individuell prüfen; nicht ungeprüft übernehmen. `mod_headers` wird für die angegebenen Header benötigt.
-
-Die Regeln erfassen nur `/api/` und `/ws/`. `/.well-known/acme-challenge/`, `/`, bestehende Dateien und alle anderen Websites bleiben außerhalb dieser Proxyregeln. Kein zusätzlicher Nginx, keine Änderung an Listen 80/443, keine Anpassung fremder Zertifikate oder MariaDB.
-
-## 5. Abnahme vor Freigabe
-
-- Konfigurationstest mit dem auf dem Server verfügbaren Apache-Werkzeug (z. B. `apachectl configtest`) und Prüfung des KeyHelp-Sicherungsstands.
-- Startseite/Assets und `/#Hop-Test` über HTTPS testen. Unter eigener Testdatei prüfen, dass ACME-Challenges tatsächlich unverändert erreichbar bleiben.
-- Full-Mode: `/api/health`, `/api/status` und WebSocket `/ws/status` mit der echten Origin testen. WebSocket liefert Backendstatus, keine Funkdaten.
-- Bestehende Websites und deren TLS-Zertifikate vor/nach Änderung vergleichen; Erneuerungsweg prüfen.
-- BLE-/USB-Freigabedialog am eigenen Testgerät, Trennen und erneutes Verbinden, einen sparsamen Trace, Timeout und lokale Löschung prüfen.
-
-Die automatisierten lokalen Tests ersetzen diese echte KeyHelp-/HTTPS-Abnahme nicht.
-
-## Update und Rückbau
-
-Frontendbuild in ein neues Releaseverzeichnis legen; erst nach Prüfung die neue Subdomain auf diesen Stand umstellen. Altes Release behalten. Backend sichern und stoppen, Binärdatei ersetzen, Dienst starten und Health prüfen. Bei Fehlern alte Binärdatei/Frontend wieder verwenden; bei künftigen inkompatiblen Migrationen auch die passende Datenbanksicherung wiederherstellen.
-
-Für vollständigen Rückbau nur den neu angelegten Analyzer-Dienst stoppen und seine domainspezifischen Proxyregeln entfernen. Keine anderen KeyHelp-Dienste oder Websites verändern. Sicherungen zunächst aufbewahren.
-
-## Backup / Wiederherstellung
-
-Als Dienstbenutzer: `analyzer -db /var/lib/meshcore-analyzer/analyzer.db -backup /privater/backup/analyzer-2026-10-19.db`. Ziel muss neu sein. `VACUUM INTO` erstellt einen konsistenten SQLite-Snapshot einschließlich bestätigter WAL-Transaktionen. Eine live geöffnete `.db` allein darf nicht kopiert werden.
-
-Wiederherstellung: Dienst stoppen, bestehende Datenbank samt WAL/SHM als Einheit in ein separates Sicherungsverzeichnis verschieben; Snapshot in ein frisches Datenverzeichnis kopieren, Dienstbenutzer/0700-Verzeichnis und 0600-Datei prüfen, Dienst starten und `/api/status` kontrollieren. Alte WAL/SHM-Dateien nicht mit dem Snapshot mischen. Die automatisierten Tests öffnen einen solchen Snapshot erneut und prüfen die Datensätze.
-
-Browserhistorien gehören nicht zum Serverbackup. Nutzer exportieren sie ausdrücklich selbst als JSON.
+Automatisierte Tests können API, Authentifizierung, SQL-Schema, TypeScript und UI mit synthetischen Daten prüfen. Browser-Node-Anbindung, echte Trace-Antworten, KeyHelp und echtes SMTP benötigen zusätzliche Tests unter Betreiberkontrolle. Observer/Pi bleiben deaktiviert.
