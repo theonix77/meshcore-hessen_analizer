@@ -128,7 +128,7 @@ func main() {
 	bootstrapEmail := flag.String("bootstrap-admin", "", "Admin per CLI anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
-	if e != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
+	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
 		log.Fatal("Backend darf nur an Loopback binden")
 	}
 	if !strings.HasPrefix(*origin, "https://") && !strings.HasPrefix(*origin, "http://localhost:") {
