@@ -129,7 +129,8 @@ func (s *server) limit(ctx context.Context,key string,max int,increment bool)(bo
  var n int
  err:=db.QueryRowContext(ctx,"SELECT CASE WHEN reset_at < UTC_TIMESTAMP(6) THEN 0 ELSE failures END FROM login_limits WHERE bucket=?",bucket).Scan(&n)
  if errors.Is(err,sql.ErrNoRows){return true,nil}
- return n<=max,err
+ if increment {return n<=max,err}
+ return n<max,err
 }
 func (s *server) mailCode(email,code string) error {
  if s.smtpSender!=nil{return s.smtpSender(email,code)}
