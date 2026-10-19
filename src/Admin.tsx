@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 type Audit = { type: string; at: string };
+type Account = { email: string; role: string; active: boolean };
+type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/admin/" + path, {
@@ -28,7 +30,10 @@ export function AdminPanel() {
   const [error, setError] = useState("");
   const [system, setSystem] = useState<System>();
   const [audit, setAudit] = useState<Audit[]>([]);
-  const [active, setActive] = useState<"status" | "security">("status");
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [config, setConfig] = useState<Config>();
+  const [smtpStatus, setSmtpStatus] = useState("");
+  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp">("status");
   useEffect(() => {
     let cancelled = false;
     void api<{ status: string; csrf: string }>("session")
@@ -40,6 +45,8 @@ export function AdminPanel() {
     if (phase !== "session") return;
     void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
+    void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
+    void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
   }, [phase]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,6 +69,15 @@ export function AdminPanel() {
       setError(error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
   }
+  async function smtpTest() {
+    setBusy(true); setError(""); setSmtpStatus("");
+    try {
+      await api("smtp-test", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
+      setSmtpStatus("SMTP-Test wurde angenommen. Bitte die Admin-Mailbox auf tatsächlichen Eingang prüfen.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally { setBusy(false); }
+  }
   async function logout() {
     setBusy(true); setError("");
     try {
@@ -80,6 +96,8 @@ export function AdminPanel() {
       <div className="actions" role="group" aria-label="Adminbereiche">
         <button aria-pressed={active === "status"} onClick={() => setActive("status")}>Systemstatus</button>
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
+        <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>
+        <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>
       </div>
       {active === "status" && <div>
         <h3>Backend und Datenbank</h3>
@@ -89,6 +107,24 @@ export function AdminPanel() {
           <dt>Laufzeit</dt><dd>{system.uptime_seconds} Sekunden</dd>
           <dt>Registrierte Starts</dt><dd>{system.recorded_starts}</dd>
         </dl> : <p>Systeminformationen werden geladen.</p>}
+      </div>}
+      {active === "accounts" && <div>
+        <h3>Administratorkonten (nur Ansicht)</h3>
+        <p>Änderungen an Konten, Rollen und Wiederherstellung bleiben bis zur Implementierung einer erneuten Sicherheitsbestätigung gesperrt.</p>
+        {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead>
+          <tbody>{accounts.map((a) => <tr key={a.email}><td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td></tr>)}</tbody>
+        </table></div> : <p>Keine Konten verfügbar.</p>}
+      </div>}
+      {active === "smtp" && <div>
+        <h3>SMTP- und Einmalcodeprüfung</h3>
+        {config ? <dl>
+          <dt>SMTP-Konfiguration</dt><dd>{config.smtp_configured ? "Konfiguriert, Versand noch zu prüfen" : "Unvollständig"}</dd>
+          <dt>SMTP-TLS-Modus</dt><dd>{config.smtp_tls_mode || "STARTTLS (Standard)"}</dd>
+          <dt>OTP-Geheimnis</dt><dd>{config.otp_enabled ? "Hinterlegt" : "Fehlt"}</dd>
+        </dl> : <p>Konfiguration wird geladen.</p>}
+        <button disabled={busy || !config?.smtp_configured} onClick={() => void smtpTest()}>Test-E-Mail an mein Adminkonto senden</button>
+        {smtpStatus && <p role="status">{smtpStatus}</p>}
+        <p className="caption">Maximal drei SMTP-Tests je 15 Minuten. Der Testcode kann keine Anmeldung freischalten.</p>
       </div>}
       {active === "security" && <div>
         <h3>Letzte Sicherheitsereignisse</h3>
