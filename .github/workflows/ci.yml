@@ -22,6 +22,10 @@ jobs:
       - run: npm run build -- --mode xampp
       - name: XAMPP-Unterordner-Assetpfade prüfen
         run: grep -q "/meshcore-analyzer/assets/" dist/index.html
+      - name: XAMPP-Originalverzeichnis mit Leerzeichen prüfen
+        run: |
+          ANALYZER_XAMPP_FOLDER='MeshCore Hessen Analizer' npm run build -- --mode xampp
+          grep -q '/MeshCore%20Hessen%20Analizer/assets/' dist/index.html
       - run: npm test
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
