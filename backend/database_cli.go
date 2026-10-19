@@ -1,0 +1,86 @@
+package main
+
+import (
+ "context"
+ "errors"
+ "fmt"
+ "os"
+ "os/exec"
+ "path/filepath"
+ "regexp"
+ "strings"
+ "time"
+)
+
+// Backup/restore is strictly an offline operator CLI workflow. The public API
+// never receives a database dump or destructive restore command.
+var dbIdentifier=regexp.MustCompile("^[A-Za-z0-9_]{1,64}$")
+
+func optionFileValue(s string)(string,error){
+ if strings.ContainsAny(s,"\r\n\x00") {return "",errors.New("invalid database option")}
+ return "\""+strings.ReplaceAll(strings.ReplaceAll(s,"\\","\\\\"),"\"","\\\"")+"\"",nil
+}
+func temporaryDBOptions() (string,func(),error){
+ host:=os.Getenv("DB_HOST");if host==""{host="127.0.0.1"}
+ if host!="127.0.0.1" && host!="localhost" && host!="::1" {
+  return "",nil,errors.New("database CLI tool permits local database host only")
+ }
+ if os.Getenv("DB_TLS_MODE")!="disabled" {
+  return "",nil,errors.New("CLI tool requires explicitly local DB_TLS_MODE=disabled; other modes need separately validated deployment")
+ }
+ port:=os.Getenv("DB_PORT");if port==""{port="3306"}
+ user:=os.Getenv("DB_USER");password:=os.Getenv("DB_PASSWORD")
+ if user=="" || password=="" {return "",nil,errors.New("DB_USER and DB_PASSWORD required")}
+ fields:=map[string]string{"host":host,"port":port,"user":user,"password":password,"protocol":"tcp"}
+ lines:=[]string{"[client]"}
+ for _,key:=range []string{"host","port","user","password","protocol"} {
+  v,e:=optionFileValue(fields[key]);if e!=nil{return "",nil,e}
+  lines=append(lines,key+"="+v)
+ }
+ dir,e:=os.MkdirTemp("","meshcore-analyzer-cli-")
+ if e!=nil{return "",nil,e}
+ clean:=func(){_ = os.RemoveAll(dir)}
+ file:=filepath.Join(dir,"my.cnf")
+ if e=os.WriteFile(file,[]byte(strings.Join(lines,"\n")+"\n"),0600);e!=nil {clean();return "",nil,e}
+ return file,clean,nil
+}
+func databaseTool(action,path string,confirm bool) error {
+ name:=os.Getenv("DB_NAME")
+ if !dbIdentifier.MatchString(name){return errors.New("Invalid DB_NAME; only explicit application database identifiers allowed")}
+ if !filepath.IsAbs(path) {return errors.New("backup/restore filename must be an absolute path")}
+ if action=="restore" && (!confirm || !(strings.HasSuffix(name,"_restore")||strings.HasSuffix(name,"_test"))) {
+  return errors.New("restore is restricted to separately provisioned *_test or *_restore databases with explicit confirmation")
+ }
+ if action!="backup" && action!="restore"{return errors.New("unknown database action")}
+ defaults,cleanup,err:=temporaryDBOptions()
+ if err!=nil{return err}
+ defer cleanup()
+ ctx,cancel:=context.WithTimeout(context.Background(),5*time.Minute)
+ defer cancel()
+ if action=="backup" {
+  output,err:=os.OpenFile(path,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600)
+  if err!=nil{return err}
+  defer output.Close()
+  command:=exec.CommandContext(ctx,"mariadb-dump",
+   "--defaults-file="+defaults,"--single-transaction","--quick","--skip-lock-tables",
+   "--default-character-set=utf8mb4",name)
+  command.Stdout=output
+  command.Stderr=nil // avoid disclosing credentials in public logs
+  if err=command.Run();err!=nil{
+   _=output.Close();_ = os.Remove(path)
+   return fmt.Errorf("database backup failed: %w",err)
+  }
+  if err=output.Sync();err!=nil {_=os.Remove(path);return err}
+  return nil
+ }
+ input,err:=os.Open(path);if err!=nil{return err}
+ defer input.Close()
+ stat,err:=input.Stat();if err!=nil{return err}
+ if !stat.Mode().IsRegular() || stat.Size()<100 {return errors.New("restore requires an existing nonempty regular SQL dump file")}
+ command:=exec.CommandContext(ctx,"mariadb","--defaults-file="+defaults,"--default-character-set=utf8mb4",name)
+ command.Stdin=input
+ command.Stdout=nil
+ command.Stderr=nil
+ if err=command.Run();err!=nil{return fmt.Errorf("test database restore failed: %w",err)}
+ return nil
+}
