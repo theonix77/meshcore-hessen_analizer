@@ -1,0 +1,38 @@
+# Einziger Codex-Hauptauftrag — MeshCore Hessen Analyzer
+
+> Diese Datei definiert den **einen** Auftrag für einen durchgehenden Entwicklungsdurchlauf. Die ausführlichen ursprünglichen Anforderungen stehen in `docs/Pflichtenheft.md`. Die Änderung „Observer nur unsichtbarer Platzhalter“ ist in `docs/UMSETZUNGSFREIGABE.md` verbindlich festgelegt.
+
+## Ziel
+Entwickle im GitHub-Repository `theonix77/meshcore-hessen_analizer` die gesamte für die aktuelle Freigabe vorgesehene MeshCore-Hessen-Analyzer-Webanwendung, nicht bloß Layout, Teildemo, Architektur oder To-do-Liste. Arbeite nach einer kurzen internen Bestandsaufnahme **kontinuierlich in sinnvollen Implementierungsabschnitten bis zum überprüfbaren funktionsfähigen Ergebnis**. Organisiere Teilaufgaben selbst; bitte nicht nach jedem Schritt um eine Freigabe. Vermelde Unbekanntes nur dann als Blocker, wenn ein tatsächlicher Zugriff oder eine persönliche Entscheidung nötig ist.
+
+## Verbindlicher Funktionsumfang
+1. **Frontend/Design:** Vollständig deutsch, schnell, responsiv, Dark-Design mit MeshCore-Hessen-CI (Primärgrün #50D926, Hintergrund #050907, Karten #0C1210, Schrift #F4F7F5), zugänglich, Desktop/Tablet/Mobil. Logo nur verwenden, wenn eine autorisierte Datei im Repository vorliegt; nichts frei nachzeichnen oder ersetzen. Navigation, Hilfen, Lade-, Fehler- und Leerzustände.
+2. **Mein Node:** Direkte Browser-Verbindung zu einem eigenen Companion via **Web Bluetooth** bzw. **USB/Web Serial**, nur wenn nach Feature Detection unterstützt und nach bewusstem Nutzerklick. Verbindung, sauberes Trennen, Status/Fehler, Geräte-/Firmwaredaten, vorhandene Kontakte und Funkparameter lesend. Keine Browser-/Firmwarekompatibilität behaupten, bevor überprüft.
+3. **Hop-Tester:** Zielwahl, manuelle geordnete Hop-Route und validierter Hash-/Pfadaufbau, echte Trace-Anfrage über den eigenen Node, Zuordnung der Antwort über passende Testkennung/Tag, Einzelhop-SNR soweit geliefert, Karte/Timeline, Fehler/Timeout/Abbruch, Verlauf und lokaler Export; klare Trennung von Befehl akzeptiert, Funkantwort und Endzustand. Optional Testvergleich und Diagnosereport soweit Datenlage ausreichend. Funktests mit nutzerinitiierter Sendung und Rate-Limit.
+4. **Lokaler Paket-/Ereignismonitor:** verfügbare Nachrichten-/Advert-/Trace-/Empfangsereignisse, nachweislich vorhandene RSSI/SNR, nach Typ/Zeit/Quelle filtern, keine ungewollte serverseitige Speicherung privater Inhalte. Protokoll-/Firmwareversionen berücksichtigen.
+5. **Routing/Regionen/Scopes:** nachweislich auslesbare Header-/Transport-/Pfadmerkmale anhand dokumentierter Versionen dekodieren, Filter, Hash-Kollisionen/Unbekannte kennzeichnen, keine erfundenen vollständigen fremden Repeaterkonfigurationen. Quellen-/Messwert-/Interpretationsstufe zeigen. Fehlersuche bei eigenen weitergeleiteten oder nicht beobachteten Paketen mit sauberer Unsicherheitskennzeichnung.
+6. **Karte/Netzansicht:** ausschließlich tatsächlich aus lokalem Node, bekannten zulässigen Metadaten oder explizitem lokalen Testimport vorhandene Stationen/Route darstellen. Ohne zentrale Daten darf eine öffentliche Live-Netzkarte **keine** flächendeckende Echtzeitansicht vortäuschen. Keine neue Reichweiten-/Geländesimulation; bestehende Webseite nur verlinken.
+7. **Historie, Daten, Backend:** lokale Historie im Browser, opt-in Import/Export (JSON/CSV und gut lesbarer Bericht), datensparsame Strukturen. Eigenständiges startbares, gesichertes Backend mit Health/API-Grundgerüst, Versionierung, Datenbank/Migration und optionalem WebSocket-Gerüst. Es muss auch **ohne** MQTT, Observer oder Pi laufen. Nur echte, freigegebene öffentliche Daten ausgeben.
+8. **Raspberry Pi:** kein Zugriff/keine Installation/kein Umbau am Produktiv-Pi mit Hessen-Testbot. Lediglich ein deaktiviertes, getrennt dokumentiertes Gateway-Interface für später, kein Zugriff auf den USB-Port, keine öffentliche Funkfernsteuerung.
+9. **Observer:** ausschließliche interne leere Interfaces/Typen/Feature-Flag (default OFF). **Nicht implementieren:** echte Listener, MQTT-Verbindung, Ingest, Datensammlung oder Observer-Dashboard. **Nichts davon öffentlich in UI, Einstellungen, Navigation, Onboarding, Hilfe oder API-Dokumentation für Benutzer zeigen.** Bei Bedarf internes Entwicklerdokument. Keine observerabhängige Funktion als funktionsfähig ausgeben.
+10. **Deployment/Open Source:** Vite/React/TypeScript (oder begründet besser) und separates schlankes Backend (pragmatische gut unterstützte Wahl), Docker-Compose für lokale Entwicklungs-/Testumgebung, Apache 2.4 HTTPS-/Proxy-Konfigurationsbeispiel, lokale env-Beispiele ohne Secrets, Tests, CI, Lizenzentscheidung mit dokumentierter Drittcode-Prüfung, vollständige DE-Dokumentation. Keine produktiven Serveränderungen.
+
+## Verifikations- und Sicherheitsregeln
+- Beziehe dich auf `AGENTS.md`, `docs/UMSETZUNGSFREIGABE.md`, `docs/Pflichtenheft.md`. **Die aktuelle Freigabe übersteuert RX-03 bis RX-09, PI-Integrations-/Observer-Anteile, Observer-Teile von NET-01 usw.** Nicht aktivieren.
+- Vor der SDK-Wahl aktuelle README, Packages und offene Kompatibilitätsprobleme prüfen (insbesondere mehrbyte Pfad-Hashes und Trace-Format). Quellen/Versionen und tatsächlich aufgerufene APIs vermerken. Offizielle Dokumentation kann älter als die Firmware sein.
+- Verarbeite keine echten Geheimnisse oder privaten Nachrichten in Test-Fixtures. Sicherheitsmaßnahmen: Input-Validierung, CSP/CORS, Rechte bei Admin-Endpunkten, Rate-Limits, begrenzte Browser-Persistenz, keine Token im Frontend.
+- Öffentliche Ansicht niemals mit „erfundenen Live-Events“ füllen. Ein Demomodus muss explizit aktiviert und deutlich markiert sein. Wer keine Node-Daten besitzt, sieht ehrliche Leerzustände.
+- Messe Sendestatus/Trace richtig: ein Sende-ACK oder Timeout darf keine Erfolgsgarantie oder eindeutige Fehlerursache implizieren.
+- Erstelle realistische Unit-, Protokoll- und Web-E2E-Tests sowie CI, führe sie aus und repariere gefundene Fehler. Dokumentiere, welche reale Hardwaretests **nicht** durchgeführt werden konnten; deren Erfolg niemals behaupten.
+- Arbeite iterativ mit kleinen, testbaren Commits auf einem Feature-Branch und liefere abschließend einen Pull Request (falls technisch möglich), Dokumentationslinks und eine tabellarische Abdeckung der aktuell freigegebenen Anforderungen.
+- Nicht bei Plan/Scaffold/MVP aufhören, sondern bis zu funktionaler Fertigstellung im Rahmen der vorhandenen Testmöglichkeiten durcharbeiten. Nutze keine parallel konkurrierenden Serienport-Prozesse und greife nicht auf Produktiv-Hardware zu.
+
+## Liefergegenstände
+- Quellcode von Frontend, Backend, Datenmodellen, API, optionaler Entwicklungs-Simulation; keine bloßen Screenshots.
+- Build- und Konfigurationsdateien, Apache-Beispiel, `docker compose up` für die unterstützte Entwicklungsumgebung, README/CHANGELOG/CONTRIBUTING/SECURITY/Lizenz nach sauberer Lizenzprüfung.
+- Automatisierte Tests und CI einschließlich dokumentierter Testabdeckung; echter browserseitiger Trace-Aufruf bei verfügbarer Hardware, ansonsten dokumentierte nachvollziehbare Hardware-Abnahmeschritte.
+- README mit nachvollziehbaren Startbefehlen und klarer Kennzeichnung des deaktivierten Observer-Moduls **nur für Entwickler in internen Dokumenten**, nicht in der öffentlichen Weboberfläche.
+- Abschlussbericht „wirklich getestet / nur simuliert / wegen fehlender Hardware oder Zugänge offen“, ohne Erfolgserfindungen.
+
+## Start
+Lies jetzt die oben genannten Dateien, entscheide dokumentiert zwischen vorhandenen rechtmäßig nutzbaren Bibliotheken und einer kleinen Eigenimplementierung, und beginne **unmittelbar mit dem Code**. Führe jeden folgenden unabhängigen Arbeitsschritt selbst aus, bis alle prüfbaren Liefergegenstände fertig sind.
