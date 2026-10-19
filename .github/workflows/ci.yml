@@ -1,8 +1,11 @@
 name: R1 verification
 concurrency:
-  group: analyzer-${{ github.workflow }}-${{ github.ref }}
+  group: analyzer-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
