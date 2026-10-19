@@ -168,6 +168,10 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Sicherheitsinformation"
   body="Andere Administratorsitzungen Ihres Kontos wurden nach erneuter E-Mail-Bestätigung beendet. Falls Sie dies nicht veranlasst haben, prüfen Sie Ihr Konto.\r\n"
  }
+ if code=="NOTICE-PASSWORD"{
+  subject="MeshCore Hessen - Adminpasswort geändert"
+  body="Das Passwort Ihres Administratorkontos wurde nach erneuter Bestätigung geändert. Alle Sitzungen wurden beendet. Falls Sie diese Änderung nicht veranlasst haben, prüfen Sie unverzüglich den Zugang zu Ihrem Konto und Ihrer Mailbox.\r\n"
+ }
  text:="From: "+from+"\r\nTo: "+email+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+body
  if _,err=io.WriteString(writer,text);err!=nil{writer.Close();return err}
  return writer.Close()
