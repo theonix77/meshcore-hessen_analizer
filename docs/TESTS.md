@@ -1,10 +1,14 @@
-# Tests und offene Abnahmen
+# Tests und offene Abnahmen – Entwicklungsbranch
 
-Alle automatisierten Funk-Fixtures sind synthetisch. Es war kein autorisiertes Funkgerät angeschlossen. Es wurden keine Tests am Raspberry Pi oder Produktivserver ausgeführt.
+## Vorhandene automatische Testfälle
 
-## Reproduktion
+- `src/protocol.test.ts`: Paketheader, Transportcodes, Traceparser und Hashkodierung anhand synthetischer Daten.
+- `src/transport.test.ts`: Browser-API-Mocks für BLE/Serial, Reader-Cancel und Einordnung des USB-Port-Öffnungsfehlers.
+- `tests/browser.spec.ts`: Desktop/Mobile Navigation, Parser, Imports, Hell-/Dunkelmodus und pausierbarer Monitor.
+- `backend/main_test.go`: MariaDB-Backendstatus, Migrationsmarker, Rate-Limit, WebSocket/Origin.
+- `backend/auth_test.go`: Argon2id-Salt/Prüfung, OTP-MAC, fehlerhafte/abgelaufene/wiederholte Codes, CSRF, Logout, SMTP-Ausfall und Datenbank-Ratelimits.
 
-Voraussetzungen: Node.js 24, npm, Go 1.26.9; Browserinstallation für Playwright.
+## Prüfkommandos
 
 ```sh
 npm ci
@@ -13,40 +17,23 @@ npm test
 npx playwright install chromium
 npm run test:e2e
 cd backend
-go test ./...
+go mod tidy
+go test -race ./...
 go vet ./...
 go build -trimpath -o analyzer .
 ```
 
-Windows: Beim parallelen Vorhandensein einer alten Node-Version muss der Node-24-Pfad vor npm/Node 16 stehen. In dieser Entwicklungsumgebung wurden Build-/Test-CLIs ausdrücklich mit dem bereitgestellten Node 24.19.0 ausgeführt. Sandbox-Netzwerkbeschränkungen erforderten freigegebene lokale Socket-Verbindungen für den WebSocket-Test und Chromium.
+Für die Go-Integrationstests sind `DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_TLS_MODE` auf eine *eigene* MariaDB-Testdatenbank zu setzen. GitHub CI ist für einen isolierten MariaDB-Service konfiguriert, keine KeyHelp-Systemdatenbank wird verwendet.
 
-## Umfang
+**Ergebnisse in diesem Branch:** Die nach Änderungen neu gestarteten GitHub-Actions-Prüfungen stehen zuletzt auf `queued`. Es ist **noch kein erfolgreiches Build-/Testresultat dieser neuen Version bestätigt**. Die grünen Checks aus dem alten R1-Branch zählen nicht als Nachweis für diese Änderungen.
 
-- Paketheader, Transportcodes, Mehrbyte-Pfade, reservierte Kodierung, abgeschnittene Frames.
-- Serial-Fragmentierung, Kontaktkoordinaten, Funkparameter, Trace-Tag, negative SNR.
-- Unpassende Antworten, Geräte-Timeout, Verbindungsverlust, Hashkollisionen, keine vorgetäuschte Zustellbestätigung.
-- BLE-/USB-Browser-API-Mocks inklusive Frameausschnitten, Framing, Reader-Cancel und Freigabe.
-- Importvalidierung, Ausschluss fremder Geheimnisfelder, CSV-Formelschutz.
-- REST, Fremd-Origin, unbekannte/schreibende Routen, Rate-Limit, echter lokaler WebSocket-Handshake.
-- SQLite-Migration und konsistenter Snapshot mit erneuter Öffnung.
-- Chromium Desktop 1440×1000 und Mobilviewport 390×844: Navigation, Parser, Import, keine POST-Uploads, kein öffentlicher gesperrter Funktionsbereich, keine horizontale Überbreite.
+## Ausdrücklich offene Tests
 
-## Hardware-Abnahme (offen)
+- Tatsächlicher Web-Serial-/BLE-Verbindungsaufbau mit Companion-Firmware und physischem USB-Port.
+- Mindestens ein echter Hop-Trace samt Pfad und SNR.
+- Echtes SMTP inklusive Zustell-/Fehlerfall.
+- Migration/Restore auf isoliertem MariaDB-System, Rechte des Anwendungsusers und KeyHelp-/Apache-VHost.
+- Automatisierte Sicherheitsabnahme gegen vollständige Admin-Rollenverwaltung/Backup.
+- Visuelle Prüfung des real gebauten Frontends auf Desktop/Smartphone.
 
-Für jedes reale Testgerät Modell, Firmware, OS und Browserversion dokumentieren. Geräteauswahl bewusst bestätigen; Firmware, eigene Kennung, Kontakte/Funkparameter mit dem Gerät vergleichen; BLE-/USB-Kabelabbruch testen. Zwei bekannte Repeater mit eindeutigen Hashes wählen, Umlauf testen und empfangene Trace-Bytes mit den angezeigten SNR vergleichen. Danach erreichbares/unzugängliches Ziel und Timeout testen. Keine Testbelastung am produktiven Pi.
-
-## Hosting-Abnahme (offen)
-
-KeyHelp-/Apache-Modulversionen, Prozessrechte und Konfiguration sind unbekannt. HTTPS, Reverse-Proxy, ACME-Koexistenz und fremde Sites vor/nach Bereitstellung nach `deploy/keyhelp/README.md` prüfen. Docker-Compose ist hier nicht ausgeführt; Host-Netzwerk im Beispiel setzt Linux oder ausdrücklich aktivierte kompatible Docker-Desktop-Unterstützung voraus.
-
-Automatisierte Mock-/Viewporttests sind keine Bestätigung realer Android-/iOS-/Bluetooth-Hardwarekompatibilität. Produktivfreigabe erst nach den echten Abnahmen.
-
-## Ausgeführte Ergebnisse
-
-- TypeScript und Vite-Produktionsbuild erfolgreich.
-- 19 Unit-/Protokoll-/Transporttests erfolgreich.
-- 6 Chromium-Prüfungen erfolgreich (Desktop/Mobil einschließlich Screenshots).
-- Go-API/WebSocket/SQLite-Backup-Tests, Build und vet erfolgreich.
-- npm audit: keine bekannten Schwachstellen.
-- govulncheck v1.9.0 mit Go 1.26.9: keine vom Anwendungscode erreichbaren bekannten Schwachstellen; ein Befund in importierten, nicht aufgerufenen Paketpfaden.
-- Docker-Daemon lokal nicht verfügbar; keine Apache-/Containerprüfung behauptet.
+Synthetische Tests werden nicht als Funkmessungen ausgegeben. An Raspberry Pi, Hessen-Testbot und Produktivserver wurden keine Änderungen vorgenommen.
