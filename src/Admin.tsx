@@ -4,6 +4,7 @@ import { apiBase } from "./apiPaths";
 type Audit = { type: string; at: string };
 type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
 type Account = { email: string; role: string; active: boolean };
+type Invitation = { email: string; expires: string };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
@@ -24,7 +25,7 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 export function AdminPanel() {
-  const [phase, setPhase] = useState<"login" | "code" | "session">("login");
+  const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState("");
@@ -48,6 +49,13 @@ export function AdminPanel() {
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
   const [accountNotice, setAccountNotice] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [inviteNotice, setInviteNotice] = useState("");
+  const [activationId, setActivationId] = useState("");
+  const [activationCode, setActivationCode] = useState("");
+  const [activationPassword, setActivationPassword] = useState("");
+  const [activationRepeat, setActivationRepeat] = useState("");
   const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions">("status");
   useEffect(() => {
     let cancelled = false;
@@ -63,6 +71,7 @@ export function AdminPanel() {
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch((e) => setError(String(e)));
     void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
+    void api<{ invitations: Invitation[] }>("invitations").then((x) => setInvitations(x.invitations)).catch((e) => setError(String(e)));
     void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
   }, [phase]);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -156,6 +165,30 @@ export function AdminPanel() {
     } catch (error) {setError(error instanceof Error ? error.message : String(error));}
     finally {setBusy(false);}
   }
+  async function inviteAdministrator(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();setBusy(true);setError("");setInviteNotice("");
+    try {
+      await api("accounts/invite", {method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({email:inviteEmail})});
+      setInviteNotice("Einladung an die angegebene Mailbox übergeben. Das neue Konto wird erst nach gültigem Einmalcode und selbst gewähltem Passwort aktiviert.");
+      setInviteEmail("");setStepUpPhase("password");
+      const list=await api<{invitations: Invitation[]}>("invitations");setInvitations(list.invitations);
+    } catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
+  async function activateInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();setError("");
+    if(activationPassword!==activationRepeat){setError("Die Passwörter stimmen nicht überein.");return;}
+    setBusy(true);
+    try{
+      await api("accounts/activate",{method:"POST",body:JSON.stringify({
+        challenge:activationId.trim(),code:activationCode.trim(),password:activationPassword
+      })});
+      setActivationId("");setActivationCode("");setActivationPassword("");setActivationRepeat("");
+      setAccountNotice("Administratorkonto wurde aktiviert. Bitte mit Passwort und einem neuen E-Mail-Einmalcode anmelden.");
+      setPhase("login");
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function logout() {
     setBusy(true); setError("");
     try {
@@ -193,11 +226,33 @@ export function AdminPanel() {
         </dl> : <p>Systeminformationen werden geladen.</p>}
       </div>}
       {active === "accounts" && <div>
-        <h3>Administratorkonten (nur Ansicht)</h3>
-        <p>Änderungen an Konten, Rollen und Wiederherstellung bleiben bis zur Implementierung einer erneuten Sicherheitsbestätigung gesperrt.</p>
+        <h3>Administratorkonten</h3>
+        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Rollen- und E-Mail-Änderungen bestehender Konten sind noch gesperrt.</p>
         {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead>
           <tbody>{accounts.map((a) => <tr key={a.email}><td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td></tr>)}</tbody>
         </table></div> : <p>Keine Konten verfügbar.</p>}
+        <h3>Ausstehende Einladungen</h3>
+        {invitations.length ? <div className="table-wrap"><table><thead><tr><th>Empfänger</th><th>Gültig bis</th></tr></thead><tbody>
+          {invitations.map((x)=><tr key={x.email}><td>{x.email}</td><td>{new Date(x.expires).toLocaleString("de-DE")}</td></tr>)}
+        </tbody></table></div> : <p>Keine ausstehenden Einladungen.</p>}
+        <h3>Administratorkonto einladen</h3>
+        {stepUpPhase === "password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Mein Passwort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={(e)=>setStepUpPassword(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Bestätigungscode an meine E-Mail senden</button>
+        </form>}
+        {stepUpPhase === "code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Bestätigungscode für Administrator<input inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required
+            value={stepUpCode} onChange={(e)=>setStepUpCode(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Berechtigung bestätigen</button>
+        </form>}
+        {stepUpPhase === "confirmed" && <form className="admin-form" onSubmit={(event)=>void inviteAdministrator(event)}>
+          <label>E-Mail des neuen Administrators<input type="email" maxLength={254} required
+            value={inviteEmail} onChange={(e)=>setInviteEmail(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Einladung einmalig versenden</button>
+        </form>}
+        {inviteNotice && <p role="status">{inviteNotice}</p>}
       </div>}
       {active === "sessions" && <div>
         <h3>Meine Administratorsitzungen</h3>
@@ -264,6 +319,23 @@ export function AdminPanel() {
           <tbody>{audit.map((e,i) => <tr key={i}><td>{new Date(e.at).toLocaleString("de-DE")}</td><td>{e.type}</td></tr>)}</tbody>
         </table></div>}
       </div>}
+    </> : phase === "activation" ? <>
+      <h2>Admin-Einladung annehmen</h2>
+      <p>Gib die Einladungskennung und den achtstelligen Code aus der E-Mail ein. Die Einladung läuft nach zehn Minuten ab. Es wird kein Passwort per E-Mail versendet.</p>
+      <form className="admin-form" onSubmit={(event)=>void activateInvitation(event)}>
+        <label>Einladungskennung<input required minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}"
+          autoComplete="off" value={activationId} onChange={(e)=>setActivationId(e.target.value)}/></label>
+        <label>Einmalcode der Einladung<input required inputMode="numeric" pattern="[0-9]{8}" minLength={8} maxLength={8}
+          autoComplete="one-time-code" value={activationCode} onChange={(e)=>setActivationCode(e.target.value)}/></label>
+        <label>Eigenes Passwort (mindestens 12 Zeichen)<input required type="password" minLength={12} maxLength={1024}
+          autoComplete="new-password" value={activationPassword} onChange={(e)=>setActivationPassword(e.target.value)}/></label>
+        <label>Passwort wiederholen<input required type="password" minLength={12} maxLength={1024}
+          autoComplete="new-password" value={activationRepeat} onChange={(e)=>setActivationRepeat(e.target.value)}/></label>
+        <div className="actions">
+          <button disabled={busy} className="primary" type="submit">Einladung aktivieren</button>
+          <button type="button" onClick={()=>{setPhase("login");setError("");}}>Zur Anmeldung</button>
+        </div>
+      </form>
     </> : <>
       <h2>Administrationszugang</h2>
       <p>{phase === "login"
@@ -279,6 +351,7 @@ export function AdminPanel() {
           {phase === "code" && <button type="button" onClick={()=>{setPhase("login");setCode("");setChallenge("");}}>Zurück</button>}
         </div>
       </form>
+      {phase === "login" && <button type="button" onClick={()=>{setPhase("activation");setError("");}}>Ich habe eine Einladung erhalten</button>}
       <p className="caption">E-Mail-Einmalcodes sind eine zusätzliche Überprüfung, aber kein phishing-resistenter zweiter Authentifizierungsfaktor.</p>
     </>}
     {accountNotice && <p role="status">{accountNotice}</p>}
