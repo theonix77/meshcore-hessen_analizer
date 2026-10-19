@@ -126,6 +126,9 @@ func main() {
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
 	origin := flag.String("origin", "http://localhost:5173", "Exakte öffentliche Origin")
 	bootstrapEmail := flag.String("bootstrap-admin", "", "Admin per CLI anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
+ backupFile := flag.String("backup-db", "", "MariaDB-SQL-Backup in eine neue private Datei schreiben")
+ restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
+ confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
 	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
@@ -134,7 +137,15 @@ func main() {
 	if !strings.HasPrefix(*origin, "https://") && !strings.HasPrefix(*origin, "http://localhost:") {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
-	store, e := openStore()
+	if *backupFile!="" && *restoreFile!=""{log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")}
+ if *backupFile!="" || *restoreFile!="" {
+  action,path:="backup",*backupFile
+  if *restoreFile!="" {action,path="restore",*restoreFile}
+  if e=databaseTool(action,path,*confirmTestRestore);e!=nil{log.Fatal(e)}
+  log.Printf("MariaDB %s abgeschlossen.",action)
+  return
+ }
+ store, e := openStore()
 	if e != nil {
 		log.Fatal(e)
 	}
