@@ -175,6 +175,20 @@ export function AdminPanel() {
     } catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
+  async function updateAccountStatus(account: Account) {
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{status:string;active:boolean;notice_sent:boolean}>("accounts/status",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:account.email,active:!account.active})
+      });
+      setStepUpPhase("password");
+      setInviteNotice((response.active?"Konto aktiviert.":"Konto deaktiviert und Sitzungen beendet.") +
+        (response.notice_sent?" Die Sicherheitsmail wurde an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
+      const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function activateInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");
     if(activationPassword!==activationRepeat){setError("Die Passwörter stimmen nicht überein.");return;}
@@ -227,9 +241,17 @@ export function AdminPanel() {
       </div>}
       {active === "accounts" && <div>
         <h3>Administratorkonten</h3>
-        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Rollen- und E-Mail-Änderungen bestehender Konten sind noch gesperrt.</p>
-        {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th></tr></thead>
-          <tbody>{accounts.map((a) => <tr key={a.email}><td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td></tr>)}</tbody>
+        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Die Aktivierung und Deaktivierung vorhandener Konten benötigt ebenfalls eine frische Sicherheitsbestätigung. Rollen- und E-Mail-Änderungen sind noch gesperrt.</p>
+        {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th><th>Verwaltung</th></tr></thead>
+          <tbody>{accounts.map((a) => <tr key={a.email}>
+            <td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td>
+            <td>{stepUpPhase==="confirmed"
+              ? <button disabled={busy} type="button" onClick={()=>void updateAccountStatus(a)}>
+                  {a.active?"Deaktivieren":"Aktivieren"}
+                </button>
+              : <span className="caption">Erneute Bestätigung erforderlich</span>}
+            </td>
+          </tr>)}</tbody>
         </table></div> : <p>Keine Konten verfügbar.</p>}
         <h3>Ausstehende Einladungen</h3>
         {invitations.length ? <div className="table-wrap"><table><thead><tr><th>Empfänger</th><th>Gültig bis</th></tr></thead><tbody>
