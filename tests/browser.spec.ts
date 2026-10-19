@@ -140,3 +140,53 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
   await expect(page.getByRole("heading", { name: "Systemverwaltung" })).toBeVisible();
   await page.screenshot({ path: `test-results/admin-synthetisch-${info.project.name}.png`, fullPage: true });
 });
+
+test("Sitzungsschutz benötigt nach Login erneut Passwort und Code (synthetisches Backend)", async ({ page }, info) => {
+  let authenticated = false;
+  let stepUpConfirmed = false;
+  let revoked = false;
+  await page.route("**/api/admin/**", async (route) => {
+    const u = new URL(route.request().url()).pathname, method = route.request().method();
+    let status = 200;
+    let result: Record<string, unknown> = {};
+    if (u.endsWith("/session")) {
+      status = authenticated ? 200 : 401;
+      result = { status: "authenticated", csrf: "c".repeat(64) };
+    } else if (u.endsWith("/login")) result = { challenge: "f".repeat(64) };
+    else if (u.endsWith("/verify") && !u.includes("step-up")) {
+      authenticated = true; result = { csrf: "c".repeat(64), status: "authenticated" };
+    } else if (u.endsWith("/step-up/request")) {
+      result = { challenge: "a".repeat(64) };
+    } else if (u.endsWith("/step-up/verify")) {
+      stepUpConfirmed = true; result = { status: "confirmed" };
+    } else if (u.endsWith("/sessions/revoke-other")) {
+      if (stepUpConfirmed) { revoked = true; result = { other_sessions: 1, notice_sent: true }; }
+      else { status = 403; result = { error: "Step-up erforderlich" }; }
+    } else if (u.endsWith("/sessions") && method === "GET") {
+      result = { sessions: [{current:true,created:"2026-10-19T10:00:00Z",seen:"2026-10-19T10:01:00Z",expires:"2026-10-19T18:00:00Z"}] };
+    } else if (u.endsWith("/accounts")) result = { accounts: [] };
+    else if (u.endsWith("/audit")) result = { events: [] };
+    else if (u.endsWith("/config")) result = { smtp_configured: false, otp_enabled: true };
+    else if (u.endsWith("/system")) result = { status: "ok", database: "MariaDB/MySQL", uptime_seconds: 1, recorded_starts: 1 };
+    else if (u.endsWith("/metrics")) result = { active_sessions: 2, audit_events: 1, service_starts: 1, pending_login_codes: 0, schema_version: 2 };
+    await route.fulfill({ status, contentType:"application/json", body:JSON.stringify(result) });
+  });
+  await page.goto("/#Administration");
+  await page.getByLabel("E-Mail-Adresse").fill("admin@example.invalid");
+  await page.getByLabel("Passwort").fill("passwort-im-synthetischen-test");
+  await page.getByRole("button", { name: "Code anfordern" }).click();
+  await page.getByLabel("Einmalcode").fill("12345678");
+  await page.getByRole("button", { name: "Anmeldung abschließen" }).click();
+  await page.getByRole("button", { name: "Sitzungen" }).click();
+  await expect(page.getByText("Meine Administratorsitzungen")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Andere Administratorsitzungen beenden" })).toHaveCount(0);
+  await page.getByLabel("Passwort erneut eingeben").fill("sicheres-neues-passwort");
+  await page.getByRole("button", { name: "E-Mail-Code zur Sicherheitsbestätigung anfordern" }).click();
+  await expect(page.getByRole("button", { name: "Andere Administratorsitzungen beenden" })).toHaveCount(0);
+  await page.getByLabel("Neuer achtstelliger E-Mail-Code").fill("12345678");
+  await page.getByRole("button", { name: "Bestätigung abschließen" }).click();
+  await page.getByRole("button", { name: "Andere Administratorsitzungen beenden" }).click();
+  await expect(page.getByText("1 weitere Sitzung(en) wurden beendet", {exact:false})).toBeVisible();
+  expect(revoked).toBe(true);
+  await page.screenshot({path: `test-results/admin-sessions-synthetisch-${info.project.name}.png`,fullPage:true});
+});
