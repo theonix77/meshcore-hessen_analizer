@@ -182,6 +182,16 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Administratorkonto aktiviert"
   body="Ihr vorhandenes Administratorkonto wurde nach erneuter Bestätigung wieder aktiviert. Für die Anmeldung sind weiterhin Ihr Passwort und ein Einmalcode an diese Mailbox erforderlich.\r\n"
  }
+ if strings.HasPrefix(code,"VERIFY-EMAIL-"){
+  parts:=strings.SplitN(strings.TrimPrefix(code,"VERIFY-EMAIL-"),"-",2)
+  if len(parts)!=2 {return errors.New("invalid email change mail payload")}
+  subject="MeshCore Hessen - Neue Admin-E-Mail bestätigen"
+  body="Für Ihr Administratorkonto wurde eine Änderung der E-Mail-Adresse angefordert.\r\nBestätigungskennung: "+parts[0]+"\r\nEinmalcode: "+parts[1]+"\r\nÖffnen Sie die Admin-Oberfläche und bestätigen Sie die neue Mailbox innerhalb von zehn Minuten. Falls Sie das nicht angefordert haben, ignorieren Sie diese E-Mail.\r\n"
+ }
+ if code=="NOTICE-EMAIL-CHANGED"{
+  subject="MeshCore Hessen - Admin-E-Mail geändert"
+  body="Die E-Mail-Adresse Ihres Administratorkontos wurde nach einer erneuten Sicherheitsbestätigung und Kontrolle der neuen Mailbox geändert. Alle vorherigen Sitzungen sind beendet. Haben Sie dies nicht veranlasst, kontaktieren Sie bitte den Betreiber.\r\n"
+ }
  if code=="ALERT-LOGIN"{
   subject="MeshCore Hessen - Sicherheitsalarm"
   body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
@@ -344,6 +354,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   s.audit(r.Context(),sess.id,"smtp_test_sent")
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
+ s.registerAdminEmailRoutes(mux)
  s.registerInviteRoutes(mux)
  s.registerAccountStateRoutes(mux)
  s.registerAdminMetrics(mux)
