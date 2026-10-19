@@ -19,6 +19,7 @@ import { Activity } from "./Activity";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
+import { planTrace } from "./routeValidation";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -58,6 +59,7 @@ function App() {
     try { localStorage.setItem("meshcore-theme", theme); } catch { /* No persistent storage permitted */ }
   }, [theme]);
   const caps = capabilities();
+  const tracePreview = planTrace(node.stations, route, width, node.supportsMultibyte());
   useEffect(() => {
     node.onChange = () => {
       render((n) => n + 1);
@@ -484,6 +486,19 @@ function App() {
                       ↑
                     </button>
                     <button
+                      disabled={i === route.length - 1}
+                      aria-label={`Hop ${i + 1} nach unten`}
+                      onClick={() =>
+                        setRoute((r) => {
+                          const a = [...r];
+                          [a[i], a[i + 1]] = [a[i + 1], a[i]];
+                          return a;
+                        })
+                      }
+                    >
+                      ↓
+                    </button>
+                    <button
                       aria-label={`Hop ${i + 1} entfernen`}
                       onClick={() =>
                         setRoute((r) => r.filter((_, n) => n !== i))
@@ -494,6 +509,13 @@ function App() {
                   </li>
                 ))}
               </ol>
+              <div className="route-preview" role="status" aria-label="Technische Route vor dem Sendetest">
+                <strong>Trace-Vorprüfung</strong>
+                <p>{route.length} Ziel-Repeater · {tracePreview.hops} Hops einschließlich Rückweg · {tracePreview.bytes} Pfadbytes</p>
+                {tracePreview.valid
+                  ? <p>Lokale Route formal gültig. Das beweist noch keine tatsächliche Funkverbindung.</p>
+                  : <ul>{tracePreview.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
+              </div>
               <label className="check">
                 <input
                   type="checkbox"
@@ -509,8 +531,7 @@ function App() {
                     !confirm ||
                     !node.connected ||
                     node.busy ||
-                    !route.length ||
-                    route.length > 16
+                    !tracePreview.valid
                   }
                   onClick={() => {
                     setConfirm(false);

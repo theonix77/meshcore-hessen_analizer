@@ -12,6 +12,7 @@ import {
   type Packet,
 } from "./protocol";
 import { openBLE, openSerial, type Transport } from "./transport";
+import { planTrace } from "./routeValidation";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -240,24 +241,10 @@ export class NodeClient {
       throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
     if (Date.now() - this.lastSend < 15000)
       throw Error("Mindestens 15 Sekunden zwischen Sendetests warten.");
-    if (width !== 1 && !this.supportsMultibyte())
-      throw Error(
-        "Mehrbyte-Trace benötigt eine erkennbare Firmwareversion ab 1.11.0.",
-      );
-    const hashes = route.map((key) => {
-      if (!this.stations.some((s) => s.key === key && s.type === 2))
-        throw Error("Route enthält unbekannten Repeater.");
-      const h = key.slice(0, width * 2);
-      if (this.stations.filter((s) => s.key.startsWith(h)).length !== 1)
-        throw Error(
-          `Hash ${h} ist mehrdeutig. Route nicht sicher adressierbar.`,
-        );
-      return h;
-    });
-    if (new Set(route).size !== route.length)
-      throw Error("Repeater darf in der Hinroute nur einmal vorkommen.");
-    // Return via the same intermediate repeaters. Trace path is a complete round trip.
-    const path = [...hashes, ...hashes.slice(0, -1).reverse()];
+    const preflight = planTrace(this.stations, route, width, this.supportsMultibyte());
+    if (!preflight.valid)
+      throw Error(preflight.errors.join(" "));
+    const path = preflight.path;
     const tag = crypto.getRandomValues(new Uint32Array(1))[0];
     const command = traceCommand(tag, path, width);
     this.lastSend = Date.now();
