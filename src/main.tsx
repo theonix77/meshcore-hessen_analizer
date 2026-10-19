@@ -1,0 +1,819 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { NodeClient, type Test } from "./node";
+import { capabilities } from "./transport";
+import { packet, unhex, type Station } from "./protocol";
+import {
+  csv,
+  download,
+  exportTests,
+  importTests,
+  loadHistory,
+  saveHistory,
+} from "./storage";
+import { NetworkMap } from "./Map";
+import { RouteBookmarks } from "./RouteBookmarks";
+import "./style.css";
+import { BackendStatus } from "./BackendStatus";
+import { Activity } from "./Activity";
+import { importRecording } from "./recordings";
+const node = new NodeClient();
+node.tests = loadHistory();
+const pages = [
+  "Dashboard",
+  "Mein Node",
+  "Hop-Test",
+  "Paketmonitor",
+  "Regionen & Routing",
+  "Testhistorie",
+  "Hilfe",
+];
+function App() {
+  const [, render] = useState(0),
+    [page, setPage] = useState(
+      decodeURIComponent(location.hash.slice(1)) || "Dashboard",
+    ),
+    [error, setError] = useState(""),
+    [route, setRoute] = useState<string[]>([]),
+    [filter, setFilter] = useState(""),
+    [type, setType] = useState(""),
+    [since, setSince] = useState(""),
+    [raw, setRaw] = useState(""),
+    [decoded, setDecoded] = useState(""),
+    [confirm, setConfirm] = useState(false),
+    [width, setWidth] = useState(1),
+    [persist, setPersist] = useState(false),
+    [selected, setSelected] = useState<string[]>([]);
+  const caps = capabilities();
+  useEffect(() => {
+    node.onChange = () => {
+      render((n) => n + 1);
+      if (persist)
+        try {
+          saveHistory(node.tests);
+        } catch {
+          setError("Lokaler Speicher voll oder gesperrt. Bitte exportieren.");
+        }
+    };
+    return () => {
+      node.onChange = () => {};
+    };
+  }, [persist]);
+  useEffect(() => {
+    const cb = () => {
+      setPage(decodeURIComponent(location.hash.slice(1)) || "Dashboard");
+      setFilter("");
+      setSince("");
+      setType("");
+    };
+    addEventListener("hashchange", cb);
+    return () => removeEventListener("hashchange", cb);
+  }, []);
+  const run = async (fn: () => Promise<unknown>) => {
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const choose = useCallback((s: Station) => {
+    if (s.type === 2) {
+      setRoute((r) => (r.includes(s.key) ? r : [...r, s.key]));
+      location.hash = "Hop-Test";
+    }
+  }, []);
+  const stations = node.stations.filter((s) =>
+    `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
+  );
+  const events = node.events.filter(
+    (e) =>
+      (!type || e.type === type) &&
+      (!since || e.at >= new Date(since).toISOString()) &&
+      JSON.stringify(e).toLowerCase().includes(filter.toLowerCase()),
+  );
+  const tests = node.tests.filter(
+    (t) =>
+      (!type || t.status === type) &&
+      (!since || t.at >= new Date(since).toISOString()) &&
+      JSON.stringify(t).toLowerCase().includes(filter.toLowerCase()),
+  );
+  const tools = (
+    <div className="filters">
+      <label>
+        Suche
+        <input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Kennung, Route oder Quelle"
+        />
+      </label>
+      <label>
+        Seit
+        <input
+          type="datetime-local"
+          value={since}
+          onChange={(e) => setSince(e.target.value)}
+        />
+      </label>
+      <label>
+        Typ / Ergebnis
+        <select value={type} onChange={(e) => setType(e.target.value)}>
+          <option value="">Alle</option>
+          {[
+            ...new Set(
+              page === "Testhistorie"
+                ? node.tests.map((t) => t.status)
+                : node.events.map((e) => e.type),
+            ),
+          ].map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+  function result(t: Test) {
+    return (
+      <article className="panel" key={t.id + t.at}>
+        <span className="eyebrow">
+          {t.source} · {new Date(t.at).toLocaleString("de-DE")}
+        </span>
+        <h3>{t.status}</h3>
+        <p>
+          {t.route
+            .map(
+              (k) =>
+                node.stations.find((s) => s.key === k)?.name || k.slice(0, 8),
+            )
+            .join(" → ")}
+        </p>
+        <p>{t.detail}</p>
+        <small>Firmware: {t.firmware}</small>
+        {t.reply && (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Hop / Richtung</th>
+                    <th>Hash</th>
+                    <th>SNR</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.reply.hashes.map((h, i) => (
+                    <tr key={i}>
+                      <td>
+                        {i + 1} · {i < t.route.length ? "Hinweg" : "Rückweg"}
+                      </td>
+                      <td>{h}</td>
+                      <td>{t.reply!.snrs[i]} dB</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Letzter Empfang am eigenen Node: {t.reply.lastSnr} dB. Die
+              Richtungszuordnung folgt der geprüften symmetrischen Testroute;
+              unbekannte Hashkollisionen bleiben möglich.
+            </p>
+          </>
+        )}
+      </article>
+    );
+  }
+  return (
+    <div className="shell">
+      <aside>
+        <a className="brand" href="#Dashboard">
+          MESHCORE <strong>HESSEN</strong>
+          <small>NETZWERK ANALYZER</small>
+        </a>
+        <nav aria-label="Hauptnavigation">
+          {pages.map((p, i) => (
+            <a
+              key={p}
+              href={"#" + p}
+              aria-current={page === p ? "page" : undefined}
+            >
+              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              {p}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <span className="dot" /> Lokale Node-Daten
+          <p>Dein Gerät. Deine Messungen.</p>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <span>HESSEN / FUNKDIAGNOSE</span>
+          <span className="badge">
+            {node.connected ? "● Verbunden" : "○ Kein Node verbunden"}
+          </span>
+        </header>
+        <section className="heading">
+          <div>
+            <span className="eyebrow">MESHCORE HESSEN ANALYZER</span>
+            <h1>{pages.includes(page) ? page : "Seite nicht gefunden"}</h1>
+            <p>Funkwege verstehen. Messungen nachvollziehen.</p>
+          </div>
+          <a className="button primary" href="#Mein Node">
+            Node verbinden ↗
+          </a>
+        </section>
+        {error && (
+          <div className="error" role="alert">
+            {error}
+            <button
+              onClick={() => setError("")}
+              aria-label="Fehlermeldung schließen"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {page === "Dashboard" && (
+          <>
+            <div className="metrics">
+              {[
+                ["Bekannte Stationen", node.stations.length],
+                ["Lokale Ereignisse", node.events.length],
+                ["Trace-Antworten", node.tests.filter((t) => t.reply).length],
+                [
+                  "Letzte Aktualisierung",
+                  node.events[0]
+                    ? new Date(node.events[0].at).toLocaleTimeString("de-DE")
+                    : "—",
+                ],
+              ].map(([label, value]) => (
+                <article className="panel metric" key={label}>
+                  <small>{label}</small>
+                  <strong>{value}</strong>
+                  <span>Lokale Daten · aktuelle Sitzung</span>
+                </article>
+              ))}
+            </div>
+            <Activity events={node.events} />
+            <div className="columns">
+              <article className="panel">
+                <h2>Deine Netzansicht</h2>
+                <NetworkMap
+                  stations={node.stations}
+                  tests={node.tests.filter((t) => t.reply)}
+                  route={route}
+                  onSelect={choose}
+                />
+              </article>
+              <article className="panel">
+                <span className="eyebrow">ERSTE SCHRITTE</span>
+                <h2>Dein Blick ins Mesh.</h2>
+                <p>
+                  Verbinde deinen eigenen Companion, wähle eine Repeaterroute
+                  und prüfe die tatsächlich empfangenen Antworten.
+                </p>
+                <ol>
+                  <li>Companion über Bluetooth oder USB verbinden.</li>
+                  <li>Repeater auswählen und Route prüfen.</li>
+                  <li>Einzeltest bestätigen und Ergebnis auswerten.</li>
+                </ol>
+                <a className="button" href="#Hop-Test">
+                  Zum Hop-Test →
+                </a>
+                <p className="caption">
+                  Ohne Gerät bleiben Messansichten leer. Bekannte Kontakte sind
+                  kein Nachweis aktueller Erreichbarkeit.
+                </p>
+              </article>
+            </div>
+          </>
+        )}
+        {page === "Mein Node" && (
+          <>
+            <article className="panel">
+              <h2>Lokalen Companion verbinden</h2>
+              <p>
+                Die Geräteauswahl öffnet sich erst nach deinem Klick. Kontakte
+                und Messungen bleiben in diesem Browser.
+              </p>
+              <div className="actions">
+                <button
+                  disabled={!caps.ble || node.busy || !!node.transport}
+                  onClick={() => run(() => node.connect("ble"))}
+                >
+                  Bluetooth verbinden
+                </button>
+                <button
+                  disabled={!caps.serial || node.busy || !!node.transport}
+                  onClick={() => run(() => node.connect("serial"))}
+                >
+                  USB / Serial verbinden
+                </button>
+                <button
+                  disabled={!node.transport}
+                  onClick={() => run(() => node.disconnect())}
+                >
+                  Trennen
+                </button>
+              </div>
+              <p>
+                {!caps.secure ? "HTTPS oder localhost ist erforderlich. " : ""}
+                Bluetooth:{" "}
+                {caps.ble ? "Browser-API verfügbar" : "nicht verfügbar"} · USB:{" "}
+                {caps.serial ? "Browser-API verfügbar" : "nicht verfügbar"}
+              </p>
+              <p className="caption">
+                Browser und Betriebssystem begrenzen die Unterstützung.
+                Safari/iOS bietet diese APIs häufig nicht an; prüfe einen
+                Browser mit tatsächlich verfügbarer API. Hardwaretests sind noch
+                offen.
+              </p>
+              {node.info && (
+                <dl>
+                  {Object.entries(node.info).map(([k, v]) => (
+                    <React.Fragment key={k}>
+                      <dt>
+                        {
+                          (
+                            {
+                              name: "Name",
+                              key: "Öffentliche Kennung",
+                              frequency: "Frequenz (MHz)",
+                              bandwidth: "Bandbreite (kHz)",
+                              sf: "Spreading Factor",
+                              cr: "Coding Rate",
+                              tx: "Sendeleistung (dBm)",
+                            } as Record<string, string>
+                          )[k]
+                        }
+                      </dt>
+                      <dd>{v}</dd>
+                    </React.Fragment>
+                  ))}
+                  <dt>Firmware / Protokoll</dt>
+                  <dd>
+                    {node.firmware} / {node.protocol}
+                  </dd>
+                </dl>
+              )}
+            </article>
+            <article className="panel">
+              <h2>Kontakte ({node.stations.length})</h2>
+              <input
+                aria-label="Kontakte durchsuchen"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Name oder Kennung suchen"
+              />
+              {stations.length === 0 ? (
+                <p>Keine Kontakte verfügbar.</p>
+              ) : (
+                stations.map((s) => (
+                  <div className="station" key={s.key}>
+                    <div>
+                      <strong>{s.name || s.key.slice(0, 8)}</strong>
+                      <small>
+                        {s.type === 2 ? "Repeater" : "Station"} · {s.source} ·
+                        Advert:{" "}
+                        {s.seen
+                          ? new Date(s.seen * 1000).toLocaleString("de-DE")
+                          : "unbekannt"}
+                      </small>
+                    </div>
+                    {s.type === 2 && (
+                      <button onClick={() => choose(s)}>Zur Route +</button>
+                    )}
+                  </div>
+                ))
+              )}
+            </article>
+          </>
+        )}
+        {page === "Hop-Test" && (
+          <div className="columns">
+            <article className="panel">
+              <h2>Route zusammenstellen</h2>
+              <RouteBookmarks route={route} onLoad={setRoute} />
+              <p>
+                Wähle die Hinroute bis zum Ziel. Der Test fordert den Rückweg
+                über dieselben Zwischenstationen an. Maximal 16 Repeater; Hashes
+                werden auf bekannte Kollisionen geprüft. Größere Hashes können
+                die zulässige Pfadlänge reduzieren.
+              </p>
+              <select
+                aria-label="Repeater auswählen"
+                value=""
+                onChange={(e) => setRoute((r) => [...r, e.target.value])}
+              >
+                <option value="">Repeater hinzufügen …</option>
+                {node.stations
+                  .filter((s) => s.type === 2 && !route.includes(s.key))
+                  .map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.name} · {s.key.slice(0, 6)}
+                    </option>
+                  ))}
+              </select>
+              <label>
+                Trace-Hashbreite
+                <select
+                  value={width}
+                  onChange={(e) => setWidth(Number(e.target.value))}
+                >
+                  <option value="1">1 Byte</option>
+                  {[2, 4, 8].map((w) => (
+                    <option
+                      key={w}
+                      value={w}
+                      disabled={!node.supportsMultibyte()}
+                    >
+                      {w} Bytes (Firmware ab 1.11)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ol className="route">
+                {route.map((key, i) => (
+                  <li key={key}>
+                    <span>
+                      {node.stations.find((s) => s.key === key)?.name ||
+                        key.slice(0, 8)}
+                    </span>
+                    <button
+                      disabled={i === 0}
+                      aria-label={`Hop ${i + 1} nach oben`}
+                      onClick={() =>
+                        setRoute((r) => {
+                          const a = [...r];
+                          [a[i - 1], a[i]] = [a[i], a[i - 1]];
+                          return a;
+                        })
+                      }
+                    >
+                      ↑
+                    </button>
+                    <button
+                      aria-label={`Hop ${i + 1} entfernen`}
+                      onClick={() =>
+                        setRoute((r) => r.filter((_, n) => n !== i))
+                      }
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={confirm}
+                  onChange={(e) => setConfirm(e.target.checked)}
+                />{" "}
+                Ich möchte einen aktiven Funk-Test über meinen Node senden.
+              </label>
+              <div className="actions">
+                <button
+                  className="primary"
+                  disabled={
+                    !confirm ||
+                    !node.connected ||
+                    node.busy ||
+                    !route.length ||
+                    route.length > 16
+                  }
+                  onClick={() => {
+                    setConfirm(false);
+                    run(() => node.trace(route, width));
+                  }}
+                >
+                  Einzeltest senden
+                </button>
+                <button onClick={() => node.abort()}>Warten abbrechen</button>
+              </div>
+              <p className="caption">
+                Ein Geräte-ACK bestätigt keine Funkzustellung. Ein Timeout
+                benennt keine Fehlerursache.
+              </p>
+            </article>
+            <article className="panel">
+              <h2>Geplante Route</h2>
+              <NetworkMap
+                stations={node.stations}
+                tests={node.tests.filter((t) => t.reply)}
+                route={route}
+                onSelect={choose}
+              />
+            </article>
+            {node.tests[0] && result(node.tests[0])}
+          </div>
+        )}
+        {page === "Paketmonitor" && (
+          <article className="panel">
+            <h2>Lokale Empfangsereignisse</h2>
+            <label>
+              Empfangsaufzeichnung importieren
+              <input
+                type="file"
+                accept=".json"
+                onChange={(e) =>
+                  run(async () => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      if (f.size > 2_000_000) throw Error("Datei zu groß.");
+                      node.events = [
+                        ...importRecording(await f.text()),
+                        ...node.events,
+                      ].slice(0, 1000);
+                      render((n) => n + 1);
+                    }
+                  })
+                }
+              />
+            </label>
+            {tools}
+            <p>
+              {events.length} Ereignisse · maximal 1.000 im Arbeitsspeicher.
+              Keine automatische Nachrichtenauslese.
+            </p>
+            {events.length === 0 && (
+              <p className="empty">Noch keine passenden Empfangsdaten.</p>
+            )}
+            {events.map((e) => (
+              <details key={e.id}>
+                <summary>
+                  {new Date(e.at).toLocaleTimeString("de-DE")} · {e.type} · SNR{" "}
+                  {e.snr ?? "—"} dB · RSSI {e.rssi ?? "—"} dBm
+                </summary>
+                <p>{e.detail}</p>
+                <pre>{JSON.stringify(e, null, 2)}</pre>
+              </details>
+            ))}
+          </article>
+        )}
+        {page === "Regionen & Routing" && (
+          <>
+            <article className="panel">
+              <h2>Paketheader lokal analysieren</h2>
+              <p>
+                Füge einen berechtigt aufgezeichneten Funkrahmen als Hex ein. Es
+                werden Header, Transportcodes und Pfad-Hashes ausgewertet, keine
+                verschlüsselten Inhalte.
+              </p>
+              <textarea
+                aria-label="Paket als Hex"
+                value={raw}
+                onChange={(e) => setRaw(e.target.value)}
+                maxLength={1024}
+              />
+              <button
+                onClick={() => {
+                  try {
+                    setDecoded(
+                      JSON.stringify(
+                        packet(unhex(raw.replace(/\s/g, ""))),
+                        null,
+                        2,
+                      ),
+                    );
+                    setError("");
+                  } catch (e) {
+                    setError(String(e));
+                  }
+                }}
+              >
+                Analysieren
+              </button>
+              <pre>{decoded || "Noch kein Paket analysiert."}</pre>
+              <p>
+                Transportcodes erlauben keine sichere Rückrechnung auf
+                Regionsnamen oder vollständige fremde Einstellungen.
+              </p>
+            </article>
+            <article className="panel">
+              <h2>Beobachtete Pfade</h2>
+              {tools}
+              {events
+                .filter((e) => e.packet)
+                .map((e) => (
+                  <details key={e.id}>
+                    <summary>
+                      {e.packet!.route} · {e.packet!.hashes.length} Hops ·{" "}
+                      {new Date(e.at).toLocaleString("de-DE")}
+                    </summary>
+                    <p>
+                      Transportcodes:{" "}
+                      {e.packet!.scopes.join(", ") || "nicht vorhanden"}
+                    </p>
+                    {e.packet!.hashes.map((h, i) => {
+                      const matches = node.stations.filter((s) =>
+                        s.key.startsWith(h),
+                      );
+                      return (
+                        <p key={i}>
+                          {h}:{" "}
+                          {matches.length === 1
+                            ? matches[0].name
+                            : matches.length
+                              ? "Mehrdeutig: " +
+                                matches.map((s) => s.name).join(", ")
+                              : "Unbekannt"}
+                        </p>
+                      );
+                    })}
+                  </details>
+                ))}
+              <p className="caption">
+                Fehlender Empfang belegt keinen defekten Repeater.
+              </p>
+            </article>
+          </>
+        )}
+        {page === "Testhistorie" && (
+          <>
+            <article className="panel">
+              <h2>Messungen behalten und vergleichen</h2>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={persist}
+                  onChange={(e) => {
+                    setPersist(e.target.checked);
+                    if (e.target.checked)
+                      try {
+                        saveHistory(node.tests);
+                      } catch {
+                        setError("Speicherung nicht möglich.");
+                      }
+                  }}
+                />{" "}
+                Bis zu 200 Tests auf diesem Gerät speichern
+              </label>
+              {tools}
+              <div className="actions">
+                <button
+                  onClick={() =>
+                    download(
+                      "meshcore-tests.json",
+                      JSON.stringify(exportTests(tests), null, 2),
+                    )
+                  }
+                >
+                  JSON exportieren
+                </button>
+                <button
+                  onClick={() =>
+                    download(
+                      "meshcore-tests.csv",
+                      csv(tests),
+                      "text/csv;charset=utf-8",
+                    )
+                  }
+                >
+                  CSV exportieren
+                </button>
+                <button
+                  onClick={() =>
+                    download(
+                      "diagnose.txt",
+                      tests
+                        .map(
+                          (t) =>
+                            `${t.at} · ${t.status}\n${t.detail}\nQuelle: ${t.source}\n`,
+                        )
+                        .join("\n"),
+                      "text/plain",
+                    )
+                  }
+                >
+                  Diagnosebericht
+                </button>
+                <button
+                  onClick={() => {
+                    node.tests = [];
+                    saveHistory([]);
+                    render((n) => n + 1);
+                  }}
+                >
+                  Historie löschen
+                </button>
+              </div>
+              <label>
+                Datei lokal importieren
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={(e) =>
+                    run(async () => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        if (f.size > 2_000_000) throw Error("Datei zu groß.");
+                        node.tests = importTests(await f.text());
+                        render((n) => n + 1);
+                        if (persist) saveHistory(node.tests);
+                      }
+                    })
+                  }
+                />
+              </label>
+              <p>
+                Export enthält Routenkennungen, aber keine Nachrichten oder
+                geheimen Schlüssel. Importdaten gelten nicht als live
+                verifizierte Messungen.
+              </p>
+              <div className="actions">
+                {tests.map((t) => (
+                  <label className="check" key={t.id + t.at}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(t.id)}
+                      onChange={(e) =>
+                        setSelected((s) =>
+                          e.target.checked
+                            ? [...s, t.id]
+                            : s.filter((id) => id !== t.id),
+                        )
+                      }
+                    />
+                    {new Date(t.at).toLocaleTimeString("de-DE")} · {t.status}
+                  </label>
+                ))}
+              </div>
+              {selected.length >= 2 && (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Test</th>
+                        <th>Route</th>
+                        <th>SNR je Hop</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tests
+                        .filter((t) => selected.includes(t.id))
+                        .map((t) => (
+                          <tr key={t.id}>
+                            <td>{t.at}</td>
+                            <td>
+                              {t.route.map((k) => k.slice(0, 6)).join(" → ")}
+                            </td>
+                            <td>
+                              {t.reply?.snrs.join(" / ") ?? "Keine Messwerte"}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </article>
+            {tests.length ? (
+              tests.map(result)
+            ) : (
+              <p className="empty">Noch keine lokalen Tests.</p>
+            )}
+          </>
+        )}
+        {page === "Hilfe" && (
+          <article className="panel prose">
+            <h2>Was ein Ergebnis aussagt</h2>
+            <p>
+              <strong>Beobachtet:</strong> Dein Node hat ein Ereignis geliefert.{" "}
+              <strong>Antwort empfangen:</strong> Tag und Protokollformat passen
+              zur Anfrage. <strong>Unbekannt:</strong> Ohne Antwort bleibt die
+              Ursache offen.
+            </p>
+            <h2>Datenschutz und Speicher</h2>
+            <p>
+              Geräteverbindungen sind lokal. Es gibt keinen automatischen Upload
+              von Kontakten, Nachrichten oder Tests. Die Historie speicherst du
+              auf Wunsch in diesem Browser; löschen kannst du sie unter
+              Testhistorie. Das Löschen von Browserdaten entfernt sie ebenfalls.
+            </p>
+            <h2>Verbindung prüfen</h2>
+            <p>
+              Nutze HTTPS, passende Companion-Firmware und einen Browser mit der
+              benötigten API. Schließe andere Programme, die dasselbe Gerät
+              verwenden. Verbinde dich nach einem Abbruch erneut per Klick. Eine
+              erfolgreiche Hardwareprüfung wird hier noch nicht behauptet.
+            </p>
+            <h2>Optionaler Backendstatus</h2>
+            <p>
+              Der Browser-Hop-Test funktioniert unabhängig vom Backend. Eine
+              Statusprüfung überträgt keine Node-Daten.
+            </p>
+            <BackendStatus />
+          </article>
+        )}
+        <footer>
+          MeshCore Hessen · Lokale Funkdiagnose{" "}
+          <span>Keine vollständige Netzabdeckung ableitbar.</span>
+        </footer>
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

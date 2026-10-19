@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.research/
+.tools/
+*.db*
+.env
+playwright-report/
+test-results/
+backend/analyzer*
+*.tsbuildinfo

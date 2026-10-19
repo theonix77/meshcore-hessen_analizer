@@ -1,0 +1,197 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  contact,
+  packet,
+  selfInfo,
+  SerialDecoder,
+  traceCommand,
+  traceReply,
+  view,
+} from "./protocol";
+import { NodeClient } from "./node";
+import { importTests, csv } from "./storage";
+import { importRecording } from "./recordings";
+it("Trace-SNR im Funkpaket wird nicht als Repeater-Hash ausgegeben", () => {
+  const p = packet(new Uint8Array([38, 2, 248, 8, 0]));
+  expect(p.hashes).toEqual([]);
+  expect(p.tracePathSnrs).toEqual([-2, 2]);
+});
+it("Mehrbyte-Sendepfade kodieren Flags und Bytebudget", () => {
+  expect(Array.from(traceCommand(1, ["abcd", "1234"], 2).slice(9))).toEqual([
+    1, 171, 205, 18, 52,
+  ]);
+  expect(() => traceCommand(1, Array(24).fill("ab".repeat(8)), 8)).toThrow();
+});
+it("Recording-Import kann keine Trace-Antwort einschleusen", () => {
+  const encode = (hex: string) =>
+    JSON.stringify({
+      version: 1,
+      frames: [{ at: "2026-10-19T12:00:00Z", hex }],
+    });
+  expect(importRecording(encode("88f8a01101ab00"))[0]).toMatchObject({
+    type: "Import",
+    snr: -2,
+    rssi: -96,
+  });
+  expect(() => importRecording(encode("89000000000000000000000000"))).toThrow();
+});
+describe("Protokoll-Fixtures (synthetisch, keine Hardware)", () => {
+  it("dekodiert Transportcodes und Mehrbyte-Pfade", () => {
+    expect(
+      packet(
+        new Uint8Array([16, 0x34, 0x12, 0, 0, 0x42, 0xab, 0xcd, 0xef, 0x12, 1]),
+      ),
+    ).toMatchObject({
+      route: "Transport-Flood",
+      scopes: [4660, 0],
+      hashes: ["abcd", "ef12"],
+      width: 2,
+      payloadBytes: 1,
+    });
+  });
+  it("weist reservierte und abgeschnittene Pfade zurück", () => {
+    expect(() => packet(new Uint8Array([1, 0xc1, 1]))).toThrow();
+    expect(() => packet(new Uint8Array([1, 0x42, 1]))).toThrow();
+  });
+  it("trennt fragmentierte serielle Frames und ignoriert Rauschen", () => {
+    const d = new SerialDecoder();
+    expect(d.push(new Uint8Array([0, 62, 2, 0, 1]))).toEqual([]);
+    expect(d.push(new Uint8Array([6, 62, 1, 0, 10]))).toEqual([
+      new Uint8Array([1, 6]),
+      new Uint8Array([10]),
+    ]);
+  });
+  it("liest Kontakte und Koordinaten an den dokumentierten Offsets", () => {
+    const b = new Uint8Array(148);
+    b[0] = 3;
+    b[1] = 0xaa;
+    b[33] = 2;
+    b.set(new TextEncoder().encode("Teststation"), 100);
+    view(b).setUint32(132, 123456, true);
+    view(b).setInt32(136, 50123456, true);
+    view(b).setInt32(140, 8123456, true);
+    expect(contact(b)).toMatchObject({
+      name: "Teststation",
+      lat: 50.123456,
+      lon: 8.123456,
+      seen: 123456,
+      type: 2,
+    });
+  });
+  it("liest Funkparameter und Name ohne private Schlüssel", () => {
+    const b = new Uint8Array(62);
+    b[0] = 5;
+    b.set(new TextEncoder().encode("Test"), 58);
+    view(b).setUint32(48, 869525, true);
+    expect(selfInfo(b)).toMatchObject({ name: "Test", frequency: 869.525 });
+  });
+  it("baut Trace-Befehl mit Tag und prüft Route", () => {
+    expect(Array.from(traceCommand(0x12345678, ["ab", "cd", "ab"]))).toEqual([
+      36, 120, 86, 52, 18, 0, 0, 0, 0, 0, 171, 205, 171,
+    ]);
+    expect(() => traceCommand(1, [])).toThrow();
+    expect(() => traceCommand(1, ["abcd"])).toThrow();
+  });
+  it("wertet negative SNR und Trace-Mehrbyteformat aus", () => {
+    const b = new Uint8Array([
+      137, 0, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0xab, 0xcd, 0xef, 0x12, 248, 8, 252,
+    ]);
+    expect(traceReply(b)).toMatchObject({
+      tag: 1,
+      hashes: ["abcd", "ef12"],
+      snrs: [-2, 2],
+      lastSnr: -1,
+    });
+    expect(() => traceReply(b.slice(0, -1))).toThrow();
+  });
+});
+describe("Trace-Zustandsautomat", () => {
+  function setup() {
+    const n = new NodeClient();
+    n.connected = true;
+    n.protocol = 3;
+    n.stations = [
+      { key: "ab".repeat(32), name: "Test", type: 2, seen: 0, source: "Test" },
+    ];
+    n.transport = { send: vi.fn(async () => {}), close: vi.fn(async () => {}) };
+    return n;
+  }
+  it("akzeptiert ausschließlich passende Antworten; ACK ist kein Erfolg", async () => {
+    const n = setup();
+    const p = n.trace([n.stations[0].key]);
+    const tag = Number(n.tests[0].id);
+    const ack = new Uint8Array([6, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    view(ack).setUint32(2, tag, true);
+    n.receive(ack);
+    await p;
+    expect(n.tests[0].status).toBe("An Gerät übergeben");
+    const b = new Uint8Array([137, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 171, 4, 8]);
+    view(b).setUint32(4, (tag + 1) >>> 0, true);
+    n.receive(b);
+    expect(n.tests[0].reply).toBeUndefined();
+    view(b).setUint32(4, tag, true);
+    n.receive(b);
+    expect(n.tests[0].status).toBe("Antwort empfangen");
+  });
+  it("meldet Geräte-Timeout ohne erfundenen Erfolg", async () => {
+    vi.useFakeTimers();
+    const n = setup();
+    const p = n.trace([n.stations[0].key]);
+    await vi.advanceTimersByTimeAsync(8001);
+    await p;
+    expect(n.tests[0].status).toBe("Fehler");
+    expect(n.tests[0].reply).toBeUndefined();
+    vi.useRealTimers();
+  });
+  it("beendet Test bei Disconnect", async () => {
+    const n = setup();
+    const p = n.trace([n.stations[0].key]);
+    await n.disconnect();
+    await p;
+    expect(n.connected).toBe(false);
+    expect(n.tests[0].status).toBe("Abgebrochen");
+  });
+  it("verhindert Doppelversand und bekannte Hashkollisionen", async () => {
+    const n = setup();
+    n.stations.push({ ...n.stations[0], key: "ab" + "cd".repeat(31) });
+    await expect(n.trace([n.stations[0].key])).rejects.toThrow("mehrdeutig");
+    expect(n.transport!.send).not.toHaveBeenCalled();
+  });
+});
+describe("Datensparsamer Import und Export", () => {
+  it("entfernt nicht erlaubte Felder", () => {
+    const tests = importTests(
+      JSON.stringify({
+        version: 1,
+        tests: [
+          {
+            id: "1",
+            at: "2026-10-19T12:00:00Z",
+            route: [],
+            status: "Zeitüberschreitung",
+            detail: "Keine Antwort",
+            firmware: "Test",
+            privateKey: "SECRET",
+          },
+        ],
+      }),
+    );
+    expect(JSON.stringify(tests)).not.toContain("SECRET");
+  });
+  it("wehrt ungültige Struktur und CSV-Formeln ab", () => {
+    expect(() => importTests('{"version":1,"tests":[{}]}')).toThrow();
+    expect(
+      csv([
+        {
+          id: "1",
+          at: "2026",
+          route: [],
+          status: "=cmd",
+          firmware: "",
+          detail: "",
+          source: "",
+        },
+      ]),
+    ).toContain("'=cmd");
+  });
+});

@@ -1,0 +1,81 @@
+import { test, expect } from "@playwright/test";
+test("Dashboard visuell", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: `test-results/dashboard-${info.project.name}.png`,
+    fullPage: true,
+  });
+});
+test("Navigation, ehrliche Leerzustände, keine Datenuploads", async ({
+  page,
+}) => {
+  const uploads: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST") uploads.push(r.url());
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Dashboard", exact: true }),
+  ).toBeVisible();
+  for (const name of [
+    "Mein Node",
+    "Hop-Test",
+    "Paketmonitor",
+    "Regionen & Routing",
+    "Testhistorie",
+    "Hilfe",
+  ]) {
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name, exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
+    expect(await page.locator("body").innerText()).not.toMatch(/observer/i);
+  }
+  expect(uploads).toEqual([]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+test("Parser und History-Import ohne Geräteverbindung", async ({ page }) => {
+  await page.goto("/#Regionen%20%26%20Routing");
+  await page.getByLabel("Paket als Hex").fill("1101ab00");
+  await page.getByRole("button", { name: "Analysieren", exact: true }).click();
+  await expect(page.locator("pre")).toContainText("Flood");
+  await page.getByLabel("Paket als Hex").fill("ffff");
+  await page.getByRole("button", { name: "Analysieren", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.goto("/#Testhistorie");
+  await page.getByLabel("Datei lokal importieren").setInputFiles({
+    name: "fixture.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        tests: [
+          {
+            id: "fixture",
+            at: "2026-10-19T12:00:00Z",
+            route: [],
+            status: "Zeitüberschreitung",
+            detail: "Synthetische Testaufzeichnung, kein Hardwaretest.",
+            firmware: "Test",
+          },
+        ],
+      }),
+    ),
+  });
+  await expect(
+    page.getByRole("heading", { name: "Zeitüberschreitung" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Lokaler Import (nicht live verifiziert)", { exact: false }),
+  ).toBeVisible();
+});
