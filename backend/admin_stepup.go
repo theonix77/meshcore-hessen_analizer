@@ -3,11 +3,9 @@ package main
 import (
  "crypto/subtle"
  "database/sql"
- "encoding/json"
  "errors"
  "fmt"
  "net/http"
- "strings"
  "time"
 )
 
@@ -124,4 +122,3 @@ func (s *server) revokeOtherSessions(w http.ResponseWriter,r *http.Request,sess 
  }
  writeJSON(w,map[string]any{"status":"revoked","other_sessions":count,"notice_sent":notified})
 }
-var _ = strings.TrimSpace

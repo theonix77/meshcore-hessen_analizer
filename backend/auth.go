@@ -164,6 +164,10 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - SMTP-Test"
   body="Dies ist eine SMTP-Testnachricht. Sie enthält KEINEN gültigen Anmeldecode.\r\n"
  }
+ if strings.HasPrefix(code,"NOTICE-"){
+  subject="MeshCore Hessen - Sicherheitsinformation"
+  body="Andere Administratorsitzungen Ihres Kontos wurden nach erneuter E-Mail-Bestätigung beendet. Falls Sie dies nicht veranlasst haben, prüfen Sie Ihr Konto.\r\n"
+ }
  text:="From: "+from+"\r\nTo: "+email+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"+body
  if _,err=io.WriteString(writer,text);err!=nil{writer.Close();return err}
  return writer.Close()
@@ -316,6 +320,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   writeJSON(w,map[string]string{"status":"sent"})
  },true))
  s.registerAdminMetrics(mux)
+ s.registerStepUpRoutes(mux)
  mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   cookie,_:=r.Cookie(adminCookie)
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE token_hash=?",digest(cookie.Value))
