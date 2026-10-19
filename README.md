@@ -1,49 +1,46 @@
-# MeshCore Hessen – Analyzer & Hop-Tester
+# MeshCore Hessen Analyzer – Entwicklungsbranch
 
-> **Hosting/Datenbank R1:** Produktivserver **Apache/KeyHelp + MariaDB/MySQL**; XAMPP-Tests unter Windows ebenfalls MariaDB/MySQL. Die frühere SQLite-Entscheidung ist durch [DATENBANK_MARIADB_R1.md](docs/DATENBANK_MARIADB_R1.md) aufgehoben. PR #2 wird noch angepasst; keine bereits abgeschlossene Datenbankumstellung behaupten.
+Eigenständige deutschsprachige React/TypeScript/Vite-Anwendung mit lokalem MeshCore-Companion über Web Bluetooth bzw. Web Serial, Hop-/Trace-Tests, Paketmonitor, Routingansicht, Karte, lokaler Testhistorie und optionalem Go-Backend.
 
-Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Weboberfläche. **Aktuell wird die erste Version ohne aktive Observer entwickelt.**
+## Tatsächlicher Code in diesem Branch
 
-> **Projektstand:** Entwicklung vorbereitet; Codex-Auftrag und Pflichtenheft vorhanden. Eine fertige Webanwendung oder erfolgreiche Hardware-Tests werden hier nicht behauptet.
+- **Helles Design ist Standard**, mit persistentem manuellem Dunkelmodus. Das vorhandene MeshCore-Hessen-Logo wird nicht nachgezeichnet.
+- Browserlokale Node-/Trace-Funktionen stammen aus `codex/release-r1`; diagnostische Meldungen für gescheitertes Öffnen von USB-Ports wurden ergänzt. Reale Funkhardwaretests stehen weiterhin aus.
+- Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
+- Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
+- Erste **Admin-Implementierung**: CLI-Bootstrap, Argon2id-Passwortprüfung, SMTP-TLS-Einmalcode bei Anmeldung, begrenzte Versuche, Session-Cookie, CSRF-Schutz, Auditereignisse, geschützter Systemstatus und deutsche Verwaltungsansicht.
+- Raspberry-Pi-/Observer-Datenaufnahme bleibt vollständig deaktiviert.
 
-## Projektziel
+## Aktuelle Einschränkungen
 
-- **Hop-Tester über den eigenen Companion-Node:** Bluetooth/USB, Trace-Tests, Hop-Auswertung, SNR-Werte und Routenhistorie.
-- **Netzwerkanalyse:** Lokaler Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte. Ohne verfügbare reale Daten keine erfundene öffentliche Live-Netzkarte.
-- **Fehlersuche:** Klare Trennung von beobachteten Paketen, bestätigten Zustellungen und nur vermuteten Funkwegen.
-- **Vorhandene Netzplanung erhalten:** Keine Neuentwicklung der Planungsfunktionen der MeshCore-Hessen-Webseite.
-- **Selbst hostbar:** Bereits genutzter **Apache-Server unter KeyHelp** (separate Subdomain, vorhandene Websites bleiben unberührt); Go-Backend/SQLite nur bei geeigneten Rechten als separater Dienst.
-- **Hessen-Testbot erhalten:** Raspberry Pi mit angeschlossenem Companion bleibt zunächst unverändert. Keine konkurrierenden seriellen Verbindungen oder öffentlich zugängliche Sendefunktion.
+Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. Es fehlen unter anderem sichere, vollständige Benutzer-/Rollenverwaltung mit Step-up, SMTP-Testseite, Wiederherstellungsverfahren, Web-Backup/Restore, Sicherheitsalarme und der Nachweis gegen echte SMTP-/KeyHelp-Konfiguration. Vor öffentlicher produktiver Nutzung sind diese Punkte Pflicht.
 
-## Datenquellen
+**Build-/Testergebnisse auf diesem Branch:** GitHub-Actions-Läufe wurden ausgelöst, standen zuletzt aber auf **queued**; daher keine Behauptung erfolgreicher Builds oder Sicherheitsabnahme. Frühe erfolgreiche Tests aus PR #2 beziehen sich auf einen älteren Quellcode und ersetzen die jetzigen Tests nicht.
 
-1. Persönlicher Companion-Node des Benutzers (lokal im Browser, ohne automatischen Upload).
-2. **Observer sind für Release R1 deaktiviert und öffentlich unsichtbar.** Nur interne Schnittstellen-Platzhalter ohne MQTT-Datenaufnahme.
-3. **Raspberry Pi/Hessen-Testbot bleiben unverändert.** Eine spätere Anbindung wird technisch dokumentiert, aber in R1 nicht aktiviert.
+## Lokaler Start
 
-Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfangen werden. Das belegt weder eine vollständige Netzsicht noch automatisch die Zustellung einer Nachricht.
+Siehe [XAMPP- und KeyHelp-Anleitung](deploy/keyhelp/README.md) und [MariaDB-Umgebungsvorlage](backend/.env.example). Im Frontend:
 
-## Dokumentation
+```sh
+npm ci
+npm run build
+npm test
+npm run dev
+```
 
-- [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
-- [Verbindliche KeyHelp-/Apache-Hostingvorgaben](docs/DEPLOYMENT_KEYHELP.md)
-- [Verbindliche MariaDB/MySQL-Entscheidung und XAMPP-Tests](docs/DATENBANK_MARIADB_R1.md)
-- [Admin- und Sicherheitsfreigabe R1](docs/SICHERHEIT_ADMIN_R1.md)
-- [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
-- [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
-- [Pflichtenheft](docs/Pflichtenheft.md)
-- [Observer – Zweck und Grenzen](docs/Observer.md)
+Im Backend (nach Einrichtung einer **eigenen** Datenbank und serverseitiger Umgebungsvariablen):
 
-## Datenschutz und Sicherheit
+```sh
+cd backend
+go mod tidy
+go test ./...
+go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
+```
 
-Keine privaten Schlüssel, Zugangsdaten oder persönlichen Nachrichten in Git einchecken. Beobachtungen und Standorte werden nicht automatisch öffentlich veröffentlicht. Aktive Tests über den Raspberry Pi sind nicht öffentlich freigegeben.
+XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
 
-## Open-Source-Status
+## Anforderungen und Dokumentation
 
-**Ziel ist eine Open-Source-Veröffentlichung.** Das Repository ist derzeit privat. Die endgültige Softwarelizenz ist noch nicht festgelegt; vor einer öffentlichen Codeveröffentlichung wird eine passende Lizenzdatei ergänzt.
+Verbindlich sind [AGENTS.md](AGENTS.md), [Pflichtenheft](docs/Pflichtenheft.md), [MariaDB-Entscheidung](docs/DATENBANK_MARIADB_R1.md), [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md), [KeyHelp-Hosting](docs/DEPLOYMENT_KEYHELP.md). Die neuen Anforderungen haben Vorrang vor älteren Aussagen in anderen Dateien.
 
-## Technische Referenzen
-
-- [Offizielle MeshCore-Dokumentation](https://docs.meshcore.io/)
-- [MeshCore-Python-Bibliothek](https://github.com/meshcore-dev/meshcore_py)
-- [meshcore-packet-capture](https://github.com/agessaman/meshcore-packet-capture)
+Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companion_protocol/), [offizielles meshcore.js](https://github.com/meshcore-dev/meshcore.js), [Go MySQL Driver](https://github.com/go-sql-driver/mysql) und [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
