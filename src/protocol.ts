@@ -159,16 +159,18 @@ export class SerialDecoder {
       combined.set(this.buffer);
       combined.set(part, this.buffer.length);
       this.buffer = combined;
-      while (this.buffer.length >= 3) {
-        const length = this.buffer[1] + 256 * this.buffer[2];
-        if (this.buffer[0] !== 62 || length < 1 || length > 512) {
-          this.buffer = this.buffer.slice(1);
+      let cursor = 0;
+      while (this.buffer.length - cursor >= 3) {
+        const length = this.buffer[cursor + 1] + 256 * this.buffer[cursor + 2];
+        if (this.buffer[cursor] !== 62 || length < 1 || length > 512) {
+          cursor++;
           continue;
         }
-        if (this.buffer.length < length + 3) break;
-        frames.push(this.buffer.slice(3, 3 + length));
-        this.buffer = this.buffer.slice(3 + length);
+        if (this.buffer.length - cursor < length + 3) break;
+        frames.push(this.buffer.slice(cursor + 3, cursor + 3 + length));
+        cursor += 3 + length;
       }
+      this.buffer = this.buffer.slice(cursor);
     }
     return frames;
   }
