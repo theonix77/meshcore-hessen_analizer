@@ -2,6 +2,8 @@
 
 **Freigabe R1: Alle nicht-observerabhängigen Analyzer- und Hop-Test-Funktionen zuerst vollständig entwickeln.**
 
+**Betriebsumgebung ist ein bereits produktiv genutzter Apache-/KeyHelp-Server.** Die ergänzende verbindliche Hosting-Spezifikation steht in [`docs/DEPLOYMENT_KEYHELP.md`](DEPLOYMENT_KEYHELP.md). Keine Änderungen an vorhandenen Domains, Mail-, TLS- oder Apache-Einstellungen ohne Freigabe.
+
 Diese konkrete spätere Nutzerentscheidung hat **Vorrang vor dem Pflichtenheft v1.0**, soweit dieses für die erste Version öffentliche/aktive Observer-Funktionen als Muss bezeichnet. Andere Anforderungen bleiben erhalten, soweit sie ohne echte Observer- oder Pi-Daten sinnvoll erfüllbar sind.
 
 ## Observer (nur vorbereiten, nicht veröffentlichen)
@@ -21,7 +23,8 @@ Diese konkrete spätere Nutzerentscheidung hat **Vorrang vor dem Pflichtenheft v
 - **Rollen:** R1 nur öffentlicher Benutzer (mit/ohne eigenen Node) und lokale Funktionen; Observerbetreiber-/Observer-Admin-Oberflächen entfallen vollständig. Admin-Rechte nur, falls das konkrete Backend tatsächlich Verwaltungsaktionen benötigt.
 
 ## Technische Randbedingungen
-- Apache-Server verfügbar, Details unbekannt. Webserver kann statische Oberfläche liefern und Backend reverse-proxyen, **ist kein automatisch verfügbares Backend**.
+- **Produktiver Apache unter KeyHelp:** Der Betreiber hostet dort bereits bestehende Webseiten. Neues Frontend nur unter eigenständiger KeyHelp-Domain/Subdomain; API/WebSocket ausschließlich KeyHelp-kompatibel proxien. Keine globalen Änderungen. Ein Apache-VHost ist **kein automatisch verfügbares Backend**; Rechte und Hintergrunddienste sind vor Live-Installation zu prüfen.
+- **R1-Technikstack:** React/TypeScript/Vite, Leaflet/MapLibre, **Go**, **SQLite**, **REST und WebSocket**; Docker Compose lokal für Tests, auf KeyHelp nur optional. PostgreSQL später, MQTT/Mosquitto in R1 aus. Details: `docs/DEPLOYMENT_KEYHELP.md`.
 - Für den produktiven Pi bekannt: Raspberry Pi 4 B Rev 1.5, 1 GB RAM, ARM64, Hessen-Testbot unter `/opt/meshcore-hessen/hessen-testbot.py`, Uptime Kuma in Docker. **Keine Änderungen oder Portkonkurrenz**.
 - Für lokale Nutzer wird nur die Browser-API verwendet, die tatsächlich unterstützt wird; keine ungeprüfte iOS-/Safari-Zusage.
 - Bereits vorhandene Reichweiten-/Standortplanung der Projektseite bleibt unverändert.
