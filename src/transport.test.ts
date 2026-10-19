@@ -1,6 +1,7 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { capabilities, openBLE, openSerial, serialError } from "./transport";
 afterEach(() => vi.unstubAllGlobals());
+vi.stubGlobal("isSecureContext", true);
 it("erkennt fehlende Browser-APIs und unsicheren Kontext", () => {
   vi.stubGlobal("navigator", {});
   vi.stubGlobal("isSecureContext", true);
@@ -83,6 +84,19 @@ it("unterscheidet Portbelegung und Auswahlabbruch ohne Hardwareursache zu erfind
   expect(serialError(new DOMException("User cancelled", "NotFoundError")).message).toContain("ausgewählt");
   expect(serialError(new Error("Failed to execute 'open' on 'SerialPort': Failed to open serial port.")).message).toContain("Mögliche Ursachen");
   const port = { open: vi.fn(async () => { throw new Error("Failed to open serial port."); }) };
+  vi.stubGlobal("isSecureContext", true);
   vi.stubGlobal("navigator", { serial: { requestPort: vi.fn(async () => port) } });
   await expect(openSerial(vi.fn(), vi.fn())).rejects.toThrow("USB-Port konnte nicht geöffnet");
+});
+
+it("meldet fehlenden Secure Context und nicht unterstützte Browser ohne Device-Dialog",async()=>{
+  vi.stubGlobal("navigator", {});
+  vi.stubGlobal("isSecureContext", false);
+  await expect(openSerial(vi.fn(),vi.fn())).rejects.toThrow("sicheren Browserkontext");
+  vi.stubGlobal("isSecureContext", true);
+  await expect(openSerial(vi.fn(),vi.fn())).rejects.toThrow("unterstützt Web Serial nicht");
+});
+it("unterscheidet verweigerte Berechtigung und Browserabbruch",()=>{
+  expect(serialError(new DOMException("denied","NotAllowedError")).message).toContain("verweigert");
+  expect(serialError(new DOMException("cancelled","AbortError")).message).toContain("abgebrochen");
 });
