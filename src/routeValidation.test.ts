@@ -11,7 +11,7 @@ const others = [
 it("verhindert bekannte 1-Byte-Hashmehrdeutigkeit", () => {
   const result = planTrace(others, [a], 1, false);
   expect(result.valid).toBe(false);
-  expect(result.errors.some((x) => x.includes("nicht eindeutig"))).toBe(true);
+  expect(result.errors.some((x) => x.includes("mehrdeutig"))).toBe(true);
 });
 it("erzeugt symmetrische Trace-Umlaufpfade bei gültigen breiteren Hashes", () => {
   const result = planTrace(others, [a, b], 2, true);
