@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === "xampp" ? "/meshcore-analyzer/" : "/",
   server: {
     host: "127.0.0.1",
     proxy: {
@@ -8,4 +9,4 @@ export default defineConfig({
     },
   },
   build: { sourcemap: false },
-});
+}));
