@@ -13,9 +13,9 @@ Eigenständige deutschsprachige React/TypeScript/Vite-Anwendung mit lokalem Mesh
 
 ## Aktuelle Einschränkungen
 
-Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. Es fehlen unter anderem sichere, vollständige Benutzer-/Rollenverwaltung mit Step-up, SMTP-Testseite, Wiederherstellungsverfahren, Web-Backup/Restore, Sicherheitsalarme und der Nachweis gegen echte SMTP-/KeyHelp-Konfiguration. Vor öffentlicher produktiver Nutzung sind diese Punkte Pflicht.
+Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. Es fehlen unter anderem die vollständige Benutzer-/Rollenverwaltung, abgesicherte Änderungen der Admin-E-Mail, Recovery, Web-Backup/Restore und Sicherheitsalarme. Passwort- und E-Mail-Step-up, SMTP-Testseite und isolierter CLI-Restore sind inzwischen programmiert. Die Abnahme gegen echte SMTP-/KeyHelp-Konfiguration steht noch aus. Vor öffentlicher produktiver Nutzung sind diese Punkte Pflicht.
 
-**Build-/Testergebnisse auf diesem Branch:** GitHub-Actions-Läufe wurden ausgelöst, standen zuletzt aber auf **queued**; daher keine Behauptung erfolgreicher Builds oder Sicherheitsabnahme. Frühe erfolgreiche Tests aus PR #2 beziehen sich auf einen älteren Quellcode und ersetzen die jetzigen Tests nicht.
+**Build-/Testergebnisse:** GitHub-Actions-Lauf **39296589914** für Commit **4c0b080b** ist erfolgreich: Frontend-Build, XAMPP-Build/Assetpfade, Unit-Tests, Chromium Desktop/Mobil, MariaDB-11.4-/Go-Tests, vet, Sicherheitscheck und SQL-Dump-/isolierter Restore-Test. Reale Geräte-, SMTP- und Produktivserverabnahme bleibt offen.
 
 ## Lokaler Start
 
@@ -47,7 +47,7 @@ Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companio
 
 ## Isolierte Datenbanksicherung (Operator-CLI)
 
-`backend/database_cli.go` ergänzt `-backup-db /absoluter/pfad.sql` für lokale MariaDB-Dumps und `-restore-db /absoluter/pfad.sql -confirm-test-restore` **ausschließlich** für separate Datenbanken mit Suffix `_test` bzw. `_restore`. Die Bedienung erfolgt außerhalb der Weboberfläche mit eigenen eingeschränkten Datenbankzugängen. Das Backup ist vertraulich und nur lokal abzulegen. Ein produktiver Restore ist ausdrücklich noch nicht freigegeben; CLI-Integrations- und Wiederherstellungstests stehen aus.
+`backend/database_cli.go` ergänzt `-backup-db /absoluter/pfad.sql` für lokale MariaDB-Dumps und `-restore-db /absoluter/pfad.sql -confirm-test-restore` **ausschließlich** für separate Datenbanken mit Suffix `_test` bzw. `_restore`. Die Bedienung erfolgt außerhalb der Weboberfläche mit eigenen eingeschränkten Datenbankzugängen. Das Backup ist vertraulich und nur lokal abzulegen. Ein produktiver Restore ist ausdrücklich noch nicht freigegeben; ein SQL-Dump und Restore in eine separate MariaDB-Testdatenbank wurden in GitHub Actions erfolgreich geprüft.
 
 ## Ergänzungen im Adminbereich
 

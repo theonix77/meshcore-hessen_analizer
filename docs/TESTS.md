@@ -25,16 +25,16 @@ go build -trimpath -o analyzer .
 
 Für die Go-Integrationstests sind `DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_TLS_MODE` auf eine *eigene* MariaDB-Testdatenbank zu setzen. GitHub CI ist für einen isolierten MariaDB-Service konfiguriert, keine KeyHelp-Systemdatenbank wird verwendet.
 
-**Ergebnisse in diesem Branch:** Die nach Änderungen neu gestarteten GitHub-Actions-Prüfungen stehen zuletzt auf `queued`. Es ist **noch kein erfolgreiches Build-/Testresultat dieser neuen Version bestätigt**. Die grünen Checks aus dem alten R1-Branch zählen nicht als Nachweis für diese Änderungen.
+**Aktueller Nachweis:** GitHub Actions **39296589914** für Commit **4c0b080b**: vollständige Frontend- und Backendjobs erfolgreich. Maßgeblich ist der konkrete Commit, nicht ältere grüne Checks.
 
 ## Ausdrücklich offene Tests
 
 - Tatsächlicher Web-Serial-/BLE-Verbindungsaufbau mit Companion-Firmware und physischem USB-Port.
 - Mindestens ein echter Hop-Trace samt Pfad und SNR.
 - Echtes SMTP inklusive Zustell-/Fehlerfall.
-- Migration/Restore auf isoliertem MariaDB-System, Rechte des Anwendungsusers und KeyHelp-/Apache-VHost.
+- Restore auf isoliertem MariaDB-System in CI bestanden; Berechtigungsabnahme mit minimalem DB-Benutzer sowie KeyHelp-/Apache-VHost weiterhin offen.
 - Automatisierte Sicherheitsabnahme gegen vollständige Admin-Rollenverwaltung/Backup.
-- Visuelle Prüfung des real gebauten Frontends auf Desktop/Smartphone.
+- Visuelle Prüfung des tatsächlich gebauten Adminbereichs Desktop/Mobil anhand CI-Screenshots erfolgt; vollständige Hardware-/Browsermatrix und alle Sonderzustände bleiben offen.
 
 Synthetische Tests werden nicht als Funkmessungen ausgegeben. An Raspberry Pi, Hessen-Testbot und Produktivserver wurden keine Änderungen vorgenommen.
 
@@ -42,7 +42,7 @@ Synthetische Tests werden nicht als Funkmessungen ausgegeben. An Raspberry Pi, H
 
 Ein früherer MariaDB-Lauf zeigte zunächst falsch gequotete Docker-Healthcheck-Optionen; der Workflow nutzt jetzt einen expliziten `docker exec healthcheck.sh`-Test. Ein Lauf am Commit `fba343c8` erreichte MariaDB 11.4 und die Go-Tests; dabei zeigte sich, dass der SMTP-Test die Testvariable für den ursprünglichen OTP-Wiederverwendungscode überschrieben hatte. Die Testvariable wurde korrigiert. Ein weiterer Lauf an `2dab78c9` zeigte eine Typverbreiterung in `src/routeAnalysis.ts` (TS2322) und eine Off-by-one-Grenze beim Brute-Force-Limit. Beide Codefehler wurden gezielt behoben.
 
-**Wichtig:** Erfolgreiche aktuelle Gesamttests nach diesen Korrekturen sind noch nicht durch einen vollständigen CI-Lauf nachgewiesen. Die GitHub-Läufe im Draft-PR sind die maßgeblichen aktuellen Ergebnisse.
+**Historische Fehler:** Die genannten Fehler wurden in späteren Commits korrigiert. Den aktuellen erfolgreichen Gesamtnachweis liefert GitHub Actions 39296589914; keine Aussage über reale Funkhardware oder Produktivhosting.
 
 Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 falsche OTP-Versuche, Login-Limits und gefälschte Proxy-Header, strikt validierte Origins, Backup-CLI-Schutzbedingungen und synthetischer Zwei-Schritt-Admin-Browsertest.
 
@@ -51,4 +51,4 @@ Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 
 - **GitHub-Lauf 39294128270 (Commit `0767ccf0`): alle Frontend-/Backendjobs erfolgreich**, inklusive echtem MariaDB-Dump, Wiederherstellung in `analyzer_restore`, 8 Tabellen auf beiden Seiten, geprüfter Schema-Version und Go-`vet`.
 - **GitHub-Lauf 39295297952 (Commit `cb37ba29`): erfolgreich**, inklusive der ersten Step-up-Sitzungsverwaltung, Go- und Frontendprüfungen.
 
-Die anschließenden Erweiterungen für Passwortwechsel, Sicherheitshinweise und zusätzliche Tests sind erst freigegeben, wenn der eigene aktuelle CI-Lauf erfolgreich abgeschlossen wurde. Echte SMTP-/Hardware-/Produktivserver-Abnahme bleibt offen.
+**GitHub-Lauf 39296589914 (Commit `4c0b080b`): erfolgreich.** Einschließlich Passwortrotation/Session-Invalidierung, Sicherheits- und OTP-Tests, neuem Mobile-Navigations-Browsertest, isoliertem MariaDB-Restore und CI-Sicherheitsprüfungen. Echte SMTP-/Hardware-/Produktivserver-Abnahme bleibt offen.
