@@ -9,6 +9,7 @@ import (
  "os/exec"
  "path/filepath"
  "regexp"
+ "runtime"
  "strings"
  "time"
 )
@@ -95,10 +96,28 @@ func verifyRestorePrivileges(ctx context.Context,name string) error {
  if !hasSchemaGrant{return errors.New("restore refused: no target-schema grants")}
  return nil
 }
+// Never let the offline backup command write into an arbitrary absolute path.
+// Only an explicitly configured private directory outside the public webroot
+// is valid. Restore remains operator-only and restricted to disposable DBs.
+func validatedBackupDestination(path string) error {
+ root,err:=privateBackupRoot()
+ if err!=nil{return fmt.Errorf("unsafe backup directory: %w",err)}
+ parent:=filepath.Clean(filepath.Dir(path))
+ if runtime.GOOS=="windows" {
+  if !strings.EqualFold(parent,root){return errors.New("backup target outside configured private directory")}
+ } else if parent!=root {
+  return errors.New("backup target outside configured private directory")
+ }
+ if !backupName.MatchString(filepath.Base(path)) {
+  return errors.New("backup filename must be a simple .sql basename")
+ }
+ return nil
+}
 func databaseTool(action,path string,confirm bool) error {
  name:=os.Getenv("DB_NAME")
  if !dbIdentifier.MatchString(name){return errors.New("Invalid DB_NAME; only explicit application database identifiers allowed")}
  if !filepath.IsAbs(path) {return errors.New("backup/restore filename must be an absolute path")}
+ if action=="backup" {if err:=validatedBackupDestination(path);err!=nil{return err}}
  if action=="restore" && (!confirm || !(strings.HasSuffix(name,"_restore")||strings.HasSuffix(name,"_test"))) {
   return errors.New("restore is restricted to separately provisioned *_test or *_restore databases with explicit confirmation")
  }

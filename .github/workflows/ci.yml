@@ -106,7 +106,11 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends mariadb-client
-          export BACKUP_FILE="$RUNNER_TEMP/meshcore-analyzer-${GITHUB_RUN_ID}.sql"
+          export ANALYZER_BACKUP_DIR="$RUNNER_TEMP/analyzer-private"
+          export ANALYZER_PUBLIC_ROOT="$RUNNER_TEMP/analyzer-webroot"
+          mkdir -m 0700 "$ANALYZER_BACKUP_DIR"
+          mkdir -m 0755 "$ANALYZER_PUBLIC_ROOT"
+          export BACKUP_FILE="$ANALYZER_BACKUP_DIR/meshcore-analyzer-${GITHUB_RUN_ID}.sql"
           ./analyzer -backup-db "$BACKUP_FILE"
           test -s "$BACKUP_FILE"
           # The dump must carry schema SQL, never print secrets or data.
@@ -141,4 +145,4 @@ jobs:
           test "$source_tables" = "$restored_tables"
           test "$source_schema" = "$restored_schema"
           test "$restored_schema" = 5
-          rm -f "$BACKUP_FILE"
+          rm -f "$BACKUP_FILE" "$BACKUP_FILE.meta.json"

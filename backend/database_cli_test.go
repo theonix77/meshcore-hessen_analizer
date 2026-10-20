@@ -3,6 +3,7 @@ package main
 import (
  "os"
  "path/filepath"
+ "runtime"
  "strings"
  "testing"
 )
@@ -18,6 +19,28 @@ func TestBackupSafetyChecks(t *testing.T){
  if err:=databaseTool("backup","relative.sql",false);err==nil{t.Fatal("relative backup path allowed")}
  t.Setenv("DB_NAME","mysql;DROP DATABASE mysql")
  if err:=databaseTool("backup",filepath.Join(t.TempDir(),"unsafe.sql"),false);err==nil{t.Fatal("unsafe DB name accepted")}
+}
+func TestBackupPathRestrictedToPrivateDirectory(t *testing.T) {
+ private:=privateBackupTestDir(t)
+ public:=t.TempDir()
+ t.Setenv("ANALYZER_BACKUP_DIR",private)
+ t.Setenv("ANALYZER_PUBLIC_ROOT",public)
+ valid:=filepath.Join(private,"analyzer_20261020.sql")
+ if e:=validatedBackupDestination(valid);e!=nil{t.Fatalf("valid private backup target rejected: %v",e)}
+ for _,bad:=range []string{
+  filepath.Join(public,"exposed.sql"),
+  filepath.Join(t.TempDir(),"elsewhere.sql"),
+  filepath.Join(private,"nested","escape.sql"),
+  filepath.Join(private,"..","escape.sql"),
+  filepath.Join(private,"../../../invalid.sql"),
+  filepath.Join(private,"backup.sql.meta.json"),
+ } {
+  if e:=validatedBackupDestination(bad);e==nil{t.Fatalf("unsafe backup destination accepted: %q",bad)}
+ }
+ if runtime.GOOS!="windows" {
+  if e:=os.Chmod(private,0755);e!=nil{t.Fatal(e)}
+  if e:=validatedBackupDestination(valid);e==nil{t.Fatal("world-readable backup directory accepted")}
+ }
 }
 func TestBackupCredentialFile(t *testing.T){
  t.Setenv("DB_HOST","127.0.0.1")
