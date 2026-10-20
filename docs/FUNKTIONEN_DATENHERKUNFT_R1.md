@@ -1,0 +1,36 @@
+# R1 – Herkunft und Aussagekraft lokaler Analyzerdaten
+
+## Datenbasis und Grenzen
+
+Der Analyzer besitzt weiterhin **keinen automatischen Observer- oder Pi-Testbot-Import**. Empfangsereignisse und Kontakte stammen ausschließlich vom im Browser verbundenen Companion oder von ausdrücklich importierten Dateien. Für R1 werden sie nicht ungefragt an das Go-Backend gesendet. Die lokalen Browserdaten benötigen keine zusätzliche MariaDB-Tabelle.
+
+Die optionale Eigenschaft `provenance` kann in neuen lokalen Datensätzen `local`, `imported`, `derived` oder `unknown` annehmen. Vorhandene JSON-Dateien **ohne** dieses Feld bleiben im Format `version: 1` lesbar. Herkunft wird bei alten Dateien anhand des bekannten Quellentyps konservativ eingeordnet. Ein bloß behauptetes `provenance: local` in einer importierten Datei ist niemals eine Live-Bestätigung: `importRecording` und `importTests` überschreiben die Herkunft mit `imported`.
+
+| Datensatz | Was ist belegt? | Was ist ausdrücklich nicht belegt? |
+|---|---|---|
+| Live-Ereignis | Empfangs-/Statusmetadaten vom lokal verbundenen Companion | Nachweis einer Zustellung an Dritte oder Reichweite |
+| Importiertes Ereignis | Aus Datei geprüfte, lokal rekonstruierte Paketmetadaten | Neue Funkbeobachtung oder zuverlässige aktuelle Uhrzeit |
+| Kontaktstation | Gerätekennung, Typ, ggf. Koordinaten und vom Gerät gemeldeter Beobachtungszeitpunkt | Gegenwärtige Online-Erreichbarkeit |
+| Geplante Route | Vom Nutzer gewählte Repeater-Reihenfolge | Dass die Funkstrecke tatsächlich existiert |
+| Geräte-ACK | Companion bestätigt lokalen Sendeauftrag | Erfolgreiche Funkübertragung bis zum Ziel |
+| Bestätigter Trace | Vom lokalen Companion empfangene, korrelierte Antwort mit geprüftem Tag/Pfad | Dauerhafte Funkverbindung oder freie Hashkollisionen |
+| Importierter Trace | Historisches Dateiergebnis mit Quellenkennzeichnung | Vom gegenwärtigen Gerät empfangene Antwort |
+| Hash-/Routingauswertung | Aus vorhandenen Headern/Hashes abgeleitete Zuordnung | Sichere Identität bei Kollisionen oder fremde Regionseinstellungen |
+
+## Empfangsmonitor RX-02
+
+Zeitfenster: alle, letzte Stunde, 24 Stunden, 7 Tage und eigener Zeitraum; Quellenfilter bieten nur in den tatsächlich vorhandenen Ereignissen belegte Kategorien. Suchfelder durchsuchen ausgewählte Ereignismetadaten, **nicht** private Nachrichtentexte. Zeitstempel, die nicht parsebar oder in der Zukunft liegen, erscheinen bei `Alle Zeiten` als unbekannt und werden nicht in aktuelle Zeitfenster aufgenommen. Beim Pausieren friert ausschließlich die Ansicht ein; Live-Ereignisse gehen weiterhin in den auf 1.000 Einträge begrenzten lokalen Puffer.
+
+**JSON und CSV exportieren ausschließlich die gerade sichtbare, gefilterte Ansicht; bei Pause ihren eingefrorenen Stand.** JSON-Metadaten können erneut importiert werden; alle reimportierten Ereignisse tragen danach `Import`/nicht live verifiziert. Legacy-Importe mit `frames` bleiben unterstützt. CSV-Zellen werden gemeinsam mit `csvField` vor typischen Formeleinleitungen geschützt, aber nicht als vollständig tabellenprogrammsicher garantiert.
+
+## Karte NET-02 / NET-03
+
+Typ-, Alters- und **tatsächlich vorhandene** Quellenfilter sind kombinierbar. Besteht ausschließlich ein lokaler Quelltyp, wird kein irreführendes Auswahlfeld mehrerer Quellen angezeigt. Marker können nach Kennung ausgewählt werden; fehlende Namen, Zeitwerte und Koordinaten werden offen bezeichnet.
+
+Grün markiert lediglich einen bekannten Kontakt, grau gestrichelt eine geplante Route und blau ausschließlich einen **eindeutig zugeordneten** Abschnitt einer gespeicherten, vom Companion bestätigten Trace-Antwort. Ausgeblendete kollidierende Kontakte dürfen niemals den Anschein einer eindeutigen Zuordnung erwecken. Kein Marker und keine Linie belegt einen aktuellen Online-Status. Es erfolgen keine externen Kartenkachelabfragen.
+
+## Tests und offene Abnahmen
+
+Relevante Tests: `src/monitorFilters.test.ts`, `src/recordings.test.ts`, `src/mapFilters.test.ts`, `src/mapEvidence.test.ts`, `src/provenance.test.ts`, `src/storage.test.ts` sowie `tests/browser.spec.ts` (Desktop/Mobil). CI-Lauf [39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: 64 Frontend-Unit-Tests, 34 Chromium-Prüfungen sowie Backend/MariaDB erfolgreich.
+
+Das ist **keine** reale Companion-, Funk-/Hop-, SMTP-, XAMPP- oder KeyHelp-Abnahme; diese bleiben ausstehend. Die zusätzlich eingeblendete Herkunftszählung bei Routingübersichten wurde nach diesem CI-Stand ergänzt und wird separat gegengeprüft.

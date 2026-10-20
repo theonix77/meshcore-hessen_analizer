@@ -68,3 +68,9 @@ OWASP weist ausdrücklich darauf hin, dass CSV-Formelschutz je nach Tabellenprog
 ## Lokale Kartenfilter (NET-02, automatisch geprüft)
 
 `src/mapFilters.ts` und `src/mapFilters.test.ts` prüfen Stationstyp, Altersgrenzen (24 h/7 d), fehlende und zukünftige Zeitstempel. `src/Map.tsx` setzt die Filter browserlokal um; `tests/browser.spec.ts` prüft die Steuerung ohne vorgespielte Live-Daten. [GitHub Actions 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745): **47 Unit-Tests in 8 Dateien, 30 Chromium-Browserprüfungen und Backendjob erfolgreich**. Ein reales Stations-/Kartenfilterergebnis am Companion ist dadurch noch nicht gemessen.
+
+## RX-02, NET-02/03, DATA-03 – aktueller CI-Nachweis
+
+[GitHub Actions 39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: **64 Unit-Tests in 12 Dateien, 34 Chromium-Desktop/Mobil-Browserprüfungen und vollständiger Go-/MariaDB-Job erfolgreich.** Der geprüfte Stand enthält Zeit-/Quellenfilter, gefilterten Export, Import-Roundtrip, Kartenquellen und Stationsdetails sowie rückwärtskompatible Datenherkunft. Danach hinzugefügte Herkunftszählung im Routing-Bereich benötigt erneut einen erfolgreichen CI-Abschluss.
+
+Fachliche Grenzen und Formate: [FUNKTIONEN_DATENHERKUNFT_R1.md](FUNKTIONEN_DATENHERKUNFT_R1.md). Browser-UI-Prüfungen verwenden synthetische Daten; keine Live-Funkmessungen.

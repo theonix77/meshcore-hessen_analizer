@@ -1,5 +1,9 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+**Zuletzt bestätigter Codeprüfstand:** GitHub Actions [39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: Frontend und Backend erfolgreich (64 Unit-Tests, 34 Chromium-Prüfungen). Keine reale Funkhardware-Abnahme. Routing-Herkunftszähler nach diesem Stand wird in der nächsten CI geprüft.
+
+| DATA-03 | implementiert / CI-geprüft | `src/provenance.ts; src/node.ts; src/storage.ts; src/recordings.ts; src/mapEvidence.ts` | `src/provenance.test.ts; src/storage.test.ts; src/recordings.test.ts` | Herkunftsmetadaten bei realen Companion- und historischen Daten abnehmen |
+
 **Stand: 20. Oktober 2026. Verbindliche aktuelle Übersicht statt der widersprüchlichen historischen Zwischenstandsnotizen.**
 
 **GitHub-Beleg:** [39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745), Commit `240be4a2`: Frontend und Go/MariaDB erfolgreich. [39408789796](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39408789796), Commit `81ef5d99`: Generationsschutz sowie Trace-Tag-/Pfadtests erfolgreich. Alle genannten Prüfungen sind automatisiert, **keine** physische PC-Node-, KeyHelp-, XAMPP- oder SMTP-Abnahme.
