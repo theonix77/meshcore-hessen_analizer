@@ -190,6 +190,21 @@ export function AdminPanel() {
     } catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
+  async function revokeInvitation(invitation: Invitation) {
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{notice_sent:boolean}>("invitations/revoke",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:invitation.email})
+      });
+      setStepUpPhase("password");
+      setInviteNotice("Einladung widerrufen, Einmalcode ungültig."+
+        (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Die Sicherheitsmail konnte nicht übergeben werden."));
+      const result=await api<{invitations:Invitation[]}>("invitations");
+      setInvitations(result.invitations);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function updateAccountRole(account: Account) {
     const nextRole = account.role === "admin" ? "auditor" : "admin";
     setBusy(true);setError("");setInviteNotice("");
@@ -320,8 +335,12 @@ export function AdminPanel() {
           </tr>)}</tbody>
         </table></div> : <p>Keine Konten verfügbar.</p>}
         <h3>Ausstehende Einladungen</h3>
-        {invitations.length ? <div className="table-wrap"><table><thead><tr><th>Empfänger</th><th>Gültig bis</th></tr></thead><tbody>
-          {invitations.map((x)=><tr key={x.email}><td>{x.email}</td><td>{new Date(x.expires).toLocaleString("de-DE")}</td></tr>)}
+        {invitations.length ? <div className="table-wrap"><table><thead><tr><th>Empfänger</th><th>Gültig bis</th><th>Aktion</th></tr></thead><tbody>
+          {invitations.map((x)=><tr key={x.email}><td>{x.email}</td><td>{new Date(x.expires).toLocaleString("de-DE")}</td>
+            <td>{stepUpPhase==="confirmed"
+              ? <button disabled={busy} type="button" onClick={()=>void revokeInvitation(x)}>Einladung widerrufen</button>
+              : <span className="caption">Erneute Bestätigung erforderlich</span>}
+            </td></tr>)}
         </tbody></table></div> : <p>Keine ausstehenden Einladungen.</p>}
         <h3>Administratorkonto einladen</h3>
         {stepUpPhase === "password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
