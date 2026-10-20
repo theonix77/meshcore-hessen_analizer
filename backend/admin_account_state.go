@@ -34,19 +34,20 @@ func (s *server) changeAccountState(w http.ResponseWriter,r *http.Request,sess a
  if errors.Is(e,sql.ErrNoRows){http.Error(w,"Erneute Passwort- und E-Mail-Bestätigung erforderlich",403);return}
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  // Lock all administrators so concurrent disable operations cannot remove the last active one.
- rows,e:=tx.QueryContext(r.Context(),"SELECT id,email,active FROM admin_accounts WHERE role='admin' ORDER BY id FOR UPDATE")
+ rows,e:=tx.QueryContext(r.Context(),"SELECT id,email,role,active FROM admin_accounts ORDER BY id FOR UPDATE")
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  activeCount:=0
  var targetID uint64
  targetFound:=false
  currentActive:=false
+ targetRole:=""
  for rows.Next(){
   var id uint64
-  var addr string
+  var addr,role string
   var active bool
-  if e=rows.Scan(&id,&addr,&active);e!=nil{break}
-  if active{activeCount++}
-  if addr==email{targetID=id;currentActive=active;targetFound=true}
+  if e=rows.Scan(&id,&addr,&role,&active);e!=nil{break}
+  if active&&role=="admin"{activeCount++}
+  if addr==email{targetID=id;targetRole=role;currentActive=active;targetFound=true}
  }
  if e==nil{e=rows.Err()}
  rows.Close()
@@ -54,7 +55,12 @@ func (s *server) changeAccountState(w http.ResponseWriter,r *http.Request,sess a
  if !targetFound{http.Error(w,"Konto nicht vorhanden",404);return}
  if targetID==sess.id{http.Error(w,"Eigenes Administratorkonto kann hier nicht geändert werden",403);return}
  if currentActive==input.Active{http.Error(w,"Kontostatus ist bereits gesetzt",409);return}
- if !input.Active&&activeCount<=1{http.Error(w,"Letzter Administrator darf nicht deaktiviert werden",403);return}
+ if !input.Active&&targetRole=="admin"&&activeCount<=1{http.Error(w,"Letzter Administrator darf nicht deaktiviert werden",403);return}
+ var actorRole string
+ var actorActive bool
+ if e=tx.QueryRowContext(r.Context(),"SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive);e!=nil||!actorActive||actorRole!="admin"{
+  http.Error(w,"Administrationsberechtigung nicht mehr vorhanden",403);return
+ }
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",key);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"UPDATE admin_accounts SET active=? WHERE id=?",input.Active,targetID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if !input.Active{
