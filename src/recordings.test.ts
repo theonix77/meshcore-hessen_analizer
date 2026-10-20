@@ -1,0 +1,25 @@
+import {expect,it} from "vitest";
+import {importRecording} from "./recordings";
+
+it("importiert zuvor gefilterte JSON-Metadaten als nicht live verifizierte Ereignisse",()=>{
+ const text=JSON.stringify({version:1,source:"Lokaler Browserexport",events:[{
+   id:"forged-live",at:"2026-10-20T11:00:00.000Z",type:"Empfang",
+   source:"Lokaler Companion",detail:"möglicher Nachrichteninhalt darf nicht übernommen werden",
+   snr:-9.25,rssi:-98,
+   packet:{route:"Flood",hashes:["aabb"],scopes:[3],type:2,version:1,width:1,payloadBytes:8}
+ }]});
+ const e=importRecording(text)[0];
+ expect(e.type).toBe("Import");
+ expect(e.source).toContain("nicht live verifiziert");
+ expect(e.detail).not.toContain("Nachrichteninhalt");
+ expect(e.packet?.hashes).toEqual(["aabb"]);
+ expect(e.snr).toBe(-9.25);
+ expect(e.id).not.toBe("forged-live");
+});
+it("weist unsichere fremde Paketmetadaten und Formfehler zurück",()=>{
+ expect(()=>importRecording(JSON.stringify({version:1,events:[{
+  at:"2026-10-20T11:00:00Z",type:"Empfang",packet:{route:"Flood",hashes:["<script>"],scopes:[],type:1,version:1,width:1,payloadBytes:0}
+ }]}))).toThrow("Ungültige Paketmetadaten");
+ expect(()=>importRecording(JSON.stringify({version:1,events:[{at:"kaputt",type:"Empfang"}]}))).toThrow();
+ expect(()=>importRecording(JSON.stringify({version:1,events:Array(1001).fill({})}))).toThrow("1.000");
+});
