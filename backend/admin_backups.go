@@ -80,7 +80,7 @@ func (s *server) registerBackupRoutes(mux *http.ServeMux){
 }
 
 type backupDownloadInput struct{ Name string `json:"name"` }
-const maxWebBackupBytes int64=512*1024*1024
+const maxWebBackupBytes int64=64*1024*1024
 
 func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess adminSession){
  var input backupDownloadInput
