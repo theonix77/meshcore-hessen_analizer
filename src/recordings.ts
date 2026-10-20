@@ -5,11 +5,54 @@ export function importRecording(input: string): LocalEvent[] {
   if (input.length > 2_000_000) throw Error("Aufzeichnung überschreitet 2 MB.");
   const data = JSON.parse(input);
   if (
-    data.version !== 1 ||
+    data?.version !== 1 ||
     !Array.isArray(data.frames) ||
     data.frames.length > 1000
   )
     throw Error("Erwartet: version 1 und maximal 1.000 frames.");
+  // Re-import our metadata-only, filtered JSON exports; never accept
+  // a file's claimed "live" provenance or include message contents.
+  if (data?.version === 1 && Array.isArray(data.events)) {
+    if (data.events.length > 1000) throw Error("Maximal 1.000 Ereignisse.");
+    return data.events.map((item: unknown): LocalEvent => {
+      if (!item || typeof item !== "object") throw Error("Ungültiger Ereigniseintrag.");
+      const e = item as Record<string, unknown>;
+      if (typeof e.at !== "string" || !Number.isFinite(Date.parse(e.at)) ||
+          typeof e.type !== "string" || e.type.length > 80)
+        throw Error("Ungültiger Zeitpunkt oder Ereignistyp.");
+      const p = e.packet;
+      let parsedPacket: LocalEvent["packet"];
+      if (p !== undefined) {
+        if (!p || typeof p !== "object") throw Error("Ungültige Paketmetadaten.");
+        const v = p as Record<string, unknown>;
+        if (typeof v.route !== "string" || v.route.length > 40 ||
+            !Array.isArray(v.hashes) || v.hashes.length > 64 ||
+            v.hashes.some(x=>typeof x!=="string" || !/^(?:[a-f0-9]{2}){1,8}$/i.test(x)) ||
+            !Array.isArray(v.scopes) || v.scopes.length > 2 ||
+            v.scopes.some(x=>!Number.isInteger(x) || x<0 || x>65535) ||
+            !Number.isInteger(v.type) || (v.type as number)<0 || (v.type as number)>15 ||
+            !Number.isInteger(v.version) || (v.version as number)<1 || (v.version as number)>4 ||
+            !Number.isInteger(v.width) || (v.width as number)<1 || (v.width as number)>3 ||
+            !Number.isInteger(v.payloadBytes) || (v.payloadBytes as number)<0 || (v.payloadBytes as number)>184)
+          throw Error("Ungültige Paketmetadaten.");
+        parsedPacket={route:v.route,type:v.type as number,version:v.version as number,
+          width:v.width as number,hashes:[...v.hashes] as string[],scopes:[...v.scopes] as number[],
+          payloadBytes:v.payloadBytes as number};
+      }
+      const snr = e.snr, rssi=e.rssi;
+      if (snr!==undefined && (typeof snr!=="number" || !Number.isFinite(snr)) ||
+          rssi!==undefined && (typeof rssi!=="number" || !Number.isFinite(rssi)))
+        throw Error("Ungültige Empfangswerte.");
+      return {
+        id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
+        source:"Lokale Aufzeichnung (nicht live verifiziert)",
+        detail:"Importierter Metadatensatz (ursprünglich "+e.type+"); keine aktuelle Funkbeobachtung.",
+        ...(snr!==undefined?{snr:snr as number}:{}),
+        ...(rssi!==undefined?{rssi:rssi as number}:{}),
+        ...(parsedPacket?{packet:parsedPacket}:{})
+      };
+    });
+  }
   return data.frames.map((f: { at: string; hex: string }) => {
     if (
       typeof f.at !== "string" ||
