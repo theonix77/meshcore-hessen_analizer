@@ -9,7 +9,7 @@ import (
 )
 func TestBackupChecksumEndpoint(t *testing.T) {
  db,s:=fixture(t)
- dir:=t.TempDir()
+ dir:=privateBackupTestDir(t)
  t.Setenv("ANALYZER_BACKUP_DIR",dir)
  t.Setenv("ANALYZER_PUBLIC_ROOT",t.TempDir())
  name:="test_20261020.sql"
