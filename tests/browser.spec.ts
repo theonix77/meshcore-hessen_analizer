@@ -333,8 +333,8 @@ test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrÃ
  await expect(page.getByLabel("Karten-Beobachtungszeit")).toBeVisible();
  await page.getByLabel("Karten-Stationstyp").selectOption("repeater");
  await page.getByLabel("Karten-Beobachtungszeit").selectOption("unbekannt");
- await expect(page.getByText("Zuletzt gesehen bedeutet nicht online.",{exact:false})).toBeVisible();
- await expect(page.getByText("0 Station(en) mit lokaler Koordinate im Filter.",{exact:false})).toBeVisible();
+ await expect(page.getByText("Zuletzt gesehen ist keine aktuelle ErreichbarkeitsbestÃ¤tigung.",{exact:false})).toBeVisible();
+ await expect(page.getByText("0 Station(en) mit verwendbarer Koordinate von 0 passenden Kontakten.",{exact:false})).toBeVisible();
 });
 
 test("Paketmonitor filtert Import, Zeitraum, Kennungen und exportiert nur sichtbare Ereignisse",async({page},info)=>{
