@@ -108,3 +108,25 @@ func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
  if e:=db.db.QueryRow("SELECT COUNT(*) FROM admin_stepup_grants WHERE session_hash=?",digest(token)).Scan(&grants);e!=nil||grants!=1{t.Fatal("failed checksum consumed valid Step-up grant",e,grants)}
  if _,e:=db.db.Exec("DELETE FROM admin_stepup_grants WHERE session_hash=?",digest(token));e!=nil{t.Fatal(e)}
 }
+
+func TestAuditorCannotReadVerifyOrDownloadPrivateBackups(t *testing.T) {
+ db,s:=fixture(t)
+ id,_:=randomHex(7)
+ email:="auditor-backups-"+id+"@example.invalid"
+ if e:=bootstrapAdmin(db.db,email,"valid separate auditor test password");e!=nil{t.Fatal(e)}
+ var account uint64
+ if e:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE email=?",email).Scan(&account);e!=nil{t.Fatal(e)}
+ if _,e:=db.db.Exec("UPDATE admin_accounts SET role='auditor' WHERE id=?",account);e!=nil{t.Fatal(e)}
+ token,_:=randomHex(32)
+ csrf,_:=randomHex(32)
+ if _,e:=db.db.Exec("INSERT INTO admin_sessions(token_hash,admin_id,csrf_hash,created_at,seen_at,expires_at) VALUES (?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 1 HOUR))",digest(token),account,digest(csrf));e!=nil{t.Fatal(e)}
+ cookie:=&http.Cookie{Name:adminCookie,Value:token}
+ for _,tc:=range []struct{method,path string;data backupDownloadInput}{
+  {"GET","/api/admin/backups",backupDownloadInput{}},
+  {"POST","/api/admin/backups/verify",backupDownloadInput{Name:"private.sql"}},
+  {"POST","/api/admin/backups/download",backupDownloadInput{Name:"private.sql"}},
+ }{
+  res:=authCall(s,tc.method,tc.path,tc.data,cookie,csrf)
+  if res.Code!=403{t.Fatalf("auditor unexpectedly accessed %s %s: %d",tc.method,tc.path,res.Code)}
+ }
+}
