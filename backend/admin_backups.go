@@ -1,7 +1,10 @@
 package main
 
 import (
+ "database/sql"
  "errors"
+ "fmt"
+ "io"
  "net/http"
  "os"
  "path/filepath"
@@ -68,9 +71,64 @@ func readBackupOverview()(backupOverview,error){
  return result,nil
 }
 func (s *server) registerBackupRoutes(mux *http.ServeMux){
+ mux.HandleFunc("POST /api/admin/backups/download",s.protected(s.downloadBackup,true))
  mux.HandleFunc("GET /api/admin/backups",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
   status,e:=readBackupOverview()
   if e!=nil{http.Error(w,"Privater Backup-Speicher nicht sicher konfiguriert",503);return}
   writeJSON(w,status)
  },false))
+}
+
+type backupDownloadInput struct{ Name string `json:"name"` }
+const maxWebBackupBytes int64=512*1024*1024
+
+func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess adminSession){
+ var input backupDownloadInput
+ if readBody(r,&input)!=nil || !backupName.MatchString(input.Name){
+  http.Error(w,"Ungültiger Backup-Dateiname",400);return
+ }
+ allowed,e:=s.limit(r.Context(),"backup-download:"+stringID(sess.id),3,true)
+ if e!=nil||!allowed{http.Error(w,"Downloadlimit erreicht",429);return}
+ rootDir,e:=privateBackupRoot()
+ if e!=nil{http.Error(w,"Privater Backup-Speicher nicht sicher konfiguriert",503);return}
+ // os.Root (Go >=1.24) prevents escape via relative paths or symlinks.
+ root,e:=os.OpenRoot(rootDir)
+ if e!=nil{http.Error(w,"Backup-Speicher nicht verfügbar",503);return}
+ defer root.Close()
+ before,e:=root.Lstat(input.Name)
+ if e!=nil || !before.Mode().IsRegular(){http.Error(w,"Backup-Datei nicht verfügbar",404);return}
+ if runtime.GOOS!="windows" && before.Mode().Perm()&0077!=0{
+  http.Error(w,"Dateiberechtigung nicht ausreichend geschützt",403);return
+ }
+ file,e:=root.Open(input.Name)
+ if e!=nil{http.Error(w,"Backup-Datei nicht verfügbar",404);return}
+ defer file.Close()
+ info,e:=file.Stat()
+ if e!=nil||!info.Mode().IsRegular()||!os.SameFile(before,info){
+  http.Error(w,"Backup-Datei wurde verändert oder ist unzulässig",409);return
+ }
+ if info.Size()==0 || info.Size()>maxWebBackupBytes{
+  http.Error(w,"Datei leer oder zu groß für gesicherten Browserdownload; Betreiber-CLI nutzen",413);return
+ }
+ cookie,e:=r.Cookie(adminCookie)
+ if e!=nil{http.Error(w,"Nicht angemeldet",401);return}
+ sessionHash:=digest(cookie.Value)
+ tx,e:=s.adminDB().BeginTx(r.Context(),nil)
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ defer tx.Rollback()
+ var expiry time.Time
+ e=tx.QueryRowContext(r.Context(),"SELECT expires_at FROM admin_stepup_grants WHERE session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",sessionHash).Scan(&expiry)
+ if errors.Is(e,sql.ErrNoRows){http.Error(w,"Erneute Passwort- und E-Mail-Bestätigung erforderlich",403);return}
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",sessionHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_backup_download_started',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ // No contents are exposed until after successful transaction commit.
+ _=http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5*time.Minute))
+ w.Header().Set("Content-Type","application/octet-stream")
+ w.Header().Set("Content-Disposition",`attachment; filename="`+input.Name+`"`)
+ w.Header().Set("Content-Length",fmt.Sprintf("%d",info.Size()))
+ w.Header().Set("Cache-Control","no-store")
+ // A download is not a restore. Never accept SQL uploads or external target paths.
+ _,_=io.CopyN(w,file,info.Size())
 }
