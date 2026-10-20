@@ -22,6 +22,14 @@ Statusbegriffe: **implementiert / CI-geprüft** = Code vorhanden und einschlägi
 
 **Freigabestatus: nicht produktionsreif; PR #4 bleibt Draft, `main` unverändert.**
 
+## Ergänzung ROUTE-02 / RX-06 – CI offen
+
+**Commit `dae879ed`** korrigiert zwei konkreten Risiken:
+- `src/protocol.ts` interpretiert die Bytes des Paketpfades bei Payloadtyp TRACE nicht mehr irrtümlich als dB-SNR. Hash-Kennungen bleiben Kennungen; echte SNR-Messwerte stammen nur aus vom Companion gemeldeten Signalwerten bzw. der gesondert decodierten Trace-Antwort. Regression: `src/protocol.test.ts`.
+- `src/privacy.ts` exportiert im Paketmonitor ausschließlich freigegebene Metadaten, niemals künftige Zusatzfelder wie Nachrichtentexte, private Schlüssel oder Payloads. JSON, CSV und die erweiterte Detailanzeige verwenden diese Reduktion. Regression: `src/privacy.test.ts`.
+
+[GitHub Actions 39494406150](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39494406150) ist **fehlgeschlagen, bevor beide Jobs einen Runner oder einen Testschritt erhielten**. Deshalb lautet die Einordnung **implementiert, CI-Abnahme offen**, nicht fachlich fehlgeschlagen oder erfolgreich getestet. Realer Companion-Funkbetrieb wurde nicht geprüft.
+
 ## Mussanforderungen mit Code, Test und verbleibender Abnahme
 
 Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einzeltestnachweis für jede Aussage. Der grüne CI-Lauf umfasst diese Suite, ersetzt aber keine Einzelabnahme.

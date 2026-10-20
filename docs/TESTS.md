@@ -2,6 +2,13 @@
 
 **Stand 20.10.2026.** Aktuelle Auswertung der tatsächlich abgeschlossenen GitHub-Pipeline statt einer Kette historischer Zwischenstände.
 
+## Zusätzliche ROUTE-02-/RX-06-Regressionen (20.10.2026)
+
+- `src/protocol.test.ts`: Trace-Pfadkennungen sind **keine** SNR-Messwerte, insbesondere kein aus Hashbytes errechneter dB-Wert.
+- `src/privacy.test.ts`: JSON-Metadaten-Whitelist verhindert Export von dynamischen internen Zusatzfeldern, Inhalt privater Nachrichten und Schlüsselfeldern; fehlende Signalwerte bleiben undefiniert.
+- `src/MonitorPanel.tsx`: JSON-Export und technische Detailansicht verwenden die Whitelist, CSV exportiert keine freien Nachrichtentexte.
+- [GitHub Actions 39494406150](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39494406150) hatte keine Runner-Zuteilung (**0 Schritte je Job**). Die Tests sind noch **nicht ausgeführt**.
+
 ## CI-Abgrenzung: UI-05, NODE-03 und NODE-05 (20.10.2026, aktuell)
 
 | Zustand | GitHub-Lauf / Datei | Verifizierte Aussage |
