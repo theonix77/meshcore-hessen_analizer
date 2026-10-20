@@ -13,6 +13,7 @@ import {
 } from "./protocol";
 import { openBLE, openSerial, type Transport } from "./transport";
 import { planTrace } from "./routeValidation";
+import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -59,6 +60,7 @@ export class NodeClient {
   busy = false;
   stations: Station[] = [];
   info?: ReturnType<typeof selfInfo>;
+  deviceInfo?: DeviceInfo;
   firmware = "Unbekannt";
   protocol = 0;
   connectionKind?: "ble" | "serial";
@@ -110,6 +112,7 @@ export class NodeClient {
     try {
       this.stations = [];
       this.info = undefined;
+      this.deviceInfo = undefined;
       this.protocol = 0;
       this.firmware = "Unbekannt";
       const generation = ++this.connectionGeneration;
@@ -134,15 +137,10 @@ export class NodeClient {
         new Uint8Array([22, 3]),
         (b) => b[0] === 13,
       );
-      if (device.length < 2) throw Error("Unvollständige Geräteinformation.");
-      this.protocol = device[1];
-      this.firmware =
-        new TextDecoder()
-          .decode(
-            device.length >= 80 ? device.slice(60, 80) : device.slice(8, 60),
-          )
-          .split("\0")[0]
-          .trim() || "Nicht geliefert";
+      this.deviceInfo = parseDeviceInfo(device);
+      // DeviceInfo byte 1 is a response FORMAT revision, not firmware semver.
+      this.protocol = this.deviceInfo.formatVersion; // legacy persisted label
+      this.firmware = this.deviceInfo.firmwareVersion || "Unbekannt";
       await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
       this.connected = true;
       this.lastConnectedAt = new Date().toISOString();
@@ -270,15 +268,13 @@ export class NodeClient {
         this.finish("Protokollfehler", "Antwortformat ungültig.");
     }
   }
-  supportsMultibyte() {
-    const v = this.firmware.match(/(?:^|\s)v?(\d+)\.(\d+)\.(\d+)/);
-    return (
-      !!v && (Number(v[1]) > 1 || (Number(v[1]) === 1 && Number(v[2]) >= 11))
-    );
-  }
+  traceCapabilities() { return traceCapabilities(this.deviceInfo); }
+  supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
   async trace(route: string[], width = 1) {
     if (!this.connected || this.busy || this.active || this.protocol < 3)
       throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
+    if (!this.traceCapabilities().widths.includes(width as 1 | 2 | 4 | 8))
+      throw Error("Die gewählte Trace-Hashbreite ist durch die gemeldeten Geräteinformationen nicht bestätigt.");
     if (Date.now() - this.lastSend < 15000)
       throw Error("Mindestens 15 Sekunden zwischen Sendetests warten.");
     const preflight = planTrace(this.stations, route, width, this.supportsMultibyte());
