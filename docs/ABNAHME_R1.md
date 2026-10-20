@@ -10,6 +10,18 @@
 
 Statusbegriffe: **implementiert / CI-geprüft** = Code vorhanden und einschlägige automatische Tests/Builds erfolgreich, nicht reale Funkfreigabe; **teilweise** = Code vorhanden, Pflichtteil oder belastbarer Nachweis offen; **R2/deaktiviert** = ausdrücklich nicht in dieser Freigabe; **Betriebsschutz** = produktiven Bot unberührt lassen.
 
+## Aktueller Nachweis und CI-Blockade – 20.10.2026
+
+**Letzter erfolgreich durchgelaufener Branchstand:** [GitHub Actions 39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056), Commit `81978caa`. UI-05 wurde danach implementiert, **noch nicht automatisch abgenommen**.
+
+- [39432777303](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432777303): tatsächlich ausgeführter Frontend-Browsertest wegen mehrdeutigem Locator fehlgeschlagen. Anpassung in `632ef335` vorhanden.
+- [39434203209](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39434203209): Versuch 3, Backend und Frontend je **null Testschritte, kein Runner**. Ursache im GitHub-Konto/Abrechnungs-/Runnerdienst nicht verifizierbar; kein nachgewiesener Codefehler.
+- [39493838165](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39493838165): NODE-03/05-Code bereits committet, aber **wieder beide Jobs vor Schritt 1 fehlgeschlagen**. Das ist **kein** bestandener Build.
+- Der neue UI-05-Regressionsfall testet vorhandene Browser-Historie, Export, Navigation und Reload. Mangels auscheckbarem Repository und Runner **noch nicht lokal als kompletter Playwright-Lauf ausgeführt**.
+- Offene Abnahmen: echter USB/BLE-Companion, korrekte Modell-/Versionsfelder unterschiedlicher Firmware, Repeater-Kompatibilität, Live-Trace und KeyHelp-/XAMPP-Produktion.
+
+**Freigabestatus: nicht produktionsreif; PR #4 bleibt Draft, `main` unverändert.**
+
 ## Mussanforderungen mit Code, Test und verbleibender Abnahme
 
 Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einzeltestnachweis für jede Aussage. Der grüne CI-Lauf umfasst diese Suite, ersetzt aber keine Einzelabnahme.
@@ -20,12 +32,12 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | UI-02 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
 | UI-03 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
 | UI-04 | implementiert / CI-geprüft | src/ConnectionStatus.tsx; src/main.tsx; src/node.ts | src/node_connection.test.ts; tests/browser.spec.ts | Echten USB-/BLE-Verlust und Wiederverbindung prüfen |
-| UI-05 | implementiert, CI-Abnahme offen | src/DemoPanel.tsx; src/main.tsx | tests/browser.spec.ts | Korrigierter Test nach CI-Runnerversagen noch auszuführen |
+| UI-05 | implementiert, CI-Abnahme offen | `src/DemoPanel.tsx`; `src/main.tsx` | `tests/browser.spec.ts` – zusätzlicher Export-/Datenschutztest | Testkorrektur und neue Demo-Datenisolation noch nicht im Runner ausgeführt; kein reales Node-Verhalten damit abgenommen |
 | NODE-01 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
 | NODE-02 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
-| NODE-03 | teilweise | `src/node.ts; src/protocol.ts` | `src/node_connection.test.ts` | Gerätemetadaten und Funkparameter mit echter Firmware prüfen |
+| NODE-03 | implementiert, CI-Abnahme offen | `src/node.ts`; `src/deviceInfo.ts`; `src/main.tsx` | `src/deviceInfo.test.ts`; `src/node_connection.test.ts` | Formatversion, Modell, Build, Firmwarestring, verfügbare Radiowerte hinzugefügt; CI-Runners fehlen, echte Firmwareprüfung offen |
 | NODE-04 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts (Generationsschutz/USB-Abbruch)` | Physischer PC-Node (USB und BLE, reale Firmware) |
-| NODE-05 | teilweise | `src/node.ts; src/routeValidation.ts` | `src/routeValidation.test.ts` | Vollständige Feature-Negotiation pro Protokollversion |
+| NODE-05 | implementiert, CI-Abnahme offen | `src/deviceInfo.ts`; `src/node.ts`; `src/main.tsx`; `src/routeValidation.ts` | `src/deviceInfo.test.ts`; `src/node_connection.test.ts` | Mehrbyte-Trace nur bei vollständiger gemeldeter Firmwareversion ab 1.11, unbekannte Version sperrt Traces; Repeater-Firmware weiterhin nicht fernverifizierbar |
 | NODE-06 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
 | HOP-01 | implementiert / CI-geprüft | `src/node.ts; src/routeValidation.ts; src/Map.tsx; src/traceComparison.ts` | `src/node_connection.test.ts; src/routeValidation.test.ts; src/traceComparison.test.ts` | Echter Funk-Trace und geordneter SNR-Pfad |
 | HOP-02 | implementiert / CI-geprüft | `src/node.ts; src/routeValidation.ts; src/Map.tsx; src/traceComparison.ts` | `src/node_connection.test.ts; src/routeValidation.test.ts; src/traceComparison.test.ts` | Echter Funk-Trace und geordneter SNR-Pfad |

@@ -2,6 +2,20 @@
 
 **Stand 20.10.2026.** Aktuelle Auswertung der tatsächlich abgeschlossenen GitHub-Pipeline statt einer Kette historischer Zwischenstände.
 
+## CI-Abgrenzung: UI-05, NODE-03 und NODE-05 (20.10.2026, aktuell)
+
+| Zustand | GitHub-Lauf / Datei | Verifizierte Aussage |
+|---|---|---|
+| Erfolgreich getestet | [39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056), `81978caa` | Letzter grüner Ausgangsstand ohne neue UI-05/NODE-03/NODE-05-Änderungen |
+| Echte Testfehlermeldung | [39432777303](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432777303) | Zwei Playwright-Locators mehrdeutig, späterer Testfix `632ef335` |
+| Runner-Start fehlgeschlagen | [39434203209](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39434203209), drei Versuche | Beide Jobs **null ausgeführte Schritte**, daher keine fachliche Aussage zur Anwendung |
+| Runner-Start fehlgeschlagen | [39493838165](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39493838165) | Neue Testdateien vorhanden, **aber nicht ausgeführt** |
+| Neue Regressionstests | `src/deviceInfo.test.ts`, `src/node_connection.test.ts`, `tests/browser.spec.ts` | Geräteformat/Firmware-Capabilities, multibyte Trace gesperrt bei unbekannter Version, Demo ohne Änderung gespeicherter Messungen oder Exporte; **CI offen** |
+
+Es erfolgte **keine** Runner-Neustart-Schleife und **keine** Deaktivierung von Prüfungen. GitHub Actions-Kontingent/Billing und die Zuordnung von Hosted-Runnern lassen sich mit der GitHub-App ohne administrative Kontoeinsicht nicht eindeutig feststellen. Das Workflow-YAML selbst bleibt unverändert mit `ubuntu-latest`, `npm audit`, Go-Race-Tests, MariaDB und Chromium.
+
+**Keine lokale Komplettabnahme:** Das verbundene GitHub-Repository kann in der vorliegenden Ausführungsumgebung nicht über Git/Netzwerk ausgecheckt werden. Ein vorhandener lokaler Node/TypeScript-Interpreter ersetzt nicht die fehlenden Projektabhängigkeiten und Playwright-Browserprüfungen. Erfolg wird erst nach tatsächlichem Testlauf dokumentiert.
+
 ## Bestätigte aktuelle GitHub-Prüfung
 
 - **Commit:** `240be4a2022c1515b874daa0946f64ed83dbd939`
