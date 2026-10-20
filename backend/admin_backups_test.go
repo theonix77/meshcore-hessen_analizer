@@ -69,7 +69,7 @@ func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
  t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("b",40))
  db,s:=fixture(t)
  public:=t.TempDir()
- private:=t.TempDir()
+ private:=privateBackupTestDir(t)
  t.Setenv("ANALYZER_BACKUP_DIR",private)
  t.Setenv("ANALYZER_PUBLIC_ROOT",public)
  filename:="analyzer-secure-export.sql"
