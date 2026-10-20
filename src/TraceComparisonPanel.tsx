@@ -15,7 +15,7 @@ export function TraceComparisonPanel({ selected }: { selected: Test[] }) {
     {comparison.sourceWarning && <p>Mindestens eine Quelle ist importiert oder unterscheidet sich. Importierte Messwerte wurden nicht live verifiziert.</p>}
     {comparison.comparable && <div className="table-wrap">
       <table>
-        <thead><tr><th>Hop</th><th>Hash</th><th>Früher (dB)</th><th>Später (dB)</th><th>Änderung (dB)</th></tr></thead>
+        <thead><tr><th scope="col" role="columnheader">Hop</th><th scope="col" role="columnheader">Hash</th><th scope="col" role="columnheader">Früher (dB)</th><th scope="col" role="columnheader">Später (dB)</th><th scope="col" role="columnheader">Änderung (dB)</th></tr></thead>
         <tbody>{comparison.hops.map(h=><tr key={h.hop}>
           <td>{h.hop}</td><td><code>{h.hash}</code></td><td>{h.before}</td><td>{h.after}</td>
           <td>{h.delta>0?"+":""}{h.delta}</td>

@@ -277,5 +277,10 @@ test("Historie zeigt belastbaren SNR-Vergleich ausschließlich aus gleichartigen
   await expect(section).toBeVisible();
   await expect(section.getByText("Die Hop-SNR-Werte stammen aus zwei passenden Trace-Antworten",{exact:false})).toBeVisible();
   await expect(section.getByRole("columnheader",{name:"Änderung (dB)"})).toBeVisible();
+  const rows=section.getByRole("row");
+  await expect(rows).toHaveCount(4); // Überschrift plus drei echte, vergleichbare Hop-Messwerte
+  await expect(rows.nth(1).getByRole("cell").last()).toHaveText("+2");
+  await expect(rows.nth(2).getByRole("cell").last()).toHaveText("0");
+  await expect(rows.nth(3).getByRole("cell").last()).toHaveText("-3");
   await page.screenshot({path:`test-results/trace-vergleich-${info.project.name}.png`,fullPage:true});
 });
