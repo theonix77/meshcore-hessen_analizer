@@ -38,7 +38,7 @@ function fakeCompanion() {
     drop=disconnected;
     return transport;
   });
-  return {commands,close,disconnect:()=>drop()};
+  return {commands,close,disconnect:()=>drop(),deliver:(data:Uint8Array)=>receive(data)};
 }
 
 it("initialisiert ausschließlich den PC-Companion in offiziell dokumentierter Reihenfolge",async()=>{
@@ -86,4 +86,36 @@ it("gibt eine unvollständige Geräteantwort als Protokollfehler zurück, statt 
   await expect(node.connect("serial")).rejects.toThrow("Unvollständige Geräteinformation");
   expect(node.connected).toBe(false);
   expect(close).toHaveBeenCalled();
+});
+
+it("ignoriert verspätete USB-Abbruchmeldungen und Daten des vorherigen Ports",async()=>{
+  const old=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  await node.disconnect();
+  const current=fakeCompanion();
+  await node.connect("serial");
+  old.disconnect();
+  old.deliver(Uint8Array.from([131]));
+  await Promise.resolve();
+  expect(node.connected).toBe(true);
+  expect(current.close).not.toHaveBeenCalled();
+  expect(node.events.filter(e=>e.type==="Nachricht")).toHaveLength(0);
+  await node.disconnect();
+  expect(old.close).toHaveBeenCalledTimes(1);
+  expect(current.close).toHaveBeenCalledTimes(1);
+});
+
+it("ignoriert verspätetes Disconnect nach Verbindungswechsel auch während Anfrage",async()=>{
+  const first=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  first.disconnect();
+  const second=fakeCompanion();
+  await node.connect("serial");
+  first.disconnect();
+  first.deliver(Uint8Array.from([131]));
+  expect(node.connected).toBe(true);
+  await node.disconnect();
+  expect(second.close).toHaveBeenCalledOnce();
 });
