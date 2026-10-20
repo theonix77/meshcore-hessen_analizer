@@ -104,8 +104,19 @@ jobs:
       - run: go build -trimpath -o analyzer .
       - name: MariaDB-Backup und isolierte Wiederherstellung
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mariadb-client
+          # The GitHub runner may contain third-party APT feeds that fail
+          # independently of Ubuntu (e.g. Microsoft returning HTTP 403).
+          # Only refresh the official Ubuntu source list for this test tool.
+          if ! command -v mariadb-dump >/dev/null || ! command -v mariadb >/dev/null; then
+            if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+              sudo apt-get update -qq \
+                -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources \
+                -o Dir::Etc::sourceparts=-
+            else
+              sudo apt-get update -qq
+            fi
+            sudo apt-get install -y --no-install-recommends mariadb-client
+          fi
           export ANALYZER_BACKUP_DIR="$RUNNER_TEMP/analyzer-private"
           export ANALYZER_PUBLIC_ROOT="$RUNNER_TEMP/analyzer-webroot"
           mkdir -m 0700 "$ANALYZER_BACKUP_DIR"
