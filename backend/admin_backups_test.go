@@ -106,4 +106,5 @@ func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
  if denied.Code!=422{t.Fatalf("corrupt backup download not denied: %d %s",denied.Code,denied.Body.String())}
  var grants int
  if e:=db.db.QueryRow("SELECT COUNT(*) FROM admin_stepup_grants WHERE session_hash=?",digest(token)).Scan(&grants);e!=nil||grants!=1{t.Fatal("failed checksum consumed valid Step-up grant",e,grants)}
+ if _,e:=db.db.Exec("DELETE FROM admin_stepup_grants WHERE session_hash=?",digest(token));e!=nil{t.Fatal(e)}
 }

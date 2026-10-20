@@ -65,5 +65,5 @@ func TestAdminStepUpAndSessionRevocation(t *testing.T){
  if result:=authCall(s,"GET","/api/admin/system",nil,one,"");result.Code!=200{t.Fatal("own session incorrectly revoked")}
  if result:=authCall(s,"POST","/api/admin/sessions/revoke-other",map[string]string{},one,csrf);result.Code!=403{t.Fatal("consumed step-up grant reused")}
  var count int
- if e:=db.db.QueryRow("SELECT COUNT(*) FROM admin_stepup_grants").Scan(&count);e!=nil||count!=0{t.Fatal("step-up grants remain after use")}
+ if e:=db.db.QueryRow("SELECT COUNT(*) FROM admin_stepup_grants WHERE session_hash=?",digest(one.Value)).Scan(&count);e!=nil||count!=0{t.Fatal("step-up grants remain after use")}
 }
