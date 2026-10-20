@@ -65,8 +65,8 @@ export function AdminPanel() {
   const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions">("status");
   useEffect(() => {
     let cancelled = false;
-    void api<{ status: string; csrf: string }>("session")
-      .then((session) => { if (!cancelled && session.csrf) { setCsrf(session.csrf); setPhase("session"); } })
+    void api<{ status: string; csrf: string; role?: "admin"|"auditor" }>("session")
+      .then((session) => { if (!cancelled && session.csrf) { if(session.role) setProfileRole(session.role); setCsrf(session.csrf); setPhase("session"); } })
       .catch(() => { /* No authenticated session: show login without exposing details. */ });
     return () => { cancelled = true; };
   }, []);
@@ -101,10 +101,10 @@ export function AdminPanel() {
         setChallenge(result.challenge);
         setPhase("code");
       } else {
-        const result = await api<{ csrf: string }>("verify", {
+        const result = await api<{ csrf: string; role?: "admin"|"auditor" }>("verify", {
           method: "POST", body: JSON.stringify({ challenge, code }),
         });
-        setCsrf(result.csrf); setCode(""); setPhase("session");
+        if(result.role) setProfileRole(result.role); setCsrf(result.csrf); setCode(""); setPhase("session");
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
