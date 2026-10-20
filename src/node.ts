@@ -257,7 +257,7 @@ export class NodeClient {
       at: new Date().toISOString(),
       route: [...route],
       hashWidth: width,
-      status: "An Gerät übergeben",
+      status: "Vorbereitet",
       firmware: this.firmware,
       source: "Lokaler Companion",
       detail: "Noch keine Funkantwort.",
@@ -281,6 +281,7 @@ export class NodeClient {
         8000,
       );
       if (this.active) {
+        this.active.status = "An Gerät übergeben";
         this.active.detail = "Gerät meldet Sendung; Funkantwort noch offen.";
         clearTimeout(this.traceTimer);
         this.traceTimer = setTimeout(
