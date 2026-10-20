@@ -5,7 +5,7 @@ type Audit = { type: string; at: string };
 type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
 type Account = { email: string; role: string; active: boolean };
 type Invitation = { email: string; expires: string };
-type BackupFile = { name:string; bytes:number; modified:string; format:string; integrity:string };
+type BackupFile = { name:string; bytes:number; modified:string; format:string; integrity:string; created_at?:string; schema_version?:number };
 type BackupCatalog = { status:string; backups:BackupFile[] };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
@@ -45,6 +45,7 @@ export function AdminPanel() {
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
   const [backupNotice,setBackupNotice] = useState("");
+  const [checksumResults,setChecksumResults] = useState<Record<string,string>>({});
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [stepUpPhase, setStepUpPhase] = useState<"password" | "code" | "confirmed">("password");
   const [stepUpPassword, setStepUpPassword] = useState("");
@@ -121,6 +122,17 @@ export function AdminPanel() {
       const result=await api<BackupCatalog>("backups");
       setBackupCatalog(result);
     }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+  }
+  async function verifyPrivateBackup(item: BackupFile) {
+    setBusy(true);setBackupError("");
+    try {
+      const result=await api<{verified:boolean;message:string}>("backups/verify",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({name:item.name})
+      });
+      setChecksumResults(old=>({...old,[item.name]:result.message}));
+    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
   }
   async function downloadPrivateBackup(item: BackupFile) {
     setBusy(true);setError("");setBackupNotice("");
@@ -456,12 +468,16 @@ export function AdminPanel() {
           ? <p>Kein privates Backup-Verzeichnis konfiguriert. Ein Administrator muss ANALYZER_BACKUP_DIR und ANALYZER_PUBLIC_ROOT ausschließlich serverseitig setzen.</p>
           : backupCatalog.backups.length===0 ? <p>Keine zulässigen, privaten SQL-Dateien gefunden.</p>
           : <div className="table-wrap"><table>
-            <thead><tr><th>Datei</th><th>Letzte Änderung</th><th>Größe</th><th>Format / Integrität</th><th>Gesicherter Download</th></tr></thead>
+            <thead><tr><th>Datei</th><th>Erstellt laut Manifest</th><th>Größe</th><th>Schema-Version laut Manifest</th><th>Format / Integrität</th><th>Gesicherter Download</th></tr></thead>
             <tbody>{backupCatalog.backups.map(f=><tr key={f.name}>
               <td><code>{f.name}</code></td>
-              <td>{new Date(f.modified).toLocaleString("de-DE")}</td>
+              <td>{f.created_at?new Date(f.created_at).toLocaleString("de-DE"):"Nicht belegt (Datei geändert: "+new Date(f.modified).toLocaleString("de-DE")+")"}</td>
               <td>{f.bytes.toLocaleString("de-DE")} Bytes</td>
-              <td>{f.format} · {f.integrity}</td>
+              <td>{f.schema_version ?? "Nicht belegt"}</td>
+              <td>{f.format} · {checksumResults[f.name] ?? f.integrity}
+                <div><button type="button" disabled={busy||!f.created_at||f.bytes>128*1024*1024}
+                  onClick={()=>void verifyPrivateBackup(f)}>SHA256-Integrität prüfen</button></div>
+              </td>
               <td>{stepUpPhase==="confirmed"
                 ? <button type="button" disabled={busy || f.bytes>64*1024*1024} onClick={()=>void downloadPrivateBackup(f)}>
                   {f.bytes>64*1024*1024?"Nur Betreiber-CLI":"Nach Bestätigung herunterladen"}</button>
@@ -480,7 +496,7 @@ export function AdminPanel() {
         </form>}
         {stepUpPhase==="confirmed" && <p role="status">Einmalige Sicherheitsfreigabe vorhanden. Wähle genau eine Sicherung.</p>}
         {backupNotice && <p role="status">{backupNotice}</p>}
-        <p className="caption">Die Änderungszeit ist nicht zwingend der Erstellungszeitpunkt. Die bloße Existenz einer SQL-Datei bestätigt weder deren Format noch die Wiederherstellbarkeit. Kein Web-Restore wird angeboten.</p>
+        <p className="caption">Die Änderungszeit ist nicht zwingend der Erstellungszeitpunkt. Ein Manifest und passende SHA256-Prüfsumme belegen keine SQL-Syntax, Authentizität gegenüber einem kompromittierten Server oder erfolgreiche Wiederherstellbarkeit. Kein Web-Restore wird angeboten.</p>
         <button type="button" onClick={()=>void refreshBackupCatalog()}>Übersicht aktualisieren</button>
       </div>}
       {profileRole==="admin" && active === "smtp" && <div>
