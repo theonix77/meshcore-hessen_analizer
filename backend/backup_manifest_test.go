@@ -1,0 +1,47 @@
+package main
+
+import (
+ "context"
+ "os"
+ "path/filepath"
+ "strings"
+ "testing"
+)
+
+func TestBackupManifestDetectsTamperingAndCarriesSchemaVersion(t *testing.T){
+ db,_:=fixture(t)
+ _=db
+ dir:=t.TempDir()
+ file:=filepath.Join(dir,"analyzer_20261020.sql")
+ data:=[]byte(strings.Repeat("-- synthetische Backupdaten (kein echtes SQL)\n",12))
+ if e:=os.WriteFile(file,data,0600);e!=nil{t.Fatal(e)}
+ if e:=createBackupManifest(context.Background(),file);e!=nil{t.Fatal(e)}
+ root,e:=os.OpenRoot(dir);if e!=nil{t.Fatal(e)}
+ defer root.Close()
+ info,e:=root.Stat(filepath.Base(file));if e!=nil{t.Fatal(e)}
+ manifest,e:=parseBackupManifest(root,filepath.Base(file),info)
+ if e!=nil{t.Fatal(e)}
+ if manifest.SchemaVersion<1 || manifest.Size!=int64(len(data)) || manifest.Filename!="analyzer_20261020.sql"{
+  t.Fatalf("incorrect manifest: %+v",manifest)
+ }
+ _,okay,e:=verifyBackupChecksum(root,manifest.Filename)
+ if e!=nil||!okay{t.Fatalf("intact backup considered corrupt: %v",e)}
+ tampered:=[]byte(strings.Replace(string(data),"synthetische","veraenderte_",1))
+ if len(tampered)!=len(data){t.Fatal("test requires same-length tampering")}
+ if e=os.WriteFile(file,tampered,0600);e!=nil{t.Fatal(e)}
+ _,okay,e=verifyBackupChecksum(root,manifest.Filename)
+ if e!=nil||okay{t.Fatalf("damaged backup accepted: %v",e)}
+ if _,_,e=verifyBackupChecksum(root,"../outside.sql");e==nil{t.Fatal("traversal accepted")}
+}
+
+func TestBackupManifestRequiresStrongMetadata(t *testing.T){
+ dir:=t.TempDir()
+ sqlFile:=filepath.Join(dir,"backup.sql")
+ if e:=os.WriteFile(sqlFile,[]byte("test"),0600);e!=nil{t.Fatal(e)}
+ root,e:=os.OpenRoot(dir);if e!=nil{t.Fatal(e)}
+ defer root.Close()
+ info,e:=root.Stat("backup.sql");if e!=nil{t.Fatal(e)}
+ if _,e=parseBackupManifest(root,"backup.sql",info);e==nil{t.Fatal("missing manifest accepted")}
+ if e:=os.WriteFile(sqlFile+".meta.json",[]byte(`{"version":1,"filename":"../wrong.sql"}`),0600);e!=nil{t.Fatal(e)}
+ if _,e=parseBackupManifest(root,"backup.sql",info);e==nil{t.Fatal("foreign manifest accepted")}
+}
