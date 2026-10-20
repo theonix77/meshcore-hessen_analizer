@@ -1,122 +1,115 @@
-import { useEffect, useRef, useState } from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { Station } from "./protocol";
-import type { Test } from "./node";
-import { filterMapStations, type MapAge, type MapKind } from "./mapFilters";
-export function NetworkMap({
-  stations,
-  route,
-  onSelect,
-  tests = [],
-}: {
-  stations: Station[];
-  route: string[];
-  tests?: Test[];
-  onSelect: (s: Station) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [kind, setKind] = useState<MapKind>("alle");
-  const [age, setAge] = useState<MapAge>("alle");
-  const visibleStations = filterMapStations(stations, kind, age);
-  const locatedCount = visibleStations.filter(s => s.lat !== undefined && s.lon !== undefined).length;
-  useEffect(() => {
-    const map = L.map(ref.current!).setView([50.6, 9], 8);
-    // No external tile requests: local coordinate grid protects location privacy.
-    const points: L.LatLngTuple[] = [];
-    visibleStations
-      .filter((s) => s.lat !== undefined && s.lon !== undefined)
-      .forEach((s) => {
-        const p: L.LatLngTuple = [s.lat!, s.lon!];
-        points.push(p);
-        const label = document.createElement("span");
-        label.textContent = `${s.name} · ${s.source}`;
-        L.circleMarker(p, { radius: 8, color: "#50D926", fillOpacity: 0.7 })
-          .bindTooltip(label)
-          .on("click", () => onSelect(s))
-          .addTo(map);
-      });
-    for (let i = 1; i < route.length; i++) {
-      const a = visibleStations.find((s) => s.key === route[i - 1]),
-        b = visibleStations.find((s) => s.key === route[i]);
-      if (
-        a?.lat !== undefined &&
-        a.lon !== undefined &&
-        b?.lat !== undefined &&
-        b.lon !== undefined
-      )
-        L.polyline(
-          [
-            [a.lat, a.lon],
-            [b.lat, b.lon],
-          ],
-          { color: "#a6b7aa", dashArray: "5 8" },
-        ).addTo(map);
+import type {Station} from "./protocol";
+import type {Test} from "./node";
+import {filterMapStations,hasMapLocation,knownMapSources,stationSource,type MapAge,type MapKind} from "./mapFilters";
+import {mapStationDetails} from "./mapEvidence";
+
+export function NetworkMap({stations,route,onSelect,tests=[]}:{
+ stations:Station[];route:string[];tests?:Test[];onSelect:(station:Station)=>void;
+}){
+ const ref=useRef<HTMLDivElement>(null);
+ const [kind,setKind]=useState<MapKind>("alle");
+ const [age,setAge]=useState<MapAge>("alle");
+ const [source,setSource]=useState("alle");
+ const [selectedKey,setSelectedKey]=useState("");
+ const [stationSearch,setStationSearch]=useState("");
+ const sources=useMemo(()=>knownMapSources(stations),[stations]);
+ const visible=useMemo(()=>filterMapStations(stations,kind,age,Date.now(),source),[stations,kind,age,source]);
+ const locations=visible.filter(hasMapLocation);
+ const selected=visible.find(s=>s.key===selectedKey);
+ const details=selected?mapStationDetails(selected,stations,tests):null;
+ const choices=visible.filter(s=>(s.name+" "+s.key).toLowerCase().includes(stationSearch.toLowerCase())).slice(0,30);
+ useEffect(()=>{
+  if(!ref.current)return;
+  const map=L.map(ref.current).setView([50.6,9],8);
+  const points:L.LatLngTuple[]=[];
+  for(const station of locations){
+   const point:L.LatLngTuple=[station.lat!,station.lon!];
+   points.push(point);
+   const label=document.createElement("span");
+   label.textContent=(station.name||"Name unbekannt")+" · "+station.key.slice(0,12)+" · bekannter Kontakt, nicht online verifiziert";
+   L.circleMarker(point,{radius:8,color:"#50D926",fillOpacity:0.65})
+    .bindTooltip(label)
+    .on("click",()=>setSelectedKey(station.key)).addTo(map);
+  }
+  // Planned route: always dashed neutral gray, never confirmed by planning alone.
+  for(let i=1;i<route.length;i++){
+   const a=visible.find(s=>s.key===route[i-1]),b=visible.find(s=>s.key===route[i]);
+   if(a&&b&&hasMapLocation(a)&&hasMapLocation(b))
+    L.polyline([[a.lat!,a.lon!],[b.lat!,b.lon!]],{color:"#84919a",dashArray:"5 8",weight:2}).addTo(map);
+  }
+  for(const t of tests){
+   // Imported results, queued ACKs and timeouts are not proof of a radio trace.
+   if(t.status!=="Antwort empfangen"||t.source!=="Lokaler Companion"||!t.reply)continue;
+   const unique=(hash:string)=>{
+    const all=stations.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase()));
+    return all.length===1&&visible.some(s=>s.key===all[0].key)?all[0]:undefined;
+   };
+   for(let i=1;i<t.reply.hashes.length;i++){
+    const a=unique(t.reply.hashes[i-1]),c=unique(t.reply.hashes[i]);
+    if(a&&c&&hasMapLocation(a)&&hasMapLocation(c)){
+     const label=document.createElement("span");
+     label.textContent="Gespeicherte, lokal bestätigte Trace-Antwort "+t.at+"; kein aktueller Online-Nachweis";
+     L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#3c75d4",weight:3})
+      .bindTooltip(label).addTo(map);
     }
-    for (const test of tests.filter((t) => t.reply)) {
-      const hashes = test.reply!.hashes;
-      for (let i = 1; i < hashes.length; i++) {
-        const from = visibleStations.filter((s) => s.key.startsWith(hashes[i - 1])),
-          to = visibleStations.filter((s) => s.key.startsWith(hashes[i]));
-        const a = from.length === 1 ? from[0] : undefined,
-          b = to.length === 1 ? to[0] : undefined;
-        if (
-          a?.lat !== undefined &&
-          a.lon !== undefined &&
-          b?.lat !== undefined &&
-          b.lon !== undefined
-        ) {
-          const label = document.createElement("span");
-          label.textContent = `Trace ${test.at}: ${test.reply!.snrs[i]} dB · ${test.source}`;
-          L.polyline(
-            [
-              [a.lat, a.lon],
-              [b.lat, b.lon],
-            ],
-            { color: "#50D926", weight: 3 },
-          )
-            .bindTooltip(label)
-            .addTo(map);
-        }
-      }
-    }
-    if (points.length)
-      map.fitBounds(L.latLngBounds(points), { padding: [35, 35], maxZoom: 12 });
-    return () => {
-      map.remove();
-    };
-  }, [visibleStations, route, onSelect, tests]);
-  return (
-    <>
-      <div className="actions">
-        <label>Stationstyp
-          <select aria-label="Karten-Stationstyp" value={kind} onChange={e => setKind(e.target.value as MapKind)}>
-            <option value="alle">Alle bekannten Typen</option>
-            <option value="repeater">Nur Repeater</option>
-            <option value="andere">Andere Kontakte</option>
-          </select>
-        </label>
-        <label>Zuletzt beobachtet
-          <select aria-label="Karten-Beobachtungszeit" value={age} onChange={e => setAge(e.target.value as MapAge)}>
-            <option value="alle">Alle Zeitangaben</option>
-            <option value="24h">Letzte 24 Stunden</option>
-            <option value="7d">Letzte 7 Tage</option>
-            <option value="unbekannt">Zeit unbekannt</option>
-          </select>
-        </label>
-      </div>
-      <p className="caption" role="status">{locatedCount} Station(en) mit lokaler Koordinate im Filter.
-        Zuletzt gesehen bedeutet nicht online. Die Zeit stammt aus dem Companion-Kontakt.</p>
-      <div
-        ref={ref}
-        className="network-map"
-        aria-label="Interaktive Stationskarte"
-      />
-      <p className="caption">
-        Standorte laut lokalem Kontakt. Grün: Trace-Pfad mit eindeutiger lokaler
-        Hashzuordnung. Gestrichelt: geplante Route, kein Messnachweis.
-        Kartenansicht ohne externe Kachelabfragen.
-      </p>
-    </>
-  );
+   }
+  }
+  if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:12});
+  return()=>{map.remove();};
+ },[locations,visible,route,tests,stations]);
+ return <>
+  <div className="filters">
+   <label>Stationstyp
+    <select aria-label="Karten-Stationstyp" value={kind} onChange={e=>setKind(e.target.value as MapKind)}>
+     <option value="alle">Alle bekannten Typen</option><option value="repeater">Nur Repeater</option><option value="andere">Andere Kontakte</option>
+    </select>
+   </label>
+   <label>Zuletzt beobachtet
+    <select aria-label="Karten-Beobachtungszeit" value={age} onChange={e=>setAge(e.target.value as MapAge)}>
+     <option value="alle">Alle Zeitangaben</option><option value="24h">Letzte 24 Stunden</option>
+     <option value="7d">Letzte 7 Tage</option><option value="unbekannt">Zeit unbekannt/ungültig</option>
+    </select>
+   </label>
+   {sources.length>1&&<label>Datenquelle
+     <select aria-label="Karten-Datenquelle" value={source} onChange={e=>setSource(e.target.value)}>
+      <option value="alle">Alle vorhandenen Quellen</option>{sources.map(s=><option key={s} value={s}>{s}</option>)}
+     </select>
+   </label>}
+  </div>
+  <p role="status" className="caption">{locations.length} Station(en) mit verwendbarer Koordinate von {visible.length} passenden Kontakten.
+   {sources.length===1?" Datenquelle: "+sources[0]+".":sources.length===0?" Keine lokale Datenquelle vorhanden.":""}
+   {" "}Zuletzt gesehen ist keine aktuelle Erreichbarkeitsbestätigung.</p>
+  <div ref={ref} className="network-map" aria-label="Interaktive Stationskarte"/>
+  <p className="caption">Grüner Punkt: lokal bekannter Kontakt, <strong>keine bestätigte Verbindung</strong>.
+   Grau gestrichelt: geplante Route, kein Nachweis. Blau: in einem gespeicherten lokalen Trace gemeldeter eindeutiger Abschnitt, kein aktueller Online-Status.
+   Keine externen Kartenabfragen.</p>
+  <div className="filters">
+   <label>Station anhand Name oder Kennung auswählen
+    <input aria-label="Karten-Station suchen" value={stationSearch} maxLength={120} onChange={e=>setStationSearch(e.target.value)}/>
+   </label>
+  </div>
+  {choices.length>0&&<div className="actions" aria-label="Stationsauswahl">
+    {choices.map(s=><button type="button" key={s.key} aria-pressed={selectedKey===s.key}
+      onClick={()=>setSelectedKey(s.key)}>{s.name||"Unbenannt"} · {s.key.slice(0,12)}</button>)}
+   </div>}
+  {visible.length>30&&<p className="caption">Stationsliste zeigt bis zu 30 Treffer. Für weitere Stationen bitte Suche verwenden.</p>}
+  {details&&selected&&<section aria-label="Stationsdetails" className="panel">
+   <h3>Stationsdetails – {details.name}</h3>
+   <dl>
+    <dt>Stationstyp</dt><dd>{details.kind}</dd>
+    <dt>Kennung</dt><dd><code>{details.key}</code></dd>
+    <dt>Datenherkunft</dt><dd>{details.source}</dd>
+    <dt>Zuletzt beobachtet</dt><dd>{details.lastSeen}</dd>
+    <dt>Standort</dt><dd>Breitengrad: {details.latitude} · Längengrad: {details.longitude}</dd>
+    <dt>Aussagekraft</dt><dd>{details.evidence}</dd>
+    <dt>Trace-Zuordnung</dt><dd>{details.traceLabel}</dd>
+    <dt>Hash-Zuordnung</dt><dd>{details.ambiguousHashes?"Mindestens ein Hash ist mehrdeutig – kein sicherer Stationsnachweis.":"Keine bekannte Mehrdeutigkeit in den verfügbaren Traces."}</dd>
+   </dl>
+   {selected.type===2&&<button type="button" onClick={()=>onSelect(selected)}>Repeater für Hop-Test übernehmen</button>}
+  </section>}
+  {!visible.length&&<p className="empty">Keine lokalen Kontakte mit diesen Filtern. Keine Online-Daten vorgetäuscht.</p>}
+ </>;
 }
