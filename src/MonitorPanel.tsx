@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { publicEventMetadata } from "./privacy";
 import type { LocalEvent } from "./node";
 import { csvField, download } from "./storage";
 import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, type MonitorFilters } from "./monitorFilters";
@@ -16,11 +17,11 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
  const origins=[...new Set(available.map(eventOrigin))];
  const exportJson=()=>download("meshcore-ereignisse-gefiltert.json",
    JSON.stringify({version:1,source:"Gefilterter lokaler Browserexport (nicht unabhängig verifiziert)",
-     filtered:true,events:visible},null,2));
+     filtered:true,events:visible.map(publicEventMetadata)},null,2));
  const exportCsv=()=>{
-   const rows=["Zeit;Typ;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;Companion-Protokoll;Unsicherheit",
+   const rows=["Zeit;Typ;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;DeviceInfo-Format (Legacy);Unsicherheit",
       ...visible.map(e=>[e.at,e.type,monitorOriginName[eventOrigin(e)],e.source,
-        e.snr===undefined?"":String(e.snr),e.rssi===undefined?"":String(e.rssi),e.detail,
+        e.snr===undefined?"":String(e.snr),e.rssi===undefined?"":String(e.rssi),publicEventMetadata(e).detail,
         e.timeBasis??"unknown",e.firmware??"",e.protocolVersion===undefined?"":String(e.protocolVersion),e.uncertainty??""]
         .map(x=>csvField(x)).join(";"))];
    download("meshcore-ereignisse-gefiltert.csv",rows.join("\r\n"),"text/csv;charset=utf-8");
@@ -98,12 +99,12 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
          <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
          <dt>Mess-/Beobachtungszeit</dt><dd>{e.at} ({e.timeBasis??"Zeitbasis nicht dokumentiert"})</dd>
          <dt>Firmware</dt><dd>{e.firmware??"Nicht bekannt"}</dd>
-         <dt>Companion-Protokoll</dt><dd>{e.protocolVersion??"Nicht bekannt"}</dd>
+         <dt>Geräteinformations-Format (Legacy)</dt><dd>{e.protocolVersion??"Nicht bekannt"}</dd>
          <dt>Unsicherheit</dt><dd>{e.uncertainty??"Nicht dokumentiert"}</dd>
          <dt>Pfad-Hashes</dt><dd>{e.packet?.hashes.join(", ")||"Keine vorhandenen Kennungen"}</dd>
          <dt>Routing</dt><dd>{e.packet?.route||"Nicht verfügbar"}</dd>
        </dl>
-       <details><summary>Technische Metadaten</summary><pre>{JSON.stringify(e,null,2)}</pre></details>
+       <details><summary>Technische Metadaten (datensparsam)</summary><pre>{JSON.stringify(publicEventMetadata(e),null,2)}</pre></details>
      </details>;
    })}
  </article>;

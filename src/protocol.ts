@@ -83,23 +83,14 @@ export function packet(b: Uint8Array): Packet {
   );
   const payloadBytes = b.length - i - count * width;
   if (payloadBytes > 184) throw Error("Paket zu groß.");
-  const trace = ((b[0] >> 2) & 15) === 9;
   return {
     route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][route],
     type: (b[0] >> 2) & 15,
     version: (b[0] >> 6) + 1,
-    hashes: trace ? [] : hashes,
+    hashes,
     width,
     scopes,
     payloadBytes,
-    ...(trace
-      ? {
-          tracePathSnrs: Array.from(
-            b.slice(i, i + count * width),
-            (v) => signed(v) / 4,
-          ),
-        }
-      : {}),
   };
 }
 export interface TraceReply {

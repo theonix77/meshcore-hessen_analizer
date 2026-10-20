@@ -14,7 +14,8 @@ import { importRecording } from "./recordings";
 it("Trace-SNR im Funkpaket wird nicht als Repeater-Hash ausgegeben", () => {
   const p = packet(new Uint8Array([38, 2, 248, 8, 0]));
   expect(p.hashes).toEqual([]);
-  expect(p.tracePathSnrs).toEqual([-2, 2]);
+  expect(p.hashes).toEqual(["f8", "08"]);
+   expect(p.tracePathSnrs).toBeUndefined(); // bytes are path identifiers, not SNR!
 });
 it("Mehrbyte-Sendepfade kodieren Flags und Bytebudget", () => {
   expect(Array.from(traceCommand(1, ["abcd", "1234"], 2).slice(9))).toEqual([
