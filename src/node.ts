@@ -69,7 +69,7 @@ export class NodeClient {
         at: new Date().toISOString(),
         type,
         source: "Lokaler Companion",
-        provenance: "local",
+        provenance: "local" as const,
         detail,
         ...extra,
       },
