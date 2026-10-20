@@ -391,3 +391,19 @@ test("Karte ohne Companion erfindet weder Datenquelle noch Stationsstatus",async
  await expect(page.getByRole("button",{name:"Repeater für Hop-Test übernehmen"})).toHaveCount(0);
  await page.screenshot({path:"test-results/map-ohne-daten-"+info.project.name+".png",fullPage:true});
 });
+
+test("DATA-03: ein importierter Trace zählt nicht als bestätigte Funkantwort",async ({page})=>{
+ await page.goto("/#Testhistorie");
+ await page.getByLabel("Datei lokal importieren").setInputFiles({
+  name:"history.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,tests:[{
+   id:"import-sample",at:new Date().toISOString(),route:[],
+   status:"Antwort empfangen",firmware:"Unbekannt",detail:"Testdaten",
+   source:"Lokaler Import (nicht live verifiziert)",provenance:"imported",
+   reply:{tag:3,auth:0,flags:0,hashes:[],snrs:[],lastSnr:-8}
+  }]}))
+ });
+ await page.goto("/#Dashboard");
+ await expect(page.locator(".metric").filter({hasText:"Lokal bestätigte Trace-Antworten"}).locator("strong")).toHaveText("0");
+ await expect(page.locator(".metric").filter({hasText:"Importierte Trace-Ergebnisse"}).locator("strong")).toHaveText("1");
+});
