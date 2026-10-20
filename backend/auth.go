@@ -197,6 +197,10 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Sicherheitsalarm"
   body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
  }
+ if code=="NOTICE-ROLE-CHANGED"{
+  subject="MeshCore Hessen - Administrationsrolle geändert"
+  body="Die Berechtigungsrolle Ihres Administratorkontos wurde geändert. Alle bestehenden Sitzungen wurden beendet. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte an den Betreiber.\\r\\n"
+ }
  if code=="NOTICE-PASSWORD"{
   subject="MeshCore Hessen - Adminpasswort geändert"
   body="Das Passwort Ihres Administratorkontos wurde nach erneuter Bestätigung geändert. Alle Sitzungen wurden beendet. Falls Sie diese Änderung nicht veranlasst haben, prüfen Sie unverzüglich den Zugang zu Ihrem Konto und Ihrer Mailbox.\r\n"
@@ -298,7 +302,7 @@ func (s *server) session(r *http.Request)(adminSession,bool){
 func (s *server) protected(next func(http.ResponseWriter,*http.Request,adminSession),modify bool) http.HandlerFunc{
  return func(w http.ResponseWriter,r *http.Request){
   sess,ok:=s.session(r);if !ok{http.Error(w,"Nicht angemeldet",401);return}
-  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
+  if !roleMayAccess(sess.role,r.Method,r.URL.Path){http.Error(w,"Nicht berechtigt",403);return}
   if modify {
    csrf:=r.Header.Get("X-CSRF-Token")
    if len(csrf)!=64 || subtle.ConstantTimeCompare([]byte(digest(csrf)),[]byte(sess.csrfHash))!=1{http.Error(w,"CSRF-Schutz: Token fehlt oder ungültig",403);return}
@@ -360,6 +364,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  s.registerAdminEmailRoutes(mux)
  s.registerInviteRoutes(mux)
  s.registerAccountStateRoutes(mux)
+ s.registerRoleRoutes(mux)
  s.registerAdminMetrics(mux)
  s.registerSecurityAlertRoutes(mux)
  s.registerStepUpRoutes(mux)
