@@ -264,10 +264,10 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  defer tx.Rollback()
  var id uint64
- var mac string
+ var mac,role string
  var attempts int
- e=tx.QueryRow("SELECT admin_id,code_mac,attempts FROM otp_challenges WHERE id=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",input.Challenge).Scan(&id,&mac,&attempts)
- if e!=nil || attempts>=5 {http.Error(w,"Code ungültig oder abgelaufen",401);return}
+ e=tx.QueryRow("SELECT c.admin_id,c.code_mac,c.attempts,a.role FROM otp_challenges c JOIN admin_accounts a ON a.id=c.admin_id WHERE c.id=? AND c.expires_at>UTC_TIMESTAMP(6) AND a.active=TRUE FOR UPDATE",input.Challenge).Scan(&id,&mac,&attempts,&role)
+ if e!=nil || attempts>=5 || !changeableRole(role) {http.Error(w,"Code ungültig oder abgelaufen",401);return}
  got,e:=otpMAC(input.Challenge,input.Code)
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if subtle.ConstantTimeCompare([]byte(mac),[]byte(got))!=1{
@@ -283,7 +283,7 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  s.audit(r.Context(),id,"login_success")
  http.SetCookie(w,&http.Cookie{Name:adminCookie,Value:token,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:8*3600})
- writeJSON(w,map[string]string{"status":"authenticated","csrf":csrf})
+ writeJSON(w,map[string]string{"status":"authenticated","csrf":csrf,"role":role})
 }
 func (s *server) session(r *http.Request)(adminSession,bool){
  cookie,e:=r.Cookie(adminCookie);if e!=nil || len(cookie.Value)!=64{return adminSession{},false}
