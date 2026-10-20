@@ -23,6 +23,7 @@ import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
+import { activityStats,traceCounts } from "./activityStats";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -266,19 +267,22 @@ function App() {
             <div className="metrics">
               {[
                 ["Bekannte Stationen", node.stations.length],
-                ["Lokale Ereignisse", node.events.length],
-                ["Trace-Antworten", node.tests.filter((t) => t.reply).length],
+                ["Gespeicherte Ereignisse (alle Quellen)", node.events.length],
+                ["Lokal bestätigte Trace-Antworten", traceCounts(node.tests).confirmed],
+                ["Importierte Trace-Ergebnisse", traceCounts(node.tests).imported],
+                ["Lokale Tests ohne Funkbestätigung", traceCounts(node.tests).unconfirmed],
+                ["Tests unbekannter Herkunft", traceCounts(node.tests).unknown],
                 [
-                  "Letzte Aktualisierung",
-                  node.events[0]
-                    ? new Date(node.events[0].at).toLocaleTimeString("de-DE")
+                  "Letztes lokales Ereignis",
+                  node.events.find(e=>eventProvenance(e)==="local")
+                    ? new Date(node.events.find(e=>eventProvenance(e)==="local")!.at).toLocaleTimeString("de-DE")
                     : "—",
                 ],
               ].map(([label, value]) => (
                 <article className="panel metric" key={label}>
                   <small>{label}</small>
                   <strong>{value}</strong>
-                  <span>Lokale Daten · aktuelle Sitzung</span>
+                  <span>Browserbestand · keine automatische Live-Bestätigung</span>
                 </article>
               ))}
             </div>
@@ -293,7 +297,7 @@ function App() {
               </dl>
               <p className="caption">Die Angaben stammen ausschließlich aus der lokalen Verbindung und ausdrücklich gespeicherten Tests.</p>
             </article>
-            <Activity events={node.events} />
+            <Activity events={node.events} connected={node.connected} />
             <div className="columns">
               <article className="panel">
                 <h2>Deine Netzansicht</h2>

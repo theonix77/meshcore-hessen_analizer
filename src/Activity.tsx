@@ -1,59 +1,30 @@
-import type { LocalEvent } from "./node";
-import { eventProvenance } from "./provenance";
-export function Activity({ events }: { events: LocalEvent[] }) {
-  const end = Date.now(),
-    start = end - 3600_000;
-  const recent = events.filter(
-    (e) => Date.parse(e.at) >= start && Date.parse(e.at) <= end,
-  );
-  const bins = Array.from(
-    { length: 12 },
-    (_, i) =>
-      recent.filter(
-        (e) => Math.floor((Date.parse(e.at) - start) / 300000) === i,
-      ).length,
-  );
-  const max = Math.max(1, ...bins),
-    signals = recent.filter((e) => e.snr !== undefined);
-  if (!recent.length)
-    return (
-      <article className="panel">
-        <h2>Empfang in der letzten Stunde</h2>
-        <p>
-          Noch keine Empfangsereignisse in diesem Zeitfenster. Die Statistik
-          füllt sich mit den verfügbaren lokalen Daten.
-        </p>
-      </article>
-    );
-  return (
-    <article className="panel">
-      <h2>Empfang in der letzten Stunde</h2>
-      <p className="caption">
-        Quelle: lokale Ereignisliste · 5-Minuten-Intervalle · {recent.length}{" "}
-        Ereignisse · {recent.filter(e=>eventProvenance(e)==="imported").length} importiert (nicht live verifiziert)
-      </p>
-      <div
-        className="activity-bars"
-        role="img"
-        aria-label={"Ereignisse je fünf Minuten: " + bins.join(", ")}
-      >
-        {bins.map((n, i) => (
-          <div key={i}>
-            <span
-              style={{ height: Math.max(2, (n / max) * 90) }}
-              title={`${n} Ereignisse`}
-            />
-            <small>{n}</small>
-          </div>
-        ))}
-      </div>
-      <p>
-        Gemessener SNR:{" "}
-        {signals.length
-          ? `${Math.min(...signals.map((e) => e.snr!))} bis ${Math.max(...signals.map((e) => e.snr!))} dB`
-          : "keine Messwerte"}{" "}
-        · {signals.length} Werte
-      </p>
-    </article>
-  );
+import type {LocalEvent} from "./node";
+import {activityStats} from "./activityStats";
+
+export function Activity({events,connected=false}:{events:LocalEvent[];connected?:boolean}){
+ const stats=activityStats(events);
+ const max=Math.max(1,...stats.bins);
+ return <article className="panel">
+  <h2>Lokal empfangene Funkereignisse – letzte Stunde</h2>
+  <p className="caption">
+   {stats.localCount} lokale Funkereignisse mit Zeitstempel im Stundenfenster.
+   {connected?" Companion verbunden.":" Kein Node verbunden: keine laufende Empfangsüberwachung."}
+  </p>
+  {stats.localCount>0 ? <div className="activity-bars" role="img"
+    aria-label={"Lokal empfangene Ereignisse je fünf Minuten: "+stats.bins.join(", ")}>
+    {stats.bins.map((n,i)=><div key={i}>
+      <span style={{height:n===0?0:Math.max(2,(n/max)*90)}} title={n+" lokale Empfangsereignisse"}/>
+      <small>{n}</small>
+    </div>)}
+  </div> : <p className="empty">Keine lokalen Funkereignisse mit passendem Zeitstempel in der letzten Stunde.</p>}
+  <p>Gemessener SNR aus lokalen Ereignissen: {stats.signalCount
+    ? stats.minSnr+" bis "+stats.maxSnr+" dB"
+    : "keine Messwerte"} · {stats.signalCount} vorhanden · {stats.missingSignals} ohne SNR.</p>
+  <p className="caption">
+    Getrennt gespeichert (nicht im Empfangsdiagramm): {stats.importedCount} importiert,
+    {" "}{stats.unknownCount} unbekannter Herkunft,
+    {" "}{stats.derivedCount} abgeleitet. Historische Importe bleiben im Paketmonitor erhalten.
+    Auch lokale Zeitstempel allein beweisen keine aktuell bestehende Funkverbindung.
+  </p>
+ </article>;
 }
