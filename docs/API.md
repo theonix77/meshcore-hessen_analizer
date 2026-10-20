@@ -62,3 +62,7 @@ Die Step-up-Prüfung gilt fünf Minuten, erlaubt maximal fünf fehlerhafte Codee
 | POST | `/api/admin/accounts/status` | Adminsession + CSRF + unbenutzte Step-up-Freigabe; aktiviert/deaktiviert fremdes Konto, nicht das eigene; bei Deaktivierung werden Sitzungen widerrufen |
 
 Passwort und Einmalcode werden nicht zusammen per E-Mail verschickt. Es existiert kein öffentlicher Registrierungsendpunkt. Den vollen Rollen- und Recovery-Workflow bilden diese Endpunkte **noch nicht** ab. Schutz- und Funktionstests laufen synthetisch gegen MariaDB.
+
+## Betreiber-Recovery für verlorenes Adminpasswort
+
+Ohne öffentlichen HTTP-Endpunkt: `-recover-admin <bestehende E-Mail> -confirm-admin-recovery`. Das neue Passwort muss über `ADMIN_RECOVERY_NEW_PASSWORD` in der lokalen Prozessumgebung übergeben werden, niemals über Kommandozeilenargumente oder ein öffentliches Formular. CLI-Aufruf benötigt Betreiberzugang und Analyzer-Datenbankberechtigungen; die Konto-E-Mail wird nicht geändert. Transaktional werden alle bestehenden Sessions, ausstehenden Einmalcodes, E-Mail-Änderungsanträge und Einladungen des betroffenen Administrators verworfen. Das Ereignis `admin_offline_password_recovery` wird auditiert. Die nächste Anmeldung erfordert weiterhin den Mail-Code. **Verlorene E-Mail-Mailboxen werden damit nicht wiederhergestellt.** Kein produktiver Einsatz ohne vorherige Betreiberprüfung und Backup.

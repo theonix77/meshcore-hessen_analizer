@@ -64,3 +64,7 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 - [Apache HTTP Server 2.4 / WebSocket-Proxy](https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html) — `mod_proxy_http`-Upgrade ab 2.4.47.
 
 **Hinweis:** Die genannten Quellen begründen den technischen Ansatz, nicht die konkrete Kompatibilität mit der unbekannten lokalen KeyHelp-Installation. Diese muss beim Deployment geprüft werden.
+
+## Betreiber-CLI: verloren gegangenes Adminpasswort
+
+Ausschließlich nach Identitätsprüfung und durch einen berechtigten Serverbetreiber mit gesicherter Analyzer-Datenbankverbindung: `-recover-admin <bestehende E-Mail> -confirm-admin-recovery`, neues Passwort aus `ADMIN_RECOVERY_NEW_PASSWORD`. Passwort nicht als Kommandozeilenargument, im Shell-Verlauf oder in Git hinterlegen. Der Vorgang invalidiert alle Sessions, OTP-Challenges, offene Admin-E-Mail-Änderungsanträge und vom Konto erstellte Einladungen, behält aber die verifizierte E-Mail-Adresse. E-Mail-Code bleibt beim nächsten Login Pflicht. Zuerst mit separater MariaDB-Testinstanz abnehmen; keine produktive KeyHelp-Wiederherstellung durch CI nachgewiesen.

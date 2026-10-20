@@ -139,6 +139,8 @@ func main() {
  backupFile := flag.String("backup-db", "", "MariaDB-SQL-Backup in eine neue private Datei schreiben")
  restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
  confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
+ recoverEmail := flag.String("recover-admin", "", "Nur offline: bestehendes Adminpasswort zuruecksetzen")
+ confirmRecovery := flag.Bool("confirm-admin-recovery", false, "Offline-Wiederherstellung ausdruecklich bestaetigen")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
 	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
@@ -148,6 +150,10 @@ func main() {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
 	if *backupFile!="" && *restoreFile!=""{log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")}
+ if *confirmRecovery && *recoverEmail=="" {log.Fatal("Bestaetigung ohne -recover-admin ist ungueltig")}
+ if *recoverEmail!="" && (*bootstrapEmail!="" || *backupFile!="" || *restoreFile!="" || *confirmTestRestore) {
+  log.Fatal("Offline-Recovery nicht mit anderen Verwaltungsaktionen kombinieren")
+ }
  if *backupFile!="" || *restoreFile!="" {
   action,path:="backup",*backupFile
   if *restoreFile!="" {action,path="restore",*restoreFile}
@@ -163,6 +169,13 @@ func main() {
  if *bootstrapEmail!="" {
   if e=bootstrapAdmin(store.db,*bootstrapEmail,os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"));e!=nil{log.Fatal(e)}
   log.Println("Admin-Konto angelegt; Passwort wurde nicht ausgegeben.")
+  return
+ }
+ if *recoverEmail!="" {
+  ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second)
+  defer cancel()
+  if e=recoverAdminAccount(ctx,store.db,*recoverEmail,os.Getenv("ADMIN_RECOVERY_NEW_PASSWORD"),*confirmRecovery);e!=nil{log.Fatal(e)}
+  log.Println("Offline-Recovery abgeschlossen; bisherige Sitzungen und Einmalcodes sind widerrufen. E-Mail-Code bleibt fuer die Anmeldung erforderlich.")
   return
  }
 	if e = store.start(); e != nil {

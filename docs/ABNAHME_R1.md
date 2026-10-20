@@ -48,3 +48,7 @@ MariaDB-Backup/Restore hat einen Test mit einem nur für `analyzer_restore` bere
 Historienvergleich für HOP-11 wurde um berechnete SNR-Differenzen identischer Antwortpfade erweitert. Bei fehlenden Messungen wird keine 0-dB-Messung erfunden. Ebenso wurde das Web-Serial-Framing gegen unkontrollierte Eingabepuffer und Stacküberläufe gehärtet. Synthetische Testdaten ersetzen die noch offene PC- und reale Funkabnahme ausdrücklich nicht.
 
 Der jüngste Commit für Dokumentation/CI muss erneut erfolgreich durch GitHub Actions laufen, bevor sein Ergebnis als bestätigt gilt.
+
+## Weitere Prüfung: geschützter Offline-Recoverypfad
+
+Implementiert zur CI-Abnahme: explizit bestätigter Betreiber-CLI-Befehl für bestehende aktive Adminkonten; keine HTTP-Recoveryroute, kein E-Mail-Code-Bypass, Argon2id-Rotation, transaktionale Invalidierung aller Adminsessions und offenen Sicherheitsbestätigungen, Auditereignis und MariaDB-Integrationstest einschließlich abgelehnter Recovery-Anfragen. Bis zur grünen CI ausdrücklich **nicht abgenommen**. Recovery bei verlorenem E-Mail-Postfach weiterhin offen.
