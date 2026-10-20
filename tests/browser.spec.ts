@@ -378,3 +378,16 @@ test("Paketmonitor filtert Import, Zeitraum, Kennungen und exportiert nur sichtb
  await expect(page.getByText("4 sichtbar von 4 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await page.screenshot({path:"test-results/monitor-filter-"+info.project.name+".png",fullPage:true});
 });
+
+test("Karte ohne Companion erfindet weder Datenquelle noch Stationsstatus",async({page},info)=>{
+ await page.goto("/#Hop-Test");
+ await expect(page.getByLabel("Karten-Stationstyp")).toBeVisible();
+ await expect(page.getByLabel("Karten-Beobachtungszeit")).toBeVisible();
+ await expect(page.getByLabel("Karten-Datenquelle")).toHaveCount(0);
+ await page.getByLabel("Karten-Stationstyp").selectOption("repeater");
+ await page.getByLabel("Karten-Beobachtungszeit").selectOption("24h");
+ await expect(page.getByText("Keine lokalen Kontakte mit diesen Filtern.",{exact:false})).toBeVisible();
+ await expect(page.getByLabel("Karten-Station suchen")).toBeVisible();
+ await expect(page.getByRole("button",{name:"Repeater für Hop-Test übernehmen"})).toHaveCount(0);
+ await page.screenshot({path:"test-results/map-ohne-daten-"+info.project.name+".png",fullPage:true});
+});
