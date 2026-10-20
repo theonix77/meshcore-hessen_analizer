@@ -451,3 +451,40 @@ test("UI-05: Demo nur nach Klick, sichtbar getrennt und ohne Eingriff in lokale 
  await page.reload();
  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
 });
+
+test("UI-05: Demo verändert gespeicherte Historie und echten JSON-Export nicht",async({page})=>{
+  const original={version:1,tests:[{
+    id:"real-existing-test",at:"2026-10-20T10:00:00.000Z",route:[],
+    status:"Abgebrochen",firmware:"Unbekannt",source:"Vorher vorhandener Datensatz",
+    detail:"Unveränderte lokale Historie"
+  }]};
+  await page.addInitScript((item)=>{
+    localStorage.setItem("meshcore-hessen-history-v1",JSON.stringify(item));
+  },original);
+  await page.goto("/#Testhistorie");
+  await expect(page.getByText("Unveränderte lokale Historie")).toBeVisible();
+  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
+  const before=await page.evaluate(()=>localStorage.getItem("meshcore-hessen-history-v1"));
+  await page.getByRole("button",{name:"Demomodus aktivieren"}).click();
+  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toBeVisible();
+  await expect(page.getByText("Unveränderte lokale Historie")).toBeVisible();
+  await page.getByRole("link",{name:"Paketmonitor"}).click();
+  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toBeVisible();
+  await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.")).toBeVisible();
+  await page.getByRole("link",{name:"Testhistorie"}).click();
+  const downloadPromise=page.waitForEvent("download");
+  await page.getByRole("button",{name:"JSON exportieren"}).click();
+  const file=await downloadPromise;
+  const stream=await file.createReadStream();
+  let buffer="";
+  for await(const chunk of stream) buffer+=chunk.toString();
+  const exported=JSON.parse(buffer);
+  expect(exported.tests).toHaveLength(1);
+  expect(exported.tests[0].id).toBe("real-existing-test");
+  expect(JSON.stringify(exported)).not.toContain("Beispiel-Repeater");
+  expect(await page.evaluate(()=>localStorage.getItem("meshcore-hessen-history-v1"))).toBe(before);
+  await page.getByRole("button",{name:"Demo beenden"}).click();
+  await page.reload();
+  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem("meshcore-hessen-history-v1"))).toBe(before);
+});
