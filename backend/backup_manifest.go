@@ -12,6 +12,7 @@ import (
  "os"
  "path/filepath"
  "regexp"
+ "runtime"
  "strings"
  "time"
 )
@@ -81,6 +82,8 @@ func verifyBackupChecksum(root *os.Root,name string)(backupManifest,bool,error){
  before,err:=root.Lstat(name)
  if err!=nil{return empty,false,err}
  if !before.Mode().IsRegular(){return empty,false,errors.New("not a regular backup file")}
+ if runtime.GOOS!="windows" && before.Mode().Perm()&0077!=0{return empty,false,errors.New("backup file permissions are too broad")}
+ if before.Size()<=0||before.Size()>128*1024*1024{return empty,false,errors.New("file too large for browser checksum verification")}
  manifest,err:=parseBackupManifest(root,name,before)
  if err!=nil{return empty,false,err}
  file,err:=root.Open(name);if err!=nil{return empty,false,err}
