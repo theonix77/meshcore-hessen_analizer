@@ -87,9 +87,16 @@ export function loadHistory() {
 export function saveHistory(tests: Test[]) {
   localStorage.setItem(key, JSON.stringify(exportTests(tests.slice(0, 200))));
 }
+/** Spreadsheet-view export; does not promise safety after external resave/import. */
+export function csvField(value: string): string {
+  // OWASP warns about formula starters after whitespace/control characters
+  // as well as full-width variants. Preserve the original text behind a
+  // leading apostrophe while escaping separators/quotes inside a CSV field.
+  const guarded = /^[\u0000-\u0020\uFEFF]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/u.test(value)
+    || /^[\t\r\n]/.test(value);
+  return '"' + (guarded ? "'" : "") + value.replaceAll('"', '""') + '"';
+}
 export function csv(tests: Test[]) {
-  const escape = (v: string) =>
-    '"' + (/^[=+@-]/.test(v) ? "'" : "") + v.replaceAll('"', '""') + '"';
   return [
     "Zeit;Status;Route;SNR;Hinweis",
     ...tests.map((t) =>
@@ -100,7 +107,7 @@ export function csv(tests: Test[]) {
         t.reply?.snrs.join(", ") ?? "",
         t.detail,
       ]
-        .map(escape)
+        .map(csvField)
         .join(";"),
     ),
   ].join("\r\n");

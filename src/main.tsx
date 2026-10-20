@@ -5,6 +5,7 @@ import { capabilities } from "./transport";
 import { packet, unhex, type Station } from "./protocol";
 import {
   csv,
+  csvField,
   download,
   exportTests,
   importTests,
@@ -577,9 +578,9 @@ function App() {
                 version: 1, source: "Lokaler Browserexport", events,
               }, null, 2))}>Ereignisse als JSON exportieren</button>
               <button onClick={() => {
-                const safe = (value: string) => '"' + (/^[=+@-]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"';
+
                 const rows = ["Zeit;Typ;Quelle;SNR;RSSI;Hinweis",
-                  ...events.map((e) => [e.at,e.type,e.source,String(e.snr ?? ""),String(e.rssi ?? ""),e.detail].map(safe).join(";"))];
+                  ...events.map((e) => [e.at,e.type,e.source,String(e.snr ?? ""),String(e.rssi ?? ""),e.detail].map(csvField).join(";"))];
                 download("meshcore-ereignisse.csv", rows.join("\r\n"), "text/csv;charset=utf-8");
               }}>Ereignisse als CSV exportieren</button>
             </div>
