@@ -223,3 +223,31 @@ it("meldet ohne Geräte-ACK einen Sendefehler statt einen bestätigten Funk-Trac
     await node.disconnect();
   }
 });
+
+it("UI-04: USB-Status und Empfangszeit gelten nur für die aktuelle Verbindung",async()=>{
+ const first=fakeCompanion();
+ const node=new NodeClient();
+ expect(node.connectionKind).toBeUndefined();
+ expect(node.lastReceivedAt).toBeUndefined();
+ await node.connect("serial");
+ expect(node.connectionKind).toBe("serial");
+ expect(node.lastConnectedAt).toBeTruthy();
+ expect(node.lastReceivedAt).toBeTruthy();
+ const before=node.lastReceivedAt;
+ first.disconnect();
+ await Promise.resolve();
+ expect(node.connected).toBe(false);
+ expect(node.connectionKind).toBeUndefined();
+ expect(node.currentConnectionId).toBeUndefined();
+ expect(node.connectionError).toContain("unerwartet");
+ expect(node.lastReceivedAt).toBe(before);
+ const second=fakeCompanion();
+ await node.connect("serial");
+ expect(node.connected).toBe(true);
+ expect(node.connectionKind).toBe("serial");
+ expect(node.connectionError).toBe("");
+ second.deliver(Uint8Array.from([131]));
+ expect(node.events.find(e=>e.type==="Nachricht")?.connectionId).toBe(node.currentConnectionId);
+ await node.disconnect();
+ expect(node.connectionError).toBe("");
+});

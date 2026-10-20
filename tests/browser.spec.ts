@@ -422,3 +422,12 @@ test("DATA-03: importiertes RX-Log erzeugt keinen lokalen Empfang im Stundenbalk
  await expect(page.getByText("Keine lokalen Funkereignisse mit passendem Zeitstempel")).toBeVisible();
  await expect(page.getByText("1 importiert",{exact:false})).toBeVisible();
 });
+
+test("UI-04: Dashboard, Hop-Test und Paketmonitor unterscheiden fehlende Live-Verbindung",async({page})=>{
+ for(const path of ["Dashboard","Hop-Test","Paketmonitor","Mein Node"]){
+  await page.goto("/#"+encodeURIComponent(path));
+  await expect(page.getByRole("region",{name:"Lokaler Verbindungsstatus"})).toBeVisible();
+  await expect(page.getByText("Keine aktive Live-Datenquelle.",{exact:false})).toBeVisible();
+  await expect(page.getByText("Kein Verbindungstyp")).toBeVisible();
+ }
+});

@@ -439,6 +439,7 @@ function App() {
         )}
         {page === "Hop-Test" && (
           <div className="columns">
+            <ConnectionStatus node={node} />
             <article className="panel">
               <h2>Route zusammenstellen</h2>
               <RouteBookmarks route={route} onLoad={setRoute} />
