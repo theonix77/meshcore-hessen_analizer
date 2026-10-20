@@ -391,32 +391,24 @@ function App() {
               </p>
               {node.info && (
                 <dl>
-                  {Object.entries(node.info).map(([k, v]) => (
-                    <React.Fragment key={k}>
-                      <dt>
-                        {
-                          (
-                            {
-                              name: "Name",
-                              key: "Öffentliche Kennung",
-                              frequency: "Frequenz (MHz)",
-                              bandwidth: "Bandbreite (kHz)",
-                              sf: "Spreading Factor",
-                              cr: "Coding Rate",
-                              tx: "Sendeleistung (dBm)",
-                            } as Record<string, string>
-                          )[k]
-                        }
-                      </dt>
-                      <dd>{v}</dd>
-                    </React.Fragment>
-                  ))}
-                  <dt>Firmware / Protokoll</dt>
-                  <dd>
-                    {node.firmware} / {node.protocol}
-                  </dd>
+                  <dt>Gerätename</dt><dd>{node.info.name || "Nicht geliefert"}</dd>
+                  <dt>Öffentliche Gerätekennung</dt><dd><code>{node.info.key}</code></dd>
+                  <dt>Frequenz (MHz)</dt><dd>{node.info.frequency > 0 ? node.info.frequency : "Nicht geliefert"}</dd>
+                  <dt>Bandbreite (kHz)</dt><dd>{node.info.bandwidth > 0 ? node.info.bandwidth : "Nicht geliefert"}</dd>
+                  <dt>Spreading Factor</dt><dd>{node.info.sf > 0 ? node.info.sf : "Nicht geliefert"}</dd>
+                  <dt>Coding Rate</dt><dd>{node.info.cr > 0 ? node.info.cr : "Nicht geliefert"}</dd>
+                  <dt>Sendeleistung (dBm)</dt><dd>{node.info.tx}</dd>
+                  <dt>Modell</dt><dd>{node.deviceInfo?.model || "Nicht geliefert"}</dd>
+                  <dt>Firmware-Build</dt><dd>{node.deviceInfo?.build || "Nicht geliefert"}</dd>
+                  <dt>Firmwareversion</dt><dd>{node.deviceInfo?.firmwareVersion || "Nicht geliefert"}</dd>
+                  <dt>Geräteinformations-Format</dt><dd>{node.deviceInfo?.formatVersion ?? "Unbekannt"}</dd>
+                  <dt>Maximal gemeldete Kontakte</dt><dd>{node.deviceInfo?.maxContacts ?? "Nicht geliefert"}</dd>
+                  <dt>Maximal gemeldete Kanäle</dt><dd>{node.deviceInfo?.maxChannels ?? "Nicht geliefert"}</dd>
                 </dl>
               )}
+              {node.connected && <p className="caption" role="status">
+                {node.traceCapabilities().status}
+              </p>}
             </article>
             <article className="panel">
               <h2>Kontakte ({node.stations.length})</h2>
@@ -487,13 +479,14 @@ function App() {
                     <option
                       key={w}
                       value={w}
-                      disabled={!node.supportsMultibyte()}
+                      disabled={!node.traceCapabilities().widths.includes(w as 2 | 4 | 8)}
                     >
-                      {w} Bytes (Firmware ab 1.11)
+                      {w} Bytes (nur unterstützte Companion-Trace-Anfrage)
                     </option>
                   ))}
                 </select>
               </label>
+              <p className="caption">{node.traceCapabilities().status} Eine kompatible Repeater-Firmware lässt sich aus dem bloßen Kontakt nicht nachweisen.</p>
               <ol className="route">
                 {route.map((key, i) => (
                   <li key={key}>
