@@ -1,7 +1,9 @@
 package main
 
 import (
+ "net/http"
  "net/http/httptest"
+ "strings"
  "os"
  "path/filepath"
  "runtime"
@@ -41,4 +43,35 @@ func TestBackupEndpointDoesNotExposeFilesPublicly(t *testing.T){
  res:=httptest.NewRecorder()
  s.handler().ServeHTTP(res,req)
  if res.Code!=401{t.Fatalf("unprotected backup list: %d",res.Code)}
+}
+
+func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("b",40))
+ db,s:=fixture(t)
+ public:=t.TempDir()
+ private:=t.TempDir()
+ t.Setenv("ANALYZER_BACKUP_DIR",private)
+ t.Setenv("ANALYZER_PUBLIC_ROOT",public)
+ filename:="analyzer-secure-export.sql"
+ contents:=[]byte("-- MariaDB dump; no real secrets in test\nCREATE TABLE demo (id INT);\n")
+ if e:=os.WriteFile(filepath.Join(private,filename),contents,0600);e!=nil{t.Fatal(e)}
+ suffix,_:=randomHex(8)
+ owner:="owner-backup-"+suffix+"@example.invalid"
+ if e:=bootstrapAdmin(db.db,owner,"a long secure operator password");e!=nil{t.Fatal(e)}
+ var ownerID uint64
+ if e:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE email=?",owner).Scan(&ownerID);e!=nil{t.Fatal(e)}
+ token,_:=randomHex(32);csrf,_:=randomHex(32)
+ if _,e:=db.db.Exec("INSERT INTO admin_sessions(token_hash,admin_id,csrf_hash,created_at,seen_at,expires_at) VALUES (?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 1 HOUR))",digest(token),ownerID,digest(csrf));e!=nil{t.Fatal(e)}
+ cookie:=&http.Cookie{Name:adminCookie,Value:token}
+ data:=backupDownloadInput{Name:filename}
+ if res:=authCall(s,"POST","/api/admin/backups/download",data,nil,"");res.Code!=401{t.Fatal("anonymous backup download",res.Code)}
+ if res:=authCall(s,"POST","/api/admin/backups/download",backupDownloadInput{Name:"../../secret.sql"},cookie,csrf);res.Code!=400{t.Fatal("path traversal not rejected",res.Code)}
+ if res:=authCall(s,"POST","/api/admin/backups/download",data,cookie,"wrong");res.Code!=403{t.Fatal("download without CSRF",res.Code)}
+ if res:=authCall(s,"POST","/api/admin/backups/download",data,cookie,csrf);res.Code!=403{t.Fatal("download without reauthentication",res.Code)}
+ if _,e:=db.db.Exec("INSERT INTO admin_stepup_grants(session_hash,expires_at) VALUES (?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE))",digest(token));e!=nil{t.Fatal(e)}
+ ok:=authCall(s,"POST","/api/admin/backups/download",data,cookie,csrf)
+ if ok.Code!=200||ok.Body.String()!=string(contents){t.Fatalf("private backup download invalid: %d %q",ok.Code,ok.Body.String())}
+ if ok.Header().Get("Cache-Control")!="no-store"||ok.Header().Get("Content-Disposition")==""{t.Fatal("unsafe backup download headers")}
+ var audit int
+ if e:=db.db.QueryRow("SELECT COUNT(*) FROM security_audit WHERE admin_id=? AND event_type='admin_backup_download_started'",ownerID).Scan(&audit);e!=nil||audit!=1{t.Fatal("backup audit not recorded",e,audit)}
 }
