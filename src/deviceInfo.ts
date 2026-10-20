@@ -62,9 +62,9 @@ export function traceCapabilities(info?: DeviceInfo): TraceCapabilities {
     return { widths: [], confirmedMultibyte: false, status: "Trace-Protokoll am Node nicht bestätigt." };
   const version = info.firmwareVersion?.match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/);
   if (!version) return {
-    widths: [1],
+    widths: [],
     confirmedMultibyte: false,
-    status: "Firmwareversion unbekannt: nur klassische 1-Byte-Trace-Anfragen auswählbar; Unterstützung nicht nachgewiesen.",
+    status: "Firmwareversion unbekannt: Trace-Sendefunktion bis zur Kompatibilitätsprüfung gesperrt.",
   };
   const major = Number(version[1]), minor = Number(version[2]);
   const multi = major > 1 || (major === 1 && minor >= 11);

@@ -37,7 +37,7 @@ describe("NODE-05 Trace-Fähigkeiten",()=>{
  });
  it("sperrt Mehrbyte bei unbekannter oder beschädigter Versionsmeldung",()=>{
   for(const firmware of ["","unknown","v1.11","v1.11.0 fake","hello 1.14.0"]){
-   expect(traceCapabilities(parseDeviceInfo(device(3,firmware))).widths).toEqual([1]);
+   expect(traceCapabilities(parseDeviceInfo(device(3,firmware))).widths).toEqual([]);
   }
   expect(traceCapabilities(parseDeviceInfo(Uint8Array.from([13,2]))).widths).toEqual([]);
   expect(traceCapabilities().widths).toEqual([]);
