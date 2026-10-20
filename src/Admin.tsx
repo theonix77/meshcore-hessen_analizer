@@ -44,6 +44,7 @@ export function AdminPanel() {
   const [smtpStatus, setSmtpStatus] = useState("");
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
+  const [backupNotice,setBackupNotice] = useState("");
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [stepUpPhase, setStepUpPhase] = useState<"password" | "code" | "confirmed">("password");
   const [stepUpPassword, setStepUpPassword] = useState("");
@@ -120,6 +121,24 @@ export function AdminPanel() {
       const result=await api<BackupCatalog>("backups");
       setBackupCatalog(result);
     }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+  }
+  async function downloadPrivateBackup(item: BackupFile) {
+    setBusy(true);setError("");setBackupNotice("");
+    try{
+      const response=await fetch(apiBase+"admin/backups/download",{
+        method:"POST",credentials:"same-origin",cache:"no-store",
+        headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+        body:JSON.stringify({name:item.name})
+      });
+      if(!response.ok) throw new Error("Download nicht möglich (HTTP "+response.status+"). Eine aktuelle Sicherheitsbestätigung und eine geschützte SQL-Datei sind erforderlich.");
+      const bytes=await response.blob();
+      const url=URL.createObjectURL(bytes);
+      const link=document.createElement("a");link.href=url;link.download=item.name;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setStepUpPhase("password");
+      setBackupNotice("Datei wurde zum Download übergeben. Prüfe ihre Integrität vor jeder Wiederherstellung.");
+    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
   }
   async function smtpTest() {
     setBusy(true); setError(""); setSmtpStatus("");
@@ -437,14 +456,30 @@ export function AdminPanel() {
           ? <p>Kein privates Backup-Verzeichnis konfiguriert. Ein Administrator muss ANALYZER_BACKUP_DIR und ANALYZER_PUBLIC_ROOT ausschließlich serverseitig setzen.</p>
           : backupCatalog.backups.length===0 ? <p>Keine zulässigen, privaten SQL-Dateien gefunden.</p>
           : <div className="table-wrap"><table>
-            <thead><tr><th>Datei</th><th>Letzte Änderung</th><th>Größe</th><th>Format / Integrität</th></tr></thead>
+            <thead><tr><th>Datei</th><th>Letzte Änderung</th><th>Größe</th><th>Format / Integrität</th><th>Gesicherter Download</th></tr></thead>
             <tbody>{backupCatalog.backups.map(f=><tr key={f.name}>
               <td><code>{f.name}</code></td>
               <td>{new Date(f.modified).toLocaleString("de-DE")}</td>
               <td>{f.bytes.toLocaleString("de-DE")} Bytes</td>
               <td>{f.format} · {f.integrity}</td>
+              <td>{stepUpPhase==="confirmed"
+                ? <button type="button" disabled={busy || f.bytes>64*1024*1024} onClick={()=>void downloadPrivateBackup(f)}>
+                  {f.bytes>64*1024*1024?"Nur Betreiber-CLI":"Nach Bestätigung herunterladen"}</button>
+                : <span className="caption">Neue Sicherheitsbestätigung erforderlich</span>}</td>
             </tr>)}</tbody>
           </table></div>}
+        {stepUpPhase==="password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Mein Adminpasswort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={e=>setStepUpPassword(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>Code für einen sicheren Download anfordern</button>
+        </form>}
+        {stepUpPhase==="code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Achtstelliger E-Mail-Code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}"
+            minLength={8} maxLength={8} required value={stepUpCode} onChange={e=>setStepUpCode(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>Sicherheitsbestätigung abschließen</button>
+        </form>}
+        {stepUpPhase==="confirmed" && <p role="status">Einmalige Sicherheitsfreigabe vorhanden. Wähle genau eine Sicherung.</p>}
+        {backupNotice && <p role="status">{backupNotice}</p>}
         <p className="caption">Die Änderungszeit ist nicht zwingend der Erstellungszeitpunkt. Die bloße Existenz einer SQL-Datei bestätigt weder deren Format noch die Wiederherstellbarkeit. Kein Web-Restore wird angeboten.</p>
         <button type="button" onClick={()=>void refreshBackupCatalog()}>Übersicht aktualisieren</button>
       </div>}
