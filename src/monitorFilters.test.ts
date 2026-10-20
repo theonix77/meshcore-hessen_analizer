@@ -1,0 +1,45 @@
+import { expect,it } from "vitest";
+import type { LocalEvent } from "./node";
+import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,validEventTime } from "./monitorFilters";
+const now=Date.UTC(2026,9,20,12);
+const make=(id:string,ago:number,type="Empfang",source="Lokaler Companion"):LocalEvent=>({
+ id,at:new Date(now-ago).toISOString(),type,source,detail:"Funkpaket am eigenen Node beobachtet.",
+ packet:{route:"Flood",hashes:["aabb"],scopes:[17],type:1,version:1,width:1,payloadBytes:0}
+});
+const data=[
+ make("hour",20*60_000),
+ make("day",5*3_600_000),
+ make("week",4*86_400_000),
+ make("import",30_000,"Import","Lokale Aufzeichnung (nicht live verifiziert)"),
+ {...make("unknown",100_000),at:"invalid"},
+ {...make("future",-3_600_000),at:new Date(now+3_600_000).toISOString()},
+];
+it("kombiniert Zeit, Herkunft, Typ und Kennung ohne Originaldaten zu verändern",()=>{
+ const before=JSON.stringify(data);
+ const seen=filterMonitorEvents(data,{...defaultMonitorFilters,period:"hour",origin:"local",type:"Empfang",query:"aabb"},now);
+ expect(seen.map(x=>x.id)).toEqual(["hour"]);
+ expect(JSON.stringify(data)).toBe(before);
+});
+it("bietet echte Zeitfenster inklusive der 7-Tage-Grenze",()=>{
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,period:"day"},now).map(x=>x.id)).toEqual(["import","hour","day"]);
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,period:"week"},now).map(x=>x.id)).toEqual(["import","hour","day","week"]);
+});
+it("ignoriert ungültige und zukünftige Zeiten für die Zeitfenster, nicht als jetzt",()=>{
+ expect(validEventTime("kaputt",now)).toBeNull();
+ expect(validEventTime(new Date(now+5000).toISOString(),now)).toBeNull();
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,period:"all"},now).slice(-2).map(x=>x.id).sort()).toEqual(["future","unknown"]);
+});
+it("benutzerdefinierten Zeitraum und aufsteigende Reihenfolge begrenzen",()=>{
+ const from=new Date(now-6*3_600_000).toISOString();
+ const result=filterMonitorEvents(data,{...defaultMonitorFilters,period:"custom",from,to:new Date(now-40_000).toISOString(),order:"oldest"},now);
+ expect(result.map(x=>x.id)).toEqual(["day","hour"]);
+});
+it("klassifiziert nur belegbare Quellen als live bzw. importiert",()=>{
+ expect(eventOrigin(make("x",0,"Import","Lokaler Companion"))).toBe("imported");
+ expect(eventOrigin(make("x",0,"Advert","ab".repeat(32)))).toBe("local");
+ expect(eventOrigin(make("x",0,"Empfang","fremder Datenstrom"))).toBe("unknown");
+});
+it("durchsucht nur erlaubte Metadaten, nicht nicht angezeigte Payloads",()=>{
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"aabb"},now)).toHaveLength(data.length);
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"keine-erfundene-kennung"},now)).toHaveLength(0);
+});
