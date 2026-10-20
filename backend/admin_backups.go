@@ -41,7 +41,7 @@ func privateBackupRoot() (string,error){
  web,e:=filepath.EvalSymlinks(public);if e!=nil{return "",e}
  dirInfo,e:=os.Stat(dir);if e!=nil||!dirInfo.IsDir(){return "",errors.New("backup path is not a directory")}
  if runtime.GOOS!="windows" && dirInfo.Mode().Perm()&0027!=0 {
-  return "",errors.New("private backup directory permits untrusted users")
+  return "",fmt.Errorf("private backup directory permits untrusted users (mode %04o)",dirInfo.Mode().Perm())
  }
  webInfo,e:=os.Stat(web);if e!=nil||!webInfo.IsDir(){return "",errors.New("public path is not a directory")}
  rel,e:=filepath.Rel(web,dir);if e!=nil{return "",e}
