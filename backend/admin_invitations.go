@@ -29,6 +29,7 @@ func (s *server) registerInviteRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/accounts/invite",s.protected(s.inviteAdmin,true))
  mux.HandleFunc("POST /api/admin/accounts/activate",s.activateInvite)
  mux.HandleFunc("GET /api/admin/invitations",s.protected(s.listInvites,false))
+ mux.HandleFunc("POST /api/admin/invitations/revoke",s.protected(s.revokeInvitation,true))
 }
 func (s *server) listInvites(w http.ResponseWriter,r *http.Request,_ adminSession){
  rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT email,expires_at FROM admin_invitations WHERE expires_at>UTC_TIMESTAMP(6) ORDER BY created_at DESC LIMIT 100")
@@ -113,4 +114,38 @@ func (s *server) activateInvite(w http.ResponseWriter,r *http.Request){
  if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_invitation_accepted',UTC_TIMESTAMP(6))",accountID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  writeJSON(w,map[string]string{"status":"activated","message":"Konto aktiviert; bitte mit Passwort und E-Mail-Code anmelden."})
+}
+
+func (s *server) revokeInvitation(w http.ResponseWriter,r *http.Request,sess adminSession){
+ var input inviteRequest
+ if readBody(r,&input)!=nil{http.Error(w,"Ungültige Anfrage",400);return}
+ email,ok:=invitationEmail(input.Email)
+ if !ok{http.Error(w,"Ungültige E-Mail-Adresse",400);return}
+ allowed,e:=s.limit(r.Context(),"admin-invite-revoke:"+stringID(sess.id),6,true)
+ if e!=nil||!allowed{http.Error(w,"Anfragelimit erreicht",429);return}
+ cookie,e:=r.Cookie(adminCookie)
+ if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
+ tokenHash:=digest(cookie.Value)
+ tx,e:=s.adminDB().BeginTx(r.Context(),nil)
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ defer tx.Rollback()
+ var grant time.Time
+ e=tx.QueryRowContext(r.Context(),"SELECT expires_at FROM admin_stepup_grants WHERE session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",tokenHash).Scan(&grant)
+ if errors.Is(e,sql.ErrNoRows){http.Error(w,"Erneute Passwort- und E-Mail-Bestätigung erforderlich",403);return}
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ var inviteID string
+ e=tx.QueryRowContext(r.Context(),"SELECT id FROM admin_invitations WHERE email=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",email).Scan(&inviteID)
+ if errors.Is(e,sql.ErrNoRows){http.Error(w,"Keine aktive Einladung gefunden",404);return}
+ if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ var actorRole string
+ var actorActive bool
+ e=tx.QueryRowContext(r.Context(),"SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive)
+ if e!=nil||actorRole!="admin"||!actorActive{http.Error(w,"Keine Administrationsberechtigung",403);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",tokenHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_invitations WHERE id=?",inviteID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_invitation_revoked',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ sent:=s.mailCode(email,"NOTICE-INVITATION-REVOKED")==nil
+ if !sent{s.audit(r.Context(),sess.id,"admin_invitation_revoke_notice_failed")}
+ writeJSON(w,map[string]any{"status":"revoked","notice_sent":sent})
 }
