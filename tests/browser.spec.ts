@@ -284,3 +284,45 @@ test("Historie zeigt belastbaren SNR-Vergleich ausschließlich aus gleichartigen
   await expect(rows.nth(3).getByRole("cell").last()).toHaveText("-3");
   await page.screenshot({path:`test-results/trace-vergleich-${info.project.name}.png`,fullPage:true});
 });
+
+test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbestätigung",async({page},info)=>{
+  await page.route("**/api/admin/**",async route=>{
+    const path=new URL(route.request().url()).pathname;
+    let status=200;
+    let data:Record<string,unknown>={};
+    if(path.endsWith("/session"))status=401;
+    else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
+    else if(path.endsWith("/verify")&&!path.includes("/step-up/"))data={csrf:"c".repeat(64),role:"admin"};
+    else if(path.endsWith("/step-up/request"))data={challenge:"b".repeat(64)};
+    else if(path.endsWith("/step-up/verify"))data={status:"confirmed"};
+    else if(path.endsWith("/profile"))data={email:"owner@example.invalid",role:"admin"};
+    else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:3,recorded_starts:1};
+    else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:5};
+    else if(path.endsWith("/audit"))data={events:[]};
+    else if(path.endsWith("/accounts"))data={accounts:[]};
+    else if(path.endsWith("/invitations"))data={invitations:[]};
+    else if(path.endsWith("/security-alerts"))data={alerts:[]};
+    else if(path.endsWith("/config"))data={smtp_configured:false,otp_enabled:true};
+    else if(path.endsWith("/backups"))data={status:"verfügbar",backups:[
+      {name:"ohne-manifest.sql",bytes:400,modified:"2026-10-20T08:00:00Z",format:"SQL-Datei (Inhalt nicht validiert)",integrity:"nicht_verifiziert"},
+      {name:"mit-manifest.sql",bytes:400,modified:"2026-10-20T08:00:00Z",created_at:"2026-10-20T08:00:00Z",schema_version:5,format:"SQL-Datei mit privatem Betreiber-Manifest",integrity:"Prüfsumme vorhanden (noch nicht nachgerechnet)"}
+    ]};
+    await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
+  });
+  await page.goto("/#Administration");
+  await page.getByLabel("E-Mail-Adresse").fill("owner@example.invalid");
+  await page.getByLabel("Passwort",{exact:true}).fill("synthetisches-passwort");
+  await page.getByRole("button",{name:"Code anfordern"}).click();
+  await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
+  await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
+  await page.getByRole("button",{name:"Datensicherungen"}).click();
+  await expect(page.getByText("ohne-manifest.sql")).toBeVisible();
+  await expect(page.getByText("mit-manifest.sql")).toBeVisible();
+  await page.getByLabel("Mein Adminpasswort erneut eingeben").fill("synthetisches-passwort");
+  await page.getByRole("button",{name:"Code für einen sicheren Download anfordern"}).click();
+  await page.getByLabel("Achtstelliger E-Mail-Code").fill("12345678");
+  await page.getByRole("button",{name:"Sicherheitsbestätigung abschließen"}).click();
+  await expect(page.getByRole("button",{name:"Gültiges Manifest erforderlich"})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Nach Bestätigung herunterladen"})).toBeEnabled();
+  await page.screenshot({path:`test-results/backup-manifest-${info.project.name}.png`,fullPage:true});
+});
