@@ -61,11 +61,21 @@ func parseBackupManifest(root *os.Root,name string,info os.FileInfo)(backupManif
  var meta backupManifest
  if !backupName.MatchString(name){return meta,errors.New("invalid backup basename")}
  filename:=name+".meta.json"
+ // Reject symlinks before opening, and verify the opened descriptor still
+ // identifies the same private regular file. os.Root prevents path escapes,
+ // but an in-root symlink must not silently substitute the manifest.
+ before,err:=root.Lstat(filename);if err!=nil{return meta,err}
+ if !before.Mode().IsRegular() || before.Size()<=0 || before.Size()>4096 {
+  return meta,errors.New("invalid backup manifest file")
+ }
+ if runtime.GOOS!="windows" && before.Mode().Perm()&0077!=0 {
+  return meta,errors.New("backup manifest permissions are too broad")
+ }
  source,err:=root.Open(filename);if err!=nil{return meta,err}
  defer source.Close()
  stat,err:=source.Stat();if err!=nil{return meta,err}
- if !stat.Mode().IsRegular() || stat.Size()<=0 || stat.Size()>4096{
-  return meta,errors.New("invalid backup manifest file")
+ if !stat.Mode().IsRegular() || !os.SameFile(before,stat) || stat.Size()<=0 || stat.Size()>4096{
+  return meta,errors.New("backup manifest replaced while opening")
  }
  if err=json.NewDecoder(io.LimitReader(source,4096)).Decode(&meta);err!=nil{return meta,err}
  if meta.Version!=1 || meta.Filename!=name || meta.Size!=info.Size() ||

@@ -3,6 +3,7 @@ package main
 import (
  "context"
  "os"
+ "runtime"
  "path/filepath"
  "strings"
  "testing"
@@ -26,6 +27,18 @@ func TestBackupManifestDetectsTamperingAndCarriesSchemaVersion(t *testing.T){
  }
  _,okay,e:=verifyBackupChecksum(root,manifest.Filename)
  if e!=nil||!okay{t.Fatalf("intact backup considered corrupt: %v",e)}
+ if runtime.GOOS!="windows" {
+  sidecar:=file+".meta.json"
+  if e=os.Chmod(sidecar,0644);e!=nil{t.Fatal(e)}
+  if _,e=parseBackupManifest(root,manifest.Filename,info);e==nil{t.Fatal("world-readable manifest accepted")}
+  if e=os.Chmod(sidecar,0600);e!=nil{t.Fatal(e)}
+  genuine:=sidecar+".original"
+  if e=os.Rename(sidecar,genuine);e!=nil{t.Fatal(e)}
+  if e=os.Symlink(filepath.Base(genuine),sidecar);e!=nil{t.Fatal(e)}
+  if _,e=parseBackupManifest(root,manifest.Filename,info);e==nil{t.Fatal("symlink manifest accepted")}
+  if e=os.Remove(sidecar);e!=nil{t.Fatal(e)}
+  if e=os.Rename(genuine,sidecar);e!=nil{t.Fatal(e)}
+ }
  tampered:=[]byte(strings.Replace(string(data),"synthetische","veraenderte_",1))
  if len(tampered)!=len(data){t.Fatal("test requires same-length tampering")}
  if e=os.WriteFile(file,tampered,0600);e!=nil{t.Fatal(e)}
