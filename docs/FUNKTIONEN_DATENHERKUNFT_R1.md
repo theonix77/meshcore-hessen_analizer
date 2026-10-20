@@ -34,3 +34,10 @@ Grün markiert lediglich einen bekannten Kontakt, grau gestrichelt eine geplante
 Relevante Tests: `src/monitorFilters.test.ts`, `src/recordings.test.ts`, `src/mapFilters.test.ts`, `src/mapEvidence.test.ts`, `src/provenance.test.ts`, `src/storage.test.ts` sowie `tests/browser.spec.ts` (Desktop/Mobil). CI-Lauf [39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: 64 Frontend-Unit-Tests, 34 Chromium-Prüfungen sowie Backend/MariaDB erfolgreich.
 
 Das ist **keine** reale Companion-, Funk-/Hop-, SMTP-, XAMPP- oder KeyHelp-Abnahme; diese bleiben ausstehend. Die zusätzlich eingeblendete Herkunftszählung bei Routingübersichten wurde nach diesem CI-Stand ergänzt und wird separat gegengeprüft.
+
+
+## DATA-03 – korrekte Empfangs- und Versionsmetadaten (20.10.2026)
+
+Das Dashboard zählt lokal bestätigte Trace-Antworten getrennt von importierten und ungeprüften Tests. Die Empfangskurve verwendet nur lokale RX-/Advert-/Trace-Ereignisse im Zeitfenster, nicht Importe oder Statusmeldungen. SNR=0 ist ein echter möglicher Messwert, ein fehlender SNR bleibt fehlend.
+
+Optionale Felder: firmware, protocolVersion, timeBasis, uncertainty und replyAt bei Trace-Antworten. Der lokale Zeitstempel ist die Browser-Empfangszeit und keine beglaubigte Funk-Sendezeit. Die Companion-Protokollversion ist nicht die Funkpaket-Payload-Version. Importdateien bleiben Formatversion 1; unbekannte Metadaten bleiben unbekannt. CI-Nachweis 39431580400 erfolgreich. Der neue Demo-Bereich schreibt keine NodeClient-Ereignisse und keine Testhistorie.

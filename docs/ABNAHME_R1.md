@@ -1,8 +1,8 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
-**Zuletzt bestätigter Codeprüfstand:** GitHub Actions [39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: Frontend und Backend erfolgreich (64 Unit-Tests, 34 Chromium-Prüfungen). Keine reale Funkhardware-Abnahme. Routing-Herkunftszähler nach diesem Stand wird in der nächsten CI geprüft.
+**Zuletzt vollständig erfolgreich geprüfter Abschnitt:** GitHub Actions 39432217056 (Commit 81978caa, DATA-03 und UI-04). UI-05 ist noch nicht CI-abgenommen; der letzte Retry endete ohne Runner/Schritte.
 
-| DATA-03 | implementiert / CI-geprüft | `src/provenance.ts; src/node.ts; src/storage.ts; src/recordings.ts; src/mapEvidence.ts` | `src/provenance.test.ts; src/storage.test.ts; src/recordings.test.ts` | Herkunftsmetadaten bei realen Companion- und historischen Daten abnehmen |
+| DATA-03 | implementiert / CI-geprüft | src/provenance.ts; src/activityStats.ts; src/storage.ts; src/recordings.ts; src/node.ts | src/activityStats.test.ts; src/storage.test.ts; src/recordings.test.ts | Zeitbasis, Firmware, Herkunft und SNR am realen Companion abnehmen |
 
 **Stand: 20. Oktober 2026. Verbindliche aktuelle Übersicht statt der widersprüchlichen historischen Zwischenstandsnotizen.**
 
@@ -19,8 +19,8 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | UI-01 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
 | UI-02 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
 | UI-03 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
-| UI-04 | teilweise | `src/main.tsx; src/node.ts` | `tests/browser.spec.ts` | Letzte Aktualisierung und Fehlerzustände in allen Ansichten prüfen |
-| UI-05 | teilweise | `src/main.tsx` | `tests/browser.spec.ts` | Klar abgegrenzten Demomodus ohne erfundene Livewerte prüfen/ergänzen |
+| UI-04 | implementiert / CI-geprüft | src/ConnectionStatus.tsx; src/main.tsx; src/node.ts | src/node_connection.test.ts; tests/browser.spec.ts | Echten USB-/BLE-Verlust und Wiederverbindung prüfen |
+| UI-05 | implementiert, CI-Abnahme offen | src/DemoPanel.tsx; src/main.tsx | tests/browser.spec.ts | Korrigierter Test nach CI-Runnerversagen noch auszuführen |
 | NODE-01 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
 | NODE-02 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
 | NODE-03 | teilweise | `src/node.ts; src/protocol.ts` | `src/node_connection.test.ts` | Gerätemetadaten und Funkparameter mit echter Firmware prüfen |
@@ -38,14 +38,14 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | HOP-09 | implementiert / CI-geprüft | `src/node.ts; src/routeValidation.ts; src/Map.tsx; src/traceComparison.ts` | `src/node_connection.test.ts; src/routeValidation.test.ts; src/traceComparison.test.ts` | Echter Funk-Trace und geordneter SNR-Pfad |
 | HOP-10 | implementiert / CI-geprüft | `src/node.ts; src/routeValidation.ts; src/Map.tsx; src/traceComparison.ts` | `src/node_connection.test.ts; src/routeValidation.test.ts; src/traceComparison.test.ts` | Echter Funk-Trace und geordneter SNR-Pfad |
 | RX-01 | implementiert / CI-geprüft | `src/node.ts; src/main.tsx; src/Activity.tsx` | `src/protocol.test.ts; tests/browser.spec.ts` | Live-RX mit realem Companion |
-| RX-02 | teilweise | `src/main.tsx; src/Activity.tsx` | `tests/browser.spec.ts` | Zeit-, Quellen- und Kennungsfilter vollständig abgleichen |
+| RX-02 | implementiert / CI-geprüft | src/MonitorPanel.tsx; src/monitorFilters.ts; src/Activity.tsx | src/monitorFilters.test.ts; src/activityStats.test.ts; tests/browser.spec.ts | Echte Funk-Empfangsfilter/Signale noch mit PC-Hardware abnehmen |
 | RX-03 | R2 / deaktiviert | `docs/Observer.md` | `keine R1-Observerausführung` | R2-Freigabe fehlt |
 | RX-04 | R2 / deaktiviert | `docs/Observer.md` | `keine R1-Observerausführung` | R2-Freigabe fehlt |
 | RX-05 | R2 / deaktiviert | `docs/Observer.md` | `keine R1-Observerausführung` | R2-Freigabe fehlt |
 | RX-06 | teilweise | `src/node.ts; src/storage.ts` | `src/protocol.test.ts` | Datenschutzprüfung Export/LocalStorage und echter Nachrichtenereignisse |
 | NET-01 | teilweise | `src/Map.tsx; src/node.ts` | `tests/browser.spec.ts` | Nur lokale Kontaktstationen; Observer-Anteile R2 |
-| NET-02 | teilweise | `src/Map.tsx; src/mapFilters.ts; src/main.tsx` | `src/mapFilters.test.ts; tests/browser.spec.ts` | Typ- und Beobachtungszeitfilter sind automatisch getestet; Quellenfilter und echte Kartenabnahme offen |
-| NET-03 | teilweise | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Detaillierte beobachtungsbezogene Stationsansicht fehlt teilweise |
+| NET-02 | implementiert / CI-geprüft | src/Map.tsx; src/mapFilters.ts | src/mapFilters.test.ts; tests/browser.spec.ts | Kartenquellen und Zeiten mit realen Stationen prüfen |
+| NET-03 | implementiert / CI-geprüft | src/Map.tsx; src/mapEvidence.ts | src/mapEvidence.test.ts; tests/browser.spec.ts | Stationsdetails mit realen Koordinaten prüfen |
 | NET-04 | implementiert / CI-geprüft | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Reale Anzeige mit Datenquelle und Zeitstempel prüfen |
 | ROUTE-01 | teilweise | `src/protocol.ts; src/routeAnalysis.ts` | `src/protocol.test.ts` | Protokollversionsabdeckung/Fremdpakete mit realen Daten ergänzen |
 | ROUTE-02 | teilweise | `src/protocol.ts; src/routeAnalysis.ts` | `src/protocol.test.ts` | Reale Scope-/Transport-Rahmen und Suche verifizieren |
@@ -61,7 +61,7 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | TEST-01 | implementiert / CI-geprüft | `src/node.ts; src/main.tsx` | `src/node_connection.test.ts; tests/browser.spec.ts` | Realer PC-Node |
 | DATA-01 | implementiert / CI-geprüft | `src/storage.ts; src/node.ts` | `src/traceComparison.test.ts; tests/browser.spec.ts` | Import-/Export-Beobachtung unter Browsern |
 | DATA-02 | implementiert / CI-geprüft | `src/storage.ts; src/node.ts` | `src/traceComparison.test.ts; tests/browser.spec.ts` | Import-/Export-Beobachtung unter Browsern |
-| DATA-03 | teilweise | `src/node.ts; src/storage.ts` | `src/traceComparison.test.ts` | Quellen-/Unsicherheitsmetadaten durchgängig belegen |
+| DATA-03 | implementiert / CI-geprüft | src/provenance.ts; src/activityStats.ts; src/storage.ts; src/recordings.ts; src/node.ts | src/activityStats.test.ts; src/storage.test.ts; src/recordings.test.ts | Zeitbasis, Firmware, Herkunft und SNR am realen Companion abnehmen |
 
 ## Serverseitige Administration (spätere verbindliche R1-Sicherheitspräzisierung)
 
@@ -81,3 +81,12 @@ Lokale Test-/Paket-CSV-Exporte verwenden nun eine gemeinsame feldweise Escape-Fu
 ## Kartenfilter mit nachgewiesener Quelle (20.10.2026)
 
 `src/mapFilters.ts` filtert ausschließlich die vom lokalen Companion gelieferten Kontaktstationen nach Repeater/anderen Kontaktarten und vom Gerät gemeldetem „zuletzt beobachtet“ (24 Stunden, 7 Tage, unbekannt). Unbekannte, fehlerhafte oder in der Zukunft liegende Zeitstempel werden **nicht** als aktuelle Beobachtung gewertet. `src/Map.tsx` zeigt den Filter und die Zahl der tatsächlich mit Koordinaten darstellbaren Stationen; keine externen Kartendienstanfragen. Tests: `src/mapFilters.test.ts`, `tests/browser.spec.ts`. [CI 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745): Frontend und Backend erfolgreich. Quellenfilter und physische Node-/Kartenabnahme bleiben offen. Keine angebliche Online-Verfügbarkeit.
+
+
+## Entwicklung 20.10.2026 – nachvollziehbare Testgrenzen
+
+DATA-03: Aktionen 39430967460 und 39431580400 erfolgreich. Lokale Trace-Bestätigung und RX-Kurve trennen Dateiimporte, unverifizierte Tests, unbekannte Quellen und fehlende SNR. Zeitbasis, Firmware, Companion-Protokoll und Unsicherheit stehen, soweit bekannt, auch in lokalen Exporten und rückwärtskompatiblen Importen.
+
+UI-04: Lauf 39432217056 erfolgreich. USB/BLE-Typ, letzter echter Geräteempfang, Verbindungsabbruch und frühere Daten sind im Browser unterscheidbar. Physische Geräteabnahme bleibt offen.
+
+UI-05: Demomodus nach Opt-in und ohne Änderung echter Node-/Historien-/Exportdaten programmiert. In Lauf 39432777303 scheiterte allein ein mehrdeutiger Browser-Testlocator (Aktivierungsbutton gegen Banner). Der Locator ist korrigiert (632ef335); Lauf 39433360469 scheiterte zweimal vor Runner-Start. Keine CI-Freigabe für UI-05.

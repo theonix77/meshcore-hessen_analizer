@@ -74,3 +74,14 @@ OWASP weist ausdrücklich darauf hin, dass CSV-Formelschutz je nach Tabellenprog
 [GitHub Actions 39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084), Commit `ca125555`: **64 Unit-Tests in 12 Dateien, 34 Chromium-Desktop/Mobil-Browserprüfungen und vollständiger Go-/MariaDB-Job erfolgreich.** Der geprüfte Stand enthält Zeit-/Quellenfilter, gefilterten Export, Import-Roundtrip, Kartenquellen und Stationsdetails sowie rückwärtskompatible Datenherkunft. Danach hinzugefügte Herkunftszählung im Routing-Bereich benötigt erneut einen erfolgreichen CI-Abschluss.
 
 Fachliche Grenzen und Formate: [FUNKTIONEN_DATENHERKUNFT_R1.md](FUNKTIONEN_DATENHERKUNFT_R1.md). Browser-UI-Prüfungen verwenden synthetische Daten; keine Live-Funkmessungen.
+
+
+## DATA-03 / UI-04 / UI-05 (20.10.2026)
+
+- GitHub Actions 39430967460 (68050a47): beide Jobs erfolgreich; Importdaten nicht als aktuelle Funkantwort gezählt.
+- GitHub Actions 39431580400 (dae428d6): beide Jobs erfolgreich; Metadaten und ältere JSON-Dateien geprüft.
+- GitHub Actions 39432217056 (81978caa): beide Jobs erfolgreich; UI-04, Disconnect, Reconnect, Gerätezeiten.
+- GitHub Actions 39432777303 (d369b35a): Go/MariaDB erfolgreich, Frontend-E2E wegen unscharfem Demotext-Locator fehlgeschlagen (40 Browserprüfungen bestanden, zwei betroffen).
+- GitHub Actions 39433360469 (632ef335): zwei Ausführungsversuche; kein GitHub-Runner zugeteilt, null Schritte ausgeführt. Keine Aussage über Codequalität, UI-05 noch nicht erfolgreich abgenommen.
+
+Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte Abnahmepunkte.
