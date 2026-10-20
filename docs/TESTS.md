@@ -68,3 +68,10 @@ Die XAMPP-Pfadprüfung nutzt **literale Leerzeichen in den generierten HTML-Asse
 - `SerialDecoder` verarbeitet seriellen Datenstrom in kleinen Speicherblöcken, bei Fehldaten linear statt über sehr große Array-Spreads. Synthetischer Test mit 200 kB Fehldaten und anschließendem gültigen Frame.
 - Session-Inaktivitätszeit und aktiver Kontostatus werden beim Session-Refresh erneut geprüft; CLI-Bootstrap lehnt ungültige E-Mail-/Header-Injection-Adressen ab.
 - Nächster CI-Durchlauf zusätzlich mit prüfender `go mod tidy`-Abweichung und Schutz vor versehentlich getrackten Geheimdateien. Kein vollständiger Secret-Scanner.
+
+## RBAC- und Einladungswiderruf – bestätigte CI
+
+- [39393597244](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39393597244): Admin-/Prüferrechte einschließlich direkter API-Aufrufe, Rollenwechsel, gelöschte Sessions, Audit, CSRF/Step-up mit MariaDB; Frontendjob ebenfalls erfolgreich.
+- [39394073806](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39394073806): neuer Einladungswiderruf mit unbrauchbarem altem Code und nicht erneut nutzbarer Step-up-Freigabe; Backend/Frontend erfolgreich.
+
+Die Browser- und MariaDB-Tests werden mit synthetischen Identitäten ausgeführt. Echte SMTP-Zustellung, Anbieteridentitätsprüfung für Postfach-Recovery und KeyHelp-Abnahme stehen weiterhin aus.

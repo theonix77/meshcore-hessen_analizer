@@ -70,3 +70,7 @@ Für das tatsächliche XAMPP-Verzeichnis mit Leerzeichen ist eine einzelne Ordne
 **XAMPP:** Für den Projektordner `MeshCore Hessen Analizer` überprüft der CI-Build die echten HTML-Asset-Referenzen mit Leerzeichen. Der Browser führt das URL-Encoding aus; es ist falsch, schon im generierten HTML zwingend `%20` zu erwarten.
 
 **Weiterhin offen:** tatsächlicher USB-/Bluetooth-Test mit dem **PC-Node**, echte SMTP-Zustellung, KeyHelp-/XAMPP-Webserverintegration, Rechte-/Recovery-/E-Mail-Änderung, geschützte Backup-/Restore-Weboberfläche und produktive Sicherheitsabnahme. Der separate Pi-Node bleibt ausschließlich dem Hessen-Testbot zugeordnet und unverändert.
+
+## Rollen, Einladungswiderruf und Betreiber-Recovery
+
+Serverseitige Rollenmatrix mit Admin- und rein lesender Prüferrolle, kritische Rollenänderungen mit Einmal-Step-up, Audit/Session-Widerruf und Schutz des letzten Administrators: [Rollenmatrix](docs/RBAC_ADMIN_R1.md). Ausstehende Admin-Einladungen können nach erneuter Bestätigung widerrufen werden; ein widerrufener Code aktiviert kein Konto mehr. Bei Postfachverlust gibt es **keinen OTP-Bypass**; der Betreiber-Notfallweg ist in [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) beschrieben.

@@ -52,3 +52,7 @@ Der jüngste Commit für Dokumentation/CI muss erneut erfolgreich durch GitHub A
 ## Weitere Prüfung: geschützter Offline-Recoverypfad
 
 Implementiert zur CI-Abnahme: explizit bestätigter Betreiber-CLI-Befehl für bestehende aktive Adminkonten; keine HTTP-Recoveryroute, kein E-Mail-Code-Bypass, Argon2id-Rotation, transaktionale Invalidierung aller Adminsessions und offenen Sicherheitsbestätigungen, Auditereignis und MariaDB-Integrationstest einschließlich abgelehnter Recovery-Anfragen. Bis zur grünen CI ausdrücklich **nicht abgenommen**. Recovery bei verlorenem E-Mail-Postfach weiterhin offen.
+
+## R1-Rollenverwaltung und offene Recoverygrenze
+
+**[CI 39394073806](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39394073806) erfolgreich.** Zwei Rollen: Administrator mit geschützten Verwaltungsaktionen und Prüfer mit expliziter lesender API-Matrix. Rollenänderungen werden serverseitig kontrolliert und nur per frischer Step-up-Freigabe mit Transaktion, letzter-Admin-Schutz, Sessioninvalidierung, Audit und Benachrichtigung ausgeführt. Einladungen lassen sich widerrufen. Dokumentierte Operator-Prozedur für Postfachverlust besitzt absichtlich keine öffentliche automatisierte Mail-Reset-Funktion, weil eine unabhängige Betreiberidentität nicht technisch nachgewiesen werden kann. Daher **noch keine vollständige SEC-10-/Produktionsfreigabe**.

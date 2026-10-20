@@ -66,3 +66,11 @@ Passwort und Einmalcode werden nicht zusammen per E-Mail verschickt. Es existier
 ## Betreiber-Recovery für verlorenes Adminpasswort
 
 Ohne öffentlichen HTTP-Endpunkt: `-recover-admin <bestehende E-Mail> -confirm-admin-recovery`. Das neue Passwort muss über `ADMIN_RECOVERY_NEW_PASSWORD` in der lokalen Prozessumgebung übergeben werden, niemals über Kommandozeilenargumente oder ein öffentliches Formular. CLI-Aufruf benötigt Betreiberzugang und Analyzer-Datenbankberechtigungen; die Konto-E-Mail wird nicht geändert. Transaktional werden alle bestehenden Sessions, ausstehenden Einmalcodes, E-Mail-Änderungsanträge und Einladungen des betroffenen Administrators verworfen. Das Ereignis `admin_offline_password_recovery` wird auditiert. Die nächste Anmeldung erfordert weiterhin den Mail-Code. **Verlorene E-Mail-Mailboxen werden damit nicht wiederhergestellt.** Kein produktiver Einsatz ohne vorherige Betreiberprüfung und Backup.
+
+## Rechteverwaltung / Einladungswiderruf
+
+- `POST /api/admin/accounts/role` – JSON `{ "email": "...", "role": "admin" | "auditor" }`. Erfordert Adminsession, CSRF und einmalige frische Step-up-Freigabe. Transaktion, letzter aktiver Admin bleibt, Session-/OTP-Widerruf beim Ziel, Audit und Sicherheitsmail.
+- `POST /api/admin/invitations/revoke` – JSON `{ "email": "..." }`. Erfordert Adminsession, CSRF und frische Step-up-Freigabe; löscht ausstehende Einladung inklusive OTP und protokolliert Widerruf.
+- `admin` darf bestehende geschützte Verwaltungsendpunkte aufrufen; `auditor` nur die explizit in `backend/admin_permissions.go` freigegebenen lesenden Abfragen sowie Logout. Sämtliche Schreibmethoden und Kontenlisten sind für Prüfer gesperrt. UI-Einschränkungen sind kein Ersatz für die API-Prüfung.
+
+Kein Rollenwechsel durch Selbsterhöhung, kein öffentlicher Registrierungs- oder Recovery-Bypass.
