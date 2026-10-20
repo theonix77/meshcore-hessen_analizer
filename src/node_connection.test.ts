@@ -29,6 +29,16 @@ function fakeCompanion() {
           case 1: receive(self); break;
           case 22: receive(device); break;
           case 4: receive(Uint8Array.from([4])); break;
+          case 36: {
+            const tag=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(1,true);
+            const ack=new Uint8Array(10);
+            const view=new DataView(ack.buffer);
+            ack[0]=6;
+            view.setUint32(2,tag,true);
+            view.setUint32(6,1000,true);
+            receive(ack);
+            break;
+          }
         }
       });
     }),
@@ -118,4 +128,61 @@ it("ignoriert verspätetes Disconnect nach Verbindungswechsel auch während Anfr
   expect(node.connected).toBe(true);
   await node.disconnect();
   expect(second.close).toHaveBeenCalledOnce();
+});
+
+function response(tag:number,hash=0xab):Uint8Array {
+  // 0x89, reserved, one path hash, width=1, tag, auth=0, hash, SNR, last SNR
+  const raw=new Uint8Array(15);
+  raw[0]=137;raw[2]=1;
+  new DataView(raw.buffer).setUint32(4,tag,true);
+  raw[12]=hash;raw[13]=0xd8;raw[14]=0xe8;
+  return raw;
+}
+const repeater="ab"+"11".repeat(31);
+it("ordnet Trace-Antwort nur exakt passendem Tag und vollständigem Pfad zu",async()=>{
+  const radio=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Test-Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  await node.trace([repeater]);
+  const cmd=radio.commands.find(c=>c[0]===36);
+  expect(cmd).toBeDefined();
+  const tag=new DataView(Uint8Array.from(cmd!).buffer).getUint32(1,true);
+  expect(node.tests[0].status).toBe("An Gerät übergeben");
+  radio.deliver(response((tag+1)>>>0));
+  expect(node.tests[0].status).toBe("An Gerät übergeben");
+  radio.deliver(response(tag));
+  expect(node.tests[0].status).toBe("Antwort empfangen");
+  expect(node.tests[0].reply?.snrs).toEqual([-10]);
+  expect(node.tests[0].reply?.lastSnr).toBe(-6);
+  await node.disconnect();
+});
+it("verwahrt verspätete Trace-Antwort getrennt und verwechselt sie nicht mit einer neuen Messung",async()=>{
+  const radio=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  await node.trace([repeater]);
+  const cmd=radio.commands.find(c=>c[0]===36)!;
+  const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+  node.abort();
+  radio.deliver(response(tag));
+  expect(node.tests[0].status).toBe("Abgebrochen");
+  expect(node.tests[0].reply).toBeUndefined();
+  await expect(node.trace([repeater])).rejects.toThrow("15 Sekunden");
+  expect(radio.commands.filter(c=>c[0]===36)).toHaveLength(1);
+  await node.disconnect();
+});
+it("abweichender gemeldeter Trace-Hash wird als Protokollfehler statt Erfolg markiert",async()=>{
+  const radio=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  await node.trace([repeater]);
+  const cmd=radio.commands.find(c=>c[0]===36)!;
+  const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+  radio.deliver(response(tag,0xcd));
+  expect(node.tests[0].status).toBe("Protokollfehler");
+  expect(node.tests[0].reply).toBeUndefined();
+  await node.disconnect();
 });
