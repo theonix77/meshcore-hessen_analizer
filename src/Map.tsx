@@ -17,7 +17,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  const [stationSearch,setStationSearch]=useState("");
  const sources=useMemo(()=>knownMapSources(stations),[stations]);
  const visible=useMemo(()=>filterMapStations(stations,kind,age,Date.now(),source),[stations,kind,age,source]);
- const locations=visible.filter(hasMapLocation);
+ const locations=useMemo(()=>visible.filter(hasMapLocation),[visible]);
  const selected=visible.find(s=>s.key===selectedKey);
  const details=selected?mapStationDetails(selected,stations,tests):null;
  const choices=visible.filter(s=>(s.name+" "+s.key).toLowerCase().includes(stationSearch.toLowerCase())).slice(0,30);
