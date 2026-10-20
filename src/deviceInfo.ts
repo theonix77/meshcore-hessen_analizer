@@ -19,7 +19,8 @@ const value = (b: Uint8Array) => new TextDecoder("utf-8", { fatal: true })
   .decode(b).split("\0")[0].trim();
 
 export function parseDeviceInfo(frame: Uint8Array): DeviceInfo {
-  if (frame.length < 2 || frame[0] !== 0x0d) throw Error("Ungültige Geräteinformationsantwort.");
+  if (frame.length < 2) throw Error("Unvollständige Geräteinformation.");
+  if (frame[0] !== 0x0d) throw Error("Ungültige Geräteinformationsantwort.");
   const version = frame[1];
   if (version < 3) return { formatVersion: version };
   if (frame.length < 80 || (version >= 9 && frame.length < 81) ||
