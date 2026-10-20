@@ -25,7 +25,7 @@ describe("NODE-03 PACKET_DEVICE_INFO",()=>{
  it("verwirft abgeschnittene und ungültige Geräteframes ohne Werte zu erfinden",()=>{
   expect(()=>parseDeviceInfo(device(3).subarray(0,79))).toThrow("Unvollständige");
   expect(()=>parseDeviceInfo(device(10).subarray(0,81))).toThrow("Unvollständige");
-  expect(()=>parseDeviceInfo(Uint8Array.from([13]))).toThrow("Ungültige");
+  expect(()=>parseDeviceInfo(Uint8Array.from([13]))).toThrow("Unvollständige");
   expect(()=>parseDeviceInfo(Uint8Array.from([12,3]))).toThrow("Ungültige");
  });
 });
