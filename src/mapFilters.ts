@@ -2,19 +2,29 @@ import type { Station } from "./protocol";
 
 export type MapKind = "alle" | "repeater" | "andere";
 export type MapAge = "alle" | "24h" | "7d" | "unbekannt";
-
-/** Uses only a timestamp reported by the local contact list; never infers online status. */
+export const stationSource=(s:Station)=>s.source?.trim()||"Herkunft unbekannt";
+export const knownMapSources=(stations:readonly Station[])=>[...new Set(stations.map(stationSource))].sort();
+export function validStationSeen(s:Station,now=Date.now()):number|null {
+ const millis=s.seen*1000;
+ return Number.isFinite(millis)&&millis>0&&millis<=now?millis:null;
+}
+export function hasMapLocation(s:Station):boolean{
+ return s.lat!==undefined&&s.lon!==undefined&&
+  Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&Math.abs(s.lat)<=90&&Math.abs(s.lon)<=180;
+}
+/** Filter only actual contact metadata, never treat last-seen as availability. */
 export function filterMapStations(
-  stations: Station[], kind: MapKind, age: MapAge, now = Date.now(),
-): Station[] {
-  return stations.filter(s => {
-    if (kind === "repeater" && s.type !== 2) return false;
-    if (kind === "andere" && s.type === 2) return false;
-    if (age === "alle") return true;
-    if (age === "unbekannt") return !Number.isFinite(s.seen) || s.seen <= 0;
-    if (!Number.isFinite(s.seen) || s.seen <= 0) return false;
-    const elapsed = now - s.seen * 1000;
-    const limit = age === "24h" ? 86_400_000 : 7 * 86_400_000;
-    return elapsed >= 0 && elapsed <= limit;
-  });
+ stations:Station[],kind:MapKind,age:MapAge,now=Date.now(),source="alle",
+):Station[] {
+ return stations.filter(s=>{
+  if (kind==="repeater"&&s.type!==2) return false;
+  if (kind==="andere"&&s.type===2) return false;
+  if (source!=="alle"&&stationSource(s)!==source) return false;
+  const seen=validStationSeen(s,now);
+  if (age==="alle") return true;
+  if (age==="unbekannt") return seen===null;
+  if (seen===null) return false;
+  const period=age==="24h"?86_400_000:7*86_400_000;
+  return now-seen<=period;
+ });
 }
