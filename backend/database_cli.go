@@ -123,7 +123,11 @@ func databaseTool(action,path string,confirm bool) error {
    _=output.Close();_ = os.Remove(path)
    return fmt.Errorf("database backup failed: %w",err)
   }
-  if err=output.Sync();err!=nil {_=os.Remove(path);return err}
+  if err=output.Sync();err!=nil {_=output.Close();_ = os.Remove(path);return err}
+  if err=output.Close();err!=nil{return err}
+  if err=createBackupManifest(ctx,path);err!=nil{
+   return fmt.Errorf("backup saved but checksum manifest could not be created: %w",err)
+  }
   return nil
  }
  input,err:=os.Open(path);if err!=nil{return err}
