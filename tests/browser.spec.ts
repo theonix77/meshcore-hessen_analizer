@@ -326,3 +326,13 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
   await expect(page.getByRole("button",{name:"Nach Bestätigung herunterladen"})).toBeEnabled();
   await page.screenshot({path:`test-results/backup-manifest-${info.project.name}.png`,fullPage:true});
 });
+
+test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrücklich aus",async ({page})=>{
+ await page.goto("/#Hop-Test");
+ await expect(page.getByLabel("Karten-Stationstyp")).toBeVisible();
+ await expect(page.getByLabel("Karten-Beobachtungszeit")).toBeVisible();
+ await page.getByLabel("Karten-Stationstyp").selectOption("repeater");
+ await page.getByLabel("Karten-Beobachtungszeit").selectOption("unbekannt");
+ await expect(page.getByText("Zuletzt gesehen bedeutet nicht online.",{exact:false})).toBeVisible();
+ await expect(page.getByText("0 Station(en) mit lokaler Koordinate im Filter.",{exact:false})).toBeVisible();
+});
