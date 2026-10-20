@@ -34,6 +34,17 @@ export function importRecording(input: string): LocalEvent[] {
           width:v.width as number,hashes:[...v.hashes] as string[],scopes:[...v.scopes] as number[],
           payloadBytes:v.payloadBytes as number};
       }
+      if (e.firmware!==undefined && (typeof e.firmware!=="string"||e.firmware.length>160))
+        throw Error("Ungültige Firmware-Metadaten.");
+      if (e.protocolVersion!==undefined && (!Number.isInteger(e.protocolVersion)||
+          (e.protocolVersion as number)<1||(e.protocolVersion as number)>255))
+        throw Error("Ungültige Companion-Protokollversion.");
+      if (e.timeBasis!==undefined &&
+          !["browser-receipt","recorded","unknown"].includes(String(e.timeBasis)))
+        throw Error("Ungültige Zeitbasis.");
+      if (e.uncertainty!==undefined &&
+          (typeof e.uncertainty!=="string"||e.uncertainty.length>300))
+        throw Error("Ungültige Messunsicherheit.");
       const snr = e.snr, rssi=e.rssi;
       if (snr!==undefined && (typeof snr!=="number" || !Number.isFinite(snr)) ||
           rssi!==undefined && (typeof rssi!=="number" || !Number.isFinite(rssi)))
@@ -42,6 +53,11 @@ export function importRecording(input: string): LocalEvent[] {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
         source:"Lokale Aufzeichnung (nicht live verifiziert)",provenance:"imported",
         detail:"Importierter Metadatensatz (ursprünglich "+e.type+"); keine aktuelle Funkbeobachtung.",
+        ...(e.firmware!==undefined?{firmware:e.firmware as string}:{}),
+        ...(e.protocolVersion!==undefined?{protocolVersion:e.protocolVersion as number}:{}),
+        timeBasis:e.timeBasis==="browser-receipt"?"browser-receipt":"recorded",
+        uncertainty:typeof e.uncertainty==="string"?e.uncertainty:
+          "Historische Datei; Herkunft und ursprünglicher Zeitpunkt nicht unabhängig verifiziert.",
         ...(snr!==undefined?{snr:snr as number}:{}),
         ...(rssi!==undefined?{rssi:rssi as number}:{}),
         ...(parsedPacket?{packet:parsedPacket}:{})
@@ -67,6 +83,8 @@ export function importRecording(input: string): LocalEvent[] {
       type: "Import",
       source: "Lokale Aufzeichnung (nicht live verifiziert)",
       provenance: "imported",
+      timeBasis: "recorded",
+      uncertainty: "Historische Datei; Firmware und Companion-Protokollversion nicht belegt.",
       detail:
         "Importiertes Empfangslog; keine Aussage zur aktuellen Erreichbarkeit.",
       snr: signed(b[1]) / 4,

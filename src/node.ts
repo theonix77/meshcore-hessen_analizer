@@ -19,6 +19,12 @@ export interface LocalEvent {
   type: string;
   source: string;
   provenance?: "local" | "imported" | "derived" | "unknown";
+  /** Companion version, when the device actually reported it. */
+  firmware?: string;
+  protocolVersion?: number;
+  /** at is browser receipt time for live frames, historical timestamp for imports. */
+  timeBasis?: "browser-receipt" | "recorded" | "unknown";
+  uncertainty?: string;
   snr?: number;
   rssi?: number;
   packet?: Packet;
@@ -35,6 +41,10 @@ export interface Test {
   detail: string;
   source: string;
   provenance?: "local" | "imported" | "derived" | "unknown";
+  protocolVersion?: number;
+  replyAt?: string;
+  timeBasis?: "browser-send" | "recorded" | "unknown";
+  uncertainty?: string;
 }
 type Pending = {
   accept: (b: Uint8Array) => boolean;
@@ -70,6 +80,10 @@ export class NodeClient {
         type,
         source: "Lokaler Companion",
         provenance: "local" as const,
+        timeBasis: "browser-receipt" as const,
+        uncertainty: "Browser-Empfangszeit; Zeitpunkt der Funkübertragung nicht unabhängig verifiziert.",
+        ...(this.connected && this.firmware!=="Unbekannt" ? {firmware:this.firmware}:{}),
+        ...(this.protocol>0?{protocolVersion:this.protocol}:{}),
         detail,
         ...extra,
       },
@@ -220,6 +234,7 @@ export class NodeClient {
             return;
           }
           this.active.reply = reply;
+          this.active.replyAt = new Date().toISOString();
           this.finish(
             "Antwort empfangen",
             "Passende Trace-Antwort; keine Nachrichtenzustellbestätigung.",
@@ -262,6 +277,9 @@ export class NodeClient {
       hashWidth: width,
       status: "Vorbereitet",
       firmware: this.firmware,
+      ...(this.protocol>0?{protocolVersion:this.protocol}:{}),
+      timeBasis: "browser-send",
+      uncertainty: "Zeitpunkt der Anfrage aus Browseruhr; Antwortzeit separat gespeichert, kein Zustellbeleg.",
       source: "Lokaler Companion",
       provenance: "local",
       detail: "Noch keine Funkantwort.",

@@ -14,6 +14,10 @@ export function exportTests(tests: Test[]) {
       detail: t.detail,
       source: t.source,
       provenance: t.provenance,
+      protocolVersion: t.protocolVersion,
+      replyAt: t.replyAt,
+      timeBasis: t.timeBasis,
+      uncertainty: t.uncertainty,
     })),
   };
 }
@@ -40,6 +44,18 @@ export function importTests(input: string): Test[] {
       typeof t.firmware !== "string"
     )
       throw Error("Ungültiger Testdatensatz.");
+    if (t.protocolVersion!==undefined &&
+       (!Number.isInteger(t.protocolVersion)||t.protocolVersion<1||t.protocolVersion>255))
+      throw Error("Ungültige Companion-Protokollversion.");
+    if (t.replyAt!==undefined &&
+       (typeof t.replyAt!=="string" || !Number.isFinite(Date.parse(t.replyAt))))
+      throw Error("Ungültige Trace-Antwortzeit.");
+    if (t.timeBasis!==undefined &&
+       !["browser-send","recorded","unknown"].includes(t.timeBasis))
+      throw Error("Ungültige Zeitbasis.");
+    if (t.uncertainty!==undefined &&
+       (typeof t.uncertainty!=="string" || t.uncertainty.length>300))
+      throw Error("Ungültige Messunsicherheit.");
     if (t.hashWidth !== undefined && ![1, 2, 4, 8].includes(t.hashWidth))
       throw Error("Ungültige Hashbreite.");
     if (t.reply) {
@@ -76,6 +92,10 @@ export function importTests(input: string): Test[] {
         : undefined,
       source: "Lokaler Import (nicht live verifiziert)",
       provenance: "imported",
+      ...(t.protocolVersion!==undefined?{protocolVersion:t.protocolVersion}:{}),
+      ...(t.replyAt!==undefined?{replyAt:t.replyAt}:{}),
+      timeBasis: t.timeBasis==="browser-send"?"browser-send":"recorded",
+      uncertainty: t.uncertainty || "Importierte historische Aufzeichnung, nicht durch neue Funkmessung bestätigt.",
     };
   });
 }
@@ -100,7 +120,7 @@ export function csvField(value: string): string {
 }
 export function csv(tests: Test[]) {
   return [
-    "Zeit;Status;Route;SNR;Hinweis",
+    "Zeit;Status;Route;SNR;Hinweis;Datenherkunft;Firmware;Companion-Protokoll;Antwortzeit;Unsicherheit",
     ...tests.map((t) =>
       [
         t.at,
@@ -108,6 +128,11 @@ export function csv(tests: Test[]) {
         t.route.map((k) => k.slice(0, 6)).join(" → "),
         t.reply?.snrs.join(", ") ?? "",
         t.detail,
+        t.provenance??"unknown",
+        t.firmware||"Unbekannt",
+        t.protocolVersion===undefined?"":String(t.protocolVersion),
+        t.replyAt??"",
+        t.uncertainty??"Nicht dokumentiert",
       ]
         .map(csvField)
         .join(";"),
