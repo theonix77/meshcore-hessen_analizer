@@ -8,7 +8,7 @@ vi.mock("./transport", async (importOriginal) => {
 });
 afterEach(() => vi.clearAllMocks());
 
-function fakeCompanion(autoAckTrace = true) {
+function fakeCompanion(autoAckTrace = true, firmware = "v1.12.0") {
   const commands: number[][] = [];
   const close = vi.fn(async () => {});
   let drop = () => {};
@@ -16,7 +16,7 @@ function fakeCompanion(autoAckTrace = true) {
   const device = new Uint8Array(80);
   device[0] = 13;
   device[1] = 3;
-  device.set(new TextEncoder().encode("v1.12.0"), 60);
+  device.set(new TextEncoder().encode(firmware), 60);
   const self = new Uint8Array(80);
   self[0] = 5;
   self.set(new TextEncoder().encode("PC Node"), 58);
@@ -250,4 +250,29 @@ it("UI-04: USB-Status und Empfangszeit gelten nur für die aktuelle Verbindung",
  expect(node.events.find(e=>e.type==="Nachricht")?.connectionId).toBe(node.currentConnectionId);
  await node.disconnect();
  expect(node.connectionError).toBe("");
+});
+
+it("NODE-03: meldet Firmware-/Modellwerte nur aus tatsächlich empfangenen Gerätenachrichten",async()=>{
+  const radio=fakeCompanion(true,"v1.14.1");
+  const node=new NodeClient();
+  await node.connect("serial");
+  expect(node.deviceInfo?.formatVersion).toBe(3);
+  expect(node.deviceInfo?.firmwareVersion).toBe("v1.14.1");
+  expect(node.deviceInfo?.model).toBeUndefined();
+  expect(node.deviceInfo?.pathHashMode).toBeUndefined();
+  expect(node.traceCapabilities().confirmedMultibyte).toBe(true);
+  await node.disconnect();
+  expect(radio.close).toHaveBeenCalledOnce();
+});
+it("NODE-05: ältere und unbekannte Companion-Versionen verhindern Mehrbyte-Trace bereits vor dem USB-Senden",async()=>{
+  for(const firmware of ["v1.10.9","nicht-gemeldet"]){
+    const radio=fakeCompanion(true,firmware);
+    const node=new NodeClient();
+    await node.connect("serial");
+    node.stations=[{key:repeater,name:"Test",type:2,seen:0,source:"Lokaler Kontakt"}];
+    expect(node.traceCapabilities().widths).toEqual([1]);
+    await expect(node.trace([repeater],2)).rejects.toThrow("nicht bestätigt");
+    expect(radio.commands.some(cmd=>cmd[0]===36)).toBe(false);
+    await node.disconnect();
+  }
 });
