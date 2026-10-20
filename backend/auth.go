@@ -369,6 +369,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  s.registerInviteRoutes(mux)
  s.registerAccountStateRoutes(mux)
  s.registerRoleRoutes(mux)
+ s.registerBackupRoutes(mux)
  s.registerAdminMetrics(mux)
  s.registerSecurityAlertRoutes(mux)
  s.registerStepUpRoutes(mux)
