@@ -8,7 +8,7 @@ vi.mock("./transport", async (importOriginal) => {
 });
 afterEach(() => vi.clearAllMocks());
 
-function fakeCompanion() {
+function fakeCompanion(autoAckTrace = true) {
   const commands: number[][] = [];
   const close = vi.fn(async () => {});
   let drop = () => {};
@@ -30,6 +30,7 @@ function fakeCompanion() {
           case 22: receive(device); break;
           case 4: receive(Uint8Array.from([4])); break;
           case 36: {
+            if (!autoAckTrace) break;
             const tag=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(1,true);
             const ack=new Uint8Array(10);
             const view=new DataView(ack.buffer);
@@ -200,4 +201,25 @@ it("kennzeichnet vor Geräte-ACK nur 'Vorbereitet', erst danach 'An Gerät über
   node.abort();
   expect(node.tests[0].status).toBe("Abgebrochen");
   await node.disconnect();
+});
+
+it("meldet ohne Geräte-ACK einen Sendefehler statt einen bestätigten Funk-Trace",async()=>{
+  const radio=fakeCompanion(false);
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  vi.useFakeTimers();
+  try {
+    const sending=node.trace([repeater]);
+    expect(node.tests[0].status).toBe("Vorbereitet");
+    await vi.advanceTimersByTimeAsync(8001);
+    await sending;
+    expect(node.tests[0].status).toBe("Fehler");
+    expect(node.tests[0].reply).toBeUndefined();
+    expect(node.tests[0].detail).toContain("Gerät antwortet nicht");
+    expect(radio.commands.filter(c=>c[0]===36)).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+    await node.disconnect();
+  }
 });

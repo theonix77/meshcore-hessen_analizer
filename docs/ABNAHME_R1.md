@@ -12,9 +12,9 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 
 | Kennung | Status | Implementierung | Prüfung (CI grün) | Noch offen / reale Abnahme |
 |---|---|---|---|---|
-| UI-01 | implementiert / CI-geprüft | `src/main.tsx; src/styles.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
-| UI-02 | implementiert / CI-geprüft | `src/main.tsx; src/styles.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
-| UI-03 | implementiert / CI-geprüft | `src/main.tsx; src/styles.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
+| UI-01 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
+| UI-02 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
+| UI-03 | implementiert / CI-geprüft | `src/main.tsx; src/style.css` | `tests/browser.spec.ts` | Desktop-/Mobil- und Barrierefreiheitsabnahme |
 | UI-04 | teilweise | `src/main.tsx; src/node.ts` | `tests/browser.spec.ts` | Letzte Aktualisierung und Fehlerzustände in allen Ansichten prüfen |
 | UI-05 | teilweise | `src/main.tsx` | `tests/browser.spec.ts` | Klar abgegrenzten Demomodus ohne erfundene Livewerte prüfen/ergänzen |
 | NODE-01 | implementiert / CI-geprüft | `src/node.ts; src/transport.ts; src/protocol.ts` | `src/node_connection.test.ts; src/transport.test.ts` | Physischer PC-Node (USB und BLE, reale Firmware) |
