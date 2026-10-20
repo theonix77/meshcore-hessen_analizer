@@ -186,3 +186,18 @@ it("abweichender gemeldeter Trace-Hash wird als Protokollfehler statt Erfolg mar
   expect(node.tests[0].reply).toBeUndefined();
   await node.disconnect();
 });
+
+it("kennzeichnet vor Geräte-ACK nur 'Vorbereitet', erst danach 'An Gerät übergeben'",async()=>{
+  const radio=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  const sending=node.trace([repeater]);
+  expect(node.tests[0].status).toBe("Vorbereitet");
+  await sending;
+  expect(node.tests[0].status).toBe("An Gerät übergeben");
+  expect(node.tests[0].reply).toBeUndefined();
+  node.abort();
+  expect(node.tests[0].status).toBe("Abgebrochen");
+  await node.disconnect();
+});
