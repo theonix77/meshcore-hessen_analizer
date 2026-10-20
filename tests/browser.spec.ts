@@ -431,3 +431,23 @@ test("UI-04: Dashboard, Hop-Test und Paketmonitor unterscheiden fehlende Live-Ve
   await expect(page.getByText("Kein Verbindungstyp")).toBeVisible();
  }
 });
+
+test("UI-05: Demo nur nach Klick, sichtbar getrennt und ohne Eingriff in lokale Daten",async({page},info)=>{
+ await page.goto("/");
+ await expect(page.getByText("DEMOMODUS AKTIV",{exact:false})).toHaveCount(0);
+ await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
+ await page.getByRole("button",{name:"Demomodus aktivieren"}).click();
+ await expect(page.getByText("DEMOMODUS AKTIV",{exact:false})).toBeVisible();
+ await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toContainText("keine echten Messwerte");
+ await expect(page.getByText("Keine aktive Live-Datenquelle.",{exact:false})).toBeVisible();
+ await page.goto("/#Paketmonitor");
+ await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.")).toBeVisible();
+ await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toBeVisible();
+ await page.goto("/#Testhistorie");
+ await expect(page.getByText("Noch keine lokalen Tests.")).toBeVisible();
+ await page.screenshot({path:`test-results/demo-${info.project.name}.png`,fullPage:true});
+ await page.getByRole("button",{name:"Demo beenden"}).click();
+ await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
+ await page.reload();
+ await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
+});
