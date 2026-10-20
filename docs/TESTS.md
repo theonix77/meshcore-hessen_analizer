@@ -4,10 +4,10 @@
 
 ## Bestätigte aktuelle GitHub-Prüfung
 
-- **Commit:** `c5bed2a7924b86f592d5fd5d058fe6f446583b70`
-- **Lauf:** [GitHub Actions 39409834085](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39409834085)
+- **Commit:** `bd27b0bdd6ee7e7e652ff5ed30f748a152bcc637`
+- **Lauf:** [GitHub Actions 39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382)
 - **Ergebnis:** Frontend und Go/MariaDB-Backend jeweils **success**.
-- **Frontend:** TypeScript-Produktionsbuild, XAMPP-Unterordner-Assets, `npm audit` (keine gemeldeten Schwachstellen), **43 Unit-Tests in 6 Testdateien**, **28 Chromium-Browserprüfungen** erfolgreich.
+- **Frontend:** TypeScript-Produktionsbuild, XAMPP-Unterordner-Assets, `npm audit` (keine gemeldeten Schwachstellen), **45 Unit-Tests in 7 Testdateien**, **28 Chromium-Browserprüfungen** erfolgreich.
 - **Backend:** MariaDB-Integration, Go-Tests einschließlich Race Detector, `go vet`, Go-Build, `govulncheck`, SQL-Dump und Restore in isolierte Testdatenbank erfolgreich (Details im CI-Job).
 - **Beobachtung:** Einzelne Playwright-Seiten melden im Vite-Test-Webserver `ECONNREFUSED 127.0.0.1:8081`; das Frontend läuft dort **ohne real gestartetes Go-Backend**. Die Browserprüfungen testen UI-/Mock- und Fehlerzustände, **keine** durchgängige Browser-Authentifizierung gegen einen tatsächlich gestarteten Go-HTTP-Dienst. Nicht als produktive End-to-End-Abnahme interpretieren.
 
@@ -58,3 +58,9 @@ Backend-Integrationstests erfordern **eine eigene**, nie produktive MariaDB-Test
 **PR #4 bleibt Draft; keine Produktivfreigabe, kein Pi-/Observer-Eingriff.**
 
 Vorherige Ergebnisse und nachvollziehbare frühere Fehleranalysen sind in [TESTS_HISTORIE.md](TESTS_HISTORIE.md) unverändert archiviert. Maßgeblich für den aktuellen Anforderungsstatus ist [ABNAHME_R1.md](ABNAHME_R1.md).
+
+## Zusätzlicher Schutz für lokale CSV-Exporte
+
+Ab Commit `bd27b0bd` schützt `src/storage.ts` den Inhalt jeder CSV-Zelle auch bei Formeleinleitungen nach führendem Leerraum/Steuerzeichen und häufigen Vollbreiten-Varianten. `src/main.tsx` verwendet denselben gemeinsamen Escaper sowohl für Testhistorie als auch den Paketmonitor. `src/storage.test.ts` prüft Formelpräfixe, Anführungszeichen und Separatoren; die oben genannte CI bestätigt **45 Unit-Tests** sowie **28 Browserprüfungen**.
+
+OWASP weist ausdrücklich darauf hin, dass CSV-Formelschutz je nach Tabellenprogramm und erneutem Speichern umgangen werden kann. Deshalb keine universelle Sicherheitsgarantie und kein automatischer CSV-Import in privilegierte Software. Quelle: https://community.owasp.org/attacks/CSV_Injection

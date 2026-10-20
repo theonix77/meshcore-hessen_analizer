@@ -2,7 +2,7 @@
 
 **Stand: 20. Oktober 2026. Verbindliche aktuelle Übersicht statt der widersprüchlichen historischen Zwischenstandsnotizen.**
 
-**GitHub-Beleg:** [39409088257](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39409088257), Commit `46df8789`: Frontend und Go/MariaDB erfolgreich. [39408789796](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39408789796), Commit `81ef5d99`: Generationsschutz sowie Trace-Tag-/Pfadtests erfolgreich. Alle genannten Prüfungen sind automatisiert, **keine** physische PC-Node-, KeyHelp-, XAMPP- oder SMTP-Abnahme.
+**GitHub-Beleg:** [39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382), Commit `bd27b0bd`: Frontend und Go/MariaDB erfolgreich. [39408789796](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39408789796), Commit `81ef5d99`: Generationsschutz sowie Trace-Tag-/Pfadtests erfolgreich. Alle genannten Prüfungen sind automatisiert, **keine** physische PC-Node-, KeyHelp-, XAMPP- oder SMTP-Abnahme.
 
 Statusbegriffe: **implementiert / CI-geprüft** = Code vorhanden und einschlägige automatische Tests/Builds erfolgreich, nicht reale Funkfreigabe; **teilweise** = Code vorhanden, Pflichtteil oder belastbarer Nachweis offen; **R2/deaktiviert** = ausdrücklich nicht in dieser Freigabe; **Betriebsschutz** = produktiven Bot unberührt lassen.
 
@@ -69,3 +69,7 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 ## Freigabegrenze und nächste Arbeit
 
 **Kein Merge und keine Produktivfreigabe.** R1-Aufgaben mit größtem Nutzwert sind Node-Firmware-/Featureabgleich, reale USB-/BLE-Abnahme, verlässliche Trace-Korrelation, fehlende Karten-/Monitorfilter und echte Funk-Routentests. Frühere CI-Nachweise und historische Zwischenstände bleiben in [ABNAHME_R1_HISTORIE.md](ABNAHME_R1_HISTORIE.md) erhalten. Diese historische Datei beschreibt nicht den heutigen Funktionsstand.
+
+## Ergänzter Export-Sicherheitstest (20.10.2026)
+
+Lokale Test-/Paket-CSV-Exporte verwenden nun eine gemeinsame feldweise Escape-Funktion (`src/storage.ts`, `src/main.tsx`) gegen naheliegende Formelausführung in Tabellenkalkulationen. Nachweis: `src/storage.test.ts` und [GitHub Actions 39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382), beide Jobs erfolgreich. Dieser Schutz ist laut OWASP bei erneutem Speichern/Öffnen **nicht absolut**; entsprechend keine unbedingte Excel-/LibreOffice-Sicherheitsgarantie.
