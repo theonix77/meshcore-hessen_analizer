@@ -407,3 +407,18 @@ test("DATA-03: ein importierter Trace zählt nicht als bestätigte Funkantwort",
  await expect(page.locator(".metric").filter({hasText:"Lokal bestätigte Trace-Antworten"}).locator("strong")).toHaveText("0");
  await expect(page.locator(".metric").filter({hasText:"Importierte Trace-Ergebnisse"}).locator("strong")).toHaveText("1");
 });
+
+test("DATA-03: importiertes RX-Log erzeugt keinen lokalen Empfang im Stundenbalken",async({page})=>{
+ await page.goto("/#Paketmonitor");
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"historic.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,events:[{
+   at:new Date().toISOString(),type:"Empfang",snr:-9,rssi:-91,firmware:"v1.14.1",
+   protocolVersion:3,timeBasis:"browser-receipt",
+   detail:"historischer Messwert"
+  }]}))
+ });
+ await page.goto("/#Dashboard");
+ await expect(page.getByText("Keine lokalen Funkereignisse mit passendem Zeitstempel")).toBeVisible();
+ await expect(page.getByText("1 importiert",{exact:false})).toBeVisible();
+});

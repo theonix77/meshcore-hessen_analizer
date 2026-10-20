@@ -23,3 +23,20 @@ it("weist unsichere fremde Paketmetadaten und Formfehler zurück",()=>{
  expect(()=>importRecording(JSON.stringify({version:1,events:[{at:"kaputt",type:"Empfang"}]}))).toThrow();
  expect(()=>importRecording(JSON.stringify({version:1,events:Array(1001).fill({})}))).toThrow("1.000");
 });
+
+it("bewahrt nur validierte Versions-/Unsicherheitsmetadaten aus dem RX-Monitor-JSON auf",()=>{
+ const file={version:1,events:[{at:"2026-10-20T12:00:00Z",type:"Empfang",
+  source:"Lokaler Companion",firmware:"v1.14.2",protocolVersion:3,
+  timeBasis:"browser-receipt",uncertainty:"Browserempfangszeit",
+  snr:0,rssi:-100}]};
+ const imported=importRecording(JSON.stringify(file))[0];
+ expect(imported).toMatchObject({provenance:"imported",firmware:"v1.14.2",
+  protocolVersion:3,timeBasis:"browser-receipt",snr:0,
+  uncertainty:"Browserempfangszeit"});
+ const legacy=importRecording(JSON.stringify({version:1,events:[{at:"2026-10-20T12:00:00Z",type:"Empfang"}]}))[0];
+ expect(legacy.protocolVersion).toBeUndefined();
+ expect(legacy.timeBasis).toBe("recorded");
+ expect(legacy.uncertainty).toContain("nicht unabhängig verifiziert");
+ expect(()=>importRecording(JSON.stringify({version:1,events:[{at:"2026-10-20T12:00:00Z",
+   type:"Empfang",protocolVersion:"3"}]}))).toThrow("Companion-Protokoll");
+});
