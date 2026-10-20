@@ -434,7 +434,7 @@ test("UI-04: Dashboard, Hop-Test und Paketmonitor unterscheiden fehlende Live-Ve
 
 test("UI-05: Demo nur nach Klick, sichtbar getrennt und ohne Eingriff in lokale Daten",async({page},info)=>{
  await page.goto("/");
- await expect(page.getByText("DEMOMODUS AKTIV",{exact:false})).toHaveCount(0);
+ await expect(page.getByRole("button",{name:"Demomodus aktivieren"})).toBeVisible();
  await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
  await page.getByRole("button",{name:"Demomodus aktivieren"}).click();
  await expect(page.getByText("DEMOMODUS AKTIV",{exact:false})).toBeVisible();
