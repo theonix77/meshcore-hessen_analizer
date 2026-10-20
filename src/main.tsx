@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { NodeClient, type Test, type LocalEvent } from "./node";
+import { NodeClient, type Test } from "./node";
 import { capabilities } from "./transport";
 import { packet, unhex, type Station } from "./protocol";
 import {
   csv,
-  csvField,
   download,
   exportTests,
   importTests,
@@ -17,6 +16,7 @@ import { RouteBookmarks } from "./RouteBookmarks";
 import "./style.css";
 import { BackendStatus } from "./BackendStatus";
 import { Activity } from "./Activity";
+import { MonitorPanel } from "./MonitorPanel";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
@@ -54,9 +54,7 @@ function App() {
     [confirm, setConfirm] = useState(false),
     [width, setWidth] = useState(1),
     [persist, setPersist] = useState(false),
-    [selected, setSelected] = useState<string[]>([]),
-    [monitorPaused, setMonitorPaused] = useState(false),
-    [snapshotEvents, setSnapshotEvents] = useState<LocalEvent[]>([]);
+    [selected, setSelected] = useState<string[]>([]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("meshcore-theme", theme); } catch { /* No persistent storage permitted */ }
@@ -108,7 +106,7 @@ function App() {
   const stations = node.stations.filter((s) =>
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
   );
-  const events = (monitorPaused ? snapshotEvents : node.events).filter(
+  const events = node.events.filter(
     (e) =>
       (!type || e.type === type) &&
       (!since || e.at >= new Date(since).toISOString()) &&
@@ -567,63 +565,12 @@ function App() {
           </div>
         )}
         {page === "Paketmonitor" && (
-          <article className="panel">
-            <h2>Lokale Empfangsereignisse</h2>
-            <div className="actions">
-              <button aria-pressed={monitorPaused} onClick={() => {
-                if (!monitorPaused) setSnapshotEvents([...node.events]);
-                setMonitorPaused(!monitorPaused);
-              }}>{monitorPaused ? "Anzeige fortsetzen" : "Anzeige anhalten"}</button>
-              <button onClick={() => download("meshcore-ereignisse.json", JSON.stringify({
-                version: 1, source: "Lokaler Browserexport", events,
-              }, null, 2))}>Ereignisse als JSON exportieren</button>
-              <button onClick={() => {
-
-                const rows = ["Zeit;Typ;Quelle;SNR;RSSI;Hinweis",
-                  ...events.map((e) => [e.at,e.type,e.source,String(e.snr ?? ""),String(e.rssi ?? ""),e.detail].map(csvField).join(";"))];
-                download("meshcore-ereignisse.csv", rows.join("\r\n"), "text/csv;charset=utf-8");
-              }}>Ereignisse als CSV exportieren</button>
-            </div>
-            {monitorPaused && <p role="status">Anzeige angehalten: neu eintreffende Ereignisse werden weiter lokal empfangen, erscheinen aber erst nach dem Fortsetzen.</p>}
-            <label>
-              Empfangsaufzeichnung importieren
-              <input
-                type="file"
-                accept=".json"
-                onChange={(e) =>
-                  run(async () => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      if (f.size > 2_000_000) throw Error("Datei zu groß.");
-                      node.events = [
-                        ...importRecording(await f.text()),
-                        ...node.events,
-                      ].slice(0, 1000);
-                      render((n) => n + 1);
-                    }
-                  })
-                }
-              />
-            </label>
-            {tools}
-            <p>
-              {events.length} Ereignisse · maximal 1.000 im Arbeitsspeicher.
-              Keine automatische Nachrichtenauslese.
-            </p>
-            {events.length === 0 && (
-              <p className="empty">Noch keine passenden Empfangsdaten.</p>
-            )}
-            {events.map((e) => (
-              <details key={e.id}>
-                <summary>
-                  {new Date(e.at).toLocaleTimeString("de-DE")} · {e.type} · SNR{" "}
-                  {e.snr ?? "—"} dB · RSSI {e.rssi ?? "—"} dBm
-                </summary>
-                <p>{e.detail}</p>
-                <pre>{JSON.stringify(e, null, 2)}</pre>
-              </details>
-            ))}
-          </article>
+          <MonitorPanel events={node.events} onImport={async (file) => {
+            if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");
+            const imported=importRecording(await file.text());
+            node.events=[...imported,...node.events].slice(0,1000);
+            render(n=>n+1);
+          }}/>
         )}
         {page === "Regionen & Routing" && (
           <>
