@@ -1,0 +1,105 @@
+import { useState } from "react";
+import type { LocalEvent } from "./node";
+import { csvField, download } from "./storage";
+import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, type MonitorFilters } from "./monitorFilters";
+
+export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>}) {
+ const [filters,setFilters]=useState<MonitorFilters>(defaultMonitorFilters);
+ const [paused,setPaused]=useState<LocalEvent[]|null>(null);
+ const [failure,setFailure]=useState("");
+ const [busy,setBusy]=useState(false);
+ const available=paused ?? events;
+ const visible=filterMonitorEvents(available,filters);
+ const change=<K extends keyof MonitorFilters>(key:K,value:MonitorFilters[K])=>
+   setFilters(old=>({...old,[key]:value}));
+ const types=[...new Set(available.map(e=>e.type))].sort();
+ const origins=[...new Set(available.map(eventOrigin))];
+ const exportJson=()=>download("meshcore-ereignisse-gefiltert.json",
+   JSON.stringify({version:1,source:"Gefilterter lokaler Browserexport (nicht unabhängig verifiziert)",
+     filtered:true,events:visible},null,2));
+ const exportCsv=()=>{
+   const rows=["Zeit;Typ;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis",
+      ...visible.map(e=>[e.at,e.type,monitorOriginName[eventOrigin(e)],e.source,
+        e.snr===undefined?"":String(e.snr),e.rssi===undefined?"":String(e.rssi),e.detail]
+        .map(x=>csvField(x)).join(";"))];
+   download("meshcore-ereignisse-gefiltert.csv",rows.join("\r\n"),"text/csv;charset=utf-8");
+ };
+ return <article className="panel">
+   <h2>Lokale Empfangsereignisse</h2>
+   <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung, keine automatische Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher.</p>
+   <div className="actions">
+     <button type="button" aria-pressed={paused!==null} onClick={()=>
+       setPaused(old=>old===null?[...events]:null)}>
+       {paused===null?"Anzeige anhalten":"Anzeige fortsetzen"}
+     </button>
+     <button type="button" onClick={exportJson}>Sichtbare Ereignisse als JSON exportieren</button>
+     <button type="button" onClick={exportCsv}>Sichtbare Ereignisse als CSV exportieren</button>
+   </div>
+   <p className="caption">Beide Exporte enthalten <strong>nur die momentan gefilterten, sichtbaren Ereignisse</strong> – beim Pausieren den eingefrorenen Anzeigestand. Nicht die gesamte ungekürzte Aufzeichnung.</p>
+   {paused!==null&&<p role="status">Anzeige angehalten. Neue Ereignisse bleiben im lokalen Puffer des Nodes und erscheinen nach dem Fortsetzen. Der Puffer hat maximal 1.000 Einträge.</p>}
+   <label>Empfangsaufzeichnung importieren
+     <input type="file" accept=".json,application/json" disabled={busy}
+       onChange={async ev=>{
+         const file=ev.target.files?.[0];ev.target.value="";
+         if(!file)return;
+         setFailure("");setBusy(true);
+         try {await onImport(file);} catch(e){setFailure(e instanceof Error?e.message:String(e));}
+         finally{setBusy(false);}
+       }}/>
+   </label>
+   {failure&&<p role="alert" className="error">{failure}</p>}
+   <div className="filters">
+     <label>Zeitraum
+       <select aria-label="Paketmonitor-Zeitraum" value={filters.period} onChange={e=>change("period",e.target.value as MonitorFilters["period"])}>
+         <option value="all">Alle Zeiten</option><option value="hour">Letzte Stunde</option>
+         <option value="day">Letzte 24 Stunden</option><option value="week">Letzte 7 Tage</option>
+         <option value="custom">Eigener Zeitraum</option>
+       </select>
+     </label>
+     {filters.period==="custom"&&<>
+       <label>Von<input aria-label="Paketmonitor-Von" type="datetime-local" value={filters.from} onChange={e=>change("from",e.target.value)}/></label>
+       <label>Bis<input aria-label="Paketmonitor-Bis" type="datetime-local" value={filters.to} onChange={e=>change("to",e.target.value)}/></label>
+     </>}
+     <label>Ereignistyp
+       <select aria-label="Paketmonitor-Ereignistyp" value={filters.type} onChange={e=>change("type",e.target.value)}>
+         <option value="">Alle Typen</option>{types.map(t=><option key={t} value={t}>{t}</option>)}
+       </select>
+     </label>
+     <label>Datenherkunft
+       <select aria-label="Paketmonitor-Datenherkunft" value={filters.origin} onChange={e=>change("origin",e.target.value as MonitorFilters["origin"])}>
+         <option value="all">Alle nachgewiesenen Herkünfte</option>
+         {origins.map(o=><option key={o} value={o}>{monitorOriginName[o]}</option>)}
+       </select>
+     </label>
+     <label>Suche in Kennung und Ereignisdetails
+       <input aria-label="Paketmonitor-Suche" value={filters.query} maxLength={120}
+        onChange={e=>change("query",e.target.value)} placeholder="Kennung, Typ, Hinweis"/>
+     </label>
+     <label>Sortierung
+       <select aria-label="Paketmonitor-Sortierung" value={filters.order} onChange={e=>change("order",e.target.value as MonitorFilters["order"])}>
+         <option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option>
+       </select>
+     </label>
+   </div>
+   <div className="actions">
+     <button type="button" onClick={()=>setFilters(defaultMonitorFilters)}>Alle Filter zurücksetzen</button>
+   </div>
+   <p role="status">{visible.length} sichtbar von {available.length} vorhandenen Ereignissen{paused?" (Anzeige eingefroren)":""}.</p>
+   {available.length===0 ? <p className="empty">Noch keine Empfangsereignisse vorhanden. Verbinde einen lokalen Companion oder importiere eine Aufzeichnung.</p> :
+     visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
+   {visible.map(e=>{
+     const time=Date.parse(e.at);
+     const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
+     return <details key={e.id}>
+       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {e.type} · {monitorOriginName[eventOrigin(e)]} · SNR {e.snr===undefined?"—":e.snr} dB · RSSI {e.rssi===undefined?"—":e.rssi} dBm</summary>
+       <p>{e.detail}</p>
+       <dl><dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
+         <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
+         <dt>Pfad-Hashes</dt><dd>{e.packet?.hashes.join(", ")||"Keine vorhandenen Kennungen"}</dd>
+         <dt>Routing</dt><dd>{e.packet?.route||"Nicht verfügbar"}</dd>
+       </dl>
+       <details><summary>Technische Metadaten</summary><pre>{JSON.stringify(e,null,2)}</pre></details>
+     </details>;
+   })}
+ </article>;
+}
