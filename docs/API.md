@@ -74,3 +74,11 @@ Ohne öffentlichen HTTP-Endpunkt: `-recover-admin <bestehende E-Mail> -confirm-a
 - `admin` darf bestehende geschützte Verwaltungsendpunkte aufrufen; `auditor` nur die explizit in `backend/admin_permissions.go` freigegebenen lesenden Abfragen sowie Logout. Sämtliche Schreibmethoden und Kontenlisten sind für Prüfer gesperrt. UI-Einschränkungen sind kein Ersatz für die API-Prüfung.
 
 Kein Rollenwechsel durch Selbsterhöhung, kein öffentlicher Registrierungs- oder Recovery-Bypass.
+
+## Backup-Verwaltungs-API (ohne Restore)
+
+- `GET /api/admin/backups`: Administratorrolle; nur einfache Dateinamen, Größe, Änderungszeit und ggf. privates Betreiber-Manifest mit Erstellungszeit und Schema-Version. Keine absoluten Pfade oder SQL-Inhalte.
+- `POST /api/admin/backups/verify` mit JSON `{"name":"analyzer-YYYYMMDD.sql"}`: Administratorrolle und CSRF; SHA256-Vergleich gegen vorhandenes privates Manifest; max. 128 MiB; begrenzt und auditiert. Antwort `verified` true/false ist **kein** Restore-Nachweis.
+- `POST /api/admin/backups/download` mit demselben JSON: Administratorrolle, CSRF, frische einmalige Step-up-Freigabe, privates `os.Root`, Dateirechte, maximal 64 MiB; Audit als Downloadstart. Nur binärer Inhalt der ausdrücklich gewählten Datei, kein Restore.
+
+Erforderlich: `ANALYZER_BACKUP_DIR` und `ANALYZER_PUBLIC_ROOT` als absolute, gültige Verzeichnisse. Details und Sicherheit: [BACKUP_ADMIN_R1.md](BACKUP_ADMIN_R1.md).

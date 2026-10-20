@@ -74,3 +74,7 @@ Für das tatsächliche XAMPP-Verzeichnis mit Leerzeichen ist eine einzelne Ordne
 ## Rollen, Einladungswiderruf und Betreiber-Recovery
 
 Serverseitige Rollenmatrix mit Admin- und rein lesender Prüferrolle, kritische Rollenänderungen mit Einmal-Step-up, Audit/Session-Widerruf und Schutz des letzten Administrators: [Rollenmatrix](docs/RBAC_ADMIN_R1.md). Ausstehende Admin-Einladungen können nach erneuter Bestätigung widerrufen werden; ein widerrufener Code aktiviert kein Konto mehr. Bei Postfachverlust gibt es **keinen OTP-Bypass**; der Betreiber-Notfallweg ist in [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) beschrieben.
+
+## Geschützte Backupverwaltung (Entwicklungsstand)
+
+Private SQL-Backups können jetzt über die Administratoransicht mit Metadaten aufgelistet, anhand eines privaten Prüfsummen-Manifests nachgeprüft und nach erneuter Passwort-/E-Mail-Bestätigung heruntergeladen werden. Die sichere Betreiberablage muss **außerhalb des Apache-Webroots** liegen. SQL-Upload, Web-Restore und Wiederherstellung in produktive Datenbanken bleiben verboten. [Betriebs-/Sicherheitsdetails](docs/BACKUP_ADMIN_R1.md).

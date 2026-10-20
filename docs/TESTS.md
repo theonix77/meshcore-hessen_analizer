@@ -75,3 +75,7 @@ Die XAMPP-Pfadprüfung nutzt **literale Leerzeichen in den generierten HTML-Asse
 - [39394073806](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39394073806): neuer Einladungswiderruf mit unbrauchbarem altem Code und nicht erneut nutzbarer Step-up-Freigabe; Backend/Frontend erfolgreich.
 
 Die Browser- und MariaDB-Tests werden mit synthetischen Identitäten ausgeführt. Echte SMTP-Zustellung, Anbieteridentitätsprüfung für Postfach-Recovery und KeyHelp-Abnahme stehen weiterhin aus.
+
+## Backup-Manifeste und Admin-Download
+
+Nach `go test -race` werden nun zusätzlich `backup_manifest_test.go`, `admin_backups_test.go`, `admin_backup_verify_test.go` ausgeführt: private Verzeichnisse, Webroot-/Symlink-Abwehr, Datei-/Verzeichnisrechte, öffentliche API gesperrt, CSRF/Step-up am Download, Manifest-Metadaten und SHA256-Vergleich vor/nach Dateiveränderung. CI-Lauf für den finalen Manifeststand ist erst gültig, wenn dessen beide Jobs auf GitHub als erfolgreich abgeschlossen angezeigt werden. Früherer erfolgreich geprüfter Stand der Downloadfunktion: [39395392589](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39395392589).

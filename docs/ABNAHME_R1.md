@@ -56,3 +56,7 @@ Implementiert zur CI-Abnahme: explizit bestätigter Betreiber-CLI-Befehl für be
 ## R1-Rollenverwaltung und offene Recoverygrenze
 
 **[CI 39394073806](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39394073806) erfolgreich.** Zwei Rollen: Administrator mit geschützten Verwaltungsaktionen und Prüfer mit expliziter lesender API-Matrix. Rollenänderungen werden serverseitig kontrolliert und nur per frischer Step-up-Freigabe mit Transaktion, letzter-Admin-Schutz, Sessioninvalidierung, Audit und Benachrichtigung ausgeführt. Einladungen lassen sich widerrufen. Dokumentierte Operator-Prozedur für Postfachverlust besitzt absichtlich keine öffentliche automatisierte Mail-Reset-Funktion, weil eine unabhängige Betreiberidentität nicht technisch nachgewiesen werden kann. Daher **noch keine vollständige SEC-10-/Produktionsfreigabe**.
+
+## Backupverwaltung – Codefortschritt, noch keine Produktionsfreigabe
+
+Backend-/UI-Endpunkte für private Backupübersicht, durch explizite Adminaktion geprüften SHA256-Abgleich gegen das private CLI-Manifest und durch einmalige Step-up-Freigabe geschützten Download sind implementiert. MariaDB-CLI-Sicherheitsbeschränkung: Restore weiterhin nur in isoliertem Testschema, ohne Web-Upload oder öffentlichen Restore. Produktions-Backupautomatismus, unabhängige Integritäts-/Authentizitätsgarantie, reales KeyHelp-Dateirechtemodell und Live-Restoretest **offen**. Manifestfunktion erst als CI-abgenommen kennzeichnen, wenn der neueste vollständige Lauf erfolgreich ist.

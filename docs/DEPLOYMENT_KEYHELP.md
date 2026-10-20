@@ -68,3 +68,7 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 ## Betreiber-CLI: verloren gegangenes Adminpasswort
 
 Ausschließlich nach Identitätsprüfung und durch einen berechtigten Serverbetreiber mit gesicherter Analyzer-Datenbankverbindung: `-recover-admin <bestehende E-Mail> -confirm-admin-recovery`, neues Passwort aus `ADMIN_RECOVERY_NEW_PASSWORD`. Passwort nicht als Kommandozeilenargument, im Shell-Verlauf oder in Git hinterlegen. Der Vorgang invalidiert alle Sessions, OTP-Challenges, offene Admin-E-Mail-Änderungsanträge und vom Konto erstellte Einladungen, behält aber die verifizierte E-Mail-Adresse. E-Mail-Code bleibt beim nächsten Login Pflicht. Zuerst mit separater MariaDB-Testinstanz abnehmen; keine produktive KeyHelp-Wiederherstellung durch CI nachgewiesen.
+
+## Admin-Backupverwaltung – zusätzliche isolierte Dateipfade
+
+Optional `ANALYZER_BACKUP_DIR` (privater SQL-Ordner **außerhalb des Webroots**) und `ANALYZER_PUBLIC_ROOT` (tatsächliches öffentliches Analyzer-Verzeichnis) in der **serverseitigen** Go-Prozessumgebung setzen. Beide Verzeichnisse müssen real vorhanden und absolute Pfade sein. Verzeichnisrechte sollen nur dem berechtigten Backup-/Dienstbenutzer Zugang erlauben; SQL-/Manifestdateien 0600. Keine Symlinks, kein Upload ins Webroot, keine globale Apache-Änderung. Bei falscher Konfiguration meldet die Backup-GUI keine verwendbaren Backups. Backup-/Restore-CLI ist für lokale isolierte Datenbanken dokumentiert; kein Restore in KeyHelp-interne Datenbanken. Weiteres: [BACKUP_ADMIN_R1.md](BACKUP_ADMIN_R1.md).
