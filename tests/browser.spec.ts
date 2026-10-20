@@ -336,3 +336,44 @@ test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdr√
  await expect(page.getByText("Zuletzt gesehen bedeutet nicht online.",{exact:false})).toBeVisible();
  await expect(page.getByText("0 Station(en) mit lokaler Koordinate im Filter.",{exact:false})).toBeVisible();
 });
+
+test("Paketmonitor filtert Import, Zeitraum, Kennungen und exportiert nur sichtbare Ereignisse",async({page},info)=>{
+ const now=Date.now();
+ const at=(ago:number)=>new Date(now-ago).toISOString();
+ const packet=(hash:string)=>({route:"Flood",type:2,version:1,width:1,hashes:[hash],scopes:[1],payloadBytes:0});
+ const payload=JSON.stringify({version:1,events:[
+  {id:"a",at:at(10*60_000),type:"Empfang",source:"Lokaler Companion",detail:"A",packet:packet("aabb")},
+  {id:"b",at:at(3*3_600_000),type:"Empfang",source:"Lokaler Companion",detail:"B",packet:packet("bbcc")},
+  {id:"c",at:at(9*86_400_000),type:"Empfang",source:"Lokaler Companion",detail:"C",packet:packet("ccdd")}
+ ]});
+ await page.goto("/#Paketmonitor");
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({name:"events.json",mimeType:"application/json",buffer:Buffer.from(payload)});
+ await expect(page.getByText("3 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByLabel("Paketmonitor-Zeitraum").selectOption("week");
+ await expect(page.getByText("2 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByLabel("Paketmonitor-Zeitraum").selectOption("hour");
+ await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByLabel("Paketmonitor-Datenherkunft").selectOption("imported");
+ await page.getByLabel("Paketmonitor-Ereignistyp").selectOption("Import");
+ await page.getByLabel("Paketmonitor-Suche").fill("aabb");
+ await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ const downloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Sichtbare Ereignisse als JSON exportieren"}).click();
+ const downloaded=await downloadPromise;
+ const stream=await downloaded.createReadStream();
+ let json="";
+ for await (const part of stream) json+=part.toString();
+ const exported=JSON.parse(json);
+ expect(exported.events).toHaveLength(1);
+ expect(exported.events[0].packet.hashes).toEqual(["aabb"]);
+ await page.getByRole("button",{name:"Anzeige anhalten"}).click();
+ await expect(page.getByText("Anzeige angehalten.",{exact:false})).toBeVisible();
+ const newer=JSON.stringify({version:1,events:[{id:"new",at:at(1000),type:"Empfang",source:"Lokaler Companion",detail:"D",packet:packet("aabb")}]});
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({name:"later.json",mimeType:"application/json",buffer:Buffer.from(newer)});
+ await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("button",{name:"Anzeige fortsetzen"}).click();
+ await expect(page.getByText("2 sichtbar von 4 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("button",{name:"Alle Filter zur√ºcksetzen"}).click();
+ await expect(page.getByText("4 sichtbar von 4 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.screenshot({path:"test-results/monitor-filter-"+info.project.name+".png",fullPage:true});
+});
