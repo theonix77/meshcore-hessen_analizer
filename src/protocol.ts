@@ -20,6 +20,7 @@ export interface Station {
   lon?: number;
   seen: number;
   source: string;
+  provenance?: "local" | "imported" | "derived" | "unknown";
 }
 export function contact(b: Uint8Array): Station {
   need(b, 144);
@@ -32,6 +33,7 @@ export function contact(b: Uint8Array): Station {
     name: text(b.slice(100, 132)),
     seen: d.getUint32(132, true),
     source: "Lokaler Kontakt",
+    provenance: "local",
     ...(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat !== 0 || lon !== 0)
       ? { lat, lon }
       : {}),

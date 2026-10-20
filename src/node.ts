@@ -18,6 +18,7 @@ export interface LocalEvent {
   at: string;
   type: string;
   source: string;
+  provenance?: "local" | "imported" | "derived" | "unknown";
   snr?: number;
   rssi?: number;
   packet?: Packet;
@@ -33,6 +34,7 @@ export interface Test {
   reply?: TraceReply;
   detail: string;
   source: string;
+  provenance?: "local" | "imported" | "derived" | "unknown";
 }
 type Pending = {
   accept: (b: Uint8Array) => boolean;
@@ -67,6 +69,7 @@ export class NodeClient {
         at: new Date().toISOString(),
         type,
         source: "Lokaler Companion",
+        provenance: "local",
         detail,
         ...extra,
       },
@@ -260,6 +263,7 @@ export class NodeClient {
       status: "Vorbereitet",
       firmware: this.firmware,
       source: "Lokaler Companion",
+      provenance: "local",
       detail: "Noch keine Funkantwort.",
     };
     this.tests = [this.active, ...this.tests].slice(0, 200);

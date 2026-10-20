@@ -13,6 +13,7 @@ export function exportTests(tests: Test[]) {
       reply: t.reply,
       detail: t.detail,
       source: t.source,
+      provenance: t.provenance,
     })),
   };
 }
@@ -74,6 +75,7 @@ export function importTests(input: string): Test[] {
           }
         : undefined,
       source: "Lokaler Import (nicht live verifiziert)",
+      provenance: "imported",
     };
   });
 }

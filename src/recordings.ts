@@ -40,7 +40,7 @@ export function importRecording(input: string): LocalEvent[] {
         throw Error("Ungültige Empfangswerte.");
       return {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
-        source:"Lokale Aufzeichnung (nicht live verifiziert)",
+        source:"Lokale Aufzeichnung (nicht live verifiziert)",provenance:"imported",
         detail:"Importierter Metadatensatz (ursprünglich "+e.type+"); keine aktuelle Funkbeobachtung.",
         ...(snr!==undefined?{snr:snr as number}:{}),
         ...(rssi!==undefined?{rssi:rssi as number}:{}),
@@ -66,6 +66,7 @@ export function importRecording(input: string): LocalEvent[] {
       at: new Date(f.at).toISOString(),
       type: "Import",
       source: "Lokale Aufzeichnung (nicht live verifiziert)",
+      provenance: "imported",
       detail:
         "Importiertes Empfangslog; keine Aussage zur aktuellen Erreichbarkeit.",
       snr: signed(b[1]) / 4,

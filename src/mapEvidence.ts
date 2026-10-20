@@ -1,9 +1,10 @@
 import type { Station } from "./protocol";
 import type { Test } from "./node";
 import { hasMapLocation,validStationSeen,stationSource } from "./mapFilters";
+import { traceEvidence,stationProvenance } from "./provenance";
 
 export function confirmedStationTraces(station:Station,all:Station[],tests:Test[]):Test[]{
- return tests.filter(t=>t.status==="Antwort empfangen"&&t.source==="Lokaler Companion"&&!!t.reply &&
+ return tests.filter(t=>traceEvidence(t)==="confirmed"&&!!t.reply &&
   t.reply.hashes.some(hash=>{
    const matches=all.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase()));
    return matches.length===1 && matches[0].key===station.key;
@@ -17,6 +18,7 @@ export function mapStationDetails(station:Station,all:Station[],tests:Test[],now
   key:station.key||"Kennung unbekannt",
   kind:station.type===2?"Repeater":station.type===1?"Kontakt":"Gerätetyp "+station.type,
   source:stationSource(station),
+  provenance:stationProvenance(station),
   lastSeen:seen===null?"Unbekannt oder ungültig (nicht aktuell verifiziert)":new Date(seen).toLocaleString("de-DE"),
   latitude:hasMapLocation(station)?String(station.lat):"Keine Koordinate",
   longitude:hasMapLocation(station)?String(station.lon):"Keine Koordinate",

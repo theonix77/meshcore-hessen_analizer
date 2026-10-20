@@ -1,4 +1,5 @@
 import type { Test } from "./node";
+import { traceEvidence } from "./provenance";
 
 export type HopDelta = {
   hop: number;
@@ -17,8 +18,7 @@ export type TraceComparison = {
 
 export function compareTraces(before: Test, after: Test): TraceComparison {
   const sourceWarning = before.source !== after.source ||
-    before.source.toLowerCase().includes("import") ||
-    after.source.toLowerCase().includes("import");
+    traceEvidence(before)==="imported" || traceEvidence(after)==="imported";
   const reject = (reason: string): TraceComparison =>
     ({ comparable: false, reason, hops: [], sourceWarning });
 

@@ -1,4 +1,5 @@
 import type { LocalEvent } from "./node";
+import { eventProvenance } from "./provenance";
 
 export type MonitorPeriod = "all" | "hour" | "day" | "week" | "custom";
 export type MonitorOrigin = "all" | "local" | "imported" | "unknown";
@@ -14,11 +15,9 @@ export interface MonitorFilters {
 export const defaultMonitorFilters: MonitorFilters = {
   period:"all",origin:"all",type:"",query:"",from:"",to:"",order:"newest"
 };
-export function eventOrigin(event: LocalEvent): Exclude<MonitorOrigin,"all"> {
-  if (event.type === "Import" || event.source === "Lokale Aufzeichnung (nicht live verifiziert)") return "imported";
-  if (event.source === "Lokaler Companion" ||
-     (event.type === "Advert" && /^[a-f0-9]{64}$/i.test(event.source))) return "local";
-  return "unknown";
+export function eventOrigin(event:LocalEvent):Exclude<MonitorOrigin,"all">{
+ const provenance=eventProvenance(event);
+ return provenance==="derived"?"unknown":provenance;
 }
 export const monitorOriginName = {
   local:"Lokaler Companion",imported:"Importierte Aufzeichnung (nicht live verifiziert)",
