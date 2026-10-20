@@ -50,6 +50,7 @@ export function AdminPanel() {
   const [repeatPassword, setRepeatPassword] = useState("");
   const [accountNotice, setAccountNotice] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
+  const [profileRole, setProfileRole] = useState<"admin"|"auditor">("admin");
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [emailChangePhase, setEmailChangePhase] = useState<"idle" | "code">("idle");
   const [emailChangeChallenge, setEmailChangeChallenge] = useState("");
@@ -73,13 +74,21 @@ export function AdminPanel() {
     if (phase !== "session") return;
     void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
     void api<Metrics>("metrics").then(setMetrics).catch((e) => setError(String(e)));
-    void api<{email:string}>("profile").then(x => setProfileEmail(x.email)).catch(e => setError(String(e)));
+    void api<{email:string;role:"admin"|"auditor"}>("profile").then(x => {
+      setProfileEmail(x.email);
+      if (x.role === "auditor" || x.role === "admin") setProfileRole(x.role);
+    }).catch(e => setError(String(e)));
     void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch((e) => setError(String(e)));
-    void api<{ accounts: Account[] }>("accounts").then((x) => setAccounts(x.accounts)).catch((e) => setError(String(e)));
-    void api<{ invitations: Invitation[] }>("invitations").then((x) => setInvitations(x.invitations)).catch((e) => setError(String(e)));
+    // The backend validates roles for every request; this is only a UI filter.
+
     void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
   }, [phase]);
+  useEffect(() => {
+    if (phase!=="session" || profileRole!=="admin") return;
+    void api<{accounts:Account[]}>("accounts").then(x=>setAccounts(x.accounts)).catch(e=>setError(String(e)));
+    void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(e=>setError(String(e)));
+  },[phase,profileRole]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
@@ -181,6 +190,22 @@ export function AdminPanel() {
     } catch(e){setError(e instanceof Error?e.message:String(e));}
     finally{setBusy(false);}
   }
+  async function updateAccountRole(account: Account) {
+    const nextRole = account.role === "admin" ? "auditor" : "admin";
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{role:string;notice_sent:boolean}>("accounts/role",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:account.email,role:nextRole})
+      });
+      setStepUpPhase("password");
+      setInviteNotice("Die Rolle wurde zu "+(response.role==="admin"?"Administrator":"Prüfer (nur Lesen)")+
+        " geändert. Alle Sitzungen des betroffenen Kontos wurden beendet."+
+        (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
+      const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);}
+  }
   async function updateAccountStatus(account: Account) {
     setBusy(true);setError("");setInviteNotice("");
     try {
@@ -252,15 +277,15 @@ export function AdminPanel() {
   return <section className="panel admin-panel" aria-label="Administration">
     {phase === "session" ? <>
       <div className="admin-heading">
-        <div><h2>Systemverwaltung</h2><p>Geschützter Bereich · nur für Administratoren</p></div>
+        <div><h2>Systemverwaltung</h2><p>{profileRole==="auditor" ? "Prüfer · nur lesender Zugriff" : "Geschützter Administrationsbereich"}</p></div>
         <button disabled={busy} onClick={() => void logout()}>Sicher abmelden</button>
       </div>
       <div className="actions" role="group" aria-label="Adminbereiche">
         <button aria-pressed={active === "status"} onClick={() => setActive("status")}>Systemstatus</button>
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
-        <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>
-        <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>
-        <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>
+        {profileRole==="admin" && <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
       </div>
       {active === "status" && <div>
         <h3>Backend und Datenbank</h3>
@@ -275,17 +300,22 @@ export function AdminPanel() {
           <dt>Sicherheitsereignisse</dt><dd>{metrics?.audit_events ?? "Noch nicht verfügbar"}</dd>
         </dl> : <p>Systeminformationen werden geladen.</p>}
       </div>}
-      {active === "accounts" && <div>
+      {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>
-        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Die Aktivierung und Deaktivierung vorhandener Konten benötigt ebenfalls eine frische Sicherheitsbestätigung. Rollen- und E-Mail-Änderungen sind noch gesperrt.</p>
+        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Die Aktivierung und Deaktivierung vorhandener Konten benötigt ebenfalls eine frische Sicherheitsbestätigung. Rollenänderungen sind nur nach erneuter Passwort- und E-Mail-Bestätigung erlaubt. Eigene E-Mail-Änderungen sind im Bereich Sitzungen möglich.</p>
         {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th><th>Verwaltung</th></tr></thead>
           <tbody>{accounts.map((a) => <tr key={a.email}>
             <td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td>
-            <td>{stepUpPhase==="confirmed"
-              ? <button disabled={busy} type="button" onClick={()=>void updateAccountStatus(a)}>
-                  {a.active?"Deaktivieren":"Aktivieren"}
-                </button>
-              : <span className="caption">Erneute Bestätigung erforderlich</span>}
+            <td>{stepUpPhase==="confirmed" && a.email !== profileEmail
+              ? <div className="actions">
+                  <button disabled={busy} type="button" onClick={()=>void updateAccountStatus(a)}>
+                    {a.active?"Deaktivieren":"Aktivieren"}
+                  </button>
+                  <button disabled={busy} type="button" onClick={()=>void updateAccountRole(a)}>
+                    {a.role==="admin"?"Zu Prüfer ändern":"Zu Administrator ändern"}
+                  </button>
+                </div>
+              : <span className="caption">{a.email===profileEmail?"Eigenes Konto": "Erneute Bestätigung erforderlich"}</span>}
             </td>
           </tr>)}</tbody>
         </table></div> : <p>Keine Konten verfügbar.</p>}
@@ -312,7 +342,7 @@ export function AdminPanel() {
         </form>}
         {inviteNotice && <p role="status">{inviteNotice}</p>}
       </div>}
-      {active === "sessions" && <div>
+      {profileRole==="admin" && active === "sessions" && <div>
         <h3>Meine Administratorsitzungen</h3>
         <p>Hier kannst du andere Sitzungen deines Kontos nach erneuter Passwort- und E-Mail-Bestätigung beenden. Die aktuelle Sitzung bleibt bestehen.</p>
         <div className="table-wrap"><table><thead><tr><th>Erstellt</th><th>Letzter Zugriff</th><th>Status</th></tr></thead>
@@ -367,7 +397,7 @@ export function AdminPanel() {
         </form>}
         {sessionNotice && <p role="status">{sessionNotice}</p>}
       </div>}
-      {active === "smtp" && <div>
+      {profileRole==="admin" && active === "smtp" && <div>
         <h3>SMTP- und Einmalcodeprüfung</h3>
         {config ? <dl>
           <dt>SMTP-Konfiguration</dt><dd>{config.smtp_configured ? "Konfiguriert, Versand noch zu prüfen" : "Unvollständig"}</dd>
