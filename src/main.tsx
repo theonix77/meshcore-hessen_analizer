@@ -16,6 +16,7 @@ import { RouteBookmarks } from "./RouteBookmarks";
 import "./style.css";
 import { BackendStatus } from "./BackendStatus";
 import { Activity } from "./Activity";
+import { ConnectionStatus } from "./ConnectionStatus";
 import { MonitorPanel } from "./MonitorPanel";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
@@ -237,7 +238,9 @@ function App() {
             <button className="theme-toggle" type="button" aria-label="Farbschema umschalten" aria-pressed={theme === "dark"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
               {theme === "light" ? "☾ Dunkel" : "☀ Hell"}
             </button>
-            <span className="badge">{node.connected ? "● Verbunden" : "○ Kein Node verbunden"}</span>
+            <span className="badge">{node.connected
+   ? "● "+(node.connectionKind==="serial"?"USB":"Bluetooth")+" verbunden"
+   : node.busy?"◌ Verbindung wird aufgebaut":"○ Kein Node verbunden"}</span>
           </div>
         </header>
         <section className="heading">
@@ -264,6 +267,7 @@ function App() {
         {page === "Administration" && <AdminPanel />}
         {page === "Dashboard" && (
           <>
+            <ConnectionStatus node={node} />
             <div className="metrics">
               {[
                 ["Bekannte Stationen", node.stations.length],
@@ -333,6 +337,7 @@ function App() {
         )}
         {page === "Mein Node" && (
           <>
+            <ConnectionStatus node={node} />
             <article className="panel">
               <h2>Lokalen Companion verbinden</h2>
               <p>
@@ -570,12 +575,12 @@ function App() {
           </div>
         )}
         {page === "Paketmonitor" && (
-          <MonitorPanel events={node.events} onImport={async (file) => {
+          <><ConnectionStatus node={node} /><MonitorPanel events={node.events} onImport={async (file) => {
             if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
             render(n=>n+1);
-          }}/>
+          }}/></>
         )}
         {page === "Regionen & Routing" && (
           <>

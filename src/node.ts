@@ -22,6 +22,7 @@ export interface LocalEvent {
   /** Companion version, when the device actually reported it. */
   firmware?: string;
   protocolVersion?: number;
+  connectionId?: number;
   /** at is browser receipt time for live frames, historical timestamp for imports. */
   timeBasis?: "browser-receipt" | "recorded" | "unknown";
   uncertainty?: string;
@@ -60,6 +61,12 @@ export class NodeClient {
   info?: ReturnType<typeof selfInfo>;
   firmware = "Unbekannt";
   protocol = 0;
+  connectionKind?: "ble" | "serial";
+  currentConnectionId?: number;
+  lastReceivedAt?: string;
+  lastConnectedAt?: string;
+  lastDisconnectAt?: string;
+  connectionError = "";
   events: LocalEvent[] = [];
   tests: Test[] = [];
   onChange = () => {};
@@ -80,6 +87,7 @@ export class NodeClient {
         type,
         source: "Lokaler Companion",
         provenance: "local" as const,
+        ...(this.currentConnectionId!==undefined?{connectionId:this.currentConnectionId}:{}),
         timeBasis: "browser-receipt" as const,
         uncertainty: "Browser-Empfangszeit; Zeitpunkt der Funkübertragung nicht unabhängig verifiziert.",
         ...(this.connected && this.firmware!=="Unbekannt" ? {firmware:this.firmware}:{}),
@@ -95,6 +103,9 @@ export class NodeClient {
     if (this.busy || this.transport)
       throw Error("Bitte bestehende Verbindung zuerst trennen.");
     this.busy = true;
+    this.connectionError = "";
+    this.connectionKind = kind;
+    this.lastReceivedAt = undefined;
     this.emit();
     try {
       this.stations = [];
@@ -111,6 +122,7 @@ export class NodeClient {
         throw Error("Verbindungsaufbau wurde abgebrochen.");
       }
       this.transport = opened;
+      this.currentConnectionId = generation;
       // Official Companion protocol: APP_START must be the first command.
       // Await its self-info response before querying the firmware version.
       const start = new Uint8Array([
@@ -133,9 +145,11 @@ export class NodeClient {
           .trim() || "Nicht geliefert";
       await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
       this.connected = true;
+      this.lastConnectedAt = new Date().toISOString();
       this.event("Verbindung", "Gerätedaten gelesen.");
     } catch (e) {
-      await this.disconnect();
+      await this.lost("error");
+      this.connectionError=e instanceof Error?e.message:String(e);
       throw e;
     } finally {
       this.busy = false;
@@ -241,6 +255,10 @@ export class NodeClient {
           );
         }
       }
+      // Only a successfully parsed frame from the current transport updates
+      // this timestamp; import and historical recordings never touch it.
+      if ([3,4,5,13,128,130,131,136,137,138].includes(b[0]))
+        this.lastReceivedAt=new Date().toISOString();
     } catch (e) {
       this.event("Protokollfehler", String(e));
       if (
@@ -341,23 +359,29 @@ export class NodeClient {
     }
     this.emit();
   }
-  private lost(): Promise<void> {
+  private lost(reason:"unexpected"|"manual"|"error"="unexpected"): Promise<void> {
     // Invalidate old BLE/USB callback closures before closing the transport.
     ++this.connectionGeneration;
     const stale = this.transport;
     this.transport = undefined;
     this.connected = false;
-    this.finish("Abgebrochen", "Verbindung verloren.");
+    this.connectionKind=undefined;
+    this.currentConnectionId=undefined;
+    this.lastDisconnectAt=new Date().toISOString();
+    if(reason==="unexpected")
+      this.connectionError="Die Verbindung zum lokalen Companion wurde unerwartet getrennt. Erneutes Verbinden ist nur manuell möglich.";
+    if(reason==="manual") this.connectionError="";
+    this.finish("Abgebrochen", reason==="manual"?"Manuell getrennt.":"Verbindung verloren.");
     if (this.pending) {
       const request = this.pending;
       this.pending = undefined;
       clearTimeout(request.timer);
       request.reject(Error("Verbindung verloren."));
     }
-    this.event("Verbindung", "Verbindung getrennt. Erneutes Verbinden nur manuell.");
+    this.event("Verbindung", reason==="manual"?"Manuell getrennt.":"Verbindung getrennt. Erneutes Verbinden nur manuell.");
     return stale ? stale.close().catch(() => {}) : Promise.resolve();
   }
   async disconnect() {
-    await this.lost();
+    await this.lost("manual");
   }
 }
