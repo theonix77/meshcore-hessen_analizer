@@ -479,8 +479,10 @@ export function AdminPanel() {
                   onClick={()=>void verifyPrivateBackup(f)}>SHA256-Integrität prüfen</button></div>
               </td>
               <td>{stepUpPhase==="confirmed"
-                ? <button type="button" disabled={busy || f.bytes>64*1024*1024} onClick={()=>void downloadPrivateBackup(f)}>
-                  {f.bytes>64*1024*1024?"Nur Betreiber-CLI":"Nach Bestätigung herunterladen"}</button>
+                ? <button type="button" disabled={busy || !f.created_at || f.schema_version==null || f.bytes>64*1024*1024}
+                  onClick={()=>void downloadPrivateBackup(f)}>
+                  {!f.created_at || f.schema_version==null ? "Gültiges Manifest erforderlich" :
+                    f.bytes>64*1024*1024?"Nur Betreiber-CLI":"Nach Bestätigung herunterladen"}</button>
                 : <span className="caption">Neue Sicherheitsbestätigung erforderlich</span>}</td>
             </tr>)}</tbody>
           </table></div>}

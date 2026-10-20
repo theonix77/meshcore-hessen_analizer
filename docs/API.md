@@ -82,3 +82,9 @@ Kein Rollenwechsel durch Selbsterhöhung, kein öffentlicher Registrierungs- ode
 - `POST /api/admin/backups/download` mit demselben JSON: Administratorrolle, CSRF, frische einmalige Step-up-Freigabe, privates `os.Root`, Dateirechte, maximal 64 MiB; Audit als Downloadstart. Nur binärer Inhalt der ausdrücklich gewählten Datei, kein Restore.
 
 Erforderlich: `ANALYZER_BACKUP_DIR` und `ANALYZER_PUBLIC_ROOT` als absolute, gültige Verzeichnisse. Details und Sicherheit: [BACKUP_ADMIN_R1.md](BACKUP_ADMIN_R1.md).
+
+## Private Backup-Endpunkte – Sicherheitspräzisierung 20.10.2026
+
+`GET /api/admin/backups`, `POST /api/admin/backups/verify` und `POST /api/admin/backups/download` sind **nur der Rolle admin** gestattet; `auditor` erhält jeweils HTTP 403. Der Download verlangt zusätzlich CSRF sowie frische, einmalig verwendbare Step-up-Bestätigung. Ein ungültiges/fehlendes privates Manifest, geänderte Dateibytes oder abweichende SHA256-Prüfsumme führen zu HTTP **422**, ohne die Sicherheitsfreigabe zu konsumieren. Erfolgreiche Downloads schicken einen im Speicher festgehaltenen, auf 64 MiB begrenzten Snapshot statt einer während der Übertragung veränderlichen Quelldatei.
+
+Auch die Offline-CLI für neue SQL-Backups darf keine beliebigen absoluten Pfade mehr verwenden: `ANALYZER_BACKUP_DIR` und `ANALYZER_PUBLIC_ROOT` müssen gesetzt und sicher geprüft sein. Eine HTTP-Restore-Route ist weiterhin ausdrücklich nicht vorhanden.

@@ -79,3 +79,9 @@ Die Browser- und MariaDB-Tests werden mit synthetischen Identitäten ausgeführt
 ## Backup-Manifeste und Admin-Download
 
 Nach `go test -race` werden nun zusätzlich `backup_manifest_test.go`, `admin_backups_test.go`, `admin_backup_verify_test.go` ausgeführt: private Verzeichnisse, Webroot-/Symlink-Abwehr, Datei-/Verzeichnisrechte, öffentliche API gesperrt, CSRF/Step-up am Download, Manifest-Metadaten und SHA256-Vergleich vor/nach Dateiveränderung. CI-Lauf für den finalen Manifeststand ist erst gültig, wenn dessen beide Jobs auf GitHub als erfolgreich abgeschlossen angezeigt werden. Früherer erfolgreich geprüfter Stand der Downloadfunktion: [39395392589](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39395392589).
+
+## Backup-Sicherheitsregression – 20.10.2026
+
+Vollständig erfolgreiche GitHub-Läufe: [39400299985](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400299985), [39400596389](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400596389), [39400905214](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400905214), [39401415084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401415084) und [39401761195](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401761195).
+
+Alle drei zuvor in 39397101377 fehlgeschlagenen Tests laufen mit explizit auf 0700 gesetzten privaten Testverzeichnissen; die echte Produktivprüfung bleibt unverändert streng, und der Negativtest für 0755 bleibt aktiv. Zusätzliche Regressionstests: Manifeste mit 0644 und Symlink abweisen, Datenbanksicherung außerhalb des konfigurierten privaten Ordners abweisen, Prüfsummenabweichung beim Download mit HTTP 422 stoppen, Step-up nicht fehlerhaft verbrauchen und Auditoren von allen Backupendpunkten fernhalten. Die UI-Anpassung ist einem eigenen CI-Lauf nach diesem Dokumentationscommit zu unterziehen.

@@ -60,3 +60,9 @@ Implementiert zur CI-Abnahme: explizit bestätigter Betreiber-CLI-Befehl für be
 ## Backupverwaltung – Codefortschritt, noch keine Produktionsfreigabe
 
 Backend-/UI-Endpunkte für private Backupübersicht, durch explizite Adminaktion geprüften SHA256-Abgleich gegen das private CLI-Manifest und durch einmalige Step-up-Freigabe geschützten Download sind implementiert. MariaDB-CLI-Sicherheitsbeschränkung: Restore weiterhin nur in isoliertem Testschema, ohne Web-Upload oder öffentlichen Restore. Produktions-Backupautomatismus, unabhängige Integritäts-/Authentizitätsgarantie, reales KeyHelp-Dateirechtemodell und Live-Restoretest **offen**. Manifestfunktion erst als CI-abgenommen kennzeichnen, wenn der neueste vollständige Lauf erfolgreich ist.
+
+## Sicherheitsabnahme Backup-Funktionen – 20.10.2026
+
+**Automatisch getestet:** restriktives 0700-Backup-Verzeichnis und 0600-Dateien; 0755 wird ausdrücklich abgelehnt; Symlink-/Dateiaustauschschutz des Manifests; privat beschränkte CLI-Zielpfade; Größe und SHA256 eines unveränderlichen Browser-Download-Snapshots; beschädigte Sicherungen per HTTP 422 abgewiesen; Step-up für erfolgreiche Downloads einmalig; Auditor erhält 403 auf sämtliche Backup-Endpunkte. CI-Nachweise: 39400299985, 39400596389, 39400905214, 39401415084, 39401761195 – jeweils beide Jobs erfolgreich.
+
+**Offen und nicht produktiv freigegeben:** echte KeyHelp-/XAMPP-Dateirechte und Windows-ACLs, operativ vereinbarte Aufbewahrung/Verschlüsselung, manipulationssichere unabhängige Authentizitätsprüfung, kontrollierte Löschung, regelmäßige Restore-Übung mit echten Betreiber-Backups, tatsächliches SMTP und reale Node-Hardware. Keine HTTP-Restore-Funktion und kein Eingriff in eine Produktivdatenbank.

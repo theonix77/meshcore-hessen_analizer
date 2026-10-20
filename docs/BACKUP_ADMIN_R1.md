@@ -42,3 +42,22 @@ Aufbewahrungsfristen, Sicherungsintervalle, Verschlüsselungsschlüssel, Backups
 **Offene Abnahme:** Tatsächliche KeyHelp-/XAMPP-Dateirechte, vollständiger Produktionsbackupzyklus, regelmäßige Restoretests, unabhängige Integritätssicherung und vollständige Backup-Automatisierung. Nie im Adminbereich auf produktive Restore-Funktionen klicken oder außerhalb isolierter Tests einspielen.
 
 Technische Primärquelle für pfadgebundene Dateioperationen: https://pkg.go.dev/os#OpenRoot
+
+## Verbindliche Ergänzung – Sicherheitsprüfung 20.10.2026
+
+Die Betreiber-CLI `-backup-db` verlangt nun beide ausdrücklich konfigurierten Verzeichnisse `ANALYZER_BACKUP_DIR` und `ANALYZER_PUBLIC_ROOT`. Die SQL-Zieldatei muss **direkt** im zuvor auf sichere Rechte und Webroot-Abstand geprüften privaten Backup-Ordner liegen, mit einfachem `.sql`-Dateinamen. Das alte Beispiel mit freier absoluter Pfadangabe ist nicht mehr zulässig. Beispiel mit absichtlich nicht festgelegten Host-Pfaden:
+
+```sh
+# Diese Variablen vor Aufruf auf die eigenen realen, überprüften Verzeichnisse setzen.
+export ANALYZER_BACKUP_DIR="/EIGENER_PRIVATER_BACKUP_ORDNER"
+export ANALYZER_PUBLIC_ROOT="/EIGENER_APACHE_WEBROOT"
+./analyzer -backup-db "$ANALYZER_BACKUP_DIR/analyzer-YYYYMMDD.sql"
+```
+
+Auf Linux erfordert der private Ordner restriktive Zugriffsrechte, insbesondere 0700 für den zuständigen Dienst-/Betreiberzugriff. SQL-Backups und private Manifest-Dateien erhalten 0600. **0744/0755 sind kein Ersatz für ein privates Verzeichnis.** Die separate Testdatenbank bleibt die einzige erlaubte Restore-Zielklasse.
+
+Die geschützte Browser-Downloadfunktion erlaubt nur Sicherungen mit **gültigem privatem Manifest**, berechnet SHA256 aus einem höchstens 64-MiB-großen Speicher-Snapshot, gleicht Größe und Prüfsumme ab und sendet exakt diese geprüften Bytes. Beschädigte, ersetzte oder nicht manifestierte Dateien führen zu HTTP 422 und verbrauchen keine gültige Step-up-Freigabe. Backups ohne Manifest werden im Katalog weiterhin erkennbar gelistet, sind aber **nicht downloadbar**. Die Prüfsumme bleibt **keine kryptografische Herkunftssignatur**.
+
+Die Manifest-Datei darf weder ein Symlink sein noch für andere Benutzer lesbar sein. Die Implementierung vergleicht Dateidentität vor und nach dem Öffnen. Ein nachgewiesener weiterer Schutz ist die explizite Ablehnung sämtlicher Backupendpunkte für `auditor`-Konten.
+
+**CI-Nachweise:** [39400299985](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400299985) (Fixture-Rechte), [39400596389](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400596389) (Manifest-Symlink/Modus), [39400905214](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400905214) (private CLI-Pfade), [39401415084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401415084) (geprüfter Browser-Download), [39401761195](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401761195) (Auditor-Zugriffsverbot). Jeder genannte Lauf hat Frontend und Backend erfolgreich abgeschlossen. Ein Live-KeyHelp-Test, unabhängige Echtheitssignatur und betriebliches Backup-/Retention-Konzept bleiben offen.
