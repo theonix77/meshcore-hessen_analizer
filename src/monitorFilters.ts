@@ -1,0 +1,69 @@
+import type { LocalEvent } from "./node";
+
+export type MonitorPeriod = "all" | "hour" | "day" | "week" | "custom";
+export type MonitorOrigin = "all" | "local" | "imported" | "unknown";
+export interface MonitorFilters {
+  period: MonitorPeriod;
+  origin: MonitorOrigin;
+  type: string;
+  query: string;
+  from: string;
+  to: string;
+  order: "newest" | "oldest";
+}
+export const defaultMonitorFilters: MonitorFilters = {
+  period:"all",origin:"all",type:"",query:"",from:"",to:"",order:"newest"
+};
+export function eventOrigin(event: LocalEvent): Exclude<MonitorOrigin,"all"> {
+  if (event.type === "Import" || event.source === "Lokale Aufzeichnung (nicht live verifiziert)") return "imported";
+  if (event.source === "Lokaler Companion" ||
+     (event.type === "Advert" && /^[a-f0-9]{64}$/i.test(event.source))) return "local";
+  return "unknown";
+}
+export const monitorOriginName = {
+  local:"Lokaler Companion",imported:"Importierte Aufzeichnung (nicht live verifiziert)",
+  unknown:"Herkunft unbekannt"
+};
+export function validEventTime(value: string, now: number): number | null {
+  const parsed = typeof value==="string" ? Date.parse(value) : NaN;
+  return Number.isFinite(parsed) && parsed>=0 && parsed<=now ? parsed : null;
+}
+/** Avoid matching arbitrary JSON/protocol internals or undisclosed payloads. */
+function searchable(event: LocalEvent): string {
+  return [event.id,event.type,event.source,event.detail,
+    ...(event.packet?.hashes ?? []),event.packet?.route ?? "",
+    ...(event.packet?.scopes ?? []).map(String)
+  ].filter(x=>typeof x==="string").join(" ").toLocaleLowerCase("de-DE");
+}
+export function filterMonitorEvents(
+  events: readonly LocalEvent[], settings: MonitorFilters, now=Date.now(),
+): LocalEvent[] {
+  const windowMs: Partial<Record<MonitorPeriod,number>> =
+    {hour:3_600_000,day:86_400_000,week:604_800_000};
+  const bound = (v:string):number|null=>{
+    if (!v) return null;
+    const parsed=Date.parse(v);
+    return Number.isFinite(parsed)?parsed:null;
+  };
+  const from=bound(settings.from), to=bound(settings.to);
+  const query=settings.query.trim().toLocaleLowerCase("de-DE");
+  return events.filter(event=>{
+    if (settings.origin!=="all" && eventOrigin(event)!==settings.origin) return false;
+    if (settings.type && event.type!==settings.type) return false;
+    if (query && !searchable(event).includes(query)) return false;
+    const time=validEventTime(event.at,now);
+    if (settings.period==="all") return true;
+    if(time===null) return false;
+    if(settings.period==="custom") {
+      if (settings.from && from===null || settings.to && to===null) return false;
+      return (from===null || time>=from) && (to===null || time<=to);
+    }
+    return time>=now-(windowMs[settings.period] ?? 0);
+  }).sort((a,b)=>{
+    const ta=validEventTime(a.at,now),tb=validEventTime(b.at,now);
+    if(ta===null && tb===null) return a.id.localeCompare(b.id);
+    if(ta===null) return 1;
+    if(tb===null) return -1;
+    return (settings.order==="newest"?tb-ta:ta-tb)||a.id.localeCompare(b.id);
+  });
+}
