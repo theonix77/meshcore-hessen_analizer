@@ -197,6 +197,10 @@ func (s *server) mailCode(email,code string) error {
   subject="MeshCore Hessen - Sicherheitsalarm"
   body="Der Administrationszugang hat wiederholt fehlgeschlagene Anmeldungen durch das serverseitige Rate-Limit abgewehrt. Bitte pruefen Sie die Sicherheitsereignisse im Adminbereich. Diese E-Mail enthaelt keine Zugangsdaten oder IP-Adressen.\r\n"
  }
+ if code=="NOTICE-INVITATION-REVOKED"{
+  subject="MeshCore Hessen - Administratoreinladung widerrufen"
+  body="Die für Ihre Mailbox ausgestellte Einladung zur Administration wurde widerrufen. Ein gegebenenfalls früher erhaltener Einmalcode ist nicht mehr gültig. Falls Sie die Einladung nicht kennen, ist keine weitere Aktion nötig.\r\n"
+ }
  if code=="NOTICE-ROLE-CHANGED"{
   subject="MeshCore Hessen - Administrationsrolle geändert"
   body="Die Berechtigungsrolle Ihres Administratorkontos wurde geändert. Alle bestehenden Sitzungen wurden beendet. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte an den Betreiber.\\r\\n"
