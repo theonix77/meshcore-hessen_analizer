@@ -32,6 +32,12 @@ func TestPrivateBackupCatalogRejectsWebrootAndSymlinks(t *testing.T){
  if e:=os.Mkdir(nested,0700);e!=nil{t.Fatal(e)}
  t.Setenv("ANALYZER_BACKUP_DIR",nested)
  if _,e:=readBackupOverview();e==nil{t.Fatal("nested webroot directory accepted")}
+ if runtime.GOOS!="windows" {
+  t.Setenv("ANALYZER_BACKUP_DIR",private)
+  if e:=os.Chmod(private,0755);e!=nil{t.Fatal(e)}
+  if _,e:=readBackupOverview();e==nil{t.Fatal("world-accessible backup directory accepted")}
+  if e:=os.Chmod(private,0700);e!=nil{t.Fatal(e)}
+ }
  t.Setenv("ANALYZER_BACKUP_DIR","")
  catalog,e=readBackupOverview()
  if e!=nil||catalog.Status!="nicht_konfiguriert"{t.Fatalf("absent backup config: %+v %v",catalog,e)}
