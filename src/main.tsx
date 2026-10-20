@@ -22,6 +22,7 @@ import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
+import { traceEvidence,traceEvidenceText } from "./provenance";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -157,7 +158,7 @@ function App() {
     return (
       <article className="panel" key={t.id + t.at}>
         <span className="eyebrow">
-          {t.source} · {new Date(t.at).toLocaleString("de-DE")}
+          {t.source} · {traceEvidenceText[traceEvidence(t)]} · {new Date(t.at).toLocaleString("de-DE")}
         </span>
         <h3>{t.status}</h3>
         <p>
@@ -612,7 +613,7 @@ function App() {
               </p>
             </article>
             <article className="panel">
-              <h2>Routing- und Hashübersicht</h2>
+              <h2>Routing- und Hashübersicht – abgeleitete Auswertung</h2>
               <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
               <div className="table-wrap">
                 <table>

@@ -1,4 +1,5 @@
 import type { LocalEvent } from "./node";
+import { eventProvenance } from "./provenance";
 export function Activity({ events }: { events: LocalEvent[] }) {
   const end = Date.now(),
     start = end - 3600_000;
@@ -29,7 +30,7 @@ export function Activity({ events }: { events: LocalEvent[] }) {
       <h2>Empfang in der letzten Stunde</h2>
       <p className="caption">
         Quelle: lokale Ereignisliste · 5-Minuten-Intervalle · {recent.length}{" "}
-        Ereignisse
+        Ereignisse · {recent.filter(e=>eventProvenance(e)==="imported").length} importiert (nicht live verifiziert)
       </p>
       <div
         className="activity-bars"

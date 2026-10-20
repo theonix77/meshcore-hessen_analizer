@@ -102,7 +102,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    <dl>
     <dt>Stationstyp</dt><dd>{details.kind}</dd>
     <dt>Kennung</dt><dd><code>{details.key}</code></dd>
-    <dt>Datenherkunft</dt><dd>{details.source}</dd>
+    <dt>Datenherkunft</dt><dd>{details.source} · {details.provenance==="local"?"Lokaler Kontakt":details.provenance==="imported"?"Importiert (nicht live bestätigt)":"Herkunft nicht verifiziert"}</dd>
     <dt>Zuletzt beobachtet</dt><dd>{details.lastSeen}</dd>
     <dt>Standort</dt><dd>Breitengrad: {details.latitude} · Längengrad: {details.longitude}</dd>
     <dt>Aussagekraft</dt><dd>{details.evidence}</dd>

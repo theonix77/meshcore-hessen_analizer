@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { csvField } from "./storage";
+import {csvField,exportTests,importTests} from "./storage";
 
 it("sichert Anführungszeichen und Semikolons ohne neue CSV-Zellen",()=>{
  expect(csvField('Station";=2+2')).toBe('"Station"";=2+2"');
@@ -10,4 +10,14 @@ it("kennzeichnet Formelanläufe auch nach Leerraum und Tab als Text",()=>{
   expect(csvField(v)).toBe('"' + "'" + v.replaceAll('"','""') + '"');
  }
  expect(csvField("Normaler Name")).toBe('"Normaler Name"');
+});
+
+it("markiert selbst lokal exportierte ältere Trace-Daten nach erneutem Import als nicht live verifiziert",()=>{
+ const original=[{id:"99",at:"2026-10-20T11:00:00Z",route:["a".repeat(64)],
+ status:"Antwort empfangen",firmware:"v1.0.0",detail:"synthetische Antwort",
+ source:"Lokaler Companion",provenance:"local" as const}];
+ const restored=importTests(JSON.stringify(exportTests(original)));
+ expect(restored[0].provenance).toBe("imported");
+ expect(restored[0].source).toContain("nicht live verifiziert");
+ expect(restored[0].status).toBe("Antwort empfangen");
 });
