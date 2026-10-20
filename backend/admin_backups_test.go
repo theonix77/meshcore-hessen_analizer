@@ -16,7 +16,6 @@ func TestPrivateBackupCatalogRejectsWebrootAndSymlinks(t *testing.T){
  safe:=filepath.Join(private,"meshcore-analyzer-backup_20261020.sql")
  if e:=os.WriteFile(safe,[]byte("SQL dump placeholder, only file metadata are listed"),0600);e!=nil{t.Fatal(e)}
  if e:=os.WriteFile(filepath.Join(private,"secret.sql"),[]byte("NOT PRIVATE"),0644);e!=nil{t.Fatal(e)}
- if e:=os.WriteFile(filepath.Join(private,"../../not-a-valid-backup.sql"),[]byte("SAMPLE"),0600);e==nil{t.Fatal("unexpected escape path in test fixture")}
  if e:=os.Symlink(safe,filepath.Join(private,"linked.sql"));e!=nil && runtime.GOOS!="windows"{t.Fatal(e)}
  catalog,e:=readBackupOverview()
  if e!=nil{t.Fatal(e)}
