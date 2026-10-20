@@ -5,6 +5,8 @@ type Audit = { type: string; at: string };
 type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
 type Account = { email: string; role: string; active: boolean };
 type Invitation = { email: string; expires: string };
+type BackupFile = { name:string; bytes:number; modified:string; format:string; integrity:string };
+type BackupCatalog = { status:string; backups:BackupFile[] };
 type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
@@ -40,6 +42,8 @@ export function AdminPanel() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
+  const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
+  const [backupError,setBackupError] = useState("");
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [stepUpPhase, setStepUpPhase] = useState<"password" | "code" | "confirmed">("password");
   const [stepUpPassword, setStepUpPassword] = useState("");
@@ -62,7 +66,7 @@ export function AdminPanel() {
   const [activationCode, setActivationCode] = useState("");
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
-  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions">("status");
+  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
   useEffect(() => {
     let cancelled = false;
     void api<{ status: string; csrf: string; role?: "admin"|"auditor" }>("session")
@@ -109,6 +113,13 @@ export function AdminPanel() {
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally { setBusy(false); }
+  }
+  async function refreshBackupCatalog() {
+    setBackupError("");
+    try {
+      const result=await api<BackupCatalog>("backups");
+      setBackupCatalog(result);
+    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
   }
   async function smtpTest() {
     setBusy(true); setError(""); setSmtpStatus("");
@@ -300,6 +311,7 @@ export function AdminPanel() {
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
         {profileRole==="admin" && <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>}
         {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "backups"} onClick={() => {setActive("backups");void refreshBackupCatalog();}}>Datensicherungen</button>}
         {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
       </div>
       {active === "status" && <div>
@@ -415,6 +427,26 @@ export function AdminPanel() {
           <button type="submit" className="primary" disabled={busy}>E-Mail ändern und alle Sitzungen beenden</button>
         </form>}
         {sessionNotice && <p role="status">{sessionNotice}</p>}
+      </div>}
+      {profileRole==="admin" && active==="backups" && <div>
+        <h3>Private SQL-Datensicherungen</h3>
+        <p>Diese Übersicht zeigt nur Dateimetadaten aus einem vom Betreiber festgelegten privaten Verzeichnis außerhalb des Webroots. SQL-Inhalte, Passwörter und absolute Serverpfade werden nicht ausgegeben.</p>
+        {backupError && <p role="alert" className="error">{backupError}</p>}
+        {!backupCatalog ? <p>Backupübersicht wird geladen.</p>
+          : backupCatalog.status==="nicht_konfiguriert"
+          ? <p>Kein privates Backup-Verzeichnis konfiguriert. Ein Administrator muss ANALYZER_BACKUP_DIR und ANALYZER_PUBLIC_ROOT ausschließlich serverseitig setzen.</p>
+          : backupCatalog.backups.length===0 ? <p>Keine zulässigen, privaten SQL-Dateien gefunden.</p>
+          : <div className="table-wrap"><table>
+            <thead><tr><th>Datei</th><th>Letzte Änderung</th><th>Größe</th><th>Format / Integrität</th></tr></thead>
+            <tbody>{backupCatalog.backups.map(f=><tr key={f.name}>
+              <td><code>{f.name}</code></td>
+              <td>{new Date(f.modified).toLocaleString("de-DE")}</td>
+              <td>{f.bytes.toLocaleString("de-DE")} Bytes</td>
+              <td>{f.format} · {f.integrity}</td>
+            </tr>)}</tbody>
+          </table></div>}
+        <p className="caption">Die Änderungszeit ist nicht zwingend der Erstellungszeitpunkt. Die bloße Existenz einer SQL-Datei bestätigt weder deren Format noch die Wiederherstellbarkeit. Kein Web-Restore wird angeboten.</p>
+        <button type="button" onClick={()=>void refreshBackupCatalog()}>Übersicht aktualisieren</button>
       </div>}
       {profileRole==="admin" && active === "smtp" && <div>
         <h3>SMTP- und Einmalcodeprüfung</h3>
