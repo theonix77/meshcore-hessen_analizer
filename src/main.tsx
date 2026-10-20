@@ -22,7 +22,7 @@ import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
-import { traceEvidence,traceEvidenceText } from "./provenance";
+import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -614,6 +614,10 @@ function App() {
             </article>
             <article className="panel">
               <h2>Routing- und Hashübersicht – abgeleitete Auswertung</h2>
+              <p className="caption">Datenbasis: {events.filter(e=>!!e.packet&&eventProvenance(e)==="local").length} lokale Empfangslogs,
+                {" "}{events.filter(e=>!!e.packet&&eventProvenance(e)==="imported").length} importierte Aufzeichnungen,
+                {" "}{events.filter(e=>!!e.packet&&eventProvenance(e)==="unknown").length} Ereignisse unbekannter Herkunft.
+                Die Hashzuordnung wird aus vorhandenen Kennungen abgeleitet und ist kein bestätigter Funkweg.</p>
               <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
               <div className="table-wrap">
                 <table>
