@@ -1,6 +1,7 @@
 package main
 
 import (
+ "context"
  "net/http"
  "net/http/httptest"
  "strings"
@@ -73,8 +74,10 @@ func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
  t.Setenv("ANALYZER_BACKUP_DIR",private)
  t.Setenv("ANALYZER_PUBLIC_ROOT",public)
  filename:="analyzer-secure-export.sql"
- contents:=[]byte("-- MariaDB dump; no real secrets in test\nCREATE TABLE demo (id INT);\n")
- if e:=os.WriteFile(filepath.Join(private,filename),contents,0600);e!=nil{t.Fatal(e)}
+ contents:=[]byte(strings.Repeat("-- MariaDB dump; no real secrets in test\n",4)+"CREATE TABLE demo (id INT);\n")
+ path:=filepath.Join(private,filename)
+ if e:=os.WriteFile(path,contents,0600);e!=nil{t.Fatal(e)}
+ if e:=createBackupManifest(context.Background(),path);e!=nil{t.Fatal(e)}
  suffix,_:=randomHex(8)
  owner:="owner-backup-"+suffix+"@example.invalid"
  if e:=bootstrapAdmin(db.db,owner,"a long secure operator password");e!=nil{t.Fatal(e)}
@@ -94,4 +97,13 @@ func TestPrivateBackupDownloadNeedsAdminStepUp(t *testing.T){
  if ok.Header().Get("Cache-Control")!="no-store"||ok.Header().Get("Content-Disposition")==""{t.Fatal("unsafe backup download headers")}
  var audit int
  if e:=db.db.QueryRow("SELECT COUNT(*) FROM security_audit WHERE admin_id=? AND event_type='admin_backup_download_started'",ownerID).Scan(&audit);e!=nil||audit!=1{t.Fatal("backup audit not recorded",e,audit)}
+ // Corrupted SQL must never download, even with a fresh Step-up grant.
+ if _,e:=db.db.Exec("INSERT INTO admin_stepup_grants(session_hash,expires_at) VALUES (?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE))",digest(token));e!=nil{t.Fatal(e)}
+ corrupt:=append([]byte(nil),contents...)
+ corrupt[0]='!'
+ if e:=os.WriteFile(path,corrupt,0600);e!=nil{t.Fatal(e)}
+ denied:=authCall(s,"POST","/api/admin/backups/download",data,cookie,csrf)
+ if denied.Code!=422{t.Fatalf("corrupt backup download not denied: %d %s",denied.Code,denied.Body.String())}
+ var grants int
+ if e:=db.db.QueryRow("SELECT COUNT(*) FROM admin_stepup_grants WHERE session_hash=?",digest(token)).Scan(&grants);e!=nil||grants!=1{t.Fatal("failed checksum consumed valid Step-up grant",e,grants)}
 }

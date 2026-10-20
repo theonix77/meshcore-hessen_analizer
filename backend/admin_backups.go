@@ -1,7 +1,9 @@
 package main
 
 import (
+ "crypto/sha256"
  "database/sql"
+ "encoding/hex"
  "errors"
  "fmt"
  "io"
@@ -126,6 +128,19 @@ func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess admin
  if info.Size()==0 || info.Size()>maxWebBackupBytes{
   http.Error(w,"Datei leer oder zu groß für gesicherten Browserdownload; Betreiber-CLI nutzen",413);return
  }
+ // Make a bounded immutable snapshot and match it with the private sidecar
+ // BEFORE consuming step-up. Never offer unverified SQL as a trusted backup.
+ manifest,e:=parseBackupManifest(root,input.Name,info)
+ if e!=nil {http.Error(w,"Private Backup-Metadaten fehlen oder sind ungültig",422);return}
+ payload,e:=io.ReadAll(io.LimitReader(file,maxWebBackupBytes+1))
+ if e!=nil || int64(len(payload))!=info.Size() {
+  http.Error(w,"Backup-Datei während des Lesens verändert oder nicht lesbar",422);return
+ }
+ fingerprint:=sha256.Sum256(payload)
+ if hex.EncodeToString(fingerprint[:])!=manifest.SHA256 {
+  s.audit(r.Context(),sess.id,"admin_backup_download_checksum_failed")
+  http.Error(w,"Backup-Prüfsumme stimmt nicht mit dem privaten Manifest überein",422);return
+ }
  cookie,e:=r.Cookie(adminCookie)
  if e!=nil{http.Error(w,"Nicht angemeldet",401);return}
  sessionHash:=digest(cookie.Value)
@@ -146,7 +161,8 @@ func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess admin
  w.Header().Set("Content-Length",fmt.Sprintf("%d",info.Size()))
  w.Header().Set("Cache-Control","no-store")
  // A download is not a restore. Never accept SQL uploads or external target paths.
- _,_=io.CopyN(w,file,info.Size())
+ // Send exactly the validated snapshot, not a live mutable file.
+ _,_=w.Write(payload)
 }
 
 func (s *server) verifyBackup(w http.ResponseWriter,r *http.Request,sess adminSession){
