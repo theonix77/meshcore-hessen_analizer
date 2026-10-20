@@ -4,12 +4,7 @@ import type { LocalEvent } from "./node";
 export function importRecording(input: string): LocalEvent[] {
   if (input.length > 2_000_000) throw Error("Aufzeichnung überschreitet 2 MB.");
   const data = JSON.parse(input);
-  if (
-    data?.version !== 1 ||
-    !Array.isArray(data.frames) ||
-    data.frames.length > 1000
-  )
-    throw Error("Erwartet: version 1 und maximal 1.000 frames.");
+  if (data?.version !== 1) throw Error("Unbekannte Importversion.");
   // Re-import our metadata-only, filtered JSON exports; never accept
   // a file's claimed "live" provenance or include message contents.
   if (data?.version === 1 && Array.isArray(data.events)) {
@@ -53,6 +48,8 @@ export function importRecording(input: string): LocalEvent[] {
       };
     });
   }
+  if (!Array.isArray(data.frames) || data.frames.length > 1000)
+    throw Error("Erwartet: version 1 und maximal 1.000 frames.");
   return data.frames.map((f: { at: string; hex: string }) => {
     if (
       typeof f.at !== "string" ||
