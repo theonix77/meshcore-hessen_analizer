@@ -1,14 +1,35 @@
-# Tests und offene Abnahmen – Entwicklungsbranch
+# R1 – aktuelle Test- und Abnahmeprotokolle
 
-## Vorhandene automatische Testfälle
+**Stand 20.10.2026.** Aktuelle Auswertung der tatsächlich abgeschlossenen GitHub-Pipeline statt einer Kette historischer Zwischenstände.
 
-- `src/protocol.test.ts`: Paketheader, Transportcodes, Traceparser und Hashkodierung anhand synthetischer Daten.
-- `src/transport.test.ts`: Browser-API-Mocks für BLE/Serial, Reader-Cancel und Einordnung des USB-Port-Öffnungsfehlers.
-- `tests/browser.spec.ts`: Desktop/Mobile Navigation, Parser, Imports, Hell-/Dunkelmodus und pausierbarer Monitor.
-- `backend/main_test.go`: MariaDB-Backendstatus, Migrationsmarker, Rate-Limit, WebSocket/Origin.
-- `backend/auth_test.go`: Argon2id-Salt/Prüfung, OTP-MAC, fehlerhafte/abgelaufene/wiederholte Codes, CSRF, Logout, SMTP-Ausfall, gedrosselten SMTP-Test und Datenbank-Ratelimits.
+## Bestätigte aktuelle GitHub-Prüfung
 
-## Prüfkommandos
+- **Commit:** `c5bed2a7924b86f592d5fd5d058fe6f446583b70`
+- **Lauf:** [GitHub Actions 39409834085](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39409834085)
+- **Ergebnis:** Frontend und Go/MariaDB-Backend jeweils **success**.
+- **Frontend:** TypeScript-Produktionsbuild, XAMPP-Unterordner-Assets, `npm audit` (keine gemeldeten Schwachstellen), **43 Unit-Tests in 6 Testdateien**, **28 Chromium-Browserprüfungen** erfolgreich.
+- **Backend:** MariaDB-Integration, Go-Tests einschließlich Race Detector, `go vet`, Go-Build, `govulncheck`, SQL-Dump und Restore in isolierte Testdatenbank erfolgreich (Details im CI-Job).
+- **Beobachtung:** Einzelne Playwright-Seiten melden im Vite-Test-Webserver `ECONNREFUSED 127.0.0.1:8081`; das Frontend läuft dort **ohne real gestartetes Go-Backend**. Die Browserprüfungen testen UI-/Mock- und Fehlerzustände, **keine** durchgängige Browser-Authentifizierung gegen einen tatsächlich gestarteten Go-HTTP-Dienst. Nicht als produktive End-to-End-Abnahme interpretieren.
+
+## Aktuelle Node- und Hop-Regressionstests
+
+| Prüfung | Datei | Festgestellte Aussage / Grenze |
+|---|---|---|
+| APP_START, Geräteversion, Kontakte | `src/node_connection.test.ts`; `src/protocol.test.ts` | Simulierte Companion-Pakete und Reihenfolge, keine echte Firmware |
+| USB-/BLE-Transport, Browserrechte, Reader/Writer | `src/transport.test.ts` | API-Mocks, keine reale PC-Geräteöffnung |
+| Veraltete Disconnects / verspätete alte Empfangspakete | `src/node_connection.test.ts` | Neue Verbindung bleibt trotz altem Callback bestehen |
+| Trace mit richtigem/falschem Tag und Pfad | `src/node_connection.test.ts` | Nur korrelierende Antwort zählt als bestätigter Trace |
+| Zustand `Vorbereitet` → `An Gerät übergeben` | `src/node_connection.test.ts` | Geräte-ACK vom tatsächlich empfangenen Response-Mock erforderlich |
+| Kein Geräte-ACK, 8-s-Timeout | `src/node_connection.test.ts` | Fehler statt erfolgreicher Funkantwort, keine erfundenen SNR-Werte |
+| Pfad/Hashbreiten-Kollisionen | `src/routeValidation.test.ts` | Statische Repeater- und Pfadvalidierung |
+| SNR-Historienvergleich | `src/traceComparison.test.ts` | Fehlende Antworten sind **kein 0-dB-Wert**; nur passende Routen vergleichbar |
+| Decoder / malformed frames | `src/protocol.test.ts` | Unvollständige Pakete, lange ungültige Rahmen und Pufferverhalten |
+
+## Admin, MariaDB und Backup
+
+Relevante Integrationstests sind `backend/*_test.go` und die synthetischen Admin-Browsertests unter `tests/browser.spec.ts`: Argon2id, Zwei-Schritt-Login, OTP-Verfall/-Wiederverwendung, Rate-Limits, CSRF, RBAC mit Auditor-Sperren, Rollenwechsel, Step-up, Einladung, Passwort- und E-Mail-Änderung, Backup-Manifest, kontrollierter Download, Dateirechte/Symlinks und SQL-Restore **ausschließlich** im isolierten Testschema. Details und Rechte-Matrix stehen in `docs/RBAC_ADMIN_R1.md` und `docs/BACKUP_ADMIN_R1.md`.
+
+## Reproduzierbare lokale Prüfkommandos
 
 ```sh
 npm ci
@@ -23,65 +44,17 @@ go vet ./...
 go build -trimpath -o analyzer .
 ```
 
-Für die Go-Integrationstests sind `DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_TLS_MODE` auf eine *eigene* MariaDB-Testdatenbank zu setzen. GitHub CI ist für einen isolierten MariaDB-Service konfiguriert, keine KeyHelp-Systemdatenbank wird verwendet.
+Backend-Integrationstests erfordern **eine eigene**, nie produktive MariaDB-Testdatenbank. Voraussetzungen und Umgebungsvariablen stehen in `backend/.env.example`; die CI nutzt eine isolierte MariaDB-Serviceinstanz. Keine beliebigen Restore-Dateien auf Produktion anwenden.
 
-**Aktueller Nachweis:** GitHub Actions **39296589914** für Commit **4c0b080b**: vollständige Frontend- und Backendjobs erfolgreich. Maßgeblich ist der konkrete Commit, nicht ältere grüne Checks.
+## Zwingend offene reale Abnahmen
 
-## Ausdrücklich offene Tests
+- Physischer Windows-PC-Node: Web Serial/BLE, der ursprüngliche Browser-Portfehler, tatsächlicher Firmware-Handshake und Reconnect.
+- Echte Funk-Hops, SNR und Rückantwort aus mehreren Repeatern; fehlende Antwort begründet **keine** Fehlerursache.
+- Echte SMTP-Zustellung und Sicherheitsalarme.
+- XAMPP/Apache und KeyHelp/HTTPS/Reverse-Proxy mit den tatsächlichen Konfigurationen.
+- Backup-Dateirechte, Schlüssel-/Aufbewahrungsregeln, Restore-Übung und Berechtigungen auf dem vorgesehenen Hosting.
+- Accessibility/Browsermatrix und unabhängige Sicherheitsabnahme.
 
-- Tatsächlicher Web-Serial-/BLE-Verbindungsaufbau mit Companion-Firmware und physischem USB-Port.
-- Mindestens ein echter Hop-Trace samt Pfad und SNR.
-- Echtes SMTP inklusive Zustell-/Fehlerfall.
-- Restore auf isoliertem MariaDB-System in CI bestanden; Berechtigungsabnahme mit minimalem DB-Benutzer sowie KeyHelp-/Apache-VHost weiterhin offen.
-- Automatisierte Sicherheitsabnahme gegen vollständige Admin-Rollenverwaltung/Backup.
-- Visuelle Prüfung des tatsächlich gebauten Adminbereichs Desktop/Mobil anhand CI-Screenshots erfolgt; vollständige Hardware-/Browsermatrix und alle Sonderzustände bleiben offen.
+**PR #4 bleibt Draft; keine Produktivfreigabe, kein Pi-/Observer-Eingriff.**
 
-Synthetische Tests werden nicht als Funkmessungen ausgegeben. An Raspberry Pi, Hessen-Testbot und Produktivserver wurden keine Änderungen vorgenommen.
-
-## Konkrete GitHub-CI-Befunde dieser Entwicklung
-
-Ein früherer MariaDB-Lauf zeigte zunächst falsch gequotete Docker-Healthcheck-Optionen; der Workflow nutzt jetzt einen expliziten `docker exec healthcheck.sh`-Test. Ein Lauf am Commit `fba343c8` erreichte MariaDB 11.4 und die Go-Tests; dabei zeigte sich, dass der SMTP-Test die Testvariable für den ursprünglichen OTP-Wiederverwendungscode überschrieben hatte. Die Testvariable wurde korrigiert. Ein weiterer Lauf an `2dab78c9` zeigte eine Typverbreiterung in `src/routeAnalysis.ts` (TS2322) und eine Off-by-one-Grenze beim Brute-Force-Limit. Beide Codefehler wurden gezielt behoben.
-
-**Historische Fehler:** Die genannten Fehler wurden in späteren Commits korrigiert. Den aktuellen erfolgreichen Gesamtnachweis liefert GitHub Actions 39296589914; keine Aussage über reale Funkhardware oder Produktivhosting.
-
-Weitere neue Tests: Mehrdeutige Pfad-Hashes, OTP-Ablauf und Wiederverwendung, 5 falsche OTP-Versuche, Login-Limits und gefälschte Proxy-Header, strikt validierte Origins, Backup-CLI-Schutzbedingungen und synthetischer Zwei-Schritt-Admin-Browsertest.
-
-## Neu ausgeführte Integrationstests
-
-- **GitHub-Lauf 39294128270 (Commit `0767ccf0`): alle Frontend-/Backendjobs erfolgreich**, inklusive echtem MariaDB-Dump, Wiederherstellung in `analyzer_restore`, 8 Tabellen auf beiden Seiten, geprüfter Schema-Version und Go-`vet`.
-- **GitHub-Lauf 39295297952 (Commit `cb37ba29`): erfolgreich**, inklusive der ersten Step-up-Sitzungsverwaltung, Go- und Frontendprüfungen.
-
-**GitHub-Lauf 39296589914 (Commit `4c0b080b`): erfolgreich.** Einschließlich Passwortrotation/Session-Invalidierung, Sicherheits- und OTP-Tests, neuem Mobile-Navigations-Browsertest, isoliertem MariaDB-Restore und CI-Sicherheitsprüfungen. Echte SMTP-/Hardware-/Produktivserver-Abnahme bleibt offen.
-
-## Neues überprüftes CI-Ergebnis
-
-**[GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786), Commit `232e32b7`, erfolgreich.** Frontend inklusive Node-Verbindungs-Mocks, responsiven Browser-Tests und expliziten Einladungs-Screenshots; Backend inklusive MariaDB 11.4, Migration 004, Einladungs-/Aktivierungs- und Admin-Kontostatus-Tests, `go test -race`, `go vet`, Build und isoliertem SQL-Dump/Restore.
-
-Die erzeugten Screenshots `admin-einladung-desktop.png` und `admin-einladung-mobile.png` wurden aus dem CI-Artefakt abgerufen und **visuell geprüft**; Einladungstext, Eingaben, Buttons und Mobile-Umbrüche sind sichtbar und nicht abgeschnitten. Es gibt keine Aussage über echte Browserhardware-Funktionen; echter Windows-Node und KeyHelp-/SMTP-Abnahme sind weiterhin offen.
-
-Die XAMPP-Pfadprüfung nutzt **literale Leerzeichen in den generierten HTML-Asset-Attributen**, weil dies durch den konkreten Vite-7.3.7-Build nachgewiesen wurde. Der Browser kodiert diese bei HTTP-Anfragen; `%20` muss nicht im HTML stehen.
-
-## Neuer Entwicklungsstand – externe Schutzprüfung und Hop-Test-Vergleich
-
-- **CI-Lauf 39309634349, Commit `aa72811a`: beide Jobs erfolgreich.** Backend-MariaDB-Integration bestätigt: Root-Benutzer kann den isolierten Restore nicht ausführen; dedizierter Benutzer mit ausschließlich Rechten auf `analyzer_restore` kann ihn durchführen. Schema-Verifikation und bisherige Tests weiterhin erfolgreich.
-- HOP-11 erweitert: Zwei Messungen derselben geordneten Route und derselben Hashbreite können hopweise SNR-Differenzen zeigen. Die neuen automatisierten Prüfungen lehnen fehlende Trace-Antworten, abweichende Pfade und Hashbreiten ab und warnen bei importierten/nicht live bestätigten Quellen.
-- `SerialDecoder` verarbeitet seriellen Datenstrom in kleinen Speicherblöcken, bei Fehldaten linear statt über sehr große Array-Spreads. Synthetischer Test mit 200 kB Fehldaten und anschließendem gültigen Frame.
-- Session-Inaktivitätszeit und aktiver Kontostatus werden beim Session-Refresh erneut geprüft; CLI-Bootstrap lehnt ungültige E-Mail-/Header-Injection-Adressen ab.
-- Nächster CI-Durchlauf zusätzlich mit prüfender `go mod tidy`-Abweichung und Schutz vor versehentlich getrackten Geheimdateien. Kein vollständiger Secret-Scanner.
-
-## RBAC- und Einladungswiderruf – bestätigte CI
-
-- [39393597244](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39393597244): Admin-/Prüferrechte einschließlich direkter API-Aufrufe, Rollenwechsel, gelöschte Sessions, Audit, CSRF/Step-up mit MariaDB; Frontendjob ebenfalls erfolgreich.
-- [39394073806](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39394073806): neuer Einladungswiderruf mit unbrauchbarem altem Code und nicht erneut nutzbarer Step-up-Freigabe; Backend/Frontend erfolgreich.
-
-Die Browser- und MariaDB-Tests werden mit synthetischen Identitäten ausgeführt. Echte SMTP-Zustellung, Anbieteridentitätsprüfung für Postfach-Recovery und KeyHelp-Abnahme stehen weiterhin aus.
-
-## Backup-Manifeste und Admin-Download
-
-Nach `go test -race` werden nun zusätzlich `backup_manifest_test.go`, `admin_backups_test.go`, `admin_backup_verify_test.go` ausgeführt: private Verzeichnisse, Webroot-/Symlink-Abwehr, Datei-/Verzeichnisrechte, öffentliche API gesperrt, CSRF/Step-up am Download, Manifest-Metadaten und SHA256-Vergleich vor/nach Dateiveränderung. CI-Lauf für den finalen Manifeststand ist erst gültig, wenn dessen beide Jobs auf GitHub als erfolgreich abgeschlossen angezeigt werden. Früherer erfolgreich geprüfter Stand der Downloadfunktion: [39395392589](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39395392589).
-
-## Backup-Sicherheitsregression – 20.10.2026
-
-Vollständig erfolgreiche GitHub-Läufe: [39400299985](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400299985), [39400596389](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400596389), [39400905214](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39400905214), [39401415084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401415084) und [39401761195](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39401761195).
-
-Alle drei zuvor in 39397101377 fehlgeschlagenen Tests laufen mit explizit auf 0700 gesetzten privaten Testverzeichnissen; die echte Produktivprüfung bleibt unverändert streng, und der Negativtest für 0755 bleibt aktiv. Zusätzliche Regressionstests: Manifeste mit 0644 und Symlink abweisen, Datenbanksicherung außerhalb des konfigurierten privaten Ordners abweisen, Prüfsummenabweichung beim Download mit HTTP 422 stoppen, Step-up nicht fehlerhaft verbrauchen und Auditoren von allen Backupendpunkten fernhalten. Die UI-Anpassung ist einem eigenen CI-Lauf nach diesem Dokumentationscommit zu unterziehen.
+Vorherige Ergebnisse und nachvollziehbare frühere Fehleranalysen sind in [TESTS_HISTORIE.md](TESTS_HISTORIE.md) unverändert archiviert. Maßgeblich für den aktuellen Anforderungsstatus ist [ABNAHME_R1.md](ABNAHME_R1.md).
