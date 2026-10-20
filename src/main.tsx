@@ -17,6 +17,7 @@ import "./style.css";
 import { BackendStatus } from "./BackendStatus";
 import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
+import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
@@ -57,12 +58,14 @@ function App() {
     [confirm, setConfirm] = useState(false),
     [width, setWidth] = useState(1),
     [persist, setPersist] = useState(false),
+    [demo, setDemo] = useState(false),
     [selected, setSelected] = useState<string[]>([]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("meshcore-theme", theme); } catch { /* No persistent storage permitted */ }
   }, [theme]);
   const caps = capabilities();
+  useEffect(()=>{if(node.connected)setDemo(false);},[node.connected]);
   const tracePreview = planTrace(node.stations, route, width, node.supportsMultibyte());
   useEffect(() => {
     node.onChange = () => {
@@ -235,6 +238,11 @@ function App() {
         <header>
           <span>HESSEN / FUNKDIAGNOSE</span>
           <div className="header-actions">
+            <button type="button" aria-pressed={demo}
+              disabled={!demo&&(node.connected||node.busy)}
+              onClick={()=>setDemo(current=>!current)}>
+              {demo?"Demomodus verlassen":"Demomodus aktivieren"}
+            </button>
             <button className="theme-toggle" type="button" aria-label="Farbschema umschalten" aria-pressed={theme === "dark"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
               {theme === "light" ? "☾ Dunkel" : "☀ Hell"}
             </button>
@@ -253,6 +261,11 @@ function App() {
             Node verbinden ↗
           </a>}
         </section>
+        {demo && <div className="panel" role="status">
+          DEMOMODUS AKTIV – die folgenden Beispiele sind künstlich, kein Funkempfang und keine Node-Verbindung.
+          <button type="button" onClick={()=>setDemo(false)}>Demo beenden</button>
+        </div>}
+        {demo&&page!=="Administration"&&<DemoPanel page={page}/>}
         {error && (
           <div className="error" role="alert">
             {error}
@@ -346,13 +359,13 @@ function App() {
               </p>
               <div className="actions">
                 <button
-                  disabled={!caps.ble || node.busy || !!node.transport}
+                  disabled={demo || !caps.ble || node.busy || !!node.transport}
                   onClick={() => run(() => node.connect("ble"))}
                 >
                   Bluetooth verbinden
                 </button>
                 <button
-                  disabled={!caps.serial || node.busy || !!node.transport}
+                  disabled={demo || !caps.serial || node.busy || !!node.transport}
                   onClick={() => run(() => node.connect("serial"))}
                 >
                   USB / Serial verbinden
@@ -544,6 +557,7 @@ function App() {
                 <button
                   className="primary"
                   disabled={
+                    demo ||
                     !confirm ||
                     !node.connected ||
                     node.busy ||
