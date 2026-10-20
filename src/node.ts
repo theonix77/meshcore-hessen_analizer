@@ -55,6 +55,8 @@ export class NodeClient {
   private active?: Test;
   private traceTimer?: ReturnType<typeof setTimeout>;
   private lastSend = 0;
+  // Ignore callbacks from transports that belong to an older connection.
+  private connectionGeneration = 0;
   private emit() {
     this.onChange();
   }
@@ -82,10 +84,16 @@ export class NodeClient {
       this.info = undefined;
       this.protocol = 0;
       this.firmware = "Unbekannt";
-      this.transport = await (kind === "ble" ? openBLE : openSerial)(
-        (b) => this.receive(b),
-        () => this.lost(),
+      const generation = ++this.connectionGeneration;
+      const opened = await (kind === "ble" ? openBLE : openSerial)(
+        (b) => { if (generation === this.connectionGeneration) this.receive(b); },
+        () => { if (generation === this.connectionGeneration) void this.lost(); },
       );
+      if (generation !== this.connectionGeneration) {
+        await opened.close();
+        throw Error("Verbindungsaufbau wurde abgebrochen.");
+      }
+      this.transport = opened;
       // Official Companion protocol: APP_START must be the first command.
       // Await its self-info response before querying the firmware version.
       const start = new Uint8Array([
@@ -310,28 +318,23 @@ export class NodeClient {
     }
     this.emit();
   }
-  private lost() {
-    // An unexpected USB/BLE disconnect must release the transport so the
-    // user can reconnect instead of being stuck at "already connected".
+  private lost(): Promise<void> {
+    // Invalidate old BLE/USB callback closures before closing the transport.
+    ++this.connectionGeneration;
     const stale = this.transport;
     this.transport = undefined;
-    if (stale) void stale.close().catch(() => {});
     this.connected = false;
     this.finish("Abgebrochen", "Verbindung verloren.");
     if (this.pending) {
-      clearTimeout(this.pending.timer);
-      this.pending.reject(Error("Verbindung verloren."));
+      const request = this.pending;
       this.pending = undefined;
+      clearTimeout(request.timer);
+      request.reject(Error("Verbindung verloren."));
     }
-    this.event(
-      "Verbindung",
-      "Verbindung getrennt. Erneutes Verbinden nur manuell.",
-    );
+    this.event("Verbindung", "Verbindung getrennt. Erneutes Verbinden nur manuell.");
+    return stale ? stale.close().catch(() => {}) : Promise.resolve();
   }
   async disconnect() {
-    const t = this.transport;
-    this.transport = undefined;
-    this.lost();
-    await t?.close();
+    await this.lost();
   }
 }
