@@ -10,9 +10,23 @@ import (
  "testing"
 )
 
+// Go test temporary directories can be 0755 under CI runners. Real private
+// backups require 0700; fixtures must explicitly honor that requirement.
+func privateBackupTestDir(t *testing.T) string {
+ t.Helper()
+ dir:=t.TempDir()
+ if runtime.GOOS!="windows" {
+  if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
+  info,err:=os.Stat(dir)
+  if err!=nil{t.Fatal(err)}
+  if info.Mode().Perm()!=0700{t.Fatalf("private test directory mode = %04o, want 0700",info.Mode().Perm())}
+ }
+ return dir
+}
+
 func TestPrivateBackupCatalogRejectsWebrootAndSymlinks(t *testing.T){
  web:=t.TempDir()
- private:=t.TempDir()
+ private:=privateBackupTestDir(t)
  t.Setenv("ANALYZER_BACKUP_DIR",private)
  t.Setenv("ANALYZER_PUBLIC_ROOT",web)
  safe:=filepath.Join(private,"meshcore-analyzer-backup_20261020.sql")
