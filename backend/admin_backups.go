@@ -24,6 +24,8 @@ type backupInfo struct {
  Modified time.Time `json:"modified"`
  Format string `json:"format"`
  Integrity string `json:"integrity"`
+ CreatedAt *time.Time `json:"created_at,omitempty"`
+ SchemaVersion *int `json:"schema_version,omitempty"`
 }
 type backupOverview struct {
  Status string `json:"status"`
@@ -55,6 +57,8 @@ func readBackupOverview()(backupOverview,error){
   return result,e
  }
  entries,e:=os.ReadDir(root);if e!=nil{return result,e}
+ scoped,e:=os.OpenRoot(root);if e!=nil{return result,e}
+ defer scoped.Close()
  for _,entry:=range entries {
   if len(result.Backups)>=50{break}
   if !backupName.MatchString(entry.Name())||entry.Type()&os.ModeSymlink!=0{continue}
@@ -62,15 +66,24 @@ func readBackupOverview()(backupOverview,error){
   info,e:=os.Lstat(filepath.Join(root,entry.Name()))
   if e!=nil||!info.Mode().IsRegular(){continue}
   if runtime.GOOS!="windows" && info.Mode().Perm()&0077!=0 {continue}
-  result.Backups=append(result.Backups,backupInfo{
+  item:=backupInfo{
    Name:entry.Name(),Bytes:info.Size(),Modified:info.ModTime().UTC(),
    Format:"SQL-Datei (Inhalt nicht validiert)",Integrity:"nicht_verifiziert",
-  })
+  }
+  if manifest,err:=parseBackupManifest(scoped,entry.Name(),info);err==nil{
+   item.Format="SQL-Datei mit privatem Betreiber-Manifest"
+   item.Integrity="Prüfsumme vorhanden (noch nicht nachgerechnet)"
+   item.CreatedAt=&manifest.CreatedAt
+   version:=manifest.SchemaVersion
+   item.SchemaVersion=&version
+  }
+  result.Backups=append(result.Backups,item)
  }
  result.Status="verfügbar"
  return result,nil
 }
 func (s *server) registerBackupRoutes(mux *http.ServeMux){
+ mux.HandleFunc("POST /api/admin/backups/verify",s.protected(s.verifyBackup,true))
  mux.HandleFunc("POST /api/admin/backups/download",s.protected(s.downloadBackup,true))
  mux.HandleFunc("GET /api/admin/backups",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
   status,e:=readBackupOverview()
@@ -131,4 +144,23 @@ func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess admin
  w.Header().Set("Cache-Control","no-store")
  // A download is not a restore. Never accept SQL uploads or external target paths.
  _,_=io.CopyN(w,file,info.Size())
+}
+
+func (s *server) verifyBackup(w http.ResponseWriter,r *http.Request,sess adminSession){
+ var input backupDownloadInput
+ if readBody(r,&input)!=nil||!backupName.MatchString(input.Name){http.Error(w,"Ungültiger Backup-Dateiname",400);return}
+ allowed,e:=s.limit(r.Context(),"backup-verify:"+stringID(sess.id),5,true)
+ if e!=nil||!allowed{http.Error(w,"Prüflimit erreicht",429);return}
+ rootDir,e:=privateBackupRoot()
+ if e!=nil{http.Error(w,"Privater Backup-Speicher nicht sicher konfiguriert",503);return}
+ root,e:=os.OpenRoot(rootDir)
+ if e!=nil{http.Error(w,"Backup-Speicher nicht verfügbar",503);return}
+ defer root.Close()
+ manifest,matched,e:=verifyBackupChecksum(root,input.Name)
+ if e!=nil{http.Error(w,"Manifest oder Sicherung nicht prüfbar (nur Dateien unter 128 MiB)",422);return}
+ event:="admin_backup_checksum_failed"
+ if matched{event="admin_backup_checksum_verified"}
+ s.audit(r.Context(),sess.id,event)
+ writeJSON(w,map[string]any{"verified":matched,"schema_version":manifest.SchemaVersion,
+   "message":backupIntegritySummary(manifest,matched)})
 }
