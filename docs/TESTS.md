@@ -4,10 +4,10 @@
 
 ## Bestätigte aktuelle GitHub-Prüfung
 
-- **Commit:** `bd27b0bdd6ee7e7e652ff5ed30f748a152bcc637`
-- **Lauf:** [GitHub Actions 39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382)
+- **Commit:** `240be4a2022c1515b874daa0946f64ed83dbd939`
+- **Lauf:** [GitHub Actions 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745)
 - **Ergebnis:** Frontend und Go/MariaDB-Backend jeweils **success**.
-- **Frontend:** TypeScript-Produktionsbuild, XAMPP-Unterordner-Assets, `npm audit` (keine gemeldeten Schwachstellen), **45 Unit-Tests in 7 Testdateien**, **28 Chromium-Browserprüfungen** erfolgreich.
+- **Frontend:** TypeScript-Produktionsbuild, XAMPP-Unterordner-Assets, `npm audit` (keine gemeldeten Schwachstellen), **47 Unit-Tests in 8 Testdateien**, **30 Chromium-Browserprüfungen** erfolgreich.
 - **Backend:** MariaDB-Integration, Go-Tests einschließlich Race Detector, `go vet`, Go-Build, `govulncheck`, SQL-Dump und Restore in isolierte Testdatenbank erfolgreich (Details im CI-Job).
 - **Beobachtung:** Einzelne Playwright-Seiten melden im Vite-Test-Webserver `ECONNREFUSED 127.0.0.1:8081`; das Frontend läuft dort **ohne real gestartetes Go-Backend**. Die Browserprüfungen testen UI-/Mock- und Fehlerzustände, **keine** durchgängige Browser-Authentifizierung gegen einen tatsächlich gestarteten Go-HTTP-Dienst. Nicht als produktive End-to-End-Abnahme interpretieren.
 
@@ -61,6 +61,10 @@ Vorherige Ergebnisse und nachvollziehbare frühere Fehleranalysen sind in [TESTS
 
 ## Zusätzlicher Schutz für lokale CSV-Exporte
 
-Ab Commit `bd27b0bd` schützt `src/storage.ts` den Inhalt jeder CSV-Zelle auch bei Formeleinleitungen nach führendem Leerraum/Steuerzeichen und häufigen Vollbreiten-Varianten. `src/main.tsx` verwendet denselben gemeinsamen Escaper sowohl für Testhistorie als auch den Paketmonitor. `src/storage.test.ts` prüft Formelpräfixe, Anführungszeichen und Separatoren; die oben genannte CI bestätigt **45 Unit-Tests** sowie **28 Browserprüfungen**.
+Ab Commit `bd27b0bd` schützt `src/storage.ts` den Inhalt jeder CSV-Zelle auch bei Formeleinleitungen nach führendem Leerraum/Steuerzeichen und häufigen Vollbreiten-Varianten. `src/main.tsx` verwendet denselben gemeinsamen Escaper sowohl für Testhistorie als auch den Paketmonitor. `src/storage.test.ts` prüft Formelpräfixe, Anführungszeichen und Separatoren; die oben genannte CI bestätigt **47 Unit-Tests** sowie **30 Browserprüfungen**.
 
 OWASP weist ausdrücklich darauf hin, dass CSV-Formelschutz je nach Tabellenprogramm und erneutem Speichern umgangen werden kann. Deshalb keine universelle Sicherheitsgarantie und kein automatischer CSV-Import in privilegierte Software. Quelle: https://community.owasp.org/attacks/CSV_Injection
+
+## Lokale Kartenfilter (NET-02, automatisch geprüft)
+
+`src/mapFilters.ts` und `src/mapFilters.test.ts` prüfen Stationstyp, Altersgrenzen (24 h/7 d), fehlende und zukünftige Zeitstempel. `src/Map.tsx` setzt die Filter browserlokal um; `tests/browser.spec.ts` prüft die Steuerung ohne vorgespielte Live-Daten. [GitHub Actions 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745): **47 Unit-Tests in 8 Dateien, 30 Chromium-Browserprüfungen und Backendjob erfolgreich**. Ein reales Stations-/Kartenfilterergebnis am Companion ist dadurch noch nicht gemessen.

@@ -2,7 +2,7 @@
 
 **Stand: 20. Oktober 2026. Verbindliche aktuelle Übersicht statt der widersprüchlichen historischen Zwischenstandsnotizen.**
 
-**GitHub-Beleg:** [39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382), Commit `bd27b0bd`: Frontend und Go/MariaDB erfolgreich. [39408789796](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39408789796), Commit `81ef5d99`: Generationsschutz sowie Trace-Tag-/Pfadtests erfolgreich. Alle genannten Prüfungen sind automatisiert, **keine** physische PC-Node-, KeyHelp-, XAMPP- oder SMTP-Abnahme.
+**GitHub-Beleg:** [39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745), Commit `240be4a2`: Frontend und Go/MariaDB erfolgreich. [39408789796](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39408789796), Commit `81ef5d99`: Generationsschutz sowie Trace-Tag-/Pfadtests erfolgreich. Alle genannten Prüfungen sind automatisiert, **keine** physische PC-Node-, KeyHelp-, XAMPP- oder SMTP-Abnahme.
 
 Statusbegriffe: **implementiert / CI-geprüft** = Code vorhanden und einschlägige automatische Tests/Builds erfolgreich, nicht reale Funkfreigabe; **teilweise** = Code vorhanden, Pflichtteil oder belastbarer Nachweis offen; **R2/deaktiviert** = ausdrücklich nicht in dieser Freigabe; **Betriebsschutz** = produktiven Bot unberührt lassen.
 
@@ -40,7 +40,7 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | RX-05 | R2 / deaktiviert | `docs/Observer.md` | `keine R1-Observerausführung` | R2-Freigabe fehlt |
 | RX-06 | teilweise | `src/node.ts; src/storage.ts` | `src/protocol.test.ts` | Datenschutzprüfung Export/LocalStorage und echter Nachrichtenereignisse |
 | NET-01 | teilweise | `src/Map.tsx; src/node.ts` | `tests/browser.spec.ts` | Nur lokale Kontaktstationen; Observer-Anteile R2 |
-| NET-02 | teilweise | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Zeitfenster-/Typ-/Quellenfilter auf Karte vervollständigen |
+| NET-02 | teilweise | `src/Map.tsx; src/mapFilters.ts; src/main.tsx` | `src/mapFilters.test.ts; tests/browser.spec.ts` | Typ- und Beobachtungszeitfilter sind automatisch getestet; Quellenfilter und echte Kartenabnahme offen |
 | NET-03 | teilweise | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Detaillierte beobachtungsbezogene Stationsansicht fehlt teilweise |
 | NET-04 | implementiert / CI-geprüft | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Reale Anzeige mit Datenquelle und Zeitstempel prüfen |
 | ROUTE-01 | teilweise | `src/protocol.ts; src/routeAnalysis.ts` | `src/protocol.test.ts` | Protokollversionsabdeckung/Fremdpakete mit realen Daten ergänzen |
@@ -72,4 +72,8 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 
 ## Ergänzter Export-Sicherheitstest (20.10.2026)
 
-Lokale Test-/Paket-CSV-Exporte verwenden nun eine gemeinsame feldweise Escape-Funktion (`src/storage.ts`, `src/main.tsx`) gegen naheliegende Formelausführung in Tabellenkalkulationen. Nachweis: `src/storage.test.ts` und [GitHub Actions 39410436382](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39410436382), beide Jobs erfolgreich. Dieser Schutz ist laut OWASP bei erneutem Speichern/Öffnen **nicht absolut**; entsprechend keine unbedingte Excel-/LibreOffice-Sicherheitsgarantie.
+Lokale Test-/Paket-CSV-Exporte verwenden nun eine gemeinsame feldweise Escape-Funktion (`src/storage.ts`, `src/main.tsx`) gegen naheliegende Formelausführung in Tabellenkalkulationen. Nachweis: `src/storage.test.ts` und [GitHub Actions 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745), beide Jobs erfolgreich. Dieser Schutz ist laut OWASP bei erneutem Speichern/Öffnen **nicht absolut**; entsprechend keine unbedingte Excel-/LibreOffice-Sicherheitsgarantie.
+
+## Kartenfilter mit nachgewiesener Quelle (20.10.2026)
+
+`src/mapFilters.ts` filtert ausschließlich die vom lokalen Companion gelieferten Kontaktstationen nach Repeater/anderen Kontaktarten und vom Gerät gemeldetem „zuletzt beobachtet“ (24 Stunden, 7 Tage, unbekannt). Unbekannte, fehlerhafte oder in der Zukunft liegende Zeitstempel werden **nicht** als aktuelle Beobachtung gewertet. `src/Map.tsx` zeigt den Filter und die Zahl der tatsächlich mit Koordinaten darstellbaren Stationen; keine externen Kartendienstanfragen. Tests: `src/mapFilters.test.ts`, `tests/browser.spec.ts`. [CI 39411216745](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39411216745): Frontend und Backend erfolgreich. Quellenfilter und physische Node-/Kartenabnahme bleiben offen. Keine angebliche Online-Verfügbarkeit.
