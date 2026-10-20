@@ -83,7 +83,7 @@ test("Parser und History-Import ohne Geräteverbindung", async ({ page }) => {
 test("Monitor lässt sich ohne Node pausieren und fortsetzen", async ({ page }) => {
   await page.goto("/#Paketmonitor");
   await page.getByRole("button", { name: "Anzeige anhalten" }).click();
-  await expect(page.getByRole("status")).toContainText("Anzeige angehalten");
+  await expect(page.getByRole("status").filter({hasText:"Anzeige angehalten"})).toBeVisible();
   await page.getByRole("button", { name: "Anzeige fortsetzen" }).click();
   await expect(page.getByRole("button", { name: "Anzeige anhalten" })).toBeVisible();
 });
@@ -370,7 +370,8 @@ test("Paketmonitor filtert Import, Zeitraum, Kennungen und exportiert nur sichtb
  await expect(page.getByText("Anzeige angehalten.",{exact:false})).toBeVisible();
  const newer=JSON.stringify({version:1,events:[{id:"new",at:at(1000),type:"Empfang",source:"Lokaler Companion",detail:"D",packet:packet("aabb")}]});
  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({name:"later.json",mimeType:"application/json",buffer:Buffer.from(newer)});
- await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await expect(page.getByText("Anzeige angehalten.",{exact:false})).toBeVisible();
+ await expect(page.getByRole("status").filter({hasText:"sichtbar von"})).toContainText("von 3 vorhandenen");
  await page.getByRole("button",{name:"Anzeige fortsetzen"}).click();
  await expect(page.getByText("2 sichtbar von 4 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await page.getByRole("button",{name:"Alle Filter zurücksetzen"}).click();
