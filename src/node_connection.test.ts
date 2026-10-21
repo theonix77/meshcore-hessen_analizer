@@ -271,6 +271,9 @@ it("NODE-05: ältere und unbekannte Companion-Versionen verhindern Mehrbyte-Trac
     await node.connect("serial");
     node.stations=[{key:repeater,name:"Test",type:2,seen:0,source:"Lokaler Kontakt"}];
     expect(node.traceCapabilities().widths).toEqual(firmware==="nicht-gemeldet"?[]:[1]);
+    if(firmware==="nicht-gemeldet") {
+      await expect(node.trace([repeater],1)).rejects.toThrow("nicht bestätigt");
+    }
     await expect(node.trace([repeater],2)).rejects.toThrow("nicht bestätigt");
     expect(radio.commands.some(cmd=>cmd[0]===36)).toBe(false);
     await node.disconnect();

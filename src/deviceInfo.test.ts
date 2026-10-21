@@ -32,7 +32,7 @@ describe("NODE-03 PACKET_DEVICE_INFO",()=>{
 describe("NODE-05 Trace-Fähigkeiten",()=>{
  it("erlaubt Mehrbyte-Trace nur mit vollständigem Versionsnachweis",()=>{
   expect(traceCapabilities(parseDeviceInfo(device(3,"v1.10.9"))).widths).toEqual([1]);
-  expect(traceCapabilities(parseDeviceInfo(device(3,"v1.11.0"))).widths).toEqual([1,2,4,8]);
+  expect(traceCapabilities(parseDeviceInfo(device(3,"v1.11.0"))).widths).toEqual([1,2,4]);
   expect(traceCapabilities(parseDeviceInfo(device(10,"v1.14.2"))).confirmedMultibyte).toBe(true);
  });
  it("sperrt Mehrbyte bei unbekannter oder beschädigter Versionsmeldung",()=>{
@@ -41,6 +41,12 @@ describe("NODE-05 Trace-Fähigkeiten",()=>{
   }
   expect(traceCapabilities(parseDeviceInfo(Uint8Array.from([13,2]))).widths).toEqual([]);
   expect(traceCapabilities().widths).toEqual([]);
+  for (const firmware of ["v1.11.0-rc.1","v2.0.0","v0.99.99","v99.0.0"]){
+    expect(traceCapabilities(parseDeviceInfo(device(10,firmware))).widths).toEqual([]);
+  }
+  expect(traceCapabilities(parseDeviceInfo(device(3,"v1.14.1+build.3"))).widths).toEqual([1,2,4]);
+  expect(traceCapabilities(parseDeviceInfo(device(11,"v1.14.1"))).widths).toEqual([]);
+  expect(traceCapabilities(parseDeviceInfo(device(10,"v1.14.1"))).widths).not.toContain(8);
  });
  it("leitet die Trace-Breite nicht aus dem Nachrichten-Path-Hash-Modus ab",()=>{
   const x=parseDeviceInfo(device(10,"v1.10.9"));

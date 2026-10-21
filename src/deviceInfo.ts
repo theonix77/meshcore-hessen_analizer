@@ -58,21 +58,26 @@ export interface TraceCapabilities {
  * firmware from contact presence. Unknown/malformed versions fail closed.
  */
 export function traceCapabilities(info?: DeviceInfo): TraceCapabilities {
-  if (!info || info.formatVersion < 3)
-    return { widths: [], confirmedMultibyte: false, status: "Trace-Protokoll am Node nicht bestätigt." };
-  const version = info.firmwareVersion?.match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/);
-  if (!version) return {
-    widths: [],
-    confirmedMultibyte: false,
-    status: "Firmwareversion unbekannt: Trace-Sendefunktion bis zur Kompatibilitätsprüfung gesperrt.",
-  };
+  // A DEVICE_INFO format revision is not a protocol capability flag.
+  // Treat unknown future formats and firmware major versions conservatively.
+  if (!info || info.formatVersion < 3 || info.formatVersion > 10)
+    return { widths: [], confirmedMultibyte: false,
+      status: "Geräteinformationsformat unbekannt: Trace-Sendefunktion bis zur Kompatibilitätsprüfung gesperrt." };
+  // Pre-releases are deliberately excluded: e.g. 1.11.0-rc1 precedes 1.11.0.
+  const version = info.firmwareVersion?.match(/^v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/);
+  if (!version) return { widths: [], confirmedMultibyte: false,
+    status: "Firmwareversion unbekannt oder Vorabversion: Trace-Sendefunktion bis zur Kompatibilitätsprüfung gesperrt." };
   const major = Number(version[1]), minor = Number(version[2]);
-  const multi = major > 1 || (major === 1 && minor >= 11);
+  if (major !== 1) return { widths: [], confirmedMultibyte: false,
+    status: "Diese Firmware-Hauptversion wurde für Trace noch nicht geprüft." };
+  const multi = minor >= 11;
+  // The published trace specification documents 1/2/4-byte path segments.
+  // Do not advertise 8-byte support merely because two flag bits exist.
   return {
-    widths: multi ? [1, 2, 4, 8] : [1],
+    widths: multi ? [1, 2, 4] : [1],
     confirmedMultibyte: multi,
     status: multi
-      ? "Dieser Companion meldet eine Version mit Mehrbyte-Trace-Unterstützung. Die Firmware fremder Repeater ist unbekannt."
+      ? "Dieser Companion meldet eine stabile Version mit 1-/2-/4-Byte-Trace-Unterstützung. Die Firmware aller Repeater auf der Route bleibt unbekannt."
       : "Für diese Companion-Firmware sind Mehrbyte-Trace-Anfragen nicht bestätigt.",
   };
 }

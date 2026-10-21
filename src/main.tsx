@@ -308,7 +308,7 @@ function App() {
               <dl>
                 <dt>Verbindung</dt><dd>{node.connected ? "Aktiv" : node.busy ? "Verbindungsaufbau / Anfrage" : "Nicht verbunden"}</dd>
                 <dt>Firmware</dt><dd>{node.connected ? node.firmware : "Ohne Node nicht verfügbar"}</dd>
-                <dt>Protokoll</dt><dd>{node.connected ? node.protocol : "Unbekannt"}</dd>
+                <dt>Geräteinfo-Format</dt><dd>{node.connected && node.protocol>0 ? node.protocol : "Unbekannt"}</dd>
                 <dt>Bekannte Repeater</dt><dd>{node.stations.filter((s) => s.type === 2).length}</dd>
                 <dt>Letzter Hop-Test</dt><dd>{node.tests[0] ? node.tests[0].status + " · " + new Date(node.tests[0].at).toLocaleString("de-DE") : "Noch kein Test"}</dd>
               </dl>
@@ -402,6 +402,12 @@ function App() {
                   <dt>Firmware-Build</dt><dd>{node.deviceInfo?.build || "Nicht geliefert"}</dd>
                   <dt>Firmwareversion</dt><dd>{node.deviceInfo?.firmwareVersion || "Nicht geliefert"}</dd>
                   <dt>Geräteinformations-Format</dt><dd>{node.deviceInfo?.formatVersion ?? "Unbekannt"}</dd>
+                  <dt>Nachrichten-Pfadhashbreite</dt><dd>{node.deviceInfo?.pathHashMode === undefined
+                    ? "Nicht geliefert"
+                    : String(node.deviceInfo.pathHashMode + 1)+" Byte (nur Nachrichten, nicht Trace)"}</dd>
+                  <dt>Unterstützte lokale Trace-Hashbreiten</dt><dd>{node.traceCapabilities().widths.length
+                    ? node.traceCapabilities().widths.join(", ")+" Byte"
+                    : "Nicht verifiziert – Senden gesperrt"}</dd>
                   <dt>Maximal gemeldete Kontakte</dt><dd>{node.deviceInfo?.maxContacts ?? "Nicht geliefert"}</dd>
                   <dt>Maximal gemeldete Kanäle</dt><dd>{node.deviceInfo?.maxChannels ?? "Nicht geliefert"}</dd>
                 </dl>
