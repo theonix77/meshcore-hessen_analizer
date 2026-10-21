@@ -1,0 +1,40 @@
+import { expect,it } from "vitest";
+import { hopEvidence } from "./hopEvidence";
+import type {Station} from "./protocol";
+import type {Test} from "./node";
+const a="a1"+"11".repeat(31),b="b2"+"22".repeat(31),c="a1"+"ff".repeat(31);
+const stations:Station[]=[
+ {key:a,name:"Repeater A",type:2,seen:0,source:"Lokaler Kontakt"},
+ {key:b,name:"Repeater B",type:2,seen:0,source:"Lokaler Kontakt"},
+];
+function verified():Test {return {
+ id:"1",at:"2026-10-21T08:00:00Z",route:[a,b],hashWidth:1,
+ status:"Antwort empfangen",source:"Lokaler Companion",provenance:"local",
+ detail:"Passende Antwort",firmware:"v1.14.2",
+ reply:{tag:1,auth:0,flags:0,hashes:["a1","b2","a1"],snrs:[-7,-9,-6],lastSnr:-8}
+};}
+it("HOP-07: zwei ungemessene Abschnitte sind ausdrücklich geplant",()=>{
+ expect(hopEvidence([a,b],stations,[],1).map(x=>x.status)).toEqual(["geplant","geplant"]);
+});
+it("HOP-07: eine richtige historische lokale Antwort bestätigt nicht den aktuellen Onlinestatus",()=>{
+ const x=hopEvidence([a,b],stations,[verified()],1);
+ expect(x.map(h=>h.status)).toEqual(["historisch-bestaetigt","historisch-bestaetigt"]);
+ expect(x[0].description).toContain("kein aktueller Online-Beleg");
+});
+it("HOP-07: Import oder ACK statt Funkantwort bestätigen keinen Abschnitt",()=>{
+ const imported=verified();imported.provenance="imported";
+ expect(hopEvidence([a,b],stations,[imported],1).every(x=>x.status==="geplant")).toBe(true);
+ const ack=verified();ack.status="An Gerät übergeben";ack.reply=undefined;
+ expect(hopEvidence([a,b],stations,[ack],1).every(x=>x.status==="geplant")).toBe(true);
+});
+it("HOP-07: Kollisionen verhindern die eindeutige Stationsbestätigung",()=>{
+ const x=hopEvidence([a,b],[...stations,{key:c,name:"Repeater C",type:2,seen:0,source:"Lokaler Kontakt"}],[verified()],1);
+ expect(x[0].status).toBe("mehrdeutig");
+ expect(x[1].status).toBe("geplant");
+});
+it("HOP-07: Reply einer anderen oder fehlerhaften Route wird nicht als Beleg genutzt",()=>{
+ const invalid=verified();invalid.reply!.hashes[1]="ff";
+ expect(hopEvidence([a,b],stations,[invalid],1).every(x=>x.status==="geplant")).toBe(true);
+ const other=verified();other.route=[b,a];
+ expect(hopEvidence([a,b],stations,[other],1).every(x=>x.status==="geplant")).toBe(true);
+});
