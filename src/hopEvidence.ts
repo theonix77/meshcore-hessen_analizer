@@ -1,0 +1,57 @@
+import type { Station } from "./protocol";
+import type { Test } from "./node";
+import { traceEvidence } from "./provenance";
+
+export type HopStatus = "geplant" | "mehrdeutig" | "historisch-bestaetigt";
+export interface HopEvidence {
+  hop: number;
+  from: string;
+  to: string;
+  status: HopStatus;
+  description: string;
+  evidenceAt?: string;
+}
+
+function matchConfirmedTrace(route: string[], tests: Test[], stations: Station[]): Test | undefined {
+  return tests.find(t => {
+    if (traceEvidence(t) !== "confirmed" || !t.reply || t.reply.auth !== 0 ||
+        t.route.length !== route.length || t.route.some((x,i) => x !== route[i])) return false;
+    const width = t.hashWidth ?? 1;
+    if (![1,2,4].includes(width)) return false;
+    const forward = route.map(key => key.slice(0, width * 2).toLowerCase());
+    const returned = [...forward,...forward.slice(0,-1).reverse()];
+    if (returned.length !== t.reply.hashes.length || t.reply.snrs.length !== returned.length ||
+        returned.some((hash,i) => hash !== t.reply!.hashes[i].toLowerCase())) return false;
+    return route.every(key => stations.filter(s => s.key.toLowerCase().startsWith(key.slice(0,width*2).toLowerCase())).length === 1);
+  });
+}
+
+/**
+ * Route hops are never inferred from generic RX packets or imported traces.
+ * A verified matching local trace is only a historical measurement of
+ * the chosen route, not a statement about present repeater availability.
+ */
+export function hopEvidence(route: string[], stations: Station[], tests: Test[], width: number): HopEvidence[] {
+  if (route.length === 0) return [];
+  const matching = matchConfirmedTrace(route,tests,stations);
+  return route.map((key,i) => {
+    const station = stations.find(s => s.key === key && s.type === 2);
+    const name = station?.name || key.slice(0,8);
+    const hash = key.slice(0,width*2).toLowerCase();
+    const collisions = ![1,2,4].includes(width) ||
+      stations.filter(s=>s.key.toLowerCase().startsWith(hash)).length !== 1 || !station;
+    if (collisions) return {
+      hop:i+1, from:i===0?"Eigener Node":stations.find(s=>s.key===route[i-1])?.name||route[i-1].slice(0,8),
+      to:name,status:"mehrdeutig" as const,
+      description:"Hash oder Kontakt nicht eindeutig. Dieser Abschnitt ist nicht als Station nachgewiesen."
+    };
+    return {
+      hop:i+1,from:i===0?"Eigener Node":stations.find(s=>s.key===route[i-1])?.name||route[i-1].slice(0,8),
+      to:name,status:matching?"historisch-bestaetigt" as const:"geplant" as const,
+      description:matching
+        ?"Passende lokal empfangene Trace-Antwort dieser gesamten Route; kein aktueller Online-Beleg."
+        :"Nur ausgewählte Reihenfolge. Bisher keine passende bestätigte Trace-Antwort dieser Route.",
+      ...(matching?{evidenceAt:matching.replyAt??matching.at}:{})
+    };
+  });
+}
