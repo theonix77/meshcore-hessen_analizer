@@ -64,3 +64,14 @@ it("RX-06: valid transport paths survive, invalid widths or scopes do not",()=>{
   expect(publicEventMetadata({...e,packet}).packet).toBeUndefined();
  }
 });
+
+it("RX-06/DATA-03: Trace reception relation is validated, not free-form metadata",()=>{
+ const e={id:"x",at:"2026-10-21T10:00:00Z",type:"Trace",
+  source:"Lokaler Companion",detail:"",snr:-7,
+  traceMatch:"unsupported-width"} as LocalEvent;
+ expect(publicEventMetadata(e)).toMatchObject({
+  type:"Trace",traceMatch:"unsupported-width",snr:-7});
+ expect(publicEventMetadata({...e,traceMatch:"MY_PRIVATE_TOKEN"} as unknown as LocalEvent))
+  .not.toHaveProperty("traceMatch");
+ expect(publicEventMetadata({...e,type:"Import"})).not.toHaveProperty("traceMatch");
+});

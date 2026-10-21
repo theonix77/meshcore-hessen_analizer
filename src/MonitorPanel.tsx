@@ -34,7 +34,7 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
  };
  return <article className="panel">
    <h2>Lokale Empfangsereignisse</h2>
-   <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung, keine automatische Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher.</p>
+   <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung oder Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher. Bei Trace ist SNR ausschließlich der am eigenen Node beobachtete Empfangspegel – kein bestätigter Hop-SNR-Wert.</p>
    <div className="actions">
      <button type="button" aria-pressed={paused!==null} onClick={()=>
        setPaused(old=>old===null?[...events]:null)}>
@@ -100,11 +100,18 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
      return <details key={e.id}>
-       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {e.type} · {monitorOriginName[eventOrigin(e)]} · SNR {e.snr===undefined?"—":e.snr} dB · RSSI {e.rssi===undefined?"—":e.rssi} dBm</summary>
+       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {safe.type}{safe.type==="Trace"?" (beobachteter Rahmen)":""} · {monitorOriginName[eventOrigin(e)]} · {safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB · RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</summary>
        <p>{e.detail}</p>
        <dl><dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
          <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
          <dt>Mess-/Beobachtungszeit</dt><dd>{e.at} ({e.timeBasis??"Zeitbasis nicht dokumentiert"})</dd>
+         {safe.type==="Trace"&&<><dt>Trace-Zuordnung</dt><dd>{({
+           matched:"Passende Antwort zum eigenen Test (keine aktuelle Erreichbarkeitsgarantie)",
+           unmatched:"Kein passender aktiver Test-Tag",
+           "invalid-auth":"Auth-Wert ungültig; kein bestätigter Test",
+           "path-mismatch":"Antwortpfad oder Hashbreite weichen ab",
+           "unsupported-width":"8-Byte-Empfang; aktive 8-Byte-Tests nicht freigegeben",
+         } as Record<string,string>)[safe.traceMatch??""]??"Zuordnung nicht belegt"}</dd></>}
          <dt>Firmware</dt><dd>{safe.firmware??"Nicht bekannt"}</dd>
          <dt>Geräteinformations-Format (Legacy)</dt><dd>{safe.protocolVersion??"Nicht bekannt"}</dd>
          <dt>Unsicherheit</dt><dd>{e.uncertainty??"Nicht dokumentiert"}</dd>
