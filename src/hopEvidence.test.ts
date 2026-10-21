@@ -38,3 +38,10 @@ it("HOP-07: Reply einer anderen oder fehlerhaften Route wird nicht als Beleg gen
  const other=verified();other.route=[b,a];
  expect(hopEvidence([a,b],stations,[other],1).every(x=>x.status==="geplant")).toBe(true);
 });
+
+it("HOP-07: Trace-Tag oder Formatflag dürfen nicht zu falscher Bestätigung führen",()=>{
+ const wrongTag=verified();wrongTag.reply!.tag=2;
+ expect(hopEvidence([a,b],stations,[wrongTag],1).every(x=>x.status==="geplant")).toBe(true);
+ const wrongFlags=verified();wrongFlags.reply!.flags=1;
+ expect(hopEvidence([a,b],stations,[wrongFlags],1).every(x=>x.status==="geplant")).toBe(true);
+});
