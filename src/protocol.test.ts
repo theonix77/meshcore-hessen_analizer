@@ -233,3 +233,8 @@ it("ROUTE-01: nur definierte Payload-Version-1-Typen erhalten eine belegte Bezei
   const raw=Uint8Array.of((6<<2)|1,0,0xaa);
   expect(packet(raw)).toMatchObject({type:6,version:1,route:"Flood",payloadBytes:1});
 });
+
+it("NODE-05: direkte Trace-Kodierung muss genauso wie Geräte-Fähigkeiten 8-Byte-Hashes verweigern",()=>{
+ expect(()=>traceCommand(1,["ab".repeat(8)],8)).toThrow("Ungültige Trace-Route");
+ expect(traceCommand(1,["ab".repeat(4)],4)[9]).toBe(2);
+});

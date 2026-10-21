@@ -20,7 +20,7 @@ export function planTrace(
   allowMultibyte: boolean,
 ): TracePlan {
   const errors: string[] = [];
-  if (![1, 2, 4, 8].includes(width)) errors.push("Ungültige Trace-Hashbreite.");
+  if (![1, 2, 4].includes(width)) errors.push("Nicht unterstützte Trace-Hashbreite: nur 1, 2 oder 4 Byte.");
   if (route.length === 0) errors.push("Wähle mindestens einen Ziel-Repeater.");
   if (route.length > 16) errors.push("Maximal 16 Repeater in der Hinroute.");
   if (new Set(route).size !== route.length)
@@ -34,7 +34,7 @@ export function planTrace(
       errors.push("Route enthält einen unbekannten oder ungültigen Repeater.");
       continue;
     }
-    if (![1, 2, 4, 8].includes(width)) continue;
+    if (![1, 2, 4].includes(width)) continue;
     const hash = key.slice(0, width * 2).toLowerCase();
     if (stations.filter((s) => s.key.toLowerCase().startsWith(hash)).length !== 1)
       errors.push(`Hash ${hash} ist in den lokalen Kontakten mehrdeutig.`);

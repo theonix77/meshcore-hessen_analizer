@@ -176,7 +176,7 @@ export function traceReply(b: Uint8Array): TraceReply {
 }
 export function traceCommand(tag: number, hashes: string[], width = 1) {
   if (
-    ![1, 2, 4, 8].includes(width) ||
+    ![1, 2, 4].includes(width) ||
     !hashes.length ||
     hashes.length > 32 ||
     hashes.length * width > 178 ||
