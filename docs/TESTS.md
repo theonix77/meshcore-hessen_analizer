@@ -1,5 +1,13 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## 21.10.2026 – neuer HEAD nach NODE-05-Trace-Korrektur
+
+**Aktueller Code-HEAD:** `e25ec4f81749d765f8f2acac3bb6f65429185f57`. [Commit](https://github.com/theonix77/meshcore-hessen_analizer/commit/e25ec4f81749d765f8f2acac3bb6f65429185f57). Eine konkrete Versionsinkonsistenz wurde im bytegenau mit GitHub übereinstimmenden Originalmodul `src/routeValidation.ts` reproduziert: Ein einzelner 8-Byte-Trace wurde trotz ausschließlich dokumentierter 1-/2-/4-Byte-Unterstützung `valid:true` bewertet. Der Routenplaner und `traceCommand` lehnen 8 Byte jetzt ab; die zwei vorhandenen Testdateien enthalten neue Negativ- und Kompatibilitätsfälle. Lokales `tsc --strict` und **9 gezielte Assertions** für das Originalmodul nach der Änderung erfolgreich; geändertes Git-Blob `b7e735cdece6e5f0f8dab8c03caf60cd9a1d6231` bytegenau gegengeprüft.
+
+**GitHub Actions [39598950087](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39598950087):** Frontend und Backend erneut **failure, 0 ausgeführte Schritte**. Direkte Joblogs und die zwei Annotationen pro Job mit der verfügbaren GitHub-App nicht abrufbar. Der Betreiber muss die beiden exakten Fehlermeldungen im GitHub-Webinterface bereitstellen. Ursache bislang nicht gesichert; insbesondere Billing bleibt Hypothese, nicht Ergebnis.
+
+**Abnahme:** kein `npm ci`, kein kompletter Vite-Build, Vitest, Playwright, Go 1.26.9, MariaDB 11.4, npm/go Sicherheitscheck oder produktive Realprüfung dieses Commits ausgeführt. Die zuvor berichteten 24 isolierten Prüfungen gelten für frühere Blobs. Ein privates SHA-gepinntes Vollquellarchiv wurde nicht bereitgestellt; `git clone` scheitert weiterhin an DNS in dieser Umgebung. R1 **nicht freigegeben**; `main`, Pi, Funkhardware, Observer und MQTT unverändert.
+
 ## Neuester R1-Befund – 21.10.2026, nach `6b832c4f`
 
 **Codeänderungen gegenüber `f3a7bc9f`:**
