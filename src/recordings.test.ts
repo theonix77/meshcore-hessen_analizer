@@ -137,3 +137,13 @@ it("RX-06: imported Companion RX SNR rejects in-range values not encoded in quar
  for(const forged of [-9.1,0.1,30.8])
   expect(()=>importRecording(file(forged))).toThrow("Ungültige Empfangswerte");
 });
+
+it("RX-06: imported RSSI cannot contain decimals absent from signed-byte Companion RX log",()=>{
+ const data=(rssi:number)=>JSON.stringify({version:1,events:[{
+  at:"2026-10-21T14:00:00Z",type:"Empfang",snr:-9.25,rssi
+ }]});
+ for(const rssi of [-128,-90,0,127])
+  expect(importRecording(data(rssi))[0].rssi).toBe(rssi);
+ for(const forged of [-90.5,-0.25,127.5])
+  expect(()=>importRecording(data(forged))).toThrow("Ungültige Empfangswerte");
+});

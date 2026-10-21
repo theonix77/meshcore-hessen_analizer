@@ -99,3 +99,12 @@ it("RX-06: SNR metadata must be representable as a signed quarter-dB Companion b
  expect(publicEventMetadata({...event,snr:31.75}).snr).toBe(31.75);
  expect(publicEventMetadata({...event,snr:31.8})).not.toHaveProperty("snr");
 });
+
+it("RX-06: RSSI must be an integral signed-byte Companion reading",()=>{
+ const e={id:"rssi",at:"2026-10-21T14:00:00Z",type:"Empfang",
+  source:"Lokaler Companion",detail:"",rssi:-90.5} as LocalEvent;
+ expect(publicEventMetadata(e)).not.toHaveProperty("rssi");
+ for(const valid of [-128,-90,0,127])
+  expect(publicEventMetadata({...e,rssi:valid}).rssi).toBe(valid);
+ expect(publicEventMetadata({...e,rssi:127.5})).not.toHaveProperty("rssi");
+});

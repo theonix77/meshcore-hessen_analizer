@@ -55,7 +55,7 @@ export function importRecording(input: string): LocalEvent[] {
       if ((snr!==undefined &&
             (typeof snr!=="number" || !Number.isFinite(snr) || snr < -32 || snr > 31.75 || !Number.isInteger(snr*4))) ||
           (rssi!==undefined &&
-            (typeof rssi!=="number" || !Number.isFinite(rssi) || rssi < -128 || rssi > 127)))
+            (typeof rssi!=="number" || !Number.isFinite(rssi) || rssi < -128 || rssi > 127 || !Number.isInteger(rssi))))
         throw Error("Ungültige Empfangswerte.");
       return {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
