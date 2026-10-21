@@ -11,7 +11,7 @@ const safeEventSource = (v: string) =>
   v==="Lokaler Companion" || v==="Lokale Aufzeichnung (nicht live verifiziert)" ||
   /^[a-f0-9]{64}$/i.test(v) ? v : "Herkunft nicht verifiziert";
 const safeFirmware = (v?: string) =>
-  v && /^v?\\d+\\.\\d+\\.\\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(v) ? v : undefined;
+  v && /^v?\d+\.\d+\.\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(v) ? v : undefined;
 
 export function publicEventMetadata(e: LocalEvent) {
   const firmware = safeFirmware(e.firmware);
