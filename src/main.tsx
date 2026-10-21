@@ -173,7 +173,8 @@ function App() {
         <span className="eyebrow">
           {t.source} · {traceEvidenceText[displayed]} · {new Date(t.at).toLocaleString("de-DE")}
         </span>
-        <h3>{t.status}</h3>
+        <h3>{t.status==="Antwort empfangen"&&!validReply
+          ?"Antwort laut Datensatz – technisch nicht bestätigt":t.status}</h3>
         <p>
           {t.route
             .map(
@@ -854,7 +855,8 @@ function App() {
                         )
                       }
                     />
-                    {new Date(t.at).toLocaleTimeString("de-DE")} · {t.status}
+                    {new Date(t.at).toLocaleTimeString("de-DE")} · {t.status==="Antwort empfangen"&&!structurallyValidTrace(t)
+                      ?"Antwort nicht validiert":t.status}
                   </label>
                 ))}
               </div>

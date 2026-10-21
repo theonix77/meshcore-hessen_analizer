@@ -494,3 +494,23 @@ test("UI-05: Demo verändert gespeicherte Historie und echten JSON-Export nicht"
   await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem("meshcore-hessen-history-v1"))).toBe(before);
 });
+
+test("DATA-03/HOP-07: gespeicherter Antwortstatus mit unpassendem Tag erhält keine SNR-Bestätigung",async({page})=>{
+ const key="ab".repeat(32);
+ await page.addInitScript((k)=>{
+  localStorage.setItem("meshcore-hessen-history-v1",JSON.stringify({version:1,tests:[{
+   id:"17",at:"2026-10-21T10:00:00Z",route:[k],hashWidth:1,
+   status:"Antwort empfangen",firmware:"v1.14.2",detail:"unvalidiert",
+   source:"Lokaler Companion",provenance:"local",
+   reply:{tag:18,auth:0,flags:0,hashes:["ab"],snrs:[-8],lastSnr:-7}
+  }]}));
+ },key);
+ await page.goto("/#Dashboard");
+ await expect(page.locator(".metric").filter({hasText:"Lokal bestätigte Trace-Antworten"}).locator("strong"))
+  .toHaveText("0");
+ await page.goto("/#Testhistorie");
+ await expect(page.getByRole("heading",{name:"Antwort laut Datensatz – technisch nicht bestätigt"}))
+  .toBeVisible();
+ await expect(page.getByText("Antwort nicht validiert",{exact:false})).toBeVisible();
+ await expect(page.getByRole("columnheader",{name:"Hop / Richtung"})).toHaveCount(0);
+});
