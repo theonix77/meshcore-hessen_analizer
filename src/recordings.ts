@@ -22,7 +22,7 @@ export function importRecording(input: string): LocalEvent[] {
         const v = p as Record<string, unknown>;
         if (typeof v.route !== "string" ||
             !["Transport-Flood","Flood","Direct","Transport-Direct"].includes(v.route) ||
-            !Array.isArray(v.hashes) || v.hashes.length > 64 ||
+            !Array.isArray(v.hashes) || (v.hashes.length > 63 || v.hashes.length * (v.width as number) > 64) ||
             v.hashes.some(x=>typeof x!=="string" || !/^(?:[a-f0-9]{2}){1,8}$/i.test(x) ||
               x.length !== (v.width as number)*2) ||
             !Array.isArray(v.scopes) || v.scopes.length > 2 ||

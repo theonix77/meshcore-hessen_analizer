@@ -114,3 +114,16 @@ it("RX-06: imported signal values must fit the actual Companion RX_LOG byte rang
   expect(()=>importRecording(file(snr,rssi))).toThrow("Ungültige Empfangswerte");
  }
 });
+
+it("ROUTE-02/RX-06: importierte Hashpfade halten die echten Headergrenzen ein",()=> {
+ const file=(width:number,count:number)=>JSON.stringify({version:1,events:[{
+   at:"2026-10-21T10:00:00Z",type:"Empfang",
+   packet:{route:"Flood",type:2,version:1,width,
+     hashes:Array(count).fill("ab".repeat(width)),scopes:[],payloadBytes:0}
+ }]});
+ expect(importRecording(file(3,21))[0].packet?.hashes).toHaveLength(21);
+ expect(importRecording(file(1,63))[0].packet?.hashes).toHaveLength(63);
+ for(const [width,count] of [[1,64],[3,22],[3,64]]){
+   expect(()=>importRecording(file(width,count))).toThrow("Ungültige Paketmetadaten");
+ }
+});

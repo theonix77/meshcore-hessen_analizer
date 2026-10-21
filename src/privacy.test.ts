@@ -75,3 +75,15 @@ it("RX-06/DATA-03: Trace reception relation is validated, not free-form metadata
   .not.toHaveProperty("traceMatch");
  expect(publicEventMetadata({...e,type:"Import"})).not.toHaveProperty("traceMatch");
 });
+
+it("ROUTE-02/RX-06: Packet-Export begrenzt Hashanzahl und Pfadbytes wie der Rohdecoder",()=> {
+ const packet=(width:number,count:number)=>({route:"Flood",type:2,version:1,width,
+   hashes:Array(count).fill("ab".repeat(width)),scopes:[],payloadBytes:0});
+ const e={id:"packet-bounds",at:"2026-10-21T10:00:00Z",type:"Empfang",
+   source:"Lokaler Companion",detail:""} as LocalEvent;
+ expect(publicEventMetadata({...e,packet:packet(3,21)}).packet?.hashes).toHaveLength(21);
+ expect(publicEventMetadata({...e,packet:packet(1,63)}).packet?.hashes).toHaveLength(63);
+ for(const [width,count] of [[1,64],[3,22],[3,64]]){
+   expect(publicEventMetadata({...e,packet:packet(width,count)}).packet).toBeUndefined();
+ }
+});

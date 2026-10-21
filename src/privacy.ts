@@ -20,7 +20,7 @@ function publicPacket(p: LocalEvent["packet"]) {
       p.version < 1 || p.version > 4 || !Number.isInteger(p.width) ||
       p.width < 1 || p.width > 3 || !Number.isInteger(p.payloadBytes) ||
       p.payloadBytes < 0 || p.payloadBytes > 184 ||
-      !Array.isArray(p.hashes) || p.hashes.length > 64 ||
+      !Array.isArray(p.hashes) || (p.hashes.length > 63 || p.hashes.length * p.width > 64) ||
       p.hashes.some(h => typeof h !== "string" ||
          h.length !== p.width * 2 || !/^[0-9a-f]+$/i.test(h)) ||
       !Array.isArray(p.scopes) ||
