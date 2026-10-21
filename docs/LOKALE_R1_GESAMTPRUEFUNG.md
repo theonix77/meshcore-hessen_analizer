@@ -19,6 +19,16 @@ go version
 
 **Wichtig:** Den exakt angezeigten HEAD zusammen mit den Testergebnissen notieren. Während der Prüfungen keine neuen Commits oder Branchwechsel; `git status --short` muss vor und nach der Prüfung erwartbar sauber sein (Ausnahme: explizite lokale Artefakte). Keine Zugriffs-Tokens als Kommandozeilenargumente übergeben oder in Logs speichern. Kein Mischstand verschiedener ZIPs oder Branches.
 
+## Alternative, falls ausschließlich ein privates GitHub-ZIP verfügbar ist
+
+Wenn ein authentifizierter Git-Checkout auf dem **eigenen Testrechner** ebenfalls scheitert, darf der berechtigte Eigentümer ein GitHub-Quellarchiv zum **exakten 40-stelligen Commit-SHA** herunterladen und als private Datei in der isolierten Testumgebung bereitstellen. GitHub **Branch-ZIP ohne festen Commit** ist nicht ausreichend, wenn die geprüfte Version später eindeutig nachvollziehbar sein soll.
+
+Wichtig: Ein GitHub-Quell-ZIP enthält normalerweise **kein `.git`-Verzeichnis**. Deshalb funktionieren `git status`, `git rev-parse`, `git diff --exit-code` damit nicht. SHA und Herunterladeadresse zusammen mit dem Originaldateinamen dokumentieren; das ZIP als Ganzes mit SHA-256 hashieren. Den exakten Repository-HEAD vorher über die GitHub-Weboberfläche ablesen, nicht aus einem geratenen Dateinamen ableiten.
+
+Die Frontendkommandos aus Abschnitt 2 funktionieren im vollständig extrahierten Projektordner. Im Backend bei Prüfung auf unveränderte Moduldateien vor `go mod tidy` die SHA-256-Hashes von `backend/go.mod` und `backend/go.sum` festhalten und nach dem Befehl vergleichen, statt einen scheinbar erfolgreichen `git diff`-Nachweis anzugeben. Browserabhängigkeiten, vollständiges `package-lock.json` und sämtliche `backend`-Dateien müssen wirklich aus demselben Quellarchiv stammen. Die Datenbank bleibt isoliert und wird niemals mit Produktivdaten befüllt.
+
+**Hier wurde noch kein solches ZIP hochgeladen oder ausgeführt.** Weder der GitHub-Connector noch ein direkter Git-Checkout stellen derzeit eine vollständige lokale Arbeitskopie bereit.
+
 ## 2. Frontend und Browser komplett prüfen
 
 Aus dem Repository-Hauptverzeichnis:

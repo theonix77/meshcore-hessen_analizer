@@ -1,5 +1,22 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## Neuester R1-Befund – 21.10.2026, nach `6b832c4f`
+
+**Codeänderungen gegenüber `f3a7bc9f`:**
+- [4884a493](https://github.com/theonix77/meshcore-hessen_analizer/commit/4884a493c9aaca41a419176445cea781e3e86638): die veraltete CSV-Protokollassertion mit dem neuen RX-06-Status-Whitelist-Verhalten vereinbart. Sicherheitsziel erhöht, nicht entfernt: Statusformeln nicht exportieren; `csvField`-Schutz separat prüfen.
+- [43fb3185](https://github.com/theonix77/meshcore-hessen_analizer/commit/43fb3185b6e13f54483334a92250d0b935e1fe8a): Historienimport darf niemals die gespeicherte `reply.auth` zu `0` erfinden; nur mit Tag, Status, Hashbreite, vollständiger Route, Flags und SNR korrelierte Antworten bleiben als SNR im Export/Replay. Nicht passende Antworten verlieren das `reply`-Feld, **nicht** den historischen Testdatensatz.
+- [8683771c](https://github.com/theonix77/meshcore-hessen_analizer/commit/8683771c75217481e3790ea2c6f8f94eab006af6): importierte Detail-/Status-/Firmware-/Unsicherheitstexte vor Anzeige und lokaler Persistenz bereinigt. Alte akzeptierte Historien bleiben lesbar; freie Diagnosemeldungen sind bewusst nicht mehr im eingelesenen Datensatz enthalten.
+- [5e662cdf](https://github.com/theonix77/meshcore-hessen_analizer/commit/5e662cdf8c26a3dce6e00d0f67ed1255b21636dd): gemeinsamer Vitest-Regressionsfall `Import → Whitelist → localStorage → Reload → JSON/CSV/TXT → SNR-Vergleich`, ACK-only als negativer Gegenfall.
+- [6b832c4f](https://github.com/theonix77/meshcore-hessen_analizer/commit/6b832c4faadd482736186eefff7876275bfc05be): importierte Empfangswerte nur innerhalb der realen Byte-Repräsentation des Companion-RX_LOG (SNR −32 bis 31,75 dB, RSSI −128 bis 127); Negativtests für manipulierte Werte.
+
+**Testergebnis auf aktuellem HEAD:** **KEINE vollständige CI, KEIN Original-Vitest-/Playwright-/Go-/MariaDB-Gesamttest.** Die früher dokumentierten 24 isolierten Assertions gehören zu *älteren* Modulständen und können diesen neueren Änderungen **keinen grünen Status** verleihen. Tests für die neuen Änderungen sind im Repository vorhanden, aber noch nicht vollständig ausgeführt.
+
+**Neuester Lauf vor diesem Dokumentationscommit:** [39594060596](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39594060596) – Frontend und Backend jeweils `failure`, **null Jobschritte**, keine verwertbaren Testlogs. Die **2 Check-Run-Fehlerannotationen pro Job** sind durch den vorhandenen Connector nicht abrufbar; deren genauen Wortlaut muss der Repository-Eigentümer aus GitHub Actions im Browser bereitstellen. **Die Runner-Blockadeursache ist nicht verifiziert.** Kein Rerun ausgelöst.
+
+**Freigabe:** R1 **nicht freigegeben**. Echte USB/BLE-/Funk-/SMTP-/XAMPP-/KeyHelp-/Backup-Restore-Abnahmen stehen separat aus. `main` unverändert, PR #4 Draft, Observer/MQTT/Pi weiterhin unberührt.
+
+### Ältere Abnahme- und Testvermerke – nur für ihre jeweils genannten Commits
+
 ## Aktueller Testnachweis — HEAD `b9211c16e2fe8083a2495e95be53e9e76935534a` (21.10.2026)
 
 Die vollständige CI-Abnahme ist **nicht erfolgt**: [Actions 39590751574](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39590751574) endete bei beiden Jobs vor Schritt 1. Die älteste grüne Pipeline [39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056) gilt ausschließlich für `81978caa`.
