@@ -5,7 +5,7 @@ const route=["a".repeat(64),"b".repeat(64)];
 const sample=(id:string,snrs?:number[],source="Lokaler Companion"): Test=>({
  id,at:"2026-10-19T17:00:00Z",route:[...route],status:snrs?"Antwort empfangen":"Zeitüberschreitung",
  firmware:"v1.12.0",hashWidth:1,source,detail:"synthetischer Test",
- ...(snrs?{reply:{tag:1,auth:0,flags:0,hashes:["aa","bb","aa"],snrs,lastSnr:-7}}:{}),
+ ...(snrs?{reply:{tag:Number(id),auth:0,flags:0,hashes:["aa","bb","aa"],snrs,lastSnr:-7}}:{}),
 });
 it("vergleicht bestätigte gleiche Routen mit SNR-Differenzen pro Hop",()=>{
  const a=sample("1",[-10,-8,-12]),b=sample("2",[-8,-8,-15]);
@@ -32,4 +32,30 @@ it("lehnt abweichende Reihenfolge, Hashbreite und Antwortpfade ab",()=>{
 });
 it("unterscheidet importierte Daten und reale lokale Antwortquellen",()=>{
  expect(compareTraces(sample("1",[-8,-10,-4]),sample("2",[-8,-10,-4],"Lokaler Import (nicht live verifiziert)")).sourceWarning).toBe(true);
+});
+
+it("SNR-Vergleich weist Geräte-ACK ohne passende Funkantwort und falsche Tags zurück",()=>{
+ const a=sample("1",[-10,-8,-9]),b=sample("2",[-9,-7,-8]);
+ b.status="An Gerät übergeben";
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.status="Antwort empfangen"; b.reply!.tag=1;
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.tag=2;b.reply!.auth=1;
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.auth=0;b.reply!.flags=1;
+ expect(compareTraces(a,b).comparable).toBe(false);
+});
+it("SNR-Vergleich lehnt unvollständigen Rückpfad, SNR-Fehlwerte und ungültige Route ab",()=>{
+ const a=sample("1",[-10,-8,-9]),b=sample("2",[-9,-7,-8]);
+ b.reply!.hashes=["aa","bb"];
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.hashes=["aa","bb","aa"];b.reply!.snrs=[-9,NaN,-8];
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.snrs=[-9,-7,-8];b.route[1]="nicht-hex";
+ expect(compareTraces(a,b).comparable).toBe(false);
+});
+it("SNR-Vergleich erlaubt formatgültige Importe nur mit Herkunftswarnung",()=>{
+ const a=sample("1",[-8,-10,-4]);
+ const b=sample("archiv-2",[-8,-10,-4],"Lokaler Import (nicht live verifiziert)");
+ expect(compareTraces(a,b)).toMatchObject({comparable:true,sourceWarning:true});
 });

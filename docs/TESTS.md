@@ -159,3 +159,8 @@ Im ursprünglichen `src/storage.ts` wurden `reply` (inklusive unerwarteter priva
 5. Wenn alle Kontoprüfungen unauffällig sind, GitHub Support mit Workflow-ID, Run-IDs, zwei Job-Check-Runs mit Annotationen, Zeitpunkten und den leeren Job-Logs kontaktieren. Nicht blind neue Test-Commits/Retries erzeugen. Erst bei tatsächlich zugeteiltem Runner die vollständigen Prüfungen ausführen.
 
 Quellen: https://docs.github.com/en/billing/how-tos/set-up-budgets und https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository .
+
+
+## SNR-Vergleich: Rückantwort gegen ACK abgrenzen (21.10.2026)
+
+Gezielter synthetischer Gegenfall zeigte die vorherige Akzeptanz eines Datenobjektes im Status `An Gerät übergeben`, sofern ein fremdes `reply`-Feld vorhanden war. `src/traceComparison.ts` prüft jetzt vollständig korrelierte Antwortdaten. Test-Fixtures verwenden für lokale Antworten den tatsächlichen numerischen Test-Tag; Regressionen erfassen ACK-only, falschen Tag, Auth/Flags, Rückpfad, SNR und fehlerhafte Route. Imported Replay-Tests bleiben mit Quellenwarnung vergleichbar. **Commit enthält Regressionen, aber keine vollständig ausgeführten Projekt-Unit-/Browser-/Go-Tests.**

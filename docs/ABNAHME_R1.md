@@ -152,3 +152,8 @@ Nach Codeprüfung wurde ein konkretes Informationsabflussrisiko festgestellt: `e
 ## Gesamtprüfung erneut offen nach RX-06 – 21.10.2026
 
 **Aktueller zu prüfender Commit `9d899c42`; kein vollständiger CI-Erfolg.** [39572127678](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39572127678): `frontend` und `backend` ohne ausgeführte Schritte fehlgeschlagen. Die zuvor vorhandenen grünen Ergebnisse gelten nur für Commit `81978caa` und ältere Zwischenstände. Neue Dateien/Regressionen für UI-05, NODE-03/05, HOP-07, ROUTE-01/02 und RX-06 sind nicht als GitHub-CI-abgenommen zu deklarieren. Verfügbare gezielte Einzelprüfungen sind in [TESTS.md](TESTS.md) mit ihren Grenzen bezeichnet. **Nicht produktionsreif, Draft-PR bleibt Draft, echte Hardware-/SMTP-/KeyHelp-/XAMPP-Prüfung offen.**
+
+
+## HOP-Signalvergleich – fachliche Korrektur (21.10.2026)
+
+`compareTraces` akzeptierte bislang bereits zwei `reply`-Objekte mit gleicher Hashfolge, auch wenn `status` nur `An Gerät übergeben` war oder die Antwort nicht mit Tag/Flag/Pfad korrelierte. Jetzt sind der bestätigte Empfangsstatus, die zur Hashbreite passende Flagkodierung, die vollständige Hin-/Rückroute, gültige SNR-Reihen und bei lokal als bestätigt gewerteten Tests die Tag-Korrelation Voraussetzung des Vergleichs. Importierte vollständige historische Antworten dürfen weiterhin **nur mit Herkunftswarnung** verglichen werden und sind keine Live-Bestätigung. Neue Regressionen in `src/traceComparison.test.ts`; vollständige CI- und Hardwareabnahme offen.
