@@ -127,3 +127,13 @@ it("ROUTE-02/RX-06: importierte Hashpfade halten die echten Headergrenzen ein",(
    expect(()=>importRecording(file(width,count))).toThrow("Ungültige Paketmetadaten");
  }
 });
+
+it("RX-06: imported Companion RX SNR rejects in-range values not encoded in quarter-dB",()=>{
+ const file=(snr:number)=>JSON.stringify({version:1,events:[{
+  at:"2026-10-21T14:00:00Z",type:"Empfang",snr,rssi:-90
+ }]});
+ for(const valid of [-32,-9.25,0,31.75])
+  expect(importRecording(file(valid))[0].snr).toBe(valid);
+ for(const forged of [-9.1,0.1,30.8])
+  expect(()=>importRecording(file(forged))).toThrow("Ungültige Empfangswerte");
+});

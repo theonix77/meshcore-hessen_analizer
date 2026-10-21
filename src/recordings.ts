@@ -53,7 +53,7 @@ export function importRecording(input: string): LocalEvent[] {
       // RSSI as a signed byte. Imports may not claim physically unencodable
       // signal readings, including Infinity or extreme forged measurements.
       if ((snr!==undefined &&
-            (typeof snr!=="number" || !Number.isFinite(snr) || snr < -32 || snr > 31.75)) ||
+            (typeof snr!=="number" || !Number.isFinite(snr) || snr < -32 || snr > 31.75 || !Number.isInteger(snr*4))) ||
           (rssi!==undefined &&
             (typeof rssi!=="number" || !Number.isFinite(rssi) || rssi < -128 || rssi > 127)))
         throw Error("Ungültige Empfangswerte.");

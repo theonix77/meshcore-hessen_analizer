@@ -44,7 +44,7 @@ export function publicEventMetadata(e: LocalEvent) {
     timeBasis: ["browser-receipt","recorded","unknown"].includes(e.timeBasis??"") ? e.timeBasis : "unknown",
     ...(firmware !== undefined ? { firmware } : {}),
     ...(Number.isInteger(e.protocolVersion) && (e.protocolVersion??0)>=1 && (e.protocolVersion??0)<=255 ? { protocolVersion: e.protocolVersion } : {}),
-    ...(typeof e.snr === "number" && Number.isFinite(e.snr) && e.snr>=-32 && e.snr<=31.75 ? { snr: e.snr } : {}),
+    ...(typeof e.snr === "number" && Number.isFinite(e.snr) && e.snr>=-32 && e.snr<=31.75 && Number.isInteger(e.snr*4) ? { snr: e.snr } : {}),
     ...(typeof e.rssi === "number" && Number.isFinite(e.rssi) && e.rssi>=-128 && e.rssi<=127 ? { rssi: e.rssi } : {}),
     ...(e.type==="Trace" && ["matched","unmatched","invalid-auth","path-mismatch","unsupported-width"].includes(e.traceMatch??"")
       ? {traceMatch:e.traceMatch}:{}),

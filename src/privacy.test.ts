@@ -87,3 +87,15 @@ it("ROUTE-02/RX-06: Packet-Export begrenzt Hashanzahl und Pfadbytes wie der Rohd
    expect(publicEventMetadata({...e,packet:packet(width,count)}).packet).toBeUndefined();
  }
 });
+
+it("RX-06: SNR metadata must be representable as a signed quarter-dB Companion byte",()=>{
+ const event={id:"quarter",at:"2026-10-21T14:00:00Z",type:"Empfang",
+  source:"Lokaler Companion",detail:"",snr:-9.1} as LocalEvent;
+ // The official Companion logRxRaw writes int8_t(snr * 4).
+ expect(publicEventMetadata(event)).not.toHaveProperty("snr");
+ expect(publicEventMetadata({...event,snr:0}).snr).toBe(0);
+ expect(publicEventMetadata({...event,snr:-9.25}).snr).toBe(-9.25);
+ expect(publicEventMetadata({...event,snr:-32}).snr).toBe(-32);
+ expect(publicEventMetadata({...event,snr:31.75}).snr).toBe(31.75);
+ expect(publicEventMetadata({...event,snr:31.8})).not.toHaveProperty("snr");
+});
