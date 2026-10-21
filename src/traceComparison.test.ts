@@ -60,3 +60,20 @@ it("SNR-Vergleich erlaubt formatgültige Importe nur mit Herkunftswarnung",()=>{
  b.id="archiv-2"; // Ein Import darf eine historische Textkennung tragen.
  expect(compareTraces(a,b)).toMatchObject({comparable:true,sourceWarning:true});
 });
+
+it("HOP-07: numerisch identifizierbare importierte Traces prüfen weiterhin den Tag",()=>{
+ const imported=sample("17",[-8,-10,-4],"Lokaler Import (nicht live verifiziert)");
+ imported.reply!.tag=18;
+ expect(compareTraces(imported,imported)).toMatchObject({
+  comparable:false,sourceWarning:true
+ });
+ imported.reply!.tag=17;
+ expect(compareTraces(imported,imported)).toMatchObject({
+  comparable:true,sourceWarning:true
+ });
+ // Legacy textual archive IDs are still comparable as explicitly unverified history.
+ imported.id="legacy-17";
+ expect(compareTraces(imported,imported)).toMatchObject({
+  comparable:true,sourceWarning:true
+ });
+});

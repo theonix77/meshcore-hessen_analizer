@@ -23,8 +23,11 @@ function safeReply(r: Test["reply"], t: Test) {
       r.auth!==0 || r.flags!==Math.log2(width) ||
       !Array.isArray(t.route) || t.route.length<1 || t.route.length>16 ||
       t.route.some(k=>typeof k!=="string" || !/^[a-f0-9]{64}$/i.test(k)) ||
-      (t.source==="Lokaler Companion" && t.provenance!=="imported" &&
-       (!/^\d+$/.test(t.id) || Number(t.id)!==r.tag))) return undefined;
+      // A numeric test ID is the trace request tag even after an import.
+      // Never let relabelling provenance as "imported" bypass tag matching.
+      ((typeof t.id==="string" && /^\d+$/.test(t.id) && Number(t.id)!==r.tag) ||
+       (t.source==="Lokaler Companion" && t.provenance!=="imported" &&
+        (typeof t.id!=="string" || !/^\d+$/.test(t.id))))) return undefined;
   const forward=t.route.map(k=>k.slice(0,width*2).toLowerCase());
   const expected=[...forward,...forward.slice(0,-1).reverse()];
   if (r.hashes.length!==expected.length ||

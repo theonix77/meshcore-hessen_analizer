@@ -30,7 +30,10 @@ export function structurallyValidTrace(t:Test):boolean{
     r.tag<0||r.tag>0xffffffff||
     !Array.isArray(r.hashes)||!Array.isArray(r.snrs)||
     !Number.isFinite(r.lastSnr)||r.lastSnr<-32||r.lastSnr>31.75)return false;
- if(traceEvidence(t)==="confirmed" && (!/^\d+$/.test(t.id)||Number(t.id)!==r.tag))return false;
+ // Numeric IDs encode request tags and must match even after import.
+ // Older imported textual IDs remain inspectable, with sourceWarning=true.
+ if((/^\d+$/.test(t.id) && Number(t.id)!==r.tag) ||
+    (traceEvidence(t)==="confirmed" && !/^\d+$/.test(t.id)))return false;
  const forward=t.route.map(k=>typeof k==="string"&&/^[0-9a-f]{64}$/i.test(k)
    ? k.slice(0,width*2).toLowerCase() : "");
  const hashes=[...forward,...forward.slice(0,-1).reverse()];

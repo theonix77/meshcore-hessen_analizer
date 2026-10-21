@@ -215,3 +215,25 @@ it("NODE-05/HOP-07: historische 8-Byte-Antwort ist lesbar, jedoch keine bestäti
  expect(restored[0].reply).toBeUndefined();
  expect(compareTraces(restored[0],restored[0]).comparable).toBe(false);
 });
+
+it("RX-06/HOP-07: numeric import IDs cannot conceal a wrong trace reply tag",()=>{
+ const key="ab".repeat(32);
+ const historic={id:"17",at:"2026-10-21T10:00:00Z",
+  route:[key],hashWidth:1,status:"Antwort empfangen",
+  source:"Lokaler Companion",provenance:"local",firmware:"v1.14.2",
+  detail:"Test",reply:{tag:18,auth:0,flags:0,hashes:["ab"],
+   snrs:[-8],lastSnr:-7}};
+ const imported=importTests(JSON.stringify({version:1,tests:[historic]}));
+ expect(imported[0].provenance).toBe("imported");
+ expect(imported[0].status).toBe("Antwort empfangen");
+ expect(imported[0].reply).toBeUndefined();
+ expect(exportTests(imported).tests[0].reply).toBeUndefined();
+ expect(compareTraces(imported[0],imported[0]).comparable).toBe(false);
+ const correct=importTests(JSON.stringify({version:1,tests:[
+  {...historic,reply:{...historic.reply,tag:17}}
+ ]}));
+ expect(correct[0].reply?.snrs).toEqual([-8]);
+ expect(compareTraces(correct[0],correct[0])).toMatchObject({
+  comparable:true,sourceWarning:true
+ });
+});
