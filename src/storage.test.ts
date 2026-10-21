@@ -51,7 +51,7 @@ it("weist gefälschte Versions- und Zeitmetadaten beim Import zurück",()=>{
 it("RX-06: alle Testhistorien-Exportformate unterdrücken Freitext und unbekannte Antwortfelder",()=>{
  const secret="PRIVATE_MSG_KEY_99";
  const record={
-  id:"real-existing-test",at:"2026-10-21T08:00:00Z",route:["aa".repeat(32)],
+  id:"9",at:"2026-10-21T08:00:00Z",route:["aa".repeat(32)],
   status:"Antwort empfangen",firmware:"v1.14.2",
   detail:secret,source:"Lokaler Companion",uncertainty:secret,
   provenance:"local" as const,timeBasis:"browser-send" as const,
@@ -59,7 +59,7 @@ it("RX-06: alle Testhistorien-Exportformate unterdrücken Freitext und unbekannt
     privateKey:secret,payload:secret}
  };
  const archive=exportTests([record]);
- expect(archive.tests[0].id).toBe("real-existing-test");
+ expect(archive.tests[0].id).toBe("9");
  expect(archive.tests[0].reply).toEqual({
    tag:9,auth:0,flags:0,hashes:["aa"],snrs:[-8],lastSnr:-4,
  });
@@ -104,4 +104,35 @@ it("RX-06: untrusted status text cannot escape through any archive or report",()
    "Zeitüberschreitung","Fehler","Abgebrochen","Protokollfehler"]){
    expect(exportTests([{...t,status}]).tests[0].status).toBe(status);
  }
+});
+
+it("RX-06/HOP-07: only route- and tag-correlated replies can carry archived SNR",()=>{
+ const key="ab".repeat(32);
+ const valid={id:"7",at:"2026-10-21T09:00:00Z",route:[key],
+  status:"Antwort empfangen",firmware:"v1.14.2",hashWidth:1,
+  source:"Lokaler Companion",provenance:"local" as const,detail:"",
+  reply:{tag:7,auth:0,flags:0,hashes:["ab"],snrs:[-8],lastSnr:-7}};
+ expect(exportTests([valid]).tests[0].reply?.snrs).toEqual([-8]);
+ for(const bad of [
+  {...valid,status:"An Gerät übergeben"},
+  {...valid,reply:{...valid.reply,tag:8}},
+  {...valid,reply:{...valid.reply,auth:1}},
+  {...valid,reply:{...valid.reply,flags:1}},
+  {...valid,reply:{...valid.reply,hashes:["ff"]}},
+  {...valid,reply:{...valid.reply,snrs:[]}},
+  {...valid,route:[]},
+ ]){
+  expect(exportTests([bad]).tests[0].reply).toBeUndefined();
+ }
+ // Old records remain loadable but cannot promote a forged auth into auth=0.
+ const forged=importTests(JSON.stringify({version:1,tests:[
+  {...valid,source:"Lokaler Import (nicht live verifiziert)",
+   provenance:"imported",reply:{...valid.reply,auth:1234}}
+ ]}));
+ expect(forged[0].provenance).toBe("imported");
+ expect(forged[0].reply).toBeUndefined();
+ const reimport=importTests(JSON.stringify(exportTests([valid])));
+ expect(reimport[0].reply?.auth).toBe(0);
+ expect(reimport[0].reply?.snrs).toEqual([-8]);
+ expect(reimport[0].provenance).toBe("imported");
 });

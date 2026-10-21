@@ -6,7 +6,7 @@ const key = "meshcore-hessen-history-v1";
  * browser through JSON, CSV, diagnostic TXT or the optional persisted history.
  * Route hashes are public identifiers, NOT private keys.
  */
-function safeReply(r: Test["reply"]) {
+function safeReply(r: Test["reply"], t: Test) {
   if (!r || !Number.isInteger(r.tag) || r.tag < 0 || r.tag > 0xffffffff ||
       !Number.isInteger(r.auth) || r.auth < 0 || r.auth > 0xffffffff ||
       ![0,1,2].includes(r.flags) ||
@@ -16,6 +16,19 @@ function safeReply(r: Test["reply"]) {
       r.snrs.some(n => typeof n !== "number" || !Number.isFinite(n) || n < -32 || n > 31.75) ||
       typeof r.lastSnr !== "number" || !Number.isFinite(r.lastSnr) ||
       r.lastSnr < -32 || r.lastSnr > 31.75) return undefined;
+  // A device ACK, a saved success label, or a syntactically plausible but
+  // unrelated reply must never become a historical SNR measurement.
+  const width=t.hashWidth??1;
+  if (t.status!=="Antwort empfangen" || ![1,2,4].includes(width) ||
+      r.auth!==0 || r.flags!==Math.log2(width) ||
+      !Array.isArray(t.route) || t.route.length<1 || t.route.length>16 ||
+      t.route.some(k=>typeof k!=="string" || !/^[a-f0-9]{64}$/i.test(k)) ||
+      (t.source==="Lokaler Companion" && t.provenance!=="imported" &&
+       (!/^\d+$/.test(t.id) || Number(t.id)!==r.tag))) return undefined;
+  const forward=t.route.map(k=>k.slice(0,width*2).toLowerCase());
+  const expected=[...forward,...forward.slice(0,-1).reverse()];
+  if (r.hashes.length!==expected.length ||
+      expected.some((h,i)=>r.hashes[i].toLowerCase()!==h)) return undefined;
   // Never copy via object spread: future fields may be secrets or plaintext.
   return {tag:r.tag,auth:r.auth,flags:r.flags,
     hashes:r.hashes.map(h=>h.toLowerCase()),snrs:[...r.snrs],lastSnr:r.lastSnr};
@@ -42,7 +55,7 @@ export function exportTests(tests: Test[]) {
       ].includes(t.status) ? t.status : "Unbekannt",
       firmware: safeFirmware(t.firmware),
       hashWidth: [1,2,4,8].includes(t.hashWidth??1) ? t.hashWidth??1 : 1,
-      reply: safeReply(t.reply),
+      reply: safeReply(t.reply, t),
       // Diagnostic text is intentionally discarded. It could have originated
       // in an imported file, a device error or future private-message decoder.
       detail: "Technische Testmetadaten (ohne private Freitexte).",
@@ -123,16 +136,9 @@ export function importTests(input: string): Test[] {
       firmware: t.firmware.slice(0, 160),
       hashWidth: t.hashWidth ?? 1,
       detail: t.detail,
-      reply: t.reply
-        ? {
-            tag: t.reply.tag,
-            auth: 0,
-            flags: t.reply.flags,
-            hashes: t.reply.hashes,
-            snrs: t.reply.snrs,
-            lastSnr: t.reply.lastSnr,
-          }
-        : undefined,
+      // Never rewrite an imported auth value to zero: invalid or unrelated
+      // replies remain historical records but carry no certified SNR series.
+      reply: safeReply(t.reply, {...t,source:"Lokaler Import (nicht live verifiziert)",provenance:"imported"}),
       source: "Lokaler Import (nicht live verifiziert)",
       provenance: "imported",
       ...(t.protocolVersion!==undefined?{protocolVersion:t.protocolVersion}:{}),
