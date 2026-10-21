@@ -128,3 +128,8 @@ Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte
 - `src/protocol.test.ts`: alle v1-Typkennungen, reservierte Typen 12–14, abweichende Payload-Versionen, Header-Bytekodierung. Keine Nutzdatenentschlüsselung.
 - `src/routeAnalysis.test.ts`: Herkunftszählung lokal/importiert/ungeklärt; Scope-Code 1 gegenüber reserviertem Transportcode 2; normale Flood-Pakete und ungültige Importmetadaten dürfen keine künstlichen Transport-Scope-Beobachtungen erzeugen.
 - GitHub-CI-Ausführung und echte Companion-Frames **weiter offen**. Frühere grüne Läufe sind kein Nachweis für diesen neuen Stand.
+
+
+### HOP-07-Kartenkonsistenz – 21.10.2026
+
+`src/mapEvidence.test.ts` prüft nun, dass eine zufällig passende Kennung aus einer fremden Route keine historische Stationsbestätigung mehr erzeugt; ebenso werden Import, Geräte-ACK ohne Funkantwort, falscher Tag, falsche Flags, abweichende Route und falsche Hashfolge abgewiesen. `src/hopEvidence.test.ts` ergänzt fehlende Route/SNR-Reihe sowie andere Gerätearten. `src/Map.tsx` verwendet denselben Nachweis für blaue Linien. Noch kein vollständiger GitHub-/Browser-Lauf oder echter Funktrace nachgewiesen.

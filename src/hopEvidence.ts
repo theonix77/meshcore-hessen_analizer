@@ -12,19 +12,30 @@ export interface HopEvidence {
   evidenceAt?: string;
 }
 
-function matchConfirmedTrace(route: string[], tests: Test[], stations: Station[]): Test | undefined {
-  return tests.find(t => {
-    if (traceEvidence(t) !== "confirmed" || !t.reply || t.reply.auth !== 0 ||
-        !/^\d+$/.test(t.id) || Number(t.id) !== t.reply.tag ||
-        t.route.length !== route.length || t.route.some((x,i) => x !== route[i])) return false;
-    const width = t.hashWidth ?? 1;
-    if (![1,2,4].includes(width) || t.reply.flags !== Math.log2(width)) return false;
-    const forward = route.map(key => key.slice(0, width * 2).toLowerCase());
-    const returned = [...forward,...forward.slice(0,-1).reverse()];
-    if (returned.length !== t.reply.hashes.length || t.reply.snrs.length !== returned.length ||
-        returned.some((hash,i) => hash !== t.reply!.hashes[i].toLowerCase())) return false;
-    return route.every(key => stations.filter(s => s.key.toLowerCase().startsWith(key.slice(0,width*2).toLowerCase())).length === 1);
-  });
+/**
+ * Shared historical evidence check for hop view, station details and map.
+ * A saved success status or isolated hash is not proof of a correlated route.
+ */
+export function validatedLocalTrace(t:Test,stations:Station[]):boolean{
+ if(traceEvidence(t)!=="confirmed"||!t.reply||t.reply.auth!==0||
+    !/^\d+$/.test(t.id)||Number(t.id)!==t.reply.tag||
+    !Array.isArray(t.route)||t.route.length===0||t.route.length>16)return false;
+ const width=t.hashWidth??1;
+ if(![1,2,4].includes(width)||t.reply.flags!==Math.log2(width)||
+    !Array.isArray(t.reply.hashes)||!Array.isArray(t.reply.snrs)||
+    !Number.isFinite(t.reply.lastSnr)||t.reply.snrs.some(n=>!Number.isFinite(n)))return false;
+ const forward=t.route.map(key=>typeof key==="string"?key.slice(0,width*2).toLowerCase():"");
+ const expected=[...forward,...forward.slice(0,-1).reverse()];
+ if(t.reply.hashes.length!==expected.length||t.reply.snrs.length!==expected.length||
+    expected.some((hash,i)=>hash.length!==width*2||
+      typeof t.reply!.hashes[i]!=="string"||hash!==t.reply!.hashes[i].toLowerCase()))return false;
+ return t.route.every(key=>
+   stations.some(s=>s.key===key&&s.type===2)&&
+   stations.filter(s=>s.key.toLowerCase().startsWith(key.slice(0,width*2).toLowerCase())).length===1);
+}
+function matchConfirmedTrace(route:string[],tests:Test[],stations:Station[]):Test|undefined{
+ return tests.find(t=>t.route.length===route.length&&
+  t.route.every((key,i)=>key===route[i])&&validatedLocalTrace(t,stations));
 }
 
 /**

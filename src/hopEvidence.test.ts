@@ -45,3 +45,13 @@ it("HOP-07: Trace-Tag oder Formatflag dürfen nicht zu falscher Bestätigung fü
  const wrongFlags=verified();wrongFlags.reply!.flags=1;
  expect(hopEvidence([a,b],stations,[wrongFlags],1).every(x=>x.status==="geplant")).toBe(true);
 });
+
+it("HOP-07: ein leerer Pfad, falscher Typ oder fehlerhafte SNR-Reihe bestätigt nichts",async()=>{
+ const {validatedLocalTrace}=await import("./hopEvidence");
+ const empty=verified();empty.route=[];
+ expect(validatedLocalTrace(empty,stations)).toBe(false);
+ const short=verified();short.reply!.snrs=[-7];
+ expect(validatedLocalTrace(short,stations)).toBe(false);
+ expect(validatedLocalTrace(verified(),stations.map(s=>({...s,type:1})))).toBe(false);
+ expect(validatedLocalTrace(verified(),stations)).toBe(true);
+});

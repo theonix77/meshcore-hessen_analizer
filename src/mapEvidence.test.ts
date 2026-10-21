@@ -20,9 +20,15 @@ it("verwechselt gleichnamige Stationen und kollidierende Hashpräfixe nicht",()=
  expect(ev.ambiguousHashes).toBe(true);
  expect(mapStationDetails(b,[a,b],[t(["aa"])],now).key).toBe(b.key);
 });
-it("bestätigt nur eindeutige Hash-Zuordnung aus lokal korrelierter Funkantwort",()=>{
- const arr=[a,b,c];
- expect(confirmedStationTraces(c,arr,[t(["ccdd"])] )).toHaveLength(1);
- expect(confirmedStationTraces(c,arr,[t(["ccdd"],"Lokaler Import (nicht live verifiziert)")])).toHaveLength(0);
- expect(confirmedStationTraces(c,arr,[t(["ccdd"],"Lokaler Companion","Zeitüberschreitung")])).toHaveLength(0);
+it("bestätigt nur vollständige lokale Traces und niemals zufällige Fremd-Hashes",()=>{
+ const d:Station={key:"dd"+"9".repeat(62),name:"D",type:2,source:"Lokaler Kontakt",seen:0};
+ const arr=[a,b,c,d],ok={...t(["dd"]),route:[d.key]};
+ expect(confirmedStationTraces(d,arr,[ok])).toHaveLength(1);
+ expect(confirmedStationTraces(c,arr,[t(["ccdd"])] )).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,source:"Lokaler Import (nicht live verifiziert)"}])).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,status:"An Gerät übergeben"}])).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,reply:{...ok.reply!,tag:2}}])).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,reply:{...ok.reply!,flags:1}}])).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,reply:{...ok.reply!,hashes:["ff"]}}])).toHaveLength(0);
+ expect(confirmedStationTraces(d,arr,[{...ok,route:[a.key]}])).toHaveLength(0);
 });

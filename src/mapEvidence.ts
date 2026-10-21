@@ -1,15 +1,14 @@
 import type { Station } from "./protocol";
 import type { Test } from "./node";
 import { hasMapLocation,validStationSeen,stationSource } from "./mapFilters";
-import { traceEvidence,stationProvenance } from "./provenance";
+import {stationProvenance} from "./provenance";
+import {validatedLocalTrace} from "./hopEvidence";
 
 export function confirmedStationTraces(station:Station,all:Station[],tests:Test[]):Test[]{
- return tests.filter(t=>traceEvidence(t)==="confirmed"&&!!t.reply &&
-  t.reply.hashes.some(hash=>{
-   const matches=all.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase()));
-   return matches.length===1 && matches[0].key===station.key;
-  }));
+ // A hash in an unrelated reply does not establish a link to this station.
+ return tests.filter(t=>validatedLocalTrace(t,all)&&t.route.includes(station.key));
 }
+
 export function mapStationDetails(station:Station,all:Station[],tests:Test[],now=Date.now()){
  const seen=validStationSeen(station,now);
  const confirmed=confirmedStationTraces(station,all,tests);

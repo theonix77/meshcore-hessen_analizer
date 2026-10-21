@@ -5,7 +5,7 @@ import type {Station} from "./protocol";
 import type {Test} from "./node";
 import {filterMapStations,hasMapLocation,knownMapSources,stationSource,type MapAge,type MapKind} from "./mapFilters";
 import {mapStationDetails} from "./mapEvidence";
-import {traceEvidence} from "./provenance";
+import {validatedLocalTrace} from "./hopEvidence";
 
 export function NetworkMap({stations,route,onSelect,tests=[]}:{
  stations:Station[];route:string[];tests?:Test[];onSelect:(station:Station)=>void;
@@ -43,7 +43,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
   }
   for(const t of tests){
    // Imported results, queued ACKs and timeouts are not proof of a radio trace.
-   if(traceEvidence(t)!=="confirmed"||!t.reply)continue;
+   if(!validatedLocalTrace(t,stations)||!t.reply)continue;
    const unique=(hash:string)=>{
     const all=stations.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase()));
     return all.length===1&&visible.some(s=>s.key===all[0].key)?all[0]:undefined;
