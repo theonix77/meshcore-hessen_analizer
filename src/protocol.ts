@@ -41,10 +41,17 @@ export function contact(b: Uint8Array): Station {
 }
 export function selfInfo(b: Uint8Array) {
   need(b, 58);
+  if (b[0] !== 5) throw Error("Ungültige Selbstinformationsantwort.");
   const d = view(b);
+  let name: string;
+  try {
+    name = new TextDecoder("utf-8", { fatal: true }).decode(b.slice(58)).split("\0")[0].trim();
+  } catch {
+    throw Error("Selbstinformation enthält einen ungültigen UTF-8-Gerätenamen.");
+  }
   return {
     key: hex(b.slice(4, 36)),
-    name: text(b.slice(58)),
+    name,
     frequency: d.getUint32(48, true) / 1000,
     bandwidth: d.getUint32(52, true) / 1000,
     sf: b[56],

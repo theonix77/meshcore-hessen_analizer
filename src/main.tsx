@@ -392,7 +392,7 @@ function App() {
               {node.info && (
                 <dl>
                   <dt>Gerätename</dt><dd>{node.info.name || "Nicht geliefert"}</dd>
-                  <dt>Öffentliche Gerätekennung</dt><dd><code>{node.info.key}</code></dd>
+                  <dt>Öffentliche Gerätekennung</dt><dd>{/^0{64}$/i.test(node.info.key) ? "Nicht geliefert" : <code>{node.info.key}</code>}</dd>
                   <dt>Frequenz (MHz)</dt><dd>{node.info.frequency > 0 ? node.info.frequency : "Nicht geliefert"}</dd>
                   <dt>Bandbreite (kHz)</dt><dd>{node.info.bandwidth > 0 ? node.info.bandwidth : "Nicht geliefert"}</dd>
                   <dt>Spreading Factor</dt><dd>{node.info.sf > 0 ? node.info.sf : "Nicht geliefert"}</dd>

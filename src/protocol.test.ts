@@ -85,6 +85,11 @@ describe("Protokoll-Fixtures (synthetisch, keine Hardware)", () => {
     b.set(new TextEncoder().encode("Test"), 58);
     view(b).setUint32(48, 869525, true);
     expect(selfInfo(b)).toMatchObject({ name: "Test", frequency: 869.525 });
+    expect(() => selfInfo(b.slice(0,57))).toThrow("Unvollständiger");
+    const wrong=b.slice();wrong[0]=13;
+    expect(() => selfInfo(wrong)).toThrow("Selbstinformationsantwort");
+    const invalid=b.slice();invalid[58]=0xc3;invalid[59]=0x28;
+    expect(() => selfInfo(invalid)).toThrow("UTF-8");
   });
   it("baut Trace-Befehl mit Tag und prüft Route", () => {
     expect(Array.from(traceCommand(0x12345678, ["ab", "cd", "ab"]))).toEqual([
