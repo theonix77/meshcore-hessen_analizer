@@ -55,3 +55,12 @@ it("HOP-07: ein leerer Pfad, falscher Typ oder fehlerhafte SNR-Reihe bestätigt 
  expect(validatedLocalTrace(verified(),stations.map(s=>({...s,type:1})))).toBe(false);
  expect(validatedLocalTrace(verified(),stations)).toBe(true);
 });
+
+it("HOP-07: ein historischer 1-Byte-Trace bestätigt keinen neuen 2-Byte-Testplan",()=>{
+ const oldTrace=verified(); // lokal bestätigte Route mit 1-Byte-Hashes
+ expect(hopEvidence([a,b],stations,[oldTrace],1).map(x=>x.status))
+  .toEqual(["historisch-bestaetigt","historisch-bestaetigt"]);
+ const selectedTwoBytes=hopEvidence([a,b],stations,[oldTrace],2);
+ expect(selectedTwoBytes.map(x=>x.status)).toEqual(["geplant","geplant"]);
+ expect(selectedTwoBytes.every(x=>x.description.includes("keine passende bestätigte"))).toBe(true);
+});

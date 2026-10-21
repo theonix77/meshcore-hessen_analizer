@@ -33,8 +33,8 @@ export function validatedLocalTrace(t:Test,stations:Station[]):boolean{
    stations.some(s=>s.key===key&&s.type===2)&&
    stations.filter(s=>s.key.toLowerCase().startsWith(key.slice(0,width*2).toLowerCase())).length===1);
 }
-function matchConfirmedTrace(route:string[],tests:Test[],stations:Station[]):Test|undefined{
- return tests.find(t=>t.route.length===route.length&&
+function matchConfirmedTrace(route:string[],tests:Test[],stations:Station[],width:number):Test|undefined{
+ return tests.find(t=>(t.hashWidth??1)===width&&t.route.length===route.length&&
   t.route.every((key,i)=>key===route[i])&&validatedLocalTrace(t,stations));
 }
 
@@ -45,7 +45,7 @@ function matchConfirmedTrace(route:string[],tests:Test[],stations:Station[]):Tes
  */
 export function hopEvidence(route: string[], stations: Station[], tests: Test[], width: number): HopEvidence[] {
   if (route.length === 0) return [];
-  const matching = matchConfirmedTrace(route,tests,stations);
+  const matching = matchConfirmedTrace(route,tests,stations,width);
   return route.map((key,i) => {
     const station = stations.find(s => s.key === key && s.type === 2);
     const name = station?.name || key.slice(0,8);

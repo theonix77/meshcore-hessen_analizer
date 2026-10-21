@@ -162,3 +162,8 @@ Nach Codeprüfung wurde ein konkretes Informationsabflussrisiko festgestellt: `e
 ## RX-06 Nachkorrektur – Statusfreitext im Testexport (21.10.2026)
 
 Im RX-06-Audit wurde festgestellt, dass ein aus einer historischen Datei übernommener `status` trotz der bisherigen Freitextbereinigung unverändert in JSON/CSV/TXT gelangen konnte. Der Export akzeptiert nun nur die sieben vom lokalen Testzustandsautomaten tatsächlich genutzten Statuswerte; unbekannte historische Werte werden mit `Unbekannt` gekennzeichnet. Der Import bleibt rückwärtskompatibel, der Originalstatus wird nicht als Funkbestätigung nachgewiesen. Zusätzlicher Regressionstest in `src/storage.test.ts`. GitHub-CI und reale Abnahme weiterhin offen.
+
+
+## HOP-07 – ausgewählte Hashbreite bei historischer Bestätigung (21.10.2026)
+
+Eine tatsächlich vorhandene Inkonsistenz wurde korrigiert: `hopEvidence` akzeptierte bisher einen alten lokal bestätigten Trace auch dann als Bestätigung der aktuellen Hop-Ansicht, wenn der Nutzer zwischenzeitlich eine andere Trace-Hashbreite ausgewählt hatte. `matchConfirmedTrace` gleicht nun ausdrücklich `hashWidth` gegen die aktuelle Auswahl ab. Die Kartenansicht darf weiterhin korrekte historische Traces unabhängig von der aktuellen Auswahl darstellen, aber die neue Testvorschau verwechselt unterschiedliche Hashbreiten nicht mehr. Regressionstest in `src/hopEvidence.test.ts`; vollständige Repository-CI und reale Funkabnahme offen.

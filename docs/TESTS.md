@@ -169,3 +169,8 @@ Gezielter synthetischer Gegenfall zeigte die vorherige Akzeptanz eines Datenobje
 ### RX-06 weitere Feldfreigabe (21.10.2026)
 
 Der neue Test `RX-06: untrusted status text cannot escape through any archive or report` kontrolliert mit einem synthetischen Privattext die drei Exportformate sowie alle sieben bekannten NodeClient-Zustände und den Reimport. Tatsächliche Vitest-Ausführung der vollständigen Suite: **offen** wegen fehlendem Checkout und nicht gestarteten GitHub-Runnern. Keine Tests übersprungen oder deaktiviert.
+
+
+### HOP-07 Regression: Hashbreitenwechsel im aktiven Testplan (21.10.2026)
+
+Synthetische lokale bestätigte Trace-Fixture mit 1 Byte wird beim gewählten 1-Byte-Plan als historisch erkannt, beim Wechsel auf 2 Byte dagegen **nur noch als geplant** markiert. `src/hopEvidence.test.ts` enthält beide Gegenfälle. Noch kein vollständiger Vitest-/Playwright-Lauf des Originalrepositories; Isolation/CI-Grenze bleibt bestehen.
