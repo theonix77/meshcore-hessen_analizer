@@ -136,3 +136,29 @@ it("RX-06/HOP-07: only route- and tag-correlated replies can carry archived SNR"
  expect(reimport[0].reply?.snrs).toEqual([-8]);
  expect(reimport[0].provenance).toBe("imported");
 });
+
+it("RX-06: untrusted historical free-text fields are never promoted into the history UI",()=>{
+ const secret="SENSITIVE_PRIVATE_MESSAGE_IN_IMPORT";
+ const file={version:1,tests:[{id:secret,at:"2026-10-21T10:00:00Z",
+  route:["ab".repeat(32)],status:secret,firmware:secret,detail:secret,
+  uncertainty:secret,source:secret,provenance:"local",hashWidth:1,
+  reply:{tag:77,auth:0,flags:0,hashes:["ab"],snrs:[-9],lastSnr:-8}
+ }]};
+ const imported=importTests(JSON.stringify(file));
+ expect(imported).toHaveLength(1);
+ expect(imported[0]).toMatchObject({
+  provenance:"imported",status:"Unbekannt",firmware:"Unbekannt",
+  id:"import-1",source:"Lokaler Import (nicht live verifiziert)",
+ });
+ expect(imported[0].reply).toBeUndefined();
+ expect(JSON.stringify(imported)).not.toContain(secret);
+ expect(JSON.stringify(exportTests(imported))).not.toContain(secret);
+ // An older accepted test still keeps route, time and known lifecycle status.
+ const old=importTests(JSON.stringify({version:1,tests:[{
+  id:"old-1",at:"2026-10-20T10:00:00Z",route:[],
+  status:"Zeitüberschreitung",firmware:"Unbekannt",detail:"Older diagnostic",
+ }]}));
+ expect(old[0].route).toEqual([]);
+ expect(old[0].status).toBe("Zeitüberschreitung");
+ expect(old[0].detail).toContain("ohne Freitext");
+});

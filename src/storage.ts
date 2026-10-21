@@ -82,7 +82,7 @@ export function importTests(input: string): Test[] {
   const d = JSON.parse(input);
   if (d.version !== 1 || !Array.isArray(d.tests) || d.tests.length > 200)
     throw Error("Unbekanntes Format oder mehr als 200 Tests.");
-  return d.tests.map((t: Test) => {
+  return d.tests.map((t: Test, index: number) => {
     if (
       !t ||
       typeof t.id !== "string" ||
@@ -129,13 +129,17 @@ export function importTests(input: string): Test[] {
         throw Error("Ungültige Trace-Messwerte.");
     }
     return {
-      id: t.id.slice(0, 80),
-      at: t.at,
-      route: t.route,
-      status: t.status,
-      firmware: t.firmware.slice(0, 160),
+      id: /^[A-Za-z0-9_-]{1,80}$/.test(t.id) ? t.id : "import-" + (index+1),
+      at: new Date(t.at).toISOString(),
+      route: [...t.route],
+      status: ["Vorbereitet","An Gerät übergeben","Antwort empfangen",
+        "Zeitüberschreitung","Fehler","Abgebrochen","Protokollfehler"].includes(t.status)
+        ? t.status : "Unbekannt",
+      firmware: safeFirmware(t.firmware),
       hashWidth: t.hashWidth ?? 1,
-      detail: t.detail,
+      // Imported free-form status/detail/uncertainty/firmware strings must not
+      // be promoted into the history UI, even before another export.
+      detail: "Importierte historische Testmetadaten ohne Freitext.",
       // Never rewrite an imported auth value to zero: invalid or unrelated
       // replies remain historical records but carry no certified SNR series.
       reply: safeReply(t.reply, {...t,source:"Lokaler Import (nicht live verifiziert)",provenance:"imported"}),
@@ -144,7 +148,9 @@ export function importTests(input: string): Test[] {
       ...(t.protocolVersion!==undefined?{protocolVersion:t.protocolVersion}:{}),
       ...(t.replyAt!==undefined?{replyAt:t.replyAt}:{}),
       timeBasis: t.timeBasis==="browser-send"?"browser-send":"recorded",
-      uncertainty: t.uncertainty || "Importierte historische Aufzeichnung, nicht durch neue Funkmessung bestätigt.",
+      uncertainty: t.timeBasis==="browser-send"
+        ? "Historischer Browser-Sendezeitpunkt, keine aktuelle Funkbestätigung."
+        : "Importierte Aufzeichnung; Herkunft und Messzeit nicht unabhängig verifiziert.",
     };
   });
 }
