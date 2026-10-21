@@ -117,3 +117,7 @@ Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte
 - RX-06: Sechs weitere isolierte Node.js-Assertions zu zulässigen Metadatentypen/Quellen/Firmwareformaten bestanden; die vollständigen Vitest-Sicherheitsregressionstests und E2E-JSON-/CSV-Exportprüfung bleiben CI-pflichtig.
 
 **Richtiges Abnahmeprädikat:** „Code implementiert, eingeschränkt lokal geprüft, GitHub Actions nicht gestartet/Runner nicht verfügbar, vollständige Abnahme offen“. Der fehlende CI-Nachweis wird nicht mit früheren grünen Läufen gleichgesetzt.
+
+### HOP-07 – fokussierter Compiler-/Regressionstest am 21.10.2026
+
+`src/hopEvidence.ts` isoliert mit lokalen Typ-Platzhaltern und dem vorhandenen Provenienzvertrag kompiliert (`tsc --strict --target es2022 --module commonjs`). **6 Assertionen bestanden:** ausschließlich geplante Route, passende lokale Trace-Antwort, ausdrücklich importierte Daten, abweichender Tag, abweichende Flags und lokale Hashkollision. Die Repository-Testdatei `src/hopEvidence.test.ts` prüft dieselben Fälle ergänzend. Ein erfolgreicher Lauf der GitHub-Browser-/Unit-Testmatrix ist **nicht** nachgewiesen, da die Workflows weiterhin vor den Testschritten scheitern.
