@@ -106,3 +106,14 @@ Fachliche Grenzen und Formate: [FUNKTIONEN_DATENHERKUNFT_R1.md](FUNKTIONEN_DATEN
 - GitHub Actions 39433360469 (632ef335): zwei Ausführungsversuche; kein GitHub-Runner zugeteilt, null Schritte ausgeführt. Keine Aussage über Codequalität, UI-05 noch nicht erfolgreich abgenommen.
 
 Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte Abnahmepunkte.
+
+## Runner-Störung und isolierte Lokalprüfungen am 21.10.2026
+
+- Branch-HEAD bei Beginn: `c3f058ab4b6ec62f26a0c696b25cd9d7b6d4d5e2` (nicht den früheren HEAD überschrieben).
+- GitHub Actions `39494564524`: Backend und Frontend `failure`, je **0 Schritte**, kein Runnername; Joblogs nicht verfügbar (404 BlobNotFound). Auch `39562574175` nach den neuen Änderungen: **0 ausgeführte Schritte**. **Nicht** als Ergebnis der Unit-/Browser-/MariaDB-Tests werten. Weder absichtliche Sicherheitsabschaltung noch wiederholtes CI-Rerun vorgenommen.
+- UI-05: Navigationsfehler im Playwright-Test gefunden (`page.goto` setzt React-Zustand zurück); zwei interne Seitenwechsel nutzen jetzt Navigationslinks. Aktiver Demo-Reset bei hartem Neuladen wird zusätzlich abgeprüft. Noch **keine ausführbare lokale Playwright-Abnahme**: Repository-Node-Module und Browser-/Devserver sind in der Laufzeitumgebung nicht vorhanden, GitHub-Quellcode konnte aus dem Container nicht geklont werden.
+- NODE-05: Isolierte TypeScript-Kopie des konkret über GitHub überprüften `deviceInfo.ts` mit globalem `tsc --strict --target es2022 --module commonjs` kompiliert. Anschließend **11 Node.js-Assertions bestanden**: 1.10.9, 1.11, 1.14, Buildmetadaten, Pre-Release, fremde Hauptversion, unbekanntes Format, abgeschnittene Response, Pfadhash-Modus, PIN-Vertraulichkeit. Das testet **nicht** die gesamte Repo-Testmatrix.
+- NODE-03: `src/protocol.test.ts` enthält zusätzliche Prüfungen für Typ und UTF-8 der `SELF_INFO`-Antwort. Ein bereits widersprüchlicher Hash-Test (`[]` und zugleich `["f8","08"]`) sowie eine Firmware-freie Trace-Fixture wurden korrigiert. Diese Tests müssen noch durch das vollständige `npm test` bestätigt werden.
+- RX-06: Sechs weitere isolierte Node.js-Assertions zu zulässigen Metadatentypen/Quellen/Firmwareformaten bestanden; die vollständigen Vitest-Sicherheitsregressionstests und E2E-JSON-/CSV-Exportprüfung bleiben CI-pflichtig.
+
+**Richtiges Abnahmeprädikat:** „Code implementiert, eingeschränkt lokal geprüft, GitHub Actions nicht gestartet/Runner nicht verfügbar, vollständige Abnahme offen“. Der fehlende CI-Nachweis wird nicht mit früheren grünen Läufen gleichgesetzt.

@@ -41,3 +41,11 @@ Das ist **keine** reale Companion-, Funk-/Hop-, SMTP-, XAMPP- oder KeyHelp-Abnah
 Das Dashboard zählt lokal bestätigte Trace-Antworten getrennt von importierten und ungeprüften Tests. Die Empfangskurve verwendet nur lokale RX-/Advert-/Trace-Ereignisse im Zeitfenster, nicht Importe oder Statusmeldungen. SNR=0 ist ein echter möglicher Messwert, ein fehlender SNR bleibt fehlend.
 
 Optionale Felder: firmware, protocolVersion, timeBasis, uncertainty und replyAt bei Trace-Antworten. Der lokale Zeitstempel ist die Browser-Empfangszeit und keine beglaubigte Funk-Sendezeit. Die Companion-Protokollversion ist nicht die Funkpaket-Payload-Version. Importdateien bleiben Formatversion 1; unbekannte Metadaten bleiben unbekannt. CI-Nachweis 39431580400 erfolgreich. Der neue Demo-Bereich schreibt keine NodeClient-Ereignisse und keine Testhistorie.
+
+## NODE-03/05 und RX-06: Provenienz- und Kompatibilitätsgrenzen (21.10.2026)
+
+Die Byte-1-Angabe der Companion-`PACKET_DEVICE_INFO`-Antwort beschreibt das **Geräteinfoformat**, nicht die Firmware-Semver und nicht eine beliebig umfassende Trace-Fähigkeitszusage. Die Geräteoberfläche zeigt dieses Format entsprechend an. Ein gesetzter Nachrichten-Pfadhash-Modus (v10+) sagt **nichts** über kompatible Trace-Pfadbreiten oder die Softwarestände fremder Repeater aus.
+
+Trace-Fähigkeiten werden daher bei ungültigen, unbekannten und vorveröffentlichten Firmwareangaben gesperrt; selbst bei passender lokaler Firmware ist ein Funkweg **erst mit der konkreten passenden Trace-Antwort** belegt. Für die lokale Companion-Trace-Vorschau sind 1/2/4-Byte-Pfade vorgesehen; 8-Byte-Traces werden mangels belastbaren veröffentlichten End-to-End-Nachweises nicht angeboten. Der 1-/2-/3-Byte-Nachrichten-Pfadhash-Modus gehört zu einer **anderen Kodierung** als der Trace-Befehl. Referenz: https://docs.meshcore.io/companion_protocol/ und https://github.com/meshcore-dev/MeshCore/blob/main/docs/packet_format.md.
+
+RX-06: Empfangsimporte bleiben historische, nicht live verifizierte Daten. Die sichtbaren Monitor-JSON-/CSV-Exporte enthalten ausschließlich festgelegte technische Felder, keine freien Nachrichteninhalte, fremde Geheimfelder oder durch manipulierte Ereignistypen untergeschobene private Zeichenfolgen. Rohdaten und privates Gerätmaterial werden nicht an das Backend übertragen.

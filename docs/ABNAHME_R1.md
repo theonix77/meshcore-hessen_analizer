@@ -110,3 +110,17 @@ DATA-03: Aktionen 39430967460 und 39431580400 erfolgreich. Lokale Trace-Bestäti
 UI-04: Lauf 39432217056 erfolgreich. USB/BLE-Typ, letzter echter Geräteempfang, Verbindungsabbruch und frühere Daten sind im Browser unterscheidbar. Physische Geräteabnahme bleibt offen.
 
 UI-05: Demomodus nach Opt-in und ohne Änderung echter Node-/Historien-/Exportdaten programmiert. In Lauf 39432777303 scheiterte allein ein mehrdeutiger Browser-Testlocator (Aktivierungsbutton gegen Banner). Der Locator ist korrigiert (632ef335); Lauf 39433360469 scheiterte zweimal vor Runner-Start. Keine CI-Freigabe für UI-05.
+
+## NODE-03/NODE-05, UI-05 und RX-06 – Entwicklung 21.10.2026 (GitHub-CI blockiert)
+
+| Pflichtpunkt | Codezustand | Automatisierte Abnahme / Grenze |
+|---|---|---|
+| UI-05 | Demomodus war bereits vorhanden; in `tests/browser.spec.ts` jetzt SPA-Navigation statt Reload bei aktiviertem Demo, zusätzlich erneuter Reload-Reset-Test | **CI nicht ausgeführt**. Vollständiges React-/Playwright-E2E lokal mangels Projektabhängigkeiten nicht ausführbar; UI-05 nicht freigeben |
+| NODE-03 | `src/protocol.ts` prüft gültigen SELF_INFO-Typ und fehlerfreies UTF-8 im Gerätenamen. Nullen als öffentliche Kennung werden nicht fälschlich als vorhandene Kennung ausgegeben | Neue Regressionstests im Repo; physischer Companion bleibt ungetestet, CI blockiert |
+| NODE-05 | `src/deviceInfo.ts` sperrt Trace bei unbekanntem Geräteinfo-Format, Firmware-Major, unvollständiger Versionsangabe und Vorabversion; 8-Byte-Tracebreite ohne veröffentlichten Kompatibilitätsbeleg aus aktiven Auswahlmöglichkeiten entfernt. Nachrichten-Pfadhash-Modus wird separat vom Trace angezeigt | **11 isolierte lokale Parser-/Fähigkeitsassertions nach `tsc --strict` bestanden** (manuell nachgebildetes, aktualisiertes Modul); *kein* `npm test` des vollständigen Repositorys und kein CI |
+| RX-06 | `src/privacy.ts`, `src/MonitorPanel.tsx`, `src/recordings.ts`: Unvertrauenswürdige Ereignistypen, Quellen, Firmware-Freitexte und Importtyp-Details nicht mehr unkontrolliert in JSON-/CSV-Exports spiegeln; Export-Freitexte durch feste technische Texte ersetzt | Neue Vitest-Regressionstests im Repository; **6 lokale isolierte Sanitizer-Assertierungen** bestanden, gesamter Build/CI offen |
+| HOP-07 / ROUTE-01/02 | Bereits vorhandene Implementierung unverändert erhalten | Weitere fachliche Erweiterung/Live-Hardwareabnahme weiterhin offen |
+
+**CI-Verifikation:** Der zuvor erfolgreiche Lauf [39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056) ist nur ein historischer Beleg für Commit `81978caa`. Nach dem Ursprungslauf 39432777303 mit konkretem Playwright-Locator-Fehler wurden dessen Testlocator korrigiert. Die folgenden fehlgeschlagenen Läufe (u. a. 39434203209, 39494564524 und zuletzt vor Dokumentationscommit [39562574175](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39562574175)) meldeten **je zwei fehlgeschlagene Jobs mit null Schritten und ohne Runnername**. Logdownload der beiden Jobs 39494564524 ergab HTTP 404/BlobNotFound. Ein Codefehler wurde dadurch nicht gezeigt, die Ursache der Runner-Bereitstellung aber **nicht beweisbar geklärt**. Konto-Abrechnung, Actions-Limits und GitHub-seitige Bereitstellung können ohne entsprechende administrative Einsicht nicht bestätigt werden.
+
+**Strikte Freigabegrenze:** Kein erfolgreicher GitHub-CI-Lauf für die neuen Änderungen; keine reale WebSerial-/BLE-/Trace-Hardwareabnahme; keine Produktivfreigabe, kein Merge und kein Eingriff in Testbot, Observer oder Hosting.
