@@ -10,7 +10,7 @@ import {
   view,
 } from "./protocol";
 import { NodeClient } from "./node";
-import { importTests, csv } from "./storage";
+import { importTests, csv, csvField } from "./storage";
 import { importRecording } from "./recordings";
 it("Trace-SNR im Funkpaket wird nicht als Repeater-Hash ausgegeben", () => {
   const p = packet(new Uint8Array([38, 2, 248, 8, 0]));
@@ -200,7 +200,13 @@ describe("Datensparsamer Import und Export", () => {
           source: "",
         },
       ]),
-    ).toContain("'=cmd");
+    ).toContain('"Unbekannt"');
+    // RX-06 must not export an injected test status as metadata.
+    expect(csv([{
+      id:"1",at:"2026",route:[],status:"=cmd",firmware:"",detail:"",source:"",
+    }])).not.toContain("=cmd");
+    // CSV cell escaping still protects formula-like values when directly used.
+    expect(csvField("=cmd")).toBe('"\'=cmd"');
   });
 });
 
