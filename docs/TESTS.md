@@ -138,3 +138,24 @@ Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte
 ## RX-06 Exporthärtung Testhistorie (21.10.2026)
 
 Im ursprünglichen `src/storage.ts` wurden `reply` (inklusive unerwarteter privater Zusatzfelder), `detail` und `uncertainty` direkt in JSON übernommen; CSV und `diagnose.txt` enthielten ebenfalls unvalidierte Freitexte. Minimalreproduktion mit synthetischem Geheimtext zeigte den Datenabfluss in allen drei Formaten. Die Abhilfe ist eine gemeinsame Allowlist mit Trace-Validierung sowie datensparsame Ausgabe in JSON/CSV/TXT/LocalStorage. Zusätzliche Regressionen in `src/storage.test.ts` prüfen unter anderem private Zusatzfelder, fehlerhafte Antwortlängen und kompatiblen Reimport. **Kein vollständiger Vitest-/Browser-/Go-Lauf im Repository wegen nicht verfügbarer Checkout-/NPM-Umgebung; CI-Abnahme offen.**
+
+
+## Reale Testumgebung und CI-Blockade – 21.10.2026, Branch-Stand `9d899c42`
+
+**Beleg:** [Actions-Lauf 39572127678](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39572127678) meldet wieder `failure` für `frontend` und `backend`, jeweils ohne Runner-Logs, ohne Step-Daten. GitHub-Check-Runs weisen je zwei Annotationen aus; deren Inhalt konnte mangels berechtigtem API-Zugriff nicht gelesen werden. Keine Ursache behaupten: Ein Kontingent-/Abrechnungsproblem ist eine Hypothese, keine bestätigte Diagnose.
+
+**Tatsächlich vorhandene lokale Werkzeuge:** Node.js 22.16.0, npm 10.9.2, Go 1.23.2, globaler TypeScript-Compiler, Playwright/Chromium. **Nicht vorhanden:** Docker, MariaDB-Client/Server, `govulncheck`, vollständiger Repository-Checkout, `package-lock.json` und `backend/go.mod` im lokalen Arbeitsverzeichnis. Der echte Repository-Go-Modulvertrag verlangt Go **1.26.9**, der CI-Workflow verwendet Node **24** und MariaDB **11.4**. Die aktuelle lokale Umgebung ist dafür nicht ausreichend.
+
+`git ls-remote https://github.com/theonix77/meshcore-hessen_analizer.git HEAD` wurde tatsächlich versucht und scheiterte bereits an `Could not resolve host: github.com`. Die verbundene GitHub-App erlaubt Datei- und Commit-Zugriffe, aber keinen vollständigen Checkout in diese isolierte Shell; es gibt auch keinen benutzbaren NPM-Registry-/MariaDB-Installationsweg. Deshalb **nicht ausgeführt**: `npm ci`, beide Vite-Builds, `npm test`, Playwright-E2E, `npm audit`, `go test -race`, `go vet`, `govulncheck`, Go-Build, MariaDB-Integration und Restore. Eine erfolgreiche vollständige Repo-Testmatrix ist **nicht** behauptet.
+
+**Gezielte lokale Prüfung:** Ein separat aus dem neuesten GitHub-Code nachgebildeter TypeScript-Ausschnitt der RX-06-Sanitizer-/Exportlogik wurde mit `tsc --strict --target es2022` kompiliert und mit Node.js ausgeführt: Geheimtext in JSON/CSV/TXT nicht vorhanden, unbekanntes Reply-Feld entfernt, ungültige SNR-Länge abgewiesen, gültiger SNR-Wert erhalten. **Kein echter Vitest-Testlauf des Repositories** und keine komplette Anwendung.
+
+**Administrative GitHub-Prüfung für den Repo-Eigentümer:**
+
+1. [Actions-Lauf 39572127678](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39572127678) im Browser öffnen und die Job-Annotationen sowie Hinweise auf `The job was not started because recent account payments have failed...` prüfen; diese Meldung wurde von der GitHub-App **nicht** ausgelesen.
+2. [Persönliche GitHub-Abrechnung](https://github.com/settings/billing) → `Budgets and alerts`: Actions-Verbrauch, verbleibende Inklusivnutzung, Budgetgrenzen, `Stop usage when budget limit is reached`, gegebenenfalls auch repositorybezogene Budgets prüfen. Vor jeder Budgeterhöhung das Kostenrisiko beachten.
+3. GitHub-Account → `Settings` → Abrechnung/Zahlungsinformationen: offene oder fehlgeschlagene Zahlungen bzw. Sperrhinweise prüfen, **keine Zahlungsdaten hier teilen**.
+4. Im Repository `Settings → Actions → General`: Actions aktiviert? Verwendete `actions/checkout@v4`, `setup-node@v4`, `setup-go@v5` und `upload-artifact@v4` gemäß Policy erlaubt? Eine SHA-Pinning-Policy könnte Tag-Referenzen ausschließen. Das YAML braucht nur `contents: read`; **keine großzügigeren Tokenrechte vergeben**.
+5. Wenn alle Kontoprüfungen unauffällig sind, GitHub Support mit Workflow-ID, Run-IDs, zwei Job-Check-Runs mit Annotationen, Zeitpunkten und den leeren Job-Logs kontaktieren. Nicht blind neue Test-Commits/Retries erzeugen. Erst bei tatsächlich zugeteiltem Runner die vollständigen Prüfungen ausführen.
+
+Quellen: https://docs.github.com/en/billing/how-tos/set-up-budgets und https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository .

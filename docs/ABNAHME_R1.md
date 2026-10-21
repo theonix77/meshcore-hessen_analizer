@@ -147,3 +147,8 @@ Die bisherige Karte zeigte blaue Linien bereits bei einem gespeicherten Status `
 ## RX-06 – tatsächliche Testhistorien-Exportlücke (21.10.2026)
 
 Nach Codeprüfung wurde ein konkretes Informationsabflussrisiko festgestellt: `exportTests` übernahm das gesamte `reply`-Objekt inklusive etwaiger künftiger oder eingeschleuster Zusatzfelder, und JSON/CSV/TXT gaben beliebige Freitexte aus. Jetzt werden ausschließlich bekannte Trace-Metadaten selektiv übernommen; unerwartete Felder, unzuverlässige Firmware-/Herkunftsangaben, Freitext-Details und Unsicherheits-Freitext werden nicht exportiert. `diagnosticReport` verwendet dieselbe geprüfte Archivansicht wie JSON und CSV; `saveHistory` persistiert dieselbe datensparsame Ansicht. Das verändert bewusst die Detailtiefe nach erneutem Laden: Freitext-Fehlertexte werden nicht archiviert. Regressionstests in `src/storage.test.ts`. **Neue Tests noch nicht als vollständige CI bestanden; keine echte Hardwareabnahme und keine R1-Freigabe.**
+
+
+## Gesamtprüfung erneut offen nach RX-06 – 21.10.2026
+
+**Aktueller zu prüfender Commit `9d899c42`; kein vollständiger CI-Erfolg.** [39572127678](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39572127678): `frontend` und `backend` ohne ausgeführte Schritte fehlgeschlagen. Die zuvor vorhandenen grünen Ergebnisse gelten nur für Commit `81978caa` und ältere Zwischenstände. Neue Dateien/Regressionen für UI-05, NODE-03/05, HOP-07, ROUTE-01/02 und RX-06 sind nicht als GitHub-CI-abgenommen zu deklarieren. Verfügbare gezielte Einzelprüfungen sind in [TESTS.md](TESTS.md) mit ihren Grenzen bezeichnet. **Nicht produktionsreif, Draft-PR bleibt Draft, echte Hardware-/SMTP-/KeyHelp-/XAMPP-Prüfung offen.**
