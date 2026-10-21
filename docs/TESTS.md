@@ -174,3 +174,8 @@ Der neue Test `RX-06: untrusted status text cannot escape through any archive or
 ### HOP-07 Regression: Hashbreitenwechsel im aktiven Testplan (21.10.2026)
 
 Synthetische lokale bestätigte Trace-Fixture mit 1 Byte wird beim gewählten 1-Byte-Plan als historisch erkannt, beim Wechsel auf 2 Byte dagegen **nur noch als geplant** markiert. `src/hopEvidence.test.ts` enthält beide Gegenfälle. Noch kein vollständiger Vitest-/Playwright-Lauf des Originalrepositories; Isolation/CI-Grenze bleibt bestehen.
+
+
+## Vollständige alternative R1-Gesamtabnahme (21.10.2026)
+
+Die reproduzierbare Anleitung für den **vollständigen Original-Checkout** samt Node 24, Go 1.26.9, npm/Vitest/Playwright, isolierter Docker-MariaDB 11.4 und Prüfprotokoll ist [LOKALE_R1_GESAMTPRUEFUNG.md](LOKALE_R1_GESAMTPRUEFUNG.md). Die Schritte wurden als Anleitung erstellt, **nicht** in dieser Umgebung als Gesamttest ausgeführt. [39579158050](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39579158050) weiterhin ohne Runner-/Jobschritte gescheitert. Die HOP-07-Hashbreitenregel wurde isoliert mit `tsc --strict` und Node.js-Assertions geprüft, kein vollständiger Repository-Vitest-Lauf.

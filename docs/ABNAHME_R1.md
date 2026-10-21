@@ -167,3 +167,8 @@ Im RX-06-Audit wurde festgestellt, dass ein aus einer historischen Datei überno
 ## HOP-07 – ausgewählte Hashbreite bei historischer Bestätigung (21.10.2026)
 
 Eine tatsächlich vorhandene Inkonsistenz wurde korrigiert: `hopEvidence` akzeptierte bisher einen alten lokal bestätigten Trace auch dann als Bestätigung der aktuellen Hop-Ansicht, wenn der Nutzer zwischenzeitlich eine andere Trace-Hashbreite ausgewählt hatte. `matchConfirmedTrace` gleicht nun ausdrücklich `hashWidth` gegen die aktuelle Auswahl ab. Die Kartenansicht darf weiterhin korrekte historische Traces unabhängig von der aktuellen Auswahl darstellen, aber die neue Testvorschau verwechselt unterschiedliche Hashbreiten nicht mehr. Regressionstest in `src/hopEvidence.test.ts`; vollständige Repository-CI und reale Funkabnahme offen.
+
+
+## Alternative Gesamtabnahme und noch fehlende GitHub-Annotationen (21.10.2026)
+
+Eine [vollständig reproduzierbare Anleitung](LOKALE_R1_GESAMTPRUEFUNG.md) wurde ergänzt. Mangels berechtigtem lokalem Repository-Checkout, Node-24-/Go-1.26.9-Umgebung und MariaDB 11.4 wurden die darin aufgelisteten Gesamttests **nicht ausgeführt**. Der neueste CI-Lauf [39579158050](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39579158050) scheiterte erneut vor den Tests. Für die exakte Runner-Blockadeursache fehlen die beiden über GitHub-Webinterface sichtbaren Check-Run-Fehlerannotationen. Freigabe unverändert gesperrt; PR Draft, `main` unverändert.
