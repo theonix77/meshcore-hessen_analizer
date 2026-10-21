@@ -15,9 +15,10 @@ export interface HopEvidence {
 function matchConfirmedTrace(route: string[], tests: Test[], stations: Station[]): Test | undefined {
   return tests.find(t => {
     if (traceEvidence(t) !== "confirmed" || !t.reply || t.reply.auth !== 0 ||
+        !/^\d+$/.test(t.id) || Number(t.id) !== t.reply.tag ||
         t.route.length !== route.length || t.route.some((x,i) => x !== route[i])) return false;
     const width = t.hashWidth ?? 1;
-    if (![1,2,4].includes(width)) return false;
+    if (![1,2,4].includes(width) || t.reply.flags !== Math.log2(width)) return false;
     const forward = route.map(key => key.slice(0, width * 2).toLowerCase());
     const returned = [...forward,...forward.slice(0,-1).reverse()];
     if (returned.length !== t.reply.hashes.length || t.reply.snrs.length !== returned.length ||

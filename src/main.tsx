@@ -25,6 +25,7 @@ import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
+import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
 const node = new NodeClient();
 node.tests = loadHistory();
@@ -67,6 +68,7 @@ function App() {
   const caps = capabilities();
   useEffect(()=>{if(node.connected)setDemo(false);},[node.connected]);
   const tracePreview = planTrace(node.stations, route, width, node.supportsMultibyte());
+  const plannedHops = hopEvidence(route, node.stations, node.tests, width);
   useEffect(() => {
     node.onChange = () => {
       render((n) => n + 1);
@@ -543,6 +545,18 @@ function App() {
                 {tracePreview.valid
                   ? <p>Lokale Route formal gültig. Das beweist noch keine tatsächliche Funkverbindung.</p>
                   : <ul>{tracePreview.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
+                {plannedHops.length>0 && <div>
+                  <strong>Nachweisstatus der Abschnitte</strong>
+                  <ol aria-label="Nachweisstatus pro Hop">
+                    {plannedHops.map(hop=><li key={hop.hop}>
+                      <strong>{hop.from} → {hop.to}:</strong>{" "}
+                      {hop.status==="historisch-bestaetigt"?"Historisch durch lokale Trace-Antwort bestätigt":
+                        hop.status==="mehrdeutig"?"Mehrdeutige oder unbekannte Hashzuordnung":"Nur geplant"}.
+                      {" "}{hop.description}
+                      {hop.evidenceAt && <small> Trace vom {new Date(hop.evidenceAt).toLocaleString("de-DE")}</small>}
+                    </li>)}
+                  </ol>
+                </div>}
               </div>
               <label className="check">
                 <input
