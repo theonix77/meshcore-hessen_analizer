@@ -13,8 +13,8 @@ import { importTests, csv } from "./storage";
 import { importRecording } from "./recordings";
 it("Trace-SNR im Funkpaket wird nicht als Repeater-Hash ausgegeben", () => {
   const p = packet(new Uint8Array([38, 2, 248, 8, 0]));
-  expect(p.hashes).toEqual([]);
   expect(p.hashes).toEqual(["f8", "08"]);
+  expect(p.payloadBytes).toBe(1);
    expect(p.tracePathSnrs).toBeUndefined(); // bytes are path identifiers, not SNR!
 });
 it("Mehrbyte-Sendepfade kodieren Flags und Bytebudget", () => {
@@ -111,6 +111,7 @@ describe("Trace-Zustandsautomat", () => {
     const n = new NodeClient();
     n.connected = true;
     n.protocol = 3;
+    n.deviceInfo = {formatVersion:3,firmwareVersion:"v1.12.0"};
     n.stations = [
       { key: "ab".repeat(32), name: "Test", type: 2, seen: 0, source: "Test" },
     ];
