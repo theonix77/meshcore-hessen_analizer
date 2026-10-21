@@ -1,5 +1,6 @@
 import {expect,it} from "vitest";
 import {importRecording} from "./recordings";
+import {publicEventMetadata} from "./privacy";
 
 it("importiert zuvor gefilterte JSON-Metadaten als nicht live verifizierte Ereignisse",()=>{
  const text=JSON.stringify({version:1,source:"Lokaler Browserexport",events:[{
@@ -77,4 +78,25 @@ it("ROUTE-02: importierte Paketpfade und Transportscopes müssen zum Header pass
  ]){
   expect(()=>importRecording(file(invalid))).toThrow("Ungültige Paketmetadaten");
  }
+});
+
+it("RX-06/ROUTE-02: valider Replay-Import bleibt markiert und nur technische Werte werden erneut exportiert",()=>{
+ const privateText="SENSITIVE_REPLAY_DETAIL";
+ const file={version:1,events:[{
+  at:"2026-10-21T10:00:00Z",type:"Empfang",source:"Lokaler Companion",
+  provenance:"local",detail:privateText,uncertainty:privateText,
+  firmware:"v1.14.2",snr:-9.25,rssi:-98,
+  packet:{route:"Flood",type:2,version:1,width:2,
+   hashes:["aabb"],scopes:[],payloadBytes:8}
+ }]};
+ const event=importRecording(JSON.stringify(file))[0];
+ expect(event.provenance).toBe("imported");
+ expect(event.source).toContain("nicht live verifiziert");
+ const safe=publicEventMetadata(event);
+ expect(safe).toMatchObject({
+  provenance:"imported",snr:-9.25,rssi:-98,
+  packet:{route:"Flood",width:2,hashes:["aabb"],scopes:[]}
+ });
+ expect(JSON.stringify(safe)).not.toContain(privateText);
+ expect(JSON.stringify(event)).not.toContain(privateText);
 });

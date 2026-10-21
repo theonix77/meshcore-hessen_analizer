@@ -191,3 +191,8 @@ Eine tatsächlich vorhandene Inkonsistenz wurde korrigiert: `hopEvidence` akzept
 ## Alternative Gesamtabnahme und noch fehlende GitHub-Annotationen (21.10.2026)
 
 Eine [vollständig reproduzierbare Anleitung](LOKALE_R1_GESAMTPRUEFUNG.md) wurde ergänzt. Mangels berechtigtem lokalem Repository-Checkout, Node-24-/Go-1.26.9-Umgebung und MariaDB 11.4 wurden die darin aufgelisteten Gesamttests **nicht ausgeführt**. Der neueste CI-Lauf [39579158050](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39579158050) scheiterte erneut vor den Tests. Für die exakte Runner-Blockadeursache fehlen die beiden über GitHub-Webinterface sichtbaren Check-Run-Fehlerannotationen. Freigabe unverändert gesperrt; PR Draft, `main` unverändert.
+
+
+### Aktualisierung RX-06/ROUTE-02 – verifizierte Originalmodule (21.10.2026)
+
+Die beiden Originalmoduldateien `src/privacy.ts` und `src/recordings.ts` wurden mit ihren Git-Blob-Hashes abgeglichen, mit `tsc --strict` kompiliert und in **24 gezielten Node.js-Einzelprüfungen** verwendet. Der Recording-Modultest nutzte einen ausdrücklich begrenzten Protokoll-Teststub für den nicht getesteten Raw-RX_LOG-Zweig; er darf nicht als vollständiger Import-, Browser- oder Original-Repository-Test ausgegeben werden. Ein neuer integrierter Vitest-Test stellt Replay→Whitelist-Export mit bestätigter Importherkunft dar. Testmatrix / Logs / genaue Abgrenzungen: [TESTS.md](TESTS.md). R1 und Hardware-/SMTP-/DB-/Deployment-Abnahme bleiben gesperrt.
