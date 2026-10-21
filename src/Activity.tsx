@@ -17,7 +17,7 @@ export function Activity({events,connected=false}:{events:LocalEvent[];connected
       <small>{n}</small>
     </div>)}
   </div> : <p className="empty">Keine lokalen Funkereignisse mit passendem Zeitstempel in der letzten Stunde.</p>}
-  <p>Gemessener SNR aus lokalen Ereignissen: {stats.signalCount
+  <p>Empfangs-SNR am eigenen Node (nicht Hop-SNR, keine bestätigte Route): {stats.signalCount
     ? stats.minSnr+" bis "+stats.maxSnr+" dB"
     : "keine Messwerte"} · {stats.signalCount} vorhanden · {stats.missingSignals} ohne SNR.</p>
   <p className="caption">

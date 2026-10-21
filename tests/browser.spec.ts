@@ -514,3 +514,9 @@ test("DATA-03/HOP-07: gespeicherter Antwortstatus mit unpassendem Tag erhält ke
  await expect(page.getByText("Antwort nicht validiert",{exact:false})).toBeVisible();
  await expect(page.getByRole("columnheader",{name:"Hop / Richtung"})).toHaveCount(0);
 });
+
+test("DATA-03: Stundenstatistik kennzeichnet Empfangs-SNR nicht als bestätigten Hop",async({page})=>{
+ await page.goto("/#Dashboard");
+ await expect(page.getByText("Empfangs-SNR am eigenen Node (nicht Hop-SNR, keine bestätigte Route)",{exact:false}))
+  .toBeVisible();
+});
