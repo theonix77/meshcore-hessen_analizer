@@ -157,3 +157,8 @@ Nach Codeprüfung wurde ein konkretes Informationsabflussrisiko festgestellt: `e
 ## HOP-Signalvergleich – fachliche Korrektur (21.10.2026)
 
 `compareTraces` akzeptierte bislang bereits zwei `reply`-Objekte mit gleicher Hashfolge, auch wenn `status` nur `An Gerät übergeben` war oder die Antwort nicht mit Tag/Flag/Pfad korrelierte. Jetzt sind der bestätigte Empfangsstatus, die zur Hashbreite passende Flagkodierung, die vollständige Hin-/Rückroute, gültige SNR-Reihen und bei lokal als bestätigt gewerteten Tests die Tag-Korrelation Voraussetzung des Vergleichs. Importierte vollständige historische Antworten dürfen weiterhin **nur mit Herkunftswarnung** verglichen werden und sind keine Live-Bestätigung. Neue Regressionen in `src/traceComparison.test.ts`; vollständige CI- und Hardwareabnahme offen.
+
+
+## RX-06 Nachkorrektur – Statusfreitext im Testexport (21.10.2026)
+
+Im RX-06-Audit wurde festgestellt, dass ein aus einer historischen Datei übernommener `status` trotz der bisherigen Freitextbereinigung unverändert in JSON/CSV/TXT gelangen konnte. Der Export akzeptiert nun nur die sieben vom lokalen Testzustandsautomaten tatsächlich genutzten Statuswerte; unbekannte historische Werte werden mit `Unbekannt` gekennzeichnet. Der Import bleibt rückwärtskompatibel, der Originalstatus wird nicht als Funkbestätigung nachgewiesen. Zusätzlicher Regressionstest in `src/storage.test.ts`. GitHub-CI und reale Abnahme weiterhin offen.

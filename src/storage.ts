@@ -34,7 +34,12 @@ export function exportTests(tests: Test[]) {
         ? new Date(t.at).toISOString() : "1970-01-01T00:00:00.000Z",
       route: Array.isArray(t.route)
         ? t.route.filter(k=>typeof k==="string" && /^[a-f0-9]{64}$/i.test(k)).slice(0,32) : [],
-      status: typeof t.status==="string" ? t.status.slice(0,80) : "Unbekannt",
+      // Never export arbitrary status strings from a historical/imported file.
+      // Known NodeClient transitions only; unknown legacy labels become inert.
+      status: typeof t.status==="string" && [
+        "Vorbereitet","An Gerät übergeben","Antwort empfangen",
+        "Zeitüberschreitung","Fehler","Abgebrochen","Protokollfehler"
+      ].includes(t.status) ? t.status : "Unbekannt",
       firmware: safeFirmware(t.firmware),
       hashWidth: [1,2,4,8].includes(t.hashWidth??1) ? t.hashWidth??1 : 1,
       reply: safeReply(t.reply),

@@ -164,3 +164,8 @@ Quellen: https://docs.github.com/en/billing/how-tos/set-up-budgets und https://d
 ## SNR-Vergleich: Rückantwort gegen ACK abgrenzen (21.10.2026)
 
 Gezielter synthetischer Gegenfall zeigte die vorherige Akzeptanz eines Datenobjektes im Status `An Gerät übergeben`, sofern ein fremdes `reply`-Feld vorhanden war. `src/traceComparison.ts` prüft jetzt vollständig korrelierte Antwortdaten. Test-Fixtures verwenden für lokale Antworten den tatsächlichen numerischen Test-Tag; Regressionen erfassen ACK-only, falschen Tag, Auth/Flags, Rückpfad, SNR und fehlerhafte Route. Imported Replay-Tests bleiben mit Quellenwarnung vergleichbar. **Commit enthält Regressionen, aber keine vollständig ausgeführten Projekt-Unit-/Browser-/Go-Tests.**
+
+
+### RX-06 weitere Feldfreigabe (21.10.2026)
+
+Der neue Test `RX-06: untrusted status text cannot escape through any archive or report` kontrolliert mit einem synthetischen Privattext die drei Exportformate sowie alle sieben bekannten NodeClient-Zustände und den Reimport. Tatsächliche Vitest-Ausführung der vollständigen Suite: **offen** wegen fehlendem Checkout und nicht gestarteten GitHub-Runnern. Keine Tests übersprungen oder deaktiviert.

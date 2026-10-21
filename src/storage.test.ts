@@ -87,3 +87,21 @@ it("RX-06: ungültige bzw. zusätzliche Daten werden nicht als gültige Messung 
  expect(exported.tests[0].source).toBe("Herkunft nicht verifiziert");
  expect(JSON.stringify(exported)).not.toContain(privateContent);
 });
+
+
+it("RX-06: untrusted status text cannot escape through any archive or report",()=>{
+ const injected="PRIVATE_MESSAGE_IN_STATUS";
+ const t={id:"7",at:"2026-10-21T08:00:00Z",route:[],
+   status:injected,firmware:"Unbekannt",detail:"",source:"Lokaler Companion"};
+ const archive=exportTests([t]);
+ expect(archive.tests[0].status).toBe("Unbekannt");
+ for(const out of [JSON.stringify(archive),csv([t]),diagnosticReport([t])])
+   expect(out).not.toContain(injected);
+ const restored=importTests(JSON.stringify(archive));
+ expect(restored[0].status).toBe("Unbekannt");
+ // Preserve every currently valid NodeClient lifecycle state.
+ for(const status of ["Vorbereitet","An Gerät übergeben","Antwort empfangen",
+   "Zeitüberschreitung","Fehler","Abgebrochen","Protokollfehler"]){
+   expect(exportTests([{...t,status}]).tests[0].status).toBe(status);
+ }
+});
