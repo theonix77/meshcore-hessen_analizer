@@ -196,3 +196,8 @@ Eine [vollständig reproduzierbare Anleitung](LOKALE_R1_GESAMTPRUEFUNG.md) wurde
 ### Aktualisierung RX-06/ROUTE-02 – verifizierte Originalmodule (21.10.2026)
 
 Die beiden Originalmoduldateien `src/privacy.ts` und `src/recordings.ts` wurden mit ihren Git-Blob-Hashes abgeglichen, mit `tsc --strict` kompiliert und in **24 gezielten Node.js-Einzelprüfungen** verwendet. Der Recording-Modultest nutzte einen ausdrücklich begrenzten Protokoll-Teststub für den nicht getesteten Raw-RX_LOG-Zweig; er darf nicht als vollständiger Import-, Browser- oder Original-Repository-Test ausgegeben werden. Ein neuer integrierter Vitest-Test stellt Replay→Whitelist-Export mit bestätigter Importherkunft dar. Testmatrix / Logs / genaue Abgrenzungen: [TESTS.md](TESTS.md). R1 und Hardware-/SMTP-/DB-/Deployment-Abnahme bleiben gesperrt.
+
+
+## Datenintegrität und Importdarstellung – Stand 21.10.2026 nach f3a7bc9f
+
+Weitere R1-Korrekturen im Entwicklungsbranch: historische Trace-Antworten werden nicht länger auf einen erfundenen Auth-Wert `0` umgeschrieben; nur mit Header, Status, Route, Hashbreite, vollständigem Hin-/Rückpfad und gegebenenfalls lokalem Test-Tag korrelierte SNR-Reihen werden weitergegeben. Importierte Freitexte werden bereits für die lokale Historienansicht bereinigt; formatgültige ältere Dateien bleiben lesbar. Die synthetische vollständige Import-/Speicher-/Wiederimport-/Vergleichs-Regression liegt in `src/storage.test.ts` vor. CSV-Testkonflikt in `src/protocol.test.ts` behoben, Sicherheitsabsicht unverändert. **Neuere Änderungen: vollständige CI und tatsächliche Browserausführung offen; reale Geräte-/SMTP-/KeyHelp-/XAMPP-/MariaDB-Abnahmen offen. Nicht freigegeben.**

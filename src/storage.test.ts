@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import {csvField,exportTests,importTests,csv,diagnosticReport} from "./storage";
+import { expect, it, vi } from "vitest";
+import {csvField,exportTests,importTests,csv,diagnosticReport,saveHistory,loadHistory} from "./storage";
+import {compareTraces} from "./traceComparison";
 
 it("sichert Anführungszeichen und Semikolons ohne neue CSV-Zellen",()=>{
  expect(csvField('Station";=2+2')).toBe('"Station"";=2+2"');
@@ -161,4 +162,39 @@ it("RX-06: untrusted historical free-text fields are never promoted into the his
  expect(old[0].route).toEqual([]);
  expect(old[0].status).toBe("Zeitüberschreitung");
  expect(old[0].detail).toContain("ohne Freitext");
+});
+
+it("RX-06/HOP-07: import -> sanitize -> persist -> restore -> export -> SNR comparison",()=>{
+ const memory=new Map<string,string>();
+ vi.stubGlobal("localStorage",{
+  getItem:(k:string)=>memory.get(k)??null,
+  setItem:(k:string,v:string)=>{memory.set(k,v);},
+ });
+ try{
+  const secret="CONFIDENTIAL_IMPORT_DESCRIPTION";
+  const base={id:"historical-1",at:"2026-10-21T10:00:00Z",
+   route:["ab".repeat(32)],status:"Antwort empfangen",hashWidth:1,
+   source:"Lokaler Companion",provenance:"local",firmware:"v1.14.2",
+   detail:secret,uncertainty:secret,
+   reply:{tag:100,auth:0,flags:0,hashes:["ab"],snrs:[-8],lastSnr:-7}};
+  const imported=importTests(JSON.stringify({version:1,tests:[base]}));
+  expect(imported[0].provenance).toBe("imported");
+  expect(JSON.stringify(imported)).not.toContain(secret);
+  saveHistory(imported);
+  const persisted=[...memory.values()][0];
+  expect(persisted).not.toContain(secret);
+  const loaded=loadHistory();
+  expect(loaded).toHaveLength(1);
+  expect(loaded[0].reply?.snrs).toEqual([-8]);
+  expect(loaded[0].provenance).toBe("imported");
+  const comparison=compareTraces(imported[0],loaded[0]);
+  expect(comparison).toMatchObject({comparable:true,sourceWarning:true});
+  for(const out of [JSON.stringify(exportTests(loaded)),csv(loaded),diagnosticReport(loaded)])
+   expect(out).not.toContain(secret);
+  const ack=importTests(JSON.stringify({version:1,tests:[
+   {...base,status:"An Gerät übergeben"}
+  ]}));
+  expect(ack[0].reply).toBeUndefined();
+  expect(compareTraces(loaded[0],ack[0]).comparable).toBe(false);
+ } finally {vi.unstubAllGlobals();}
 });
