@@ -35,3 +35,32 @@ it("RX-06: ein Ereignistyp oder Quelle mit geheimem Freitext gelangt nicht in JS
     expect(exported).not.toContain(secret);
   expect(JSON.parse(exported).packet.hashes).toEqual(["aa"]);
 });
+
+it("RX-06: untrusted field values cannot leak from packet or origin metadata",()=>{
+ const unsafe="CONFIDENTIAL_TEST_PAYLOAD";
+ const e={at:"2026-10-21T09:00:00Z",id:"x",type:"Empfang",
+  source:"Lokaler Companion",detail:unsafe,provenance:unsafe,timeBasis:unsafe,
+  snr:unsafe,rssi:unsafe,protocolVersion:unsafe,
+  packet:{route:unsafe,type:2,version:1,width:1,hashes:["aa"],scopes:[],payloadBytes:0}
+ } as unknown as LocalEvent;
+ const result=publicEventMetadata(e);
+ expect(JSON.stringify(result)).not.toContain(unsafe);
+ expect(result.packet).toBeUndefined();
+ expect(result).toMatchObject({provenance:"unknown",timeBasis:"unknown"});
+ expect(result).not.toHaveProperty("snr");
+});
+it("RX-06: valid transport paths survive, invalid widths or scopes do not",()=>{
+ const e={at:"2026-10-21T09:00:00Z",id:"x",type:"Empfang",source:"Lokaler Companion",
+  detail:"",packet:{route:"Transport-Flood",type:9,version:1,width:2,
+   hashes:["abcd"],scopes:[0x1234,0],payloadBytes:5}} as LocalEvent;
+ expect(publicEventMetadata(e).packet?.hashes).toEqual(["abcd"]);
+ for(const packet of [
+   {...e.packet!,hashes:["ab"]},
+   {...e.packet!,scopes:[0x1234]},
+   {...e.packet!,width:4},
+   {...e.packet!,route:"Flood"},
+   {...e.packet!,payloadBytes:NaN}
+ ]){
+  expect(publicEventMetadata({...e,packet}).packet).toBeUndefined();
+ }
+});
