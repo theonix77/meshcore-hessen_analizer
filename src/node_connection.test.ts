@@ -323,3 +323,40 @@ it("HOP-07: passende Funkantwort wird getrennt von beobachtetem Ereignis bestät
  expect(node.tests[0].reply?.snrs).toEqual([-10]);
  await node.disconnect();
 });
+
+for(const width of [1,2,4] as const){
+ it(`HOP-07: bestätigte ${width}-Byte-Antwort nur nach Tag-, Flags- und Pfadprüfung`,async()=>{
+  const radio=fakeCompanion();
+  const node=new NodeClient();await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  await node.trace([repeater],width);
+  const cmd=radio.commands.find(c=>c[0]===36)!;
+  expect(cmd[9]).toBe(Math.log2(width));
+  const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+  const frame=new Uint8Array(13+width+1);
+  frame[0]=137;frame[2]=width;frame[3]=Math.log2(width);
+  new DataView(frame.buffer).setUint32(4,tag,true);
+  const hash=Uint8Array.from(repeater.slice(0,width*2).match(/../g)!,s=>parseInt(s,16));
+  frame.set(hash,12);
+  frame[12+width]=0xdc;frame[frame.length-1]=0xe8;
+  radio.deliver(frame);
+  expect(node.events[0]).toMatchObject({type:"Trace",traceMatch:"matched",snr:-6});
+  expect(node.tests[0]).toMatchObject({status:"Antwort empfangen",hashWidth:width});
+  expect(node.tests[0].reply?.hashes).toEqual([repeater.slice(0,width*2)]);
+  expect(node.tests[0].reply?.snrs).toEqual([-9]);
+  await node.disconnect();
+ });
+}
+it("HOP-07: unvollständiger Trace mit passendem Tag ist ein Protokollfehler",async()=>{
+ const radio=fakeCompanion();
+ const node=new NodeClient();await node.connect("serial");
+ node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+ await node.trace([repeater]);
+ const cmd=radio.commands.find(c=>c[0]===36)!;
+ const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+ radio.deliver(response(tag).slice(0,-1));
+ expect(node.tests[0].status).toBe("Protokollfehler");
+ expect(node.tests[0].reply).toBeUndefined();
+ expect(node.events[0].type).toBe("Protokollfehler");
+ await node.disconnect();
+});

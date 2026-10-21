@@ -231,7 +231,7 @@ export class NodeClient {
         const sameTag = !!active && Number(active.id) === reply.tag;
         let traceMatch: NonNullable<LocalEvent["traceMatch"]> =
           reply.flags === 3 ? "unsupported-width" : "unmatched";
-        if (sameTag) {
+        if (active && sameTag) {
           if (reply.auth !== 0) {
             traceMatch = "invalid-auth";
           } else {
