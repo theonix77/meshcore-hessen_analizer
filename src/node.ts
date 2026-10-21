@@ -29,6 +29,8 @@ export interface LocalEvent {
   uncertainty?: string;
   snr?: number;
   rssi?: number;
+  /** A received TRACE_DATA packet is not itself a confirmed hop measurement. */
+  traceMatch?: "matched" | "unmatched" | "invalid-auth" | "path-mismatch" | "unsupported-width";
   packet?: Packet;
   detail: string;
 }
@@ -225,32 +227,41 @@ export class NodeClient {
         );
       if (b[0] === 137) {
         const reply = traceReply(b);
-        this.event("Trace", "Trace-Antwort empfangen.", { snr: reply.lastSnr });
-        if (
-          this.active &&
-          Number(this.active.id) === reply.tag &&
-          reply.auth === 0
-        ) {
-          const forward = this.active.route.map((k) =>
-            k.slice(0, (this.active!.hashWidth ?? 1) * 2),
-          );
-          const expected = [...forward, ...forward.slice(0, -1).reverse()];
-          if (
-            reply.flags !== Math.log2(this.active.hashWidth ?? 1) ||
-            reply.hashes.join(",") !== expected.join(",")
-          ) {
-            this.finish(
-              "Protokollfehler",
-              "Tag passt, aber Antwortpfad weicht von der Anfrage ab.",
-            );
-            return;
+        const active = this.active;
+        const sameTag = !!active && Number(active.id) === reply.tag;
+        let traceMatch: NonNullable<LocalEvent["traceMatch"]> =
+          reply.flags === 3 ? "unsupported-width" : "unmatched";
+        if (sameTag) {
+          if (reply.auth !== 0) {
+            traceMatch = "invalid-auth";
+          } else {
+            const width = active.hashWidth ?? 1;
+            const forward = active.route.map(k=>k.slice(0,width*2).toLowerCase());
+            const expected = [...forward,...forward.slice(0,-1).reverse()];
+            traceMatch = [1,2,4].includes(width) &&
+              reply.flags === Math.log2(width) &&
+              reply.hashes.length === expected.length &&
+              reply.hashes.every((hash,i)=>hash.toLowerCase() === expected[i])
+              ? "matched" : "path-mismatch";
           }
-          this.active.reply = reply;
-          this.active.replyAt = new Date().toISOString();
-          this.finish(
-            "Antwort empfangen",
-            "Passende Trace-Antwort; keine Nachrichtenzustellbestätigung.",
-          );
+        }
+        const descriptions:Record<NonNullable<LocalEvent["traceMatch"]>,string> = {
+          matched:"Passende Trace-Antwort zum aktiven Test beobachtet; kein dauerhafter Online-Nachweis.",
+          unmatched:"Trace-Rahmen beobachtet, keinem aktiven Test-Tag zugeordnet; kein Hop-Nachweis.",
+          "invalid-auth":"Trace-Tag passt, Auth-Wert nicht gültig; keine bestätigte Messung.",
+          "path-mismatch":"Trace-Tag passt, Hashbreite oder Antwortpfad weichen ab; kein Hop-Nachweis.",
+          "unsupported-width":"8-Byte-Trace-Rahmen beobachtet; aktive 8-Byte-Tests nicht freigegeben.",
+        };
+        // Final SNR is local reception signal strength, not a verified hop SNR.
+        this.event("Trace",descriptions[traceMatch],{snr:reply.lastSnr,traceMatch});
+        if (sameTag && traceMatch==="path-mismatch") {
+          this.finish("Protokollfehler",
+            "Tag passt, aber Hashbreite oder Antwortpfad weichen von der Anfrage ab.");
+        } else if (sameTag && traceMatch==="matched") {
+          active.reply = reply;
+          active.replyAt = new Date().toISOString();
+          this.finish("Antwort empfangen",
+            "Passende Trace-Antwort; keine Nachrichtenzustellbestätigung.");
         }
       }
       // Only a successfully parsed frame from the current transport updates

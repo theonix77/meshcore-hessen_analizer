@@ -279,3 +279,47 @@ it("NODE-05: ältere und unbekannte Companion-Versionen verhindern Mehrbyte-Trac
     await node.disconnect();
   }
 });
+
+it("HOP-07: unangeforderter 8-Byte-Trace wird nur als beobachteter Rahmen erfasst",async()=>{
+ const radio=fakeCompanion();
+ const node=new NodeClient();await node.connect("serial");
+ radio.deliver(Uint8Array.from([137,0,8,3,7,0,0,0,0,0,0,0,
+  0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0xf8,0xfc]));
+ expect(node.tests).toHaveLength(0);
+ expect(node.events[0]).toMatchObject({type:"Trace",traceMatch:"unsupported-width",snr:-1});
+ await node.disconnect();
+});
+it("HOP-07: Fremd-Tag, ungültige Auth und falscher Pfad bleiben unbestätigt",async()=>{
+ const radio=fakeCompanion(),node=new NodeClient();
+ await node.connect("serial");
+ node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+ await node.trace([repeater]);
+ const cmd=radio.commands.find(c=>c[0]===36)!;
+ const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+ radio.deliver(response((tag+1)>>>0));
+ expect(node.events[0].traceMatch).toBe("unmatched");
+ expect(node.tests[0].status).toBe("An Gerät übergeben");
+ const badAuth=response(tag);new DataView(badAuth.buffer).setUint32(8,1,true);
+ radio.deliver(badAuth);
+ expect(node.events[0].traceMatch).toBe("invalid-auth");
+ expect(node.tests[0].reply).toBeUndefined();
+ expect(node.tests[0].status).toBe("An Gerät übergeben");
+ radio.deliver(response(tag,0xcd));
+ expect(node.events[0].traceMatch).toBe("path-mismatch");
+ expect(node.tests[0].status).toBe("Protokollfehler");
+ expect(node.tests[0].reply).toBeUndefined();
+ await node.disconnect();
+});
+it("HOP-07: passende Funkantwort wird getrennt von beobachtetem Ereignis bestätigt",async()=>{
+ const radio=fakeCompanion(),node=new NodeClient();
+ await node.connect("serial");
+ node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+ await node.trace([repeater]);
+ const cmd=radio.commands.find(c=>c[0]===36)!;
+ const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+ radio.deliver(response(tag));
+ expect(node.events[0].traceMatch).toBe("matched");
+ expect(node.tests[0]).toMatchObject({status:"Antwort empfangen",hashWidth:1});
+ expect(node.tests[0].reply?.snrs).toEqual([-10]);
+ await node.disconnect();
+});
