@@ -56,6 +56,7 @@ it("SNR-Vergleich lehnt unvollständigen Rückpfad, SNR-Fehlwerte und ungültige
 });
 it("SNR-Vergleich erlaubt formatgültige Importe nur mit Herkunftswarnung",()=>{
  const a=sample("1",[-8,-10,-4]);
- const b=sample("archiv-2",[-8,-10,-4],"Lokaler Import (nicht live verifiziert)");
+ const b=sample("2",[-8,-10,-4],"Lokaler Import (nicht live verifiziert)");
+ b.id="archiv-2"; // Ein Import darf eine historische Textkennung tragen.
  expect(compareTraces(a,b)).toMatchObject({comparable:true,sourceWarning:true});
 });

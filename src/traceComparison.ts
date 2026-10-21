@@ -56,7 +56,7 @@ export function compareTraces(before: Test, after: Test): TraceComparison {
   const a = before.reply;
   const b = after.reply;
   if (!a || !b || !structurallyValidTrace(before) || !structurallyValidTrace(after))
-    return reject("Mindestens ein Test hat keine bestätigte, mit Tag und Pfad korrelierte Trace-Antwort mit Messwerten.");
+    return reject("Mindestens ein Test hat keine bestätigte Trace-Antwort mit gültigem Tag, Pfad und SNR-Messwerten.");
   if (a.hashes.length !== b.hashes.length || a.snrs.length !== a.hashes.length ||
     b.snrs.length !== b.hashes.length || a.hashes.some((hash, i) => hash !== b.hashes[i])) {
     return reject("Die gemeldeten Tracepfade stimmen nicht überein; keine SNR-Differenz berechnet.");
