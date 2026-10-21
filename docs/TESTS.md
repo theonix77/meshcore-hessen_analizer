@@ -1,5 +1,19 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1-Sicherheitsprüfung ROUTE-02 / RX-06 – 21.10.2026: Empfangssignal-Kodierung
+
+**Code-HEAD:** [`ef6cd4bbaaad00323d06fd23e7f0c010c6545575`](https://github.com/theonix77/meshcore-hessen_analizer/commit/ef6cd4bbaaad00323d06fd23e7f0c010c6545575) (Commits `5f34ae3d`, `ef6cd4bb`). Ausgangs-HEAD `7f4ef59761e55c21a79969df673b573bcbe9dfcc` wurde vor der Bearbeitung verifiziert. Der bestehende Hash-/Hashbyte-Grenzen-Fix bleibt unverändert: 63 Hashes, max. 64 Pfadbytes, 1/2/3 Byte gewöhnliche Paket-Hashes; Trace-Antworten sind ein *anderes* Protokoll.
+
+**Reproduzierter Fehler:** Im offiziellen [MeshCore-Companion `MyMesh.cpp::logRxRaw`](https://github.com/meshcore-dev/MeshCore/blob/main/examples/companion_radio/MyMesh.cpp) werden `snr * 4` und `rssi` jeweils als `int8_t` übermittelt. `src/node.ts` und `src/recordings.ts` dekodieren SNR folglich nur in **0,25-dB-Schritten**, RSSI als **Ganzzahl**. Der bestehende JSON-Reimport und der öffentliche Metadaten-Export akzeptierten dagegen Werte **innerhalb** ihrer Min-/Max-Grenzen wie `snr=-9.1` und `rssi=-90.5`, obwohl diese aus den dokumentierten Bytes nicht entstehen können. Der vorherige Original-Export wurde mit exaktem GitHub-Blob `80c4c18b36bc8592b22b26cb508f4137727cb3ce` kompiliert; `snr=-9.1` und `rssi=-90.5` wurden tatsächlich unverändert ausgegeben.
+
+**Gezielte Korrektur:** `src/privacy.ts` exportiert SNR nur bei `Number.isInteger(snr*4)` und RSSI nur bei `Number.isInteger(rssi)`; `src/recordings.ts` verwirft unzulässige JSON-Empfangsmesswerte beim Reimport. Die bisherigen physikalischen Grenzwerte bleiben bestehen; gültige alte Viertel-dB-/Ganzzahl-Messungen bleiben kompatibel. `src/privacy.test.ts` und `src/recordings.test.ts` enthalten zusätzliche positive und negative Regressionen. Freitexte und private Paketpayloads bleiben auf den bestehenden Allowlisten ausgeschlossen. Keine Änderung an aktivem Funk-/Companion-Transport, Trace-Tag-Korrelation oder Routing-Hashgrenzen.
+
+**Tatsächlich isoliert ausgeführt:** Die zwei kopierten vollständigen Originalmodule wurden nach Patch mit **exakt** den GitHub-Blobs verglichen: `privacy.ts=6178a66cd4025f92477f4894d54390b546f3b2dc`, `recordings.ts=fc4f54a7d1a3f2ae051dc277b274d9760a211994`. TypeScript **`tsc --strict --target es2022` bestanden** (lokale `node.ts`-Typstubs und für den `recordings.ts`-Import nur minimale `protocol.ts`-Abhängigkeitsstubs). Danach **21 isolierte Export-Assertions** und **91 isolierte Import-/Export-Assertions** bestanden. Die neuen Vitest-Tests im eigentlichen Projekt wurden **nicht** ausgeführt. Die beiden isolierten Ausführungen sind **keine** vollständige Frontend-, Browser-, Node-/Funk- oder Go/MariaDB-Abnahme.
+
+**CI-/Umgebungsblocker:** Auf dem Code-HEAD endet [GitHub Actions 39633582196](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39633582196) mit **Frontend und Backend je 0 Schritten** (Fehler; unbekannte Check-Run-Annotationen). Keine Voll-Vitest-, Playwright-, npm-audit-, Produktions-/XAMPP-Build- oder Go-/MariaDB-Matrix möglich. Weiterhin kein komplettes privat berechtigtes Quell-ZIP für isolierte Gesamtprüfung. `docs/LOKALE_R1_GESAMTPRUEFUNG.md` bleibt die Anleitung. Fehlerannotationen müssen vom Betreiber aus dem GitHub-Webinterface bereitgestellt werden. Keine Workflow-Abschwächung, kein Rerun, keine Produktivdaten.
+
+**Freigabegrenzen:** `main` unberührt, Draft-PR #4 ohne Merge, Observer/MQTT/Pi/Testbot und alle Produktivsysteme unverändert. Reale USB/BLE/Funk-, SMTP-, XAMPP/KeyHelp- und Restore-Abnahme ausstehend. **R1 nicht freigegeben.**
+
 ## R1-Regressionsbehebung 21.10.2026 – numerischer Trace-Tag auch bei Archivdaten
 
 **Verifizierter Code-HEAD vor diesem Dokumentationscommit:** `2e5f309a32a02344dc3d36d6408294adbaf0d1db` ([Änderung](https://github.com/theonix77/meshcore-hessen_analizer/commit/2e5f309a32a02344dc3d36d6408294adbaf0d1db)).
