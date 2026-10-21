@@ -100,3 +100,17 @@ it("RX-06/ROUTE-02: valider Replay-Import bleibt markiert und nur technische Wer
  expect(JSON.stringify(safe)).not.toContain(privateText);
  expect(JSON.stringify(event)).not.toContain(privateText);
 });
+
+it("RX-06: imported signal values must fit the actual Companion RX_LOG byte range",()=>{
+ const base={version:1,events:[{
+  at:"2026-10-21T10:00:00Z",type:"Empfang",snr:-32,rssi:-128,
+ }]};
+ const file=(snr:number,rssi:number)=>JSON.stringify({
+  ...base,events:[{...base.events[0],snr,rssi}]
+ });
+ expect(importRecording(file(-32,-128))[0]).toMatchObject({snr:-32,rssi:-128});
+ expect(importRecording(file(31.75,127))[0]).toMatchObject({snr:31.75,rssi:127});
+ for(const [snr,rssi] of [[32,-80],[-32.25,-80],[-8,128],[-8,-129],[99999,99999]]){
+  expect(()=>importRecording(file(snr,rssi))).toThrow("Ungültige Empfangswerte");
+ }
+});

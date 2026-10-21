@@ -49,8 +49,13 @@ export function importRecording(input: string): LocalEvent[] {
           (typeof e.uncertainty!=="string"||e.uncertainty.length>300))
         throw Error("Ungültige Messunsicherheit.");
       const snr = e.snr, rssi=e.rssi;
-      if (snr!==undefined && (typeof snr!=="number" || !Number.isFinite(snr)) ||
-          rssi!==undefined && (typeof rssi!=="number" || !Number.isFinite(rssi)))
+      // Companion RX_LOG represents SNR as a signed quarter-dB byte and
+      // RSSI as a signed byte. Imports may not claim physically unencodable
+      // signal readings, including Infinity or extreme forged measurements.
+      if ((snr!==undefined &&
+            (typeof snr!=="number" || !Number.isFinite(snr) || snr < -32 || snr > 31.75)) ||
+          (rssi!==undefined &&
+            (typeof rssi!=="number" || !Number.isFinite(rssi) || rssi < -128 || rssi > 127)))
         throw Error("Ungültige Empfangswerte.");
       return {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
