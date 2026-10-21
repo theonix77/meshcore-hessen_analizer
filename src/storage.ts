@@ -1,23 +1,61 @@
 import type { Test } from "./node";
 const key = "meshcore-hessen-history-v1";
+/**
+ * RX-06: A deliberately narrow archive/export shape.
+ * Untrusted free text and unexpected nested reply fields must never leave the
+ * browser through JSON, CSV, diagnostic TXT or the optional persisted history.
+ * Route hashes are public identifiers, NOT private keys.
+ */
+function safeReply(r: Test["reply"]) {
+  if (!r || !Number.isInteger(r.tag) || r.tag < 0 || r.tag > 0xffffffff ||
+      !Number.isInteger(r.auth) || r.auth < 0 || r.auth > 0xffffffff ||
+      ![0,1,2].includes(r.flags) ||
+      !Array.isArray(r.hashes) || r.hashes.length > 64 ||
+      r.hashes.some(h => typeof h !== "string" || !/^(?:[a-f0-9]{2}){1,4}$/i.test(h)) ||
+      !Array.isArray(r.snrs) || r.snrs.length !== r.hashes.length ||
+      r.snrs.some(n => typeof n !== "number" || !Number.isFinite(n) || n < -32 || n > 31.75) ||
+      typeof r.lastSnr !== "number" || !Number.isFinite(r.lastSnr) ||
+      r.lastSnr < -32 || r.lastSnr > 31.75) return undefined;
+  // Never copy via object spread: future fields may be secrets or plaintext.
+  return {tag:r.tag,auth:r.auth,flags:r.flags,
+    hashes:r.hashes.map(h=>h.toLowerCase()),snrs:[...r.snrs],lastSnr:r.lastSnr};
+}
+function safeFirmware(v: string): string {
+  return typeof v==="string" &&
+    /^v?\d+\.\d+\.\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(v) ? v : "Unbekannt";
+}
 export function exportTests(tests: Test[]) {
   return {
     version: 1,
-    tests: tests.map((t) => ({
-      id: t.id,
-      at: t.at,
-      route: t.route,
-      status: t.status,
-      firmware: t.firmware,
-      hashWidth: t.hashWidth,
-      reply: t.reply,
-      detail: t.detail,
-      source: t.source,
-      provenance: t.provenance,
-      protocolVersion: t.protocolVersion,
-      replyAt: t.replyAt,
-      timeBasis: t.timeBasis,
-      uncertainty: t.uncertainty,
+    tests: tests.map((t, i) => ({
+      id: typeof t.id==="string" && /^[A-Za-z0-9_-]{1,80}$/.test(t.id)
+        ? t.id : "export-" + (i+1),
+      at: typeof t.at==="string" && Number.isFinite(Date.parse(t.at))
+        ? new Date(t.at).toISOString() : "1970-01-01T00:00:00.000Z",
+      route: Array.isArray(t.route)
+        ? t.route.filter(k=>typeof k==="string" && /^[a-f0-9]{64}$/i.test(k)).slice(0,32) : [],
+      status: typeof t.status==="string" ? t.status.slice(0,80) : "Unbekannt",
+      firmware: safeFirmware(t.firmware),
+      hashWidth: [1,2,4,8].includes(t.hashWidth??1) ? t.hashWidth??1 : 1,
+      reply: safeReply(t.reply),
+      // Diagnostic text is intentionally discarded. It could have originated
+      // in an imported file, a device error or future private-message decoder.
+      detail: "Technische Testmetadaten (ohne private Freitexte).",
+      source: t.source==="Lokaler Companion" ? "Lokaler Companion" :
+        t.source==="Lokaler Import (nicht live verifiziert)" ?
+        "Lokaler Import (nicht live verifiziert)" : "Herkunft nicht verifiziert",
+      provenance: t.provenance==="imported" ||
+        t.source==="Lokaler Import (nicht live verifiziert)" ? "imported" :
+        t.source==="Lokaler Companion" && t.provenance!=="unknown" ? "local" : "unknown",
+      protocolVersion: Number.isInteger(t.protocolVersion) && (t.protocolVersion??0)>=1 &&
+        (t.protocolVersion??0)<=255 ? t.protocolVersion : undefined,
+      replyAt: typeof t.replyAt==="string" && Number.isFinite(Date.parse(t.replyAt))
+        ? new Date(t.replyAt).toISOString() : undefined,
+      timeBasis: ["browser-send","recorded","unknown"].includes(t.timeBasis??"")
+        ? t.timeBasis : "unknown",
+      uncertainty: t.timeBasis==="browser-send"
+        ? "Browser-Zeitangabe; Funkübertragung nicht unabhängig bestätigt."
+        : "Herkunft und Zeitbasis nicht unabhängig verifiziert.",
     })),
   };
 }
@@ -121,23 +159,29 @@ export function csvField(value: string): string {
 export function csv(tests: Test[]) {
   return [
     "Zeit;Status;Route;SNR;Hinweis;Datenherkunft;Firmware;Companion-Protokoll;Antwortzeit;Unsicherheit",
-    ...tests.map((t) =>
+    ...exportTests(tests).tests.map((t) =>
       [
         t.at,
         t.status,
         t.route.map((k) => k.slice(0, 6)).join(" → "),
         t.reply?.snrs.join(", ") ?? "",
         t.detail,
-        t.provenance??"unknown",
-        t.firmware||"Unbekannt",
+        t.provenance,
+        t.firmware,
         t.protocolVersion===undefined?"":String(t.protocolVersion),
         t.replyAt??"",
-        t.uncertainty??"Nicht dokumentiert",
+        t.uncertainty,
       ]
         .map(csvField)
         .join(";"),
     ),
   ].join("\r\n");
+}
+/** Human-readable export uses the identical privacy whitelist as JSON/CSV. */
+export function diagnosticReport(tests: Test[]): string {
+  return exportTests(tests).tests.map(t =>
+    `${t.at} · ${t.status}\n${t.detail}\nQuelle: ${t.source}\n`
+  ).join("\n");
 }
 export function download(
   name: string,

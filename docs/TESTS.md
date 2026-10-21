@@ -133,3 +133,8 @@ Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte
 ### HOP-07-Kartenkonsistenz – 21.10.2026
 
 `src/mapEvidence.test.ts` prüft nun, dass eine zufällig passende Kennung aus einer fremden Route keine historische Stationsbestätigung mehr erzeugt; ebenso werden Import, Geräte-ACK ohne Funkantwort, falscher Tag, falsche Flags, abweichende Route und falsche Hashfolge abgewiesen. `src/hopEvidence.test.ts` ergänzt fehlende Route/SNR-Reihe sowie andere Gerätearten. `src/Map.tsx` verwendet denselben Nachweis für blaue Linien. Noch kein vollständiger GitHub-/Browser-Lauf oder echter Funktrace nachgewiesen.
+
+
+## RX-06 Exporthärtung Testhistorie (21.10.2026)
+
+Im ursprünglichen `src/storage.ts` wurden `reply` (inklusive unerwarteter privater Zusatzfelder), `detail` und `uncertainty` direkt in JSON übernommen; CSV und `diagnose.txt` enthielten ebenfalls unvalidierte Freitexte. Minimalreproduktion mit synthetischem Geheimtext zeigte den Datenabfluss in allen drei Formaten. Die Abhilfe ist eine gemeinsame Allowlist mit Trace-Validierung sowie datensparsame Ausgabe in JSON/CSV/TXT/LocalStorage. Zusätzliche Regressionen in `src/storage.test.ts` prüfen unter anderem private Zusatzfelder, fehlerhafte Antwortlängen und kompatiblen Reimport. **Kein vollständiger Vitest-/Browser-/Go-Lauf im Repository wegen nicht verfügbarer Checkout-/NPM-Umgebung; CI-Abnahme offen.**

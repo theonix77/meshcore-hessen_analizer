@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import {csvField,exportTests,importTests} from "./storage";
+import {csvField,exportTests,importTests,csv,diagnosticReport} from "./storage";
 
 it("sichert Anführungszeichen und Semikolons ohne neue CSV-Zellen",()=>{
  expect(csvField('Station";=2+2')).toBe('"Station"";=2+2"');
@@ -45,4 +45,45 @@ it("weist gefälschte Versions- und Zeitmetadaten beim Import zurück",()=>{
   status:"Abgebrochen",detail:"",firmware:"Unbekannt"}]};
  expect(()=>importTests(JSON.stringify({version:1,tests:[{...base.tests[0],protocolVersion:"v3"}]}))).toThrow();
  expect(()=>importTests(JSON.stringify({version:1,tests:[{...base.tests[0],replyAt:"invalid"}]}))).toThrow();
+});
+
+
+it("RX-06: alle Testhistorien-Exportformate unterdrücken Freitext und unbekannte Antwortfelder",()=>{
+ const secret="PRIVATE_MSG_KEY_99";
+ const record={
+  id:"real-existing-test",at:"2026-10-21T08:00:00Z",route:["aa".repeat(32)],
+  status:"Antwort empfangen",firmware:"v1.14.2",
+  detail:secret,source:"Lokaler Companion",uncertainty:secret,
+  provenance:"local" as const,timeBasis:"browser-send" as const,
+  reply:{tag:9,auth:0,flags:0,hashes:["aa"],snrs:[-8],lastSnr:-4,
+    privateKey:secret,payload:secret}
+ };
+ const archive=exportTests([record]);
+ expect(archive.tests[0].id).toBe("real-existing-test");
+ expect(archive.tests[0].reply).toEqual({
+   tag:9,auth:0,flags:0,hashes:["aa"],snrs:[-8],lastSnr:-4,
+ });
+ expect(archive.tests[0].uncertainty).toContain("Browser");
+ for(const output of [JSON.stringify(archive),csv([record]),diagnosticReport([record])]){
+   expect(output).not.toContain(secret);
+   expect(output).not.toContain("privateKey");
+   expect(output).not.toContain("payload");
+ }
+ const restored=importTests(JSON.stringify(archive));
+ expect(restored[0]).toMatchObject({provenance:"imported",hashWidth:1});
+ expect(restored[0].reply?.snrs).toEqual([-8]);
+});
+it("RX-06: ungültige bzw. zusätzliche Daten werden nicht als gültige Messung weitergegeben",()=>{
+ const privateContent="PRIVATE_KEY_IN_METADATA";
+ const record={
+  id:"9",at:"2026-10-21T08:00:00Z",route:[],
+  status:"Fehler",firmware:privateContent,detail:privateContent,
+  source:privateContent,provenance:"unknown" as const,
+  reply:{tag:9,auth:0,flags:0,hashes:["ab"],snrs:[],lastSnr:-4}
+ };
+ const exported=exportTests([record]);
+ expect(exported.tests[0].reply).toBeUndefined();
+ expect(exported.tests[0].firmware).toBe("Unbekannt");
+ expect(exported.tests[0].source).toBe("Herkunft nicht verifiziert");
+ expect(JSON.stringify(exported)).not.toContain(privateContent);
 });

@@ -7,6 +7,7 @@ import {
   csv,
   download,
   exportTests,
+  diagnosticReport,
   importTests,
   loadHistory,
   saveHistory,
@@ -792,12 +793,7 @@ function App() {
                   onClick={() =>
                     download(
                       "diagnose.txt",
-                      tests
-                        .map(
-                          (t) =>
-                            `${t.at} · ${t.status}\n${t.detail}\nQuelle: ${t.source}\n`,
-                        )
-                        .join("\n"),
+                      diagnosticReport(tests),
                       "text/plain",
                     )
                   }
