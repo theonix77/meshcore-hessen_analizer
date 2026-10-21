@@ -257,7 +257,7 @@ export class NodeClient {
         if (sameTag && traceMatch==="path-mismatch") {
           this.finish("Protokollfehler",
             "Tag passt, aber Hashbreite oder Antwortpfad weichen von der Anfrage ab.");
-        } else if (sameTag && traceMatch==="matched") {
+        } else if (active && sameTag && traceMatch==="matched") {
           active.reply = reply;
           active.replyAt = new Date().toISOString();
           this.finish("Antwort empfangen",

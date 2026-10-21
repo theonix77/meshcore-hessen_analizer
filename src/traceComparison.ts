@@ -22,7 +22,7 @@ export type TraceComparison = {
  * Imported records may be compared as HISTORY with an explicit source warning,
  * but are never promoted to locally confirmed measurements.
  */
-function structurallyValidTrace(t:Test):boolean{
+export function structurallyValidTrace(t:Test):boolean{
  const r=t.reply, width=t.hashWidth??1;
  if(t.status!=="Antwort empfangen"||!r||![1,2,4].includes(width)||
     t.route.length===0||t.route.length>16||r.auth!==0||

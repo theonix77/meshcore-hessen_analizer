@@ -26,6 +26,7 @@ import { payloadTypeMeaning } from "./protocol";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
+import { structurallyValidTrace } from "./traceComparison";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
@@ -164,10 +165,13 @@ function App() {
     </div>
   );
   function result(t: Test) {
+    const evidence=traceEvidence(t);
+    const validReply=structurallyValidTrace(t);
+    const displayed=evidence==="confirmed"&&!validReply?"local-unconfirmed":evidence;
     return (
       <article className="panel" key={t.id + t.at}>
         <span className="eyebrow">
-          {t.source} · {traceEvidenceText[traceEvidence(t)]} · {new Date(t.at).toLocaleString("de-DE")}
+          {t.source} · {traceEvidenceText[displayed]} · {new Date(t.at).toLocaleString("de-DE")}
         </span>
         <h3>{t.status}</h3>
         <p>
@@ -180,7 +184,7 @@ function App() {
         </p>
         <p>{t.detail}</p>
         <small>Firmware: {t.firmware}</small>
-        {t.reply && (
+        {t.reply && validReply && (
           <>
             <div className="table-wrap">
               <table>
@@ -290,6 +294,8 @@ function App() {
                 ["Bekannte Stationen", node.stations.length],
                 ["Gespeicherte Ereignisse (alle Quellen)", node.events.length],
                 ["Lokal bestätigte Trace-Antworten", traceCounts(node.tests).confirmed],
+                ["Beobachtete Trace-Rahmen (kein Routennachweis)",
+                  node.events.filter(e=>e.type==="Trace"&&eventProvenance(e)==="local").length],
                 ["Importierte Trace-Ergebnisse", traceCounts(node.tests).imported],
                 ["Lokale Tests ohne Funkbestätigung", traceCounts(node.tests).unconfirmed],
                 ["Tests unbekannter Herkunft", traceCounts(node.tests).unknown],
@@ -873,7 +879,7 @@ function App() {
                               {t.route.map((k) => k.slice(0, 6)).join(" → ")}
                             </td>
                             <td>
-                              {t.reply?.snrs.join(" / ") ?? "Keine Messwerte"}
+                              {structurallyValidTrace(t)?t.reply!.snrs.join(" / "):"Keine bestätigten Messwerte"}
                             </td>
                           </tr>
                         ))}

@@ -32,8 +32,8 @@ it("lässt Dateiimporte trotz aktuellem Zeitstempel nie wie Live-Funk aussehen",
 });
 it("zählt importierte Antworten und Geräte-ACK nicht als lokal bestätigte Traces",()=>{
  const sample=(source:string,status:string,provenance?:Test["provenance"],reply=true):Test=>({
-  id:"12",at:new Date(now).toISOString(),route:[],status,firmware:"unbekannt",source,
-  detail:"",provenance,...(reply?{reply:{tag:12,auth:0,flags:0,hashes:[],snrs:[],lastSnr:-9}}:{})
+  id:"12",at:new Date(now).toISOString(),route:["ab".repeat(32)],status,firmware:"unbekannt",source,
+  detail:"",provenance,...(reply?{reply:{tag:12,auth:0,flags:0,hashes:["ab"],snrs:[-8],lastSnr:-9}}:{})
  });
  expect(traceCounts([
   sample("Lokaler Companion","Antwort empfangen","local"),
@@ -41,4 +41,29 @@ it("zählt importierte Antworten und Geräte-ACK nicht als lokal bestätigte Tra
   sample("Lokaler Companion","An Gerät übergeben","local"),
   sample("Unklare Quelle","Antwort empfangen","unknown")
  ])).toEqual({confirmed:1,imported:1,unconfirmed:1,unknown:1});
+});
+
+it("HOP-07: malformed local replies never inflate the dashboard confirmation count",()=>{
+ const original:Test={id:"17",at:new Date(now).toISOString(),route:["ab".repeat(32)],
+  hashWidth:1,status:"Antwort empfangen",firmware:"v1.14.2",source:"Lokaler Companion",
+  provenance:"local",detail:"",reply:{tag:17,auth:0,flags:0,hashes:["ab"],snrs:[-7],lastSnr:-6}};
+ const invalid:Test[]=[
+  {...original,reply:{...original.reply!,tag:18}},
+  {...original,reply:{...original.reply!,auth:99}},
+  {...original,reply:{...original.reply!,flags:3}},
+  {...original,reply:{...original.reply!,hashes:["cc"]}},
+  {...original,reply:{...original.reply!,snrs:[]}},
+  {...original,status:"An Gerät übergeben"},
+  {...original,hashWidth:8},
+  {...original,route:[]},
+ ];
+ expect(traceCounts([original,...invalid])).toEqual({
+  confirmed:1,imported:0,unconfirmed:8,unknown:0});
+});
+it("DATA-03: unsolicited trace reception may have an RX SNR without any confirmed hop",()=>{
+ const stats=activityStats([{
+  ...event("Trace","local",-7),traceMatch:"unsupported-width"
+ }],now);
+ expect(stats).toMatchObject({localCount:1,signalCount:1,minSnr:-7,maxSnr:-7});
+ expect(traceCounts([]).confirmed).toBe(0);
 });

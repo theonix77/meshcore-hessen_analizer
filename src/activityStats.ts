@@ -1,11 +1,15 @@
 import type {LocalEvent,Test} from "./node";
 import {eventProvenance,traceEvidence} from "./provenance";
+import {structurallyValidTrace} from "./traceComparison";
 
 export function traceCounts(tests:readonly Test[]){
  const counts={confirmed:0,imported:0,unconfirmed:0,unknown:0};
  for(const test of tests){
   switch(traceEvidence(test)){
-   case "confirmed":counts.confirmed++;break;
+   case "confirmed":
+    if(structurallyValidTrace(test)) counts.confirmed++;
+    else counts.unconfirmed++; // A recorded success label alone is insufficient.
+    break;
    case "imported":counts.imported++;break;
    case "local-unconfirmed":counts.unconfirmed++;break;
    default:counts.unknown++;
