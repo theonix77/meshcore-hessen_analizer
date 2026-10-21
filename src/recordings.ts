@@ -20,7 +20,8 @@ export function importRecording(input: string): LocalEvent[] {
       if (p !== undefined) {
         if (!p || typeof p !== "object") throw Error("Ungültige Paketmetadaten.");
         const v = p as Record<string, unknown>;
-        if (typeof v.route !== "string" || v.route.length > 40 ||
+        if (typeof v.route !== "string" ||
+            !["Transport-Flood","Flood","Direct","Transport-Direct"].includes(v.route) ||
             !Array.isArray(v.hashes) || v.hashes.length > 64 ||
             v.hashes.some(x=>typeof x!=="string" || !/^(?:[a-f0-9]{2}){1,8}$/i.test(x)) ||
             !Array.isArray(v.scopes) || v.scopes.length > 2 ||
@@ -53,10 +54,11 @@ export function importRecording(input: string): LocalEvent[] {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
         source:"Lokale Aufzeichnung (nicht live verifiziert)",provenance:"imported",
         detail:"Importierter Metadatensatz; Ereignistyp nicht live verifiziert.",
-        ...(e.firmware!==undefined?{firmware:e.firmware as string}:{}),
+        ...(typeof e.firmware==="string" && /^v?\d+\.\d+\.\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(e.firmware)
+          ?{firmware:e.firmware}:{}),
         ...(e.protocolVersion!==undefined?{protocolVersion:e.protocolVersion as number}:{}),
         timeBasis:e.timeBasis==="browser-receipt"?"browser-receipt":"recorded",
-        uncertainty:typeof e.uncertainty==="string"?e.uncertainty:
+        uncertainty:e.timeBasis==="browser-receipt" ? "Browserempfangszeit" :
           "Historische Datei; Herkunft und ursprünglicher Zeitpunkt nicht unabhängig verifiziert.",
         ...(snr!==undefined?{snr:snr as number}:{}),
         ...(rssi!==undefined?{rssi:rssi as number}:{}),

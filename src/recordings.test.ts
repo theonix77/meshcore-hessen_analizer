@@ -49,3 +49,18 @@ it("RX-06: frei eingegebene Import-Ereignistypen werden nicht in Details gespieg
   expect(JSON.stringify(events)).not.toContain("PRIVATE_MESSAGE_CONTENT");
   expect(JSON.stringify(events)).not.toContain("PRIVATE_TEXT");
 });
+
+
+it("RX-06: frei angegebene Routing-, Firmware- und Unsicherheitswerte werden nicht sichtbar",()=>{
+ const injected="CONFIDENTIAL_IMPORT_TEXT";
+ const record={at:"2026-10-21T10:00:00Z",type:"Empfang",
+   firmware:injected,uncertainty:injected,
+   packet:{route:injected,type:2,version:1,width:1,hashes:["aa"],scopes:[],payloadBytes:0}};
+ expect(()=>importRecording(JSON.stringify({version:1,events:[record]}))).toThrow("Ungültige Paketmetadaten");
+ const imported=importRecording(JSON.stringify({version:1,events:[{
+   ...record,packet:{...record.packet,route:"Flood"}
+ }]}))[0];
+ expect(imported.firmware).toBeUndefined();
+ expect(imported.uncertainty).toContain("nicht unabhängig verifiziert");
+ expect(JSON.stringify(imported)).not.toContain(injected);
+});

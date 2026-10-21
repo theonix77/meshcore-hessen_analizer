@@ -96,7 +96,8 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
    {available.length===0 ? <p className="empty">Noch keine Empfangsereignisse vorhanden. Verbinde einen lokalen Companion oder importiere eine Aufzeichnung.</p> :
      visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
    {visible.map(e=>{
-     const time=Date.parse(e.at);
+     const safe=publicEventMetadata(e);
+     const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
      return <details key={e.id}>
        <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {e.type} · {monitorOriginName[eventOrigin(e)]} · SNR {e.snr===undefined?"—":e.snr} dB · RSSI {e.rssi===undefined?"—":e.rssi} dBm</summary>
@@ -104,13 +105,13 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
        <dl><dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
          <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
          <dt>Mess-/Beobachtungszeit</dt><dd>{e.at} ({e.timeBasis??"Zeitbasis nicht dokumentiert"})</dd>
-         <dt>Firmware</dt><dd>{e.firmware??"Nicht bekannt"}</dd>
-         <dt>Geräteinformations-Format (Legacy)</dt><dd>{e.protocolVersion??"Nicht bekannt"}</dd>
+         <dt>Firmware</dt><dd>{safe.firmware??"Nicht bekannt"}</dd>
+         <dt>Geräteinformations-Format (Legacy)</dt><dd>{safe.protocolVersion??"Nicht bekannt"}</dd>
          <dt>Unsicherheit</dt><dd>{e.uncertainty??"Nicht dokumentiert"}</dd>
-         <dt>Pfad-Hashes</dt><dd>{e.packet?.hashes.join(", ")||"Keine vorhandenen Kennungen"}</dd>
-         <dt>Routing</dt><dd>{e.packet?.route||"Nicht verfügbar"}</dd>
+         <dt>Pfad-Hashes</dt><dd>{safe.packet?.hashes.join(", ")||"Keine validierten Kennungen"}</dd>
+         <dt>Routing</dt><dd>{safe.packet?.route||"Nicht validiert"}</dd>
        </dl>
-       <details><summary>Technische Metadaten (datensparsam)</summary><pre>{JSON.stringify(publicEventMetadata(e),null,2)}</pre></details>
+       <details><summary>Technische Metadaten (datensparsam)</summary><pre>{JSON.stringify(safe,null,2)}</pre></details>
      </details>;
    })}
  </article>;
