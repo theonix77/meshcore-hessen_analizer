@@ -829,8 +829,9 @@ function App() {
                 />
               </label>
               <p>
-                Export enthält Routenkennungen, aber keine Nachrichten oder
-                geheimen Schlüssel. Importdaten gelten nicht als live
+                Export enthält Routenkennungen und validierte Messwerte, aber keine Nachrichten,
+                geheimen Schlüssel oder freien Fehlertexte. Statuswerte und Diagnosehinweise
+                werden auf freigegebene Angaben begrenzt. Importdaten gelten nicht als live
                 verifizierte Messungen.
               </p>
               <div className="actions">

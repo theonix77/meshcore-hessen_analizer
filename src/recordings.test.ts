@@ -6,7 +6,7 @@ it("importiert zuvor gefilterte JSON-Metadaten als nicht live verifizierte Ereig
    id:"forged-live",at:"2026-10-20T11:00:00.000Z",type:"Empfang",
    source:"Lokaler Companion",detail:"möglicher Nachrichteninhalt darf nicht übernommen werden",
    snr:-9.25,rssi:-98,
-   packet:{route:"Flood",hashes:["aabb"],scopes:[3],type:2,version:1,width:1,payloadBytes:8}
+   packet:{route:"Flood",hashes:["aabb"],scopes:[],type:2,version:1,width:2,payloadBytes:8}
  }]});
  const e=importRecording(text)[0];
  expect(e.type).toBe("Import");
@@ -63,4 +63,18 @@ it("RX-06: frei angegebene Routing-, Firmware- und Unsicherheitswerte werden nic
  expect(imported.firmware).toBeUndefined();
  expect(imported.uncertainty).toContain("nicht unabhängig verifiziert");
  expect(JSON.stringify(imported)).not.toContain(injected);
+});
+
+it("ROUTE-02: importierte Paketpfade und Transportscopes müssen zum Header passen",()=>{
+ const base={route:"Flood",hashes:["aabb"],scopes:[],type:2,version:1,width:2,payloadBytes:0};
+ const file=(packet:unknown)=>JSON.stringify({version:1,events:[{
+  at:"2026-10-21T10:00:00Z",type:"Empfang",packet}]});
+ expect(importRecording(file(base))[0].packet?.hashes).toEqual(["aabb"]);
+ for(const invalid of [
+  {...base,width:1},
+  {...base,scopes:[123]},
+  {...base,route:"Transport-Flood"},
+ ]){
+  expect(()=>importRecording(file(invalid))).toThrow("Ungültige Paketmetadaten");
+ }
 });

@@ -23,9 +23,11 @@ export function importRecording(input: string): LocalEvent[] {
         if (typeof v.route !== "string" ||
             !["Transport-Flood","Flood","Direct","Transport-Direct"].includes(v.route) ||
             !Array.isArray(v.hashes) || v.hashes.length > 64 ||
-            v.hashes.some(x=>typeof x!=="string" || !/^(?:[a-f0-9]{2}){1,8}$/i.test(x)) ||
+            v.hashes.some(x=>typeof x!=="string" || !/^(?:[a-f0-9]{2}){1,8}$/i.test(x) ||
+              x.length !== (v.width as number)*2) ||
             !Array.isArray(v.scopes) || v.scopes.length > 2 ||
             v.scopes.some(x=>!Number.isInteger(x) || x<0 || x>65535) ||
+            v.scopes.length !== (v.route==="Transport-Flood" || v.route==="Transport-Direct" ? 2 : 0) ||
             !Number.isInteger(v.type) || (v.type as number)<0 || (v.type as number)>15 ||
             !Number.isInteger(v.version) || (v.version as number)<1 || (v.version as number)>4 ||
             !Number.isInteger(v.width) || (v.width as number)<1 || (v.width as number)>3 ||
