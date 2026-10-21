@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   contact,
   packet,
+  payloadTypeMeaning,
   selfInfo,
   SerialDecoder,
   traceCommand,
@@ -212,4 +213,17 @@ it("Serieller Decoder verarbeitet 200 kB fehlerhafte Gerätebytes ohne großen S
   expect(decoder.push(all)).toEqual([Uint8Array.of(5,17,33)]);
   expect(decoder.push(Uint8Array.of(62,2))).toEqual([]);
   expect(decoder.push(Uint8Array.of(0,8,9))).toEqual([Uint8Array.of(8,9)]);
+});
+
+it("ROUTE-01: nur definierte Payload-Version-1-Typen erhalten eine belegte Bezeichnung",()=>{
+  for(let type=0;type<=15;type++){
+    const meaning=payloadTypeMeaning(type,1);
+    expect(meaning.documented).toBe(![12,13,14].includes(type));
+  }
+  expect(payloadTypeMeaning(2,1).label).toBe("Textnachricht (TXT_MSG)");
+  expect(payloadTypeMeaning(2,2)).toMatchObject({documented:false});
+  expect(payloadTypeMeaning(15,4).label).not.toContain("RAW_CUSTOM");
+  expect(payloadTypeMeaning(-1,1)).toMatchObject({documented:false});
+  const raw=Uint8Array.of((6<<2)|1,0,0xaa);
+  expect(packet(raw)).toMatchObject({type:6,version:1,route:"Flood",payloadBytes:1});
 });

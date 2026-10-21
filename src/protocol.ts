@@ -100,6 +100,49 @@ export function packet(b: Uint8Array): Packet {
     payloadBytes,
   };
 }
+
+/**
+ * ROUTE-01: Only payload version 1 names below are backed by the public
+ * MeshCore packet specification. Later versions are documented as future
+ * formats; never interpret their numeric type as a confirmed v1 meaning.
+ * The encrypted payload must not be decoded or exported here.
+ * https://github.com/meshcore-dev/MeshCore/blob/main/docs/packet_format.md
+ */
+const payloadTypeNames: Record<number, string> = {
+  0: "Anfrage (REQ)",
+  1: "Antwort (RESPONSE)",
+  2: "Textnachricht (TXT_MSG)",
+  3: "Bestätigung (ACK)",
+  4: "Stationsankündigung (ADVERT)",
+  5: "Gruppentext (GRP_TXT)",
+  6: "Gruppendaten (GRP_DATA)",
+  7: "Anonyme Anfrage (ANON_REQ)",
+  8: "Pfadrückgabe (PATH)",
+  9: "Trace (TRACE)",
+  10: "Mehrteiliges Paket (MULTIPART)",
+  11: "Steuer-/Entdeckungspaket (CONTROL)",
+  15: "Benutzerdefinierte Rohdaten (RAW_CUSTOM)",
+};
+export function payloadTypeMeaning(type: number, version: number): {
+  label: string;
+  documented: boolean;
+  note: string;
+} {
+  if (!Number.isInteger(type) || type < 0 || type > 15 ||
+      !Number.isInteger(version) || version < 1 || version > 4)
+    return { label: "Ungültiger Paketheader", documented: false, note: "Headerwerte außerhalb des dokumentierten Wertebereichs." };
+  const code = "0x" + type.toString(16).padStart(2, "0").toUpperCase();
+  if (version !== 1)
+    return { label: `Typ ${code} (Payload-Version ${version})`, documented: false,
+      note: "Diese künftige Payload-Version ist nicht verifiziert; keine Aussage zum konkreten Paketinhalt." };
+  const name = payloadTypeNames[type];
+  if (!name)
+    return { label: `Reservierter Typ ${code}`, documented: false,
+      note: "Dieser Pakettyp ist in der Version-1-Spezifikation reserviert." };
+  return { label: name, documented: true,
+    note: "Nur der numerische Pakettyp ist aus dem Header bekannt; verschlüsselte Inhalte werden nicht dekodiert." };
+}
+
 export interface TraceReply {
   tag: number;
   auth: number;

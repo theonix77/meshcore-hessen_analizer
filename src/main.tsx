@@ -20,7 +20,8 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { importRecording } from "./recordings";
-import { analyzeHashes, packetTypeCounts } from "./routeAnalysis";
+import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
+import { payloadTypeMeaning } from "./protocol";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
@@ -666,6 +667,29 @@ function App() {
                 </table>
               </div>
               {!packetTypeCounts(events).length && <p className="empty">Noch keine Funkpakete für eine Routingauswertung verfügbar.</p>}
+
+              <h3>Dokumentierte Pakettypen aus empfangenen Headern (ROUTE-01)</h3>
+              <p className="caption">Pakettypen sind nur für Payload-Version 1 verifiziert. Reservierte Typen und künftige Versionen bleiben ausdrücklich unbestätigt. Es werden keine Nachrichteninhalte entschlüsselt.</p>
+              {summarizePacketTypes(events).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Pakettyp</th><th>Payload-Version</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
+                  <tbody>{summarizePacketTypes(events).map(p=><tr key={`${p.version}:${p.type}`}>
+                    <td>{p.label}{!p.documented && <strong> · nicht verifiziert</strong>}</td>
+                    <td>{p.version}</td><td>{p.local}</td><td>{p.imported}</td><td>{p.unknown}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine Pakettypen aus Empfangsrahmen verfügbar.</p>}
+              <h3>Transport- und Scope-Codes (ROUTE-02)</h3>
+              <p className="caption">Nur Pakete mit Transport-Flood oder Transport-Direct enthalten zwei Transportcodes: Code 1 wird aus einem Region-Scope abgeleitet; Code 2 ist laut Format reserviert. Aus den Zahlencodes lassen sich weder Regionsnamen noch erfolgreiche Weiterleitungen beweisen.</p>
+              {summarizeTransportScopes(events).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Scope-Code (numerisch)</th><th>Reservierter Code 2</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
+                  <tbody>{summarizeTransportScopes(events).map(s=><tr key={`${s.scopeCode}:${s.reservedCode}`}>
+                    <td>{s.scopeCode}</td><td>{s.reservedCode}</td>
+                    <td>{s.local}</td><td>{s.imported}</td><td>{s.unknown}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine gültigen Transportcodes aus passenden Paketheadern verfügbar.</p>}
               <h3>Beobachtete Pfad-Hashes</h3>
               {analyzeHashes(events, node.stations).length ? <div className="table-wrap">
                 <table>
@@ -690,9 +714,12 @@ function App() {
                       {e.packet!.route} · {e.packet!.hashes.length} Hops ·{" "}
                       {new Date(e.at).toLocaleString("de-DE")}
                     </summary>
+                    <p>Pakettyp: {payloadTypeMeaning(e.packet!.type,e.packet!.version).label} (Payload-Version {e.packet!.version})</p>
+                    {!payloadTypeMeaning(e.packet!.type,e.packet!.version).documented &&
+                      <p role="note">Pakettyp nicht verifiziert: {payloadTypeMeaning(e.packet!.type,e.packet!.version).note}</p>}
                     <p>
-                      Transportcodes:{" "}
-                      {e.packet!.scopes.join(", ") || "nicht vorhanden"}
+                      Transportcodes (1 = Scope-Code, 2 = reserviert):{" "}
+                      {e.packet!.scopes.length===2 ? e.packet!.scopes.join(", ") : "nicht vorhanden"}
                     </p>
                     {e.packet!.hashes.map((h, i) => {
                       const matches = node.stations.filter((s) =>

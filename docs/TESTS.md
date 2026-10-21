@@ -121,3 +121,10 @@ Reale Funkhardware, physische Browsergeräte, Server und SMTP bleiben gesonderte
 ### HOP-07 – fokussierter Compiler-/Regressionstest am 21.10.2026
 
 `src/hopEvidence.ts` isoliert mit lokalen Typ-Platzhaltern und dem vorhandenen Provenienzvertrag kompiliert (`tsc --strict --target es2022 --module commonjs`). **6 Assertionen bestanden:** ausschließlich geplante Route, passende lokale Trace-Antwort, ausdrücklich importierte Daten, abweichender Tag, abweichende Flags und lokale Hashkollision. Die Repository-Testdatei `src/hopEvidence.test.ts` prüft dieselben Fälle ergänzend. Ein erfolgreicher Lauf der GitHub-Browser-/Unit-Testmatrix ist **nicht** nachgewiesen, da die Workflows weiterhin vor den Testschritten scheitern.
+
+
+## ROUTE-01/02 – ergänzte Regressionen (21.10.2026)
+
+- `src/protocol.test.ts`: alle v1-Typkennungen, reservierte Typen 12–14, abweichende Payload-Versionen, Header-Bytekodierung. Keine Nutzdatenentschlüsselung.
+- `src/routeAnalysis.test.ts`: Herkunftszählung lokal/importiert/ungeklärt; Scope-Code 1 gegenüber reserviertem Transportcode 2; normale Flood-Pakete und ungültige Importmetadaten dürfen keine künstlichen Transport-Scope-Beobachtungen erzeugen.
+- GitHub-CI-Ausführung und echte Companion-Frames **weiter offen**. Frühere grüne Läufe sind kein Nachweis für diesen neuen Stand.

@@ -130,3 +130,10 @@ UI-05: Demomodus nach Opt-in und ohne Änderung echter Node-/Historien-/Exportda
 `src/hopEvidence.ts` mit `src/hopEvidence.test.ts` ergänzt. Die Hop-Test-Oberfläche zeigt pro ausgewähltem Abschnitt **nur geplant**, **Hash mehrdeutig** oder **historisch lokal durch passende Trace-Antwort bestätigt**. Für eine Bestätigung müssen die ganze Route, die vollständige symmetrische Hashsequenz, die Hashbreite/Flags, ein eindeutiger Kontaktbezug sowie Tag und Antwortstatus übereinstimmen. Import, Geräte-ACK, falsches Tag und fremde oder kollidierende Hashes zählen niemals als lokaler Funknachweis. Eine historische Trace-Antwort wird nicht als aktuelle Online-Verfügbarkeit interpretiert.
 
 **Testgrenze:** Sechs isolierte lokale Assertionen (aus dem überprüften TS-Modul manuell übertragene Logik) nach `tsc --strict` erfolgreich. Zusätzliche Vitest-Regressionen im Repository, **vollständige GitHub-CI-Ausführung weiterhin nicht erfolgt**. HOP-07 daher nur **implementiert, begrenzt lokal geprüft, CI offen**; reale Funkmessung ausstehend.
+
+
+## Fortsetzung ROUTE-01/ROUTE-02 – 21.10.2026 (CI-Abnahme offen)
+
+Auf Basis des aktuellen Heads `3207d425` wurden belegte Payload-Version-1-Typen von reservierten Typen (12–14) und noch unbestätigten künftigen Payload-Versionen getrennt. Die bisherigen Kopf-, Pfad- und Transportcode-Dekoder bleiben unverändert; verschlüsselte Inhalte werden nicht entschlüsselt. Die Routingansicht zählt Pakettypen und Transportcode-Paare nach lokal, importiert und unbekannt. Der erste Transportcode beschreibt eine aus dem Scope abgeleitete numerische Kennung; der zweite ist reserviert, kein weiterer bestätigter Scope. Hash- und Transportcode-Treffer beweisen weder Weiterleitung noch tatsächliche Region.
+
+Neue Regressionen: `src/protocol.test.ts`, `src/routeAnalysis.test.ts`. **Implementiert, GitHub-CI offen**, keine reale Paketmitschnitt-/Firmwareabnahme. Grundlage: https://github.com/meshcore-dev/MeshCore/blob/main/docs/packet_format.md und https://github.com/meshcore-dev/MeshCore/blob/main/src/Packet.h . PR bleibt Draft, keine Produktivfreigabe.
