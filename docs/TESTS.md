@@ -1,5 +1,17 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## Aktueller Testnachweis — HEAD `b9211c16e2fe8083a2495e95be53e9e76935534a` (21.10.2026)
+
+Die vollständige CI-Abnahme ist **nicht erfolgt**: [Actions 39590751574](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39590751574) endete bei beiden Jobs vor Schritt 1. Die älteste grüne Pipeline [39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056) gilt ausschließlich für `81978caa`.
+
+**Tatsächlich ausgeführt:** `src/privacy.ts` aus Git-Blob `07be564ce38e64029a61dcf262eb4fb3d8825652` wurde byteidentisch kopiert (Git-Hash gegen Repository geprüft), mit dem lokal vorhandenen TypeScript-Compiler `tsc --strict` gegen eine *isolierte Typdeklaration* kompiliert und mit Node.js in **12** gezielten Assertions erfolgreich geprüft. Das war **kein vollständiger Repository-Build und kein Vitest**.
+
+**Neu implementierte Regressionen:** `src/privacy.test.ts`: Feldwertvalidierung in Routing/Scope/Hashbreite, SNR, Provenienz und Zeitbasis. `src/recordings.test.ts`: unbekannte Routingnamen, ungültige Hashbreiten/Scope-Anzahlen sowie Bereinigung importierter technischer Freitexte. `tests/browser.spec.ts`: bestehende Import-/Filter-/Exportfolge beibehalten; synthetische Flood-Fixture korrigiert (2-Byte-Hash, `width:2`, `scopes:[]`) und zusätzliche Herkunfts-/Metadatenassertions ergänzt. Die Testdateien wurden nicht deaktiviert.
+
+**Nicht ausgeführt:** `npm ci`, beide Vite-Builds, `npm test`, Browser-E2E, `npm audit`, `go test -race`, `go vet`, `govulncheck`, Go-Build, MariaDB 11.4 und Backup-/Restore-Abnahme. Die reproduzierbare Originalprojekt-Testanleitung liegt in [LOKALE_R1_GESAMTPRUEFUNG.md](LOKALE_R1_GESAMTPRUEFUNG.md). CI-Ursache nur mit den beiden nicht abrufbaren GitHub-Jobannotationen eindeutig klärbar.
+
+### Historische Protokolle (gelten nur für den jeweils dokumentierten Commit)
+
 **Stand 20.10.2026.** Aktuelle Auswertung der tatsächlich abgeschlossenen GitHub-Pipeline statt einer Kette historischer Zwischenstände.
 
 ## Zusätzliche ROUTE-02-/RX-06-Regressionen (20.10.2026)

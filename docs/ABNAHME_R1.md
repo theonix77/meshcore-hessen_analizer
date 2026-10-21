@@ -1,5 +1,24 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## Maßgeblicher R1-Gesamtstand — 21.10.2026
+
+**Entwicklungs-HEAD zu dieser Übersicht:** `b9211c16e2fe8083a2495e95be53e9e76935534a` · [Draft-PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) · [Fehlerliste #3](https://github.com/theonix77/meshcore-hessen_analizer/issues/3). Die folgenden Aussagen gelten vorrangig gegenüber den darunter unverändert dokumentierten **historischen Zwischenständen**.
+
+| Bereich | Code vorhanden | Isoliert geprüft | Vollständige CI auf HEAD | Reale Abnahme | Freigabe |
+|---|---|---|---|---|---|
+| UI-05, NODE-03/05, ROUTE-01/02, HOP-07, Karte und SNR-Vergleich | Ja | Nur einzelne, gekennzeichnete Prüfungen | **Nein – Jobs starten nicht** | Physische Node-/Funkmessung offen | Nein |
+| RX-06: Ereignis-Metadaten, Recording-Import, JSON/CSV/TXT, Monitor | Ja; neue Wertvalidierung und konsistente Test-Fixtures | **Exakte Git-Blob-Version** von `src/privacy.ts` (`07be564ce38e64029a61dcf262eb4fb3d8825652`) mit `tsc --strict` kompiliert; **12** Node.js-Prüfungen bestanden | **Nein – Vitest/Playwright nicht ausgeführt** | Datenschutz-/Browserabnahme offen | Nein |
+| Go, Administration, MFA und MariaDB | Code vorhanden | Nur historische, commitbezogene Testergebnisse | **Nein – keine Go-Jobs auf aktuellem HEAD** | SMTP, KeyHelp, Backup-/Restore und XAMPP offen | Nein |
+| Paketmonitor-Browser-Filt­er mit korrektem 2-Byte-Flood-Testdatensatz | Test-Fixture korrigiert, Assertions erhalten und erweitert | Gegen tatsächlichen Quellcode geprüft; **kein Browserlauf** | **Nein** | Offen | Nein |
+
+**Letzter vollständig grüner GitHub-CI-Lauf:** [39432217056](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39432217056), ausschließlich für Commit `81978caa`; **nicht** für spätere Commits. **Aktueller Runner-Ausfall:** [39590751574](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39590751574), bei Frontend und Backend jeweils `failure`, **0 ausgeführte Schritte**, keine Joblogs. Die Ursachen-Annotationen kann der verbundene GitHub-Zugriff nicht abrufen; ein Abrechnungs- oder Berechtigungsproblem ist noch keine bestätigte Diagnose.
+
+**Technische Grenze:** Der private Originalbranch kann in der verfügbaren Container-Shell wegen fehlender DNS-Auflösung von `github.com` nicht ausgecheckt werden. Node.js 22 und Go 1.23 sind zudem nicht die im Repository festgelegten Versionen Node 24 und Go 1.26.9. Weder komplette `npm ci`-/Vite-/Vitest-/Playwright-Prüfungen noch Go-Race/Vet/Govulncheck oder isolierte MariaDB 11.4 wurden als vollständiger Repositorylauf ausgeführt. Anleitung: [LOKALE_R1_GESAMTPRUEFUNG.md](LOKALE_R1_GESAMTPRUEFUNG.md).
+
+**Statusdefinition:** `implementiert` = Code vorhanden; `isoliert geprüft` = begrenzte, genau bezeichnete Einzelprüfung; `vollständige CI` = alle Schritte tatsächlich durchlaufen; `CI blockiert` = kein Step ausgeführt und daher weder bestanden noch fachlich fehlgeschlagen; `reale Abnahme` = mit echter Hardware/SMTP/Hosting/Restore nachgewiesen. R1 ist **nicht freigegeben**.
+
+### Historische Zwischenstände und Einzelprüfungen (unverändert erhalten)
+
 **Zuletzt vollständig erfolgreich geprüfter Abschnitt:** GitHub Actions 39432217056 (Commit 81978caa, DATA-03 und UI-04). UI-05 ist noch nicht CI-abgenommen; der letzte Retry endete ohne Runner/Schritte.
 
 | DATA-03 | implementiert / CI-geprüft | src/provenance.ts; src/activityStats.ts; src/storage.ts; src/recordings.ts; src/node.ts | src/activityStats.test.ts; src/storage.test.ts; src/recordings.test.ts | Zeitbasis, Firmware, Herkunft und SNR am realen Companion abnehmen |
