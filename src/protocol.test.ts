@@ -238,3 +238,28 @@ it("NODE-05: direkte Trace-Kodierung muss genauso wie Geräte-Fähigkeiten 8-Byt
  expect(()=>traceCommand(1,["ab".repeat(8)],8)).toThrow("Ungültige Trace-Route");
  expect(traceCommand(1,["ab".repeat(4)],4)[9]).toBe(2);
 });
+
+it("HOP-07/NODE-05: eingehendes 8-Byte-Trace-Format dekodieren, ohne 8-Byte-Sendefreigabe",()=>{
+ // Firmware PUSH_CODE_TRACE_DATA (0x89): byte count 8, flags 3 => 8 bytes/hash.
+ // This tests *receiving* a frame, not a supported outbound request.
+ const eight=Uint8Array.from([
+  0x89,0,8,3, 7,0,0,0, 0,0,0,0,
+  0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88, 0xf8,0xfc
+ ]);
+ expect(traceReply(eight)).toMatchObject({
+  flags:3,tag:7,auth:0,
+  hashes:["1122334455667788"],snrs:[-2],lastSnr:-1
+ });
+ expect(()=>traceCommand(7,["1122334455667788"],8)).toThrow("Ungültige Trace-Route");
+ expect(()=>traceReply(eight.slice(0,-1))).toThrow("Ungültige Trace-Antwort");
+ const invalidType=eight.slice(); invalidType[0]=0x06;
+ expect(()=>traceReply(invalidType)).toThrow("Ungültiger Trace-Antwortrahmen");
+ const invalidFlags=eight.slice(); invalidFlags[3]=0x07;
+ expect(()=>traceReply(invalidFlags)).toThrow("Ungültige Trace-Antwort");
+ const invalidLength=eight.slice(); invalidLength[2]=7;
+ expect(()=>traceReply(invalidLength)).toThrow("Ungültige Trace-Antwort");
+ const node=new NodeClient();
+ node.receive(eight);
+ expect(node.tests).toHaveLength(0);
+ expect(node.events[0]?.type).toBe("Trace");
+});

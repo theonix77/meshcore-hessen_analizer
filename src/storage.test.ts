@@ -198,3 +198,20 @@ it("RX-06/HOP-07: import -> sanitize -> persist -> restore -> export -> SNR comp
   expect(compareTraces(loaded[0],ack[0]).comparable).toBe(false);
  } finally {vi.unstubAllGlobals();}
 });
+
+it("NODE-05/HOP-07: historische 8-Byte-Antwort ist lesbar, jedoch keine bestätigte SNR-Reihe",()=>{
+ const key="ab".repeat(32);
+ const historic={
+  id:"7",at:"2026-10-21T08:00:00Z",route:[key],
+  status:"Antwort empfangen",source:"Lokaler Import (nicht live verifiziert)",
+  firmware:"v1.14.2",detail:"synthetisch",hashWidth:8,
+  reply:{tag:7,auth:0,flags:3,hashes:[key.slice(0,16)],snrs:[-8],lastSnr:-7}
+ };
+ const data=exportTests([historic]);
+ expect(data.tests[0].hashWidth).toBe(8); // Compatible historic metadata
+ expect(data.tests[0].reply).toBeUndefined(); // Never promote to confirmed signal
+ const restored=importTests(JSON.stringify(data));
+ expect(restored[0]).toMatchObject({provenance:"imported",hashWidth:8});
+ expect(restored[0].reply).toBeUndefined();
+ expect(compareTraces(restored[0],restored[0]).comparable).toBe(false);
+});

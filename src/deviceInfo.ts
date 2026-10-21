@@ -47,7 +47,7 @@ export function parseDeviceInfo(frame: Uint8Array): DeviceInfo {
 
 export interface TraceCapabilities {
   /** Permitted trace request sizes for THIS companion only, not remote repeaters. */
-  widths: readonly (1 | 2 | 4 | 8)[];
+  widths: readonly (1 | 2 | 4)[];
   status: string;
   confirmedMultibyte: boolean;
 }

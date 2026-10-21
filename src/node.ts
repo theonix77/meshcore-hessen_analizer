@@ -273,7 +273,7 @@ export class NodeClient {
   async trace(route: string[], width = 1) {
     if (!this.connected || this.busy || this.active || this.protocol < 3)
       throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
-    if (!this.traceCapabilities().widths.includes(width as 1 | 2 | 4 | 8))
+    if (!this.traceCapabilities().widths.includes(width as 1 | 2 | 4))
       throw Error("Die gewählte Trace-Hashbreite ist durch die gemeldeten Geräteinformationen nicht bestätigt.");
     if (Date.now() - this.lastSend < 15000)
       throw Error("Mindestens 15 Sekunden zwischen Sendetests warten.");
