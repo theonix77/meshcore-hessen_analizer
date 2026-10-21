@@ -24,3 +24,14 @@ it("RX-06: ein fehlender SNR-Wert wird nie als 0 dB ausgegeben",()=>{
  const x=publicEventMetadata({at:"2026-10-20T10:00:00Z",type:"Advert",source:"Test",id:"a",detail:""} as LocalEvent);
  expect("snr" in x).toBe(false);
 });
+
+it("RX-06: ein Ereignistyp oder Quelle mit geheimem Freitext gelangt nicht in JSON-Export",()=>{
+  const event = {at:"2026-10-21T10:00:00Z",id:"x",type:"PASSWORT_PRIVAT",
+    source:"SECRET_API_KEY",firmware:"PRIVATE_TOKEN",detail:"PRIVATE_MESSAGE",uncertainty:"SECRET_FIELD",
+    packet:{route:"Flood",type:2,version:1,width:1,hashes:["aa"],scopes:[],payloadBytes:0}
+  } as unknown as LocalEvent;
+  const exported=JSON.stringify(publicEventMetadata(event));
+  for(const secret of ["PASSWORT_PRIVAT","SECRET_API_KEY","PRIVATE_TOKEN","PRIVATE_MESSAGE","SECRET_FIELD"])
+    expect(exported).not.toContain(secret);
+  expect(JSON.parse(exported).packet.hashes).toEqual(["aa"]);
+});

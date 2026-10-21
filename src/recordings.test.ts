@@ -40,3 +40,12 @@ it("bewahrt nur validierte Versions-/Unsicherheitsmetadaten aus dem RX-Monitor-J
  expect(()=>importRecording(JSON.stringify({version:1,events:[{at:"2026-10-20T12:00:00Z",
    type:"Empfang",protocolVersion:"3"}]}))).toThrow("Companion-Protokoll");
 });
+
+it("RX-06: frei eingegebene Import-Ereignistypen werden nicht in Details gespiegelt",()=>{
+  const events=importRecording(JSON.stringify({version:1,events:[{
+    at:"2026-10-21T09:00:00Z",type:"PRIVATE_MESSAGE_CONTENT",source:"hidden",
+    detail:"PRIVATE_TEXT"
+  }]}));
+  expect(JSON.stringify(events)).not.toContain("PRIVATE_MESSAGE_CONTENT");
+  expect(JSON.stringify(events)).not.toContain("PRIVATE_TEXT");
+});

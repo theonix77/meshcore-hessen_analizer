@@ -52,7 +52,7 @@ export function importRecording(input: string): LocalEvent[] {
       return {
         id:crypto.randomUUID(),at:new Date(e.at).toISOString(),type:"Import",
         source:"Lokale Aufzeichnung (nicht live verifiziert)",provenance:"imported",
-        detail:"Importierter Metadatensatz (ursprünglich "+e.type+"); keine aktuelle Funkbeobachtung.",
+        detail:"Importierter Metadatensatz; Ereignistyp nicht live verifiziert.",
         ...(e.firmware!==undefined?{firmware:e.firmware as string}:{}),
         ...(e.protocolVersion!==undefined?{protocolVersion:e.protocolVersion as number}:{}),
         timeBasis:e.timeBasis==="browser-receipt"?"browser-receipt":"recorded",

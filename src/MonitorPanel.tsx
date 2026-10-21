@@ -20,10 +20,16 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      filtered:true,events:visible.map(publicEventMetadata)},null,2));
  const exportCsv=()=>{
    const rows=["Zeit;Typ;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;DeviceInfo-Format (Legacy);Unsicherheit",
-      ...visible.map(e=>[e.at,e.type,monitorOriginName[eventOrigin(e)],e.source,
-        e.snr===undefined?"":String(e.snr),e.rssi===undefined?"":String(e.rssi),publicEventMetadata(e).detail,
-        e.timeBasis??"unknown",e.firmware??"",e.protocolVersion===undefined?"":String(e.protocolVersion),e.uncertainty??""]
-        .map(x=>csvField(x)).join(";"))];
+      ...visible.map(e=>{
+        const safe=publicEventMetadata(e);
+        const uncertainty = safe.timeBasis==="browser-receipt"
+          ? "Browser-Empfangszeit, nicht unabhängig verifiziert"
+          : "Aufzeichnungszeit oder Herkunft nicht unabhängig verifiziert";
+        return [safe.at,safe.type,monitorOriginName[eventOrigin(e)],safe.source,
+          safe.snr===undefined?"":String(safe.snr),safe.rssi===undefined?"":String(safe.rssi),safe.detail,
+          safe.timeBasis,safe.firmware??"",safe.protocolVersion===undefined?"":String(safe.protocolVersion),uncertainty]
+          .map(x=>csvField(String(x))).join(";");
+      })];
    download("meshcore-ereignisse-gefiltert.csv",rows.join("\r\n"),"text/csv;charset=utf-8");
  };
  return <article className="panel">
