@@ -244,8 +244,16 @@ func (s *server) login(w http.ResponseWriter,r *http.Request) {
  mac,e:=otpMAC(challenge,code);if e!=nil{http.Error(w,"Admin-Konfiguration unvollständig",503);return}
  tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,genericLogin,503);return}
  defer tx.Rollback()
- var lock uint64
- if e=tx.QueryRow("SELECT id FROM admin_accounts WHERE id=? FOR UPDATE",a.id).Scan(&lock);e!=nil{http.Error(w,genericLogin,503);return}
+ // Password/email may have changed between the first Argon2id check and
+ // this transaction. Lock and revalidate the same credentials before OTP.
+ var lockedEmail,lockedHash string
+ var lockedActive bool
+ if e=tx.QueryRowContext(r.Context(),"SELECT email,password_hash,active FROM admin_accounts WHERE id=? FOR UPDATE",a.id).Scan(&lockedEmail,&lockedHash,&lockedActive);e!=nil{
+  http.Error(w,genericLogin,503);return
+ }
+ if !sameLoginCredentials(a.email,a.hash,lockedEmail,lockedHash,lockedActive){
+  http.Error(w,genericLogin,401);return
+ }
  if _,e=tx.Exec("DELETE FROM otp_challenges WHERE admin_id=?",a.id);e!=nil{http.Error(w,genericLogin,503);return}
  if _,e=tx.Exec("INSERT INTO otp_challenges(id,admin_id,code_mac,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE))",challenge,a.id,mac);e!=nil{http.Error(w,genericLogin,503);return}
  if e=tx.Commit();e!=nil{http.Error(w,genericLogin,503);return}
