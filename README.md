@@ -39,6 +39,11 @@ go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
 
 XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
 
+**Isoliertes Docker-Compose-TLS:** Die frühere Klartextverbindung zum Service `db`
+ist abgeschaltet. Sichere, lokal generierte CA, Start und opt-in echte
+Zertifikatstests: [Compose-Testanleitung](deploy/compose/README.md).
+Diese Containerintegration muss vor einer Freigabe noch tatsächlich ausgeführt werden.
+
 ## Anforderungen und Dokumentation
 
 Verbindlich sind [AGENTS.md](AGENTS.md), [Pflichtenheft](docs/Pflichtenheft.md), [MariaDB-Entscheidung](docs/DATENBANK_MARIADB_R1.md), [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md), [KeyHelp-Hosting](docs/DEPLOYMENT_KEYHELP.md). Die neuen Anforderungen haben Vorrang vor älteren Aussagen in anderen Dateien.
