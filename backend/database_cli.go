@@ -148,7 +148,7 @@ func databaseTool(action,path string,confirm bool) error {
  input,cleanupSnapshot,err:=verifiedRestoreSnapshotContext(ctx,path)
  if err!=nil{return fmt.Errorf("restore refused: %w",err)}
  defer cleanupSnapshot()
- command:=exec.CommandContext(ctx,"mariadb","--defaults-file="+defaults,"--default-character-set=utf8mb4",name)
+ command:=exec.CommandContext(ctx,"mariadb",restoreMariaDBArgs(defaults,name)...)
  command.Stdin=input
  command.Stdout=nil
  command.Stderr=nil
