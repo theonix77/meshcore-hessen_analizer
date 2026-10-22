@@ -157,3 +157,11 @@ jobs:
           test "$source_schema" = "$restored_schema"
           test "$restored_schema" = 5
           rm -f "$BACKUP_FILE" "$BACKUP_FILE.meta.json"
+  compose-tls:
+    # Independent CI job: real MariaDB TLS, not a replacement for the other jobs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolierte Compose-/MariaDB-TLS-Integration
+        run: bash deploy/compose/ci-tls-test.sh
