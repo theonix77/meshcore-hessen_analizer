@@ -39,7 +39,7 @@ func mysqlConfig() (*mysql.Config,error) {
  port:=os.Getenv("DB_PORT");if port=="" {port="3306"}
  mode:=os.Getenv("DB_TLS_MODE");if mode=="" {mode="required"}
  if mode!="required" && mode!="disabled" {return nil,errors.New("DB_TLS_MODE muss required oder disabled sein")}
- if mode=="disabled" && host!="localhost" && host!="127.0.0.1" && host!="::1" && os.Getenv("ANALYZER_CONTAINER_BIND")!="1" {
+ if mode=="disabled" && !unencryptedDatabaseHostAllowed(host) {
   return nil,errors.New("unverschlüsselte DB-Verbindung nur über lokalen Host zugelassen")
  }
  cfg:=mysql.NewConfig()
