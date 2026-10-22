@@ -77,7 +77,7 @@ func parseBackupManifest(root *os.Root,name string,info os.FileInfo)(backupManif
  if !stat.Mode().IsRegular() || !os.SameFile(before,stat) || stat.Size()<=0 || stat.Size()>4096{
   return meta,errors.New("backup manifest replaced while opening")
  }
- if err=json.NewDecoder(io.LimitReader(source,4096)).Decode(&meta);err!=nil{return meta,err}
+ if err=decodeSingleJSON(io.LimitReader(source,4096),&meta);err!=nil{return meta,err}
  if meta.Version!=1 || meta.Filename!=name || meta.Size!=info.Size() ||
   meta.SchemaVersion<1 || !sha256Pattern.MatchString(meta.SHA256) ||
   meta.CreatedAt.IsZero() || meta.CreatedAt.After(time.Now().Add(time.Hour)) {

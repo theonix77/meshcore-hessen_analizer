@@ -25,6 +25,19 @@ func TestBackupManifestDetectsTamperingAndCarriesSchemaVersion(t *testing.T){
  if manifest.SchemaVersion<1 || manifest.Size!=int64(len(data)) || manifest.Filename!="analyzer_20261020.sql"{
   t.Fatalf("incorrect manifest: %+v",manifest)
  }
+ // Regression: decoding only one value silently accepted injected trailing
+ // JSON/garbage in a private sidecar, even while advertising it as valid.
+ manifestFile:=file+".meta.json"
+ originalManifest,e:=os.ReadFile(manifestFile)
+ if e!=nil{t.Fatal(e)}
+ for _,suffix:=range []string{"\n{\"version\":999}\n","\n# injected trailing data"}{
+  if e=os.WriteFile(manifestFile,append(append([]byte(nil),originalManifest...),[]byte(suffix)...),0600);e!=nil{t.Fatal(e)}
+  if _,e=parseBackupManifest(root,filepath.Base(file),info);e==nil{
+   t.Fatalf("manifest with trailing data was accepted: %q",suffix)
+  }
+ }
+ if e=os.WriteFile(manifestFile,originalManifest,0600);e!=nil{t.Fatal(e)}
+ if _,e=parseBackupManifest(root,filepath.Base(file),info);e!=nil{t.Fatalf("original valid manifest rejected: %v",e)}
  _,okay,e:=verifyBackupChecksum(root,manifest.Filename)
  if e!=nil||!okay{t.Fatalf("intact backup considered corrupt: %v",e)}
  if runtime.GOOS!="windows" {
