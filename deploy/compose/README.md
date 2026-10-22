@@ -99,3 +99,19 @@ Keine automatische Löschung des Datenvolumes oder produktiver Secrets.
 MariaDB-11.4-/KeyHelp- und SMTP-Integration wurden nicht in dieser Umgebung
 ausgeführt. Die bestehenden Sicherheitsregressionen dürfen nicht als
 vollständige Container- oder Produktionsabnahme ausgewiesen werden.
+
+## GitHub Actions: isolierte automatische TLS-Abnahme
+
+Ein dritter, unabhängiger Job `compose-tls` in `.github/workflows/ci.yml`
+startet `bash deploy/compose/ci-tls-test.sh`. Er benötigt einen normalen
+GitHub-hosted Ubuntu-Runner mit Docker Compose und OpenSSL. Er erzeugt
+**eigene zufällige Testwerte und temporäre Zertifikate**, prüft per
+`docker compose config --quiet`, startet echte MariaDB 11.4 und das Go-Backend,
+prüft `/api/health` und führt danach den opt-in-Test `tls-test` aus.
+Dieser testet auch `require_secure_transport=ON`, verweigertes Klartext-TCP,
+Schema-Migration 005 und effektive Grants. Die `EXIT`-Bereinigung beschränkt
+sich strikt auf das **erst in diesem Lauf erzeugte** Compose-Projekt. Bei
+bereits existierendem Projekt gleichen Namens wird der Lauf vorab abgebrochen.
+Die regulären Frontend-/Backendjobs bleiben aktiv. **Der CI-Job wurde noch
+nicht fachlich ausgeführt**, da GitHub-Runs vor den ersten Schritten scheitern.
+Ein grüner separater CI-Lauf ersetzt nicht die reale KeyHelp-/Hardware-Abnahme.

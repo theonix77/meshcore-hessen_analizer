@@ -108,3 +108,14 @@ Auch [Actions 39579158050](https://github.com/theonix77/meshcore-hessen_analizer
 ## Compose-TLS-Prüfung ohne Produktivsysteme (22.10.2026)
 
 Die alternative isolierte Docker-Entwicklungsumgebung ist in [`deploy/compose/README.md`](../deploy/compose/README.md) dokumentiert. Dort vor dem Start zuerst per OpenSSL eine **nur lokale** CA und ein Zertifikat für `db` erzeugen. Dann `docker compose -p meshcore-r1-local up --build -d` und für tatsächliche TLS-/Zertifikatsnegativtests `docker compose -p meshcore-r1-local --profile tls-test run --rm tls-test` verwenden. Das vollständige Go-/MariaDB-Testprogramm und die realen Hardware-/SMTP-/XAMPP-/KeyHelp-Abnahmen bleiben zusätzlich erforderlich. Dieses Compose-Profil wurde in der aktuellen Umgebung mangels Docker **nicht ausgeführt**. Nie ein vorhandenes DB-Volume löschen, um Tests zu erzwingen.
+
+## Zusätzlicher CI-Nachweis für Docker-TLS
+
+Seit 22.10.2026 existiert der dritte Job `compose-tls` mit echter MariaDB-11.4-
+Prüfung und separaten, kurzlebigen Compose-Ressourcen. Er kontrolliert den
+realen Backendstart sowie TLS-Cipher, erzwungenes TLS, Zertifikatsablehnung,
+Migrationsversion und effektive Datenbankrechte. Der GitHub-Actions-Runner muss
+hierfür tatsächlich starten. Solange alle Jobs bereits vor Schritt 1 scheitern,
+ist ein Job-Failure **kein** Integrationsnachweis. Die lokal nachprüfbare
+Anleitung in `deploy/compose/README.md` bleibt maßgeblich; niemals
+Produktivvolumes für die Prüfung verwenden.
