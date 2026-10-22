@@ -383,7 +383,9 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  s.registerStepUpRoutes(mux)
  mux.HandleFunc("POST /api/admin/logout",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   cookie,_:=r.Cookie(adminCookie)
-  _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE token_hash=?",digest(cookie.Value))
+  if e:=revokeAdminSession(r.Context(),s.adminDB(),digest(cookie.Value));e!=nil{
+   http.Error(w,"Abmeldung konnte nicht bestätigt werden",503);return
+  }
   s.audit(r.Context(),sess.id,"logout")
   http.SetCookie(w,&http.Cookie{Name:adminCookie,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:-1})
   writeJSON(w,map[string]string{"status":"logged_out"})
