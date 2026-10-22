@@ -78,7 +78,7 @@ func verifyRestorePrivileges(ctx context.Context,name string) error {
  if err!=nil{return fmt.Errorf("restore privileges cannot be verified: %w",err)}
  defer rows.Close()
  hasSchemaGrant:=false
- allowedScope:=" ON `"+name+"`."
+
  for rows.Next(){
   var grant string
   if err=rows.Scan(&grant);err!=nil{return err}
