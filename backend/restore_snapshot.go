@@ -1,6 +1,7 @@
 package main
 
 import (
+ "context"
  "errors"
  "fmt"
  "io"
@@ -13,7 +14,11 @@ import (
 // The resulting file is a snapshot in a fresh 0700 directory; the CLI reads
 // this snapshot instead of a potentially concurrently modified source file.
 func verifiedRestoreSnapshot(path string) (*os.File,func(),error) {
+ return verifiedRestoreSnapshotContext(context.Background(),path)
+}
+func verifiedRestoreSnapshotContext(ctx context.Context,path string) (*os.File,func(),error) {
  noCleanup:=func(){}
+ if err:=ctx.Err();err!=nil{return nil,noCleanup,err}
  if err:=validatedBackupDestination(path);err!=nil{return nil,noCleanup,err}
  rootPath,err:=privateBackupRoot()
  if err!=nil{return nil,noCleanup,err}
@@ -49,7 +54,7 @@ func verifiedRestoreSnapshot(path string) (*os.File,func(),error) {
   cleanupDir()
   return nil,noCleanup,e
  }
- if err=copyVerifiedRestoreSnapshot(copy,source,manifest.Size,manifest.SHA256);err!=nil{return failure(err)}
+ if err=copyVerifiedRestoreSnapshotContext(ctx,copy,source,manifest.Size,manifest.SHA256);err!=nil{return failure(err)}
  if err=copy.Sync();err!=nil{return failure(err)}
  if _,err=copy.Seek(0,io.SeekStart);err!=nil{return failure(err)}
  return copy,func(){_ = copy.Close();cleanupDir()},nil

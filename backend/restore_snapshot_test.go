@@ -1,6 +1,8 @@
 package main
 
 import (
+ "context"
+ "errors"
  "crypto/sha256"
  "encoding/hex"
  "encoding/json"
@@ -41,4 +43,12 @@ func TestRestoreSnapshotRequiresPrivateManifestAndRejectsSwaps(t *testing.T){
   if err=os.Symlink(path,sidecar);err!=nil{t.Fatal(err)}
   if _,_,err=verifiedRestoreSnapshot(path);err==nil{t.Fatal("symlink sidecar accepted")}
  }
+}
+
+func TestRestoreSnapshotRespectsCancelledContext(t *testing.T){
+ ctx,cancel:=context.WithCancel(context.Background())
+ cancel()
+ file,cleanup,err:=verifiedRestoreSnapshotContext(ctx,filepath.Join(t.TempDir(),"missing.sql"))
+ if file!=nil || !errors.Is(err,context.Canceled){t.Fatalf("cancelled restore opened file: %v",err)}
+ cleanup()
 }

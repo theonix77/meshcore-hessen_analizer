@@ -145,7 +145,7 @@ func databaseTool(action,path string,confirm bool) error {
  }
  // Execute a private, immutable snapshot ONLY after validating the matching
  // checksum sidecar. No SQL is sent to MariaDB before these checks succeed.
- input,cleanupSnapshot,err:=verifiedRestoreSnapshot(path)
+ input,cleanupSnapshot,err:=verifiedRestoreSnapshotContext(ctx,path)
  if err!=nil{return fmt.Errorf("restore refused: %w",err)}
  defer cleanupSnapshot()
  command:=exec.CommandContext(ctx,"mariadb","--defaults-file="+defaults,"--default-character-set=utf8mb4",name)
