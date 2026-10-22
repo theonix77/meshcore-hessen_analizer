@@ -26,6 +26,7 @@ import (
 )
 
 const adminCookie="__Host-meshcore_admin"
+const roleChangedMailBody="Die Berechtigungsrolle Ihres Administratorkontos wurde geändert. Alle bestehenden Sitzungen wurden beendet. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte an den Betreiber.\r\n"
 const genericLogin="Anmeldung konnte nicht abgeschlossen werden. Zugangsdaten, E-Mail-Versand oder Zugriffslimit prüfen."
 type credentials struct{ Email string `json:"email"`; Password string `json:"password"` }
 type codeInput struct{ Challenge string `json:"challenge"`; Code string `json:"code"` }
@@ -203,7 +204,7 @@ func (s *server) mailCode(email,code string) error {
  }
  if code=="NOTICE-ROLE-CHANGED"{
   subject="MeshCore Hessen - Administrationsrolle geändert"
-  body="Die Berechtigungsrolle Ihres Administratorkontos wurde geändert. Alle bestehenden Sitzungen wurden beendet. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte an den Betreiber.\\r\\n"
+  body=roleChangedMailBody
  }
  if code=="NOTICE-PASSWORD"{
   subject="MeshCore Hessen - Adminpasswort geändert"
