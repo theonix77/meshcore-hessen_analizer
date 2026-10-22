@@ -1,5 +1,9 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+**Zusätzlicher Entwicklungscommit [`a8a2d3c2`](https://github.com/theonix77/meshcore-hessen_analizer/commit/a8a2d3c22baf0662fb87d2c8eb39f9b8f8631bb1):** Der opt-in Compose-TLS-Test prüft mit `SHOW GRANTS` jetzt auch die **tatsächlichen** Privilegien des angemeldeten MariaDB-Users. Globale Rechte, `ALL PRIVILEGES`, `DROP`, `GRANT OPTION` und Fremdschemata führen zum Fehlschlag. Damit werden falsch konfigurierte persistente Altvolumes nicht stillschweigend als sicher akzeptiert. **Dieser Test wurde mangels Docker nicht ausgeführt**; die Prüfung im laufenden Container und von MariaDB 11.4 steht ausdrücklich aus.
+
+**CI-Nachweis zum Codecommit:** [39764419511](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39764419511), Frontend `119776204593` und Backend `119776204917` sind `failure` mit jeweils **0 Testschritten**. Keine belastbare Runner-Ursache feststellbar.
+
 ## R1 Docker Compose / MariaDB-TLS – Korrektur 22.10.2026
 
 **Beginn:** `440f69c3208f4b9a65544724723b8e506f9f29ca`. Nachgewiesener Konflikt: `compose.yaml` enthielt `DB_HOST=db`, `DB_TLS_MODE=disabled`, `ANALYZER_CONTAINER_BIND=1`. Seit Fix `461ea37b` verbietet `mysqlConfig` unverschlüsseltes Netzwerk-TCP zu `db` zurecht. Der bisherige Compose-Start war mit dem neuen Code daher nicht möglich.

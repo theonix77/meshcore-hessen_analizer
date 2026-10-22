@@ -73,7 +73,7 @@ einen wirklichen Docker-/MariaDB-Test sowie die separaten Negativtests.
 
 Nach gestartetem isoliertem Compose-Projekt (ohne Produktivdaten) kann
 `docker compose -p meshcore-r1-local --profile tls-test run --rm tls-test`
-einen **echten** MySQL-TLS-Handshake und die Session-Variable
+einen **echten** MySQL-TLS-Handshake, die effektiven minimalen Schema-Grants und die Session-Variable
 `Ssl_cipher` prüfen. Zusätzlich erzwingt der Test Verbindungsfehler bei
 einem falschen Hostnamen und bei einer nicht vertrauenswürdigen CA.
 Der Test-Container erhält **keinen** MariaDB-Root-Zugang und ändert keine
