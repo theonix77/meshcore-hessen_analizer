@@ -305,10 +305,10 @@ func (s *server) session(r *http.Request)(adminSession,bool){
  if e!=nil{return adminSession{},false}
  // The idle limit and account state must still be valid at the update.
  // Rechecking closes the gap between the preceding SELECT and this write.
- changed,e:=db.ExecContext(r.Context(),"UPDATE admin_sessions s JOIN admin_accounts a ON a.id=s.admin_id SET s.seen_at=UTC_TIMESTAMP(6) WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value))
- if e!=nil {return adminSession{},false}
- affected,e:=changed.RowsAffected()
- if e!=nil||affected!=1 {return adminSession{},false}
+ // Preserve the role observed during the session lookup: concurrent
+ // account downgrades must not authorize requests with stale admin rights.
+ fresh,e:=refreshAdminSessionWithRole(r.Context(),db,digest(cookie.Value),sess.role)
+ if e!=nil || !fresh {return adminSession{},false}
  return sess,true
 }
 func (s *server) protected(next func(http.ResponseWriter,*http.Request,adminSession),modify bool) http.HandlerFunc{

@@ -240,3 +240,28 @@ func TestConcurrentOTPVerificationSingleSession(t *testing.T) {
  if e=db.db.QueryRow("SELECT COUNT(*) FROM otp_challenges WHERE id=?",response.Challenge).Scan(&pending);e!=nil{t.Fatal(e)}
  if pending!=0{t.Fatal("successfully consumed OTP remained in database")}
 }
+
+func TestSessionRefreshRejectsStaleAdminRole(t *testing.T){
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("r",32))
+ store,_:=fixture(t)
+ suffix,e:=randomHex(7);if e!=nil{t.Fatal(e)}
+ email:="role-refresh-"+suffix+"@example.invalid"
+ if e=bootstrapAdmin(store.db,email,"unique test password 12345");e!=nil{t.Fatal(e)}
+ var id uint64
+ if e=store.db.QueryRow("SELECT id FROM admin_accounts WHERE email=?",email).Scan(&id);e!=nil{t.Fatal(e)}
+ token,e:=randomHex(32);if e!=nil{t.Fatal(e)}
+ csrf,e:=randomHex(32);if e!=nil{t.Fatal(e)}
+ key:=digest(token)
+ _,e=store.db.Exec("INSERT INTO admin_sessions(token_hash,admin_id,csrf_hash,created_at,seen_at,expires_at) VALUES (?,?,?,UTC_TIMESTAMP(6),DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 MINUTE),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 1 HOUR))",key,id,digest(csrf))
+ if e!=nil{t.Fatal(e)}
+ refreshed,e:=refreshAdminSessionWithRole(context.Background(),store.db,key,"admin")
+ if e!=nil || !refreshed{t.Fatalf("valid admin session did not refresh: %v",e)}
+ if _,e=store.db.Exec("UPDATE admin_accounts SET role='auditor' WHERE id=?",id);e!=nil{t.Fatal(e)}
+ refreshed,e=refreshAdminSessionWithRole(context.Background(),store.db,key,"admin")
+ if e!=nil || refreshed{t.Fatalf("stale admin role remained usable: %v",e)}
+ refreshed,e=refreshAdminSessionWithRole(context.Background(),store.db,key,"auditor")
+ if e!=nil || !refreshed{t.Fatalf("auditor session did not refresh: %v",e)}
+ if _,e=store.db.Exec("UPDATE admin_accounts SET active=FALSE WHERE id=?",id);e!=nil{t.Fatal(e)}
+ refreshed,e=refreshAdminSessionWithRole(context.Background(),store.db,key,"auditor")
+ if e!=nil || refreshed{t.Fatalf("inactive account still refreshed: %v",e)}
+}
