@@ -1,8 +1,16 @@
-# Ausschließlich isolierte lokale Entwicklung; kein Eingriff in XAMPP oder KeyHelp.
+# Isolierte lokale Entwicklung, keine KeyHelp-/XAMPP-/Produktivumgebung.
+# Zertifikate ZUERST lokal mit deploy/compose/generate-tls.sh erzeugen.
 services:
   db:
     image: mariadb:11.4
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/meshcore-mariadb-entrypoint.sh"]
+    command:
+      - mariadbd
+      - --ssl-ca=/run/meshcore-db-tls/ca.crt
+      - --ssl-cert=/run/meshcore-db-tls/server.crt
+      - --ssl-key=/run/meshcore-db-tls/server.key
+      - --require-secure-transport=ON
     environment:
       MARIADB_DATABASE: analyzer
       MARIADB_USER: analyzer
@@ -10,6 +18,11 @@ services:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD muss gesetzt sein}
     volumes:
       - mariadb-data:/var/lib/mysql
+      - ./deploy/compose/db-entrypoint.sh:/usr/local/bin/meshcore-mariadb-entrypoint.sh:ro
+      - ./deploy/compose/least-privilege.sql:/docker-entrypoint-initdb.d/99-least-privilege.sql:ro
+      - ./.local-compose-tls/ca.crt:/run/meshcore-tls-source/ca.crt:ro
+      - ./.local-compose-tls/server.crt:/run/meshcore-tls-source/server.crt:ro
+      - ./.local-compose-tls/server.key:/run/meshcore-tls-source/server.key:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -31,7 +44,8 @@ services:
       DB_NAME: analyzer
       DB_USER: analyzer
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD muss gesetzt sein}
-      DB_TLS_MODE: disabled
+      DB_TLS_MODE: required
+      DB_TLS_CA_FILE: /run/meshcore-db-tls/ca.crt
       ADMIN_OTP_SECRET: ${ADMIN_OTP_SECRET:?ADMIN_OTP_SECRET muss gesetzt sein}
       ANALYZER_CONTAINER_BIND: "1"
       SMTP_HOST: ${SMTP_HOST:-}
@@ -40,6 +54,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
+    volumes:
+      - ./.local-compose-tls/ca.crt:/run/meshcore-db-tls/ca.crt:ro
     command: ["-listen", "0.0.0.0:8081", "-origin", "http://localhost:5173"]
     read_only: true
     cap_drop: [ALL]
@@ -48,4 +64,5 @@ services:
 volumes:
   mariadb-data:
 networks:
-  private: {}
+  private:
+    internal: true

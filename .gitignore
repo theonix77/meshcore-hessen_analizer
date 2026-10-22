@@ -8,3 +8,6 @@ playwright-report/
 test-results/
 backend/analyzer*
 *.tsbuildinfo
+
+# Private Compose-CA, Zertifikate und Schlüssel niemals versionieren.
+.local-compose-tls/
