@@ -82,7 +82,7 @@ services:
     volumes:
       - ./backend:/src/backend:ro
       - ./.local-compose-tls/ca.crt:/run/meshcore-db-tls/ca.crt:ro
-    command: ["go", "test", "-run", "^TestComposeDatabaseTLSLive$", "-count=1", "-v", "."]
+    command: ["go", "test", "-run", "^TestCompose(DatabaseTLSLive|ApplicationCRUD)$", "-count=1", "-v", "."]
     networks: [private, outbound]
 volumes:
   mariadb-data:

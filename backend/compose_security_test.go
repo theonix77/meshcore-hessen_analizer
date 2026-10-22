@@ -1,6 +1,8 @@
 package main
 
 import (
+ "encoding/json"
+ "regexp"
  "os"
  "path/filepath"
  "strings"
@@ -36,4 +38,30 @@ func TestComposeSecurityWiring(t *testing.T) {
  } {
   if _,err:=os.Stat(p);err!=nil{t.Errorf("Compose dependency missing %s: %v",p,err)}
  }
+}
+
+ 
+// A registered live test must not be silently skipped by Compose's -run filter.
+// Both the MariaDB TLS/grants test and the transactional CRUD test are required.
+func TestComposeTLSProfileSelectsAllLiveTests(t *testing.T) {
+ data,err:=os.ReadFile(filepath.Join("..","compose.yaml"))
+ if err!=nil {t.Fatal(err)}
+ contents:=string(data)
+ start:=strings.Index(contents,"\n  tls-test:\n")
+ if start<0 {t.Fatal("Compose tls-test service missing")}
+ for _,line:=range strings.Split(contents[start:],"\n") {
+  field:=strings.TrimSpace(line)
+  if !strings.HasPrefix(field,"command: [") {continue}
+  var command []string
+  if err=json.Unmarshal([]byte(strings.TrimPrefix(field,"command: ")),&command);err!=nil {t.Fatalf("invalid test command: %v",err)}
+  if len(command)<4 || command[0]!="go" || command[1]!="test" || command[2]!="-run" {t.Fatalf("unexpected Compose test command: %v",command)}
+  selected,err:=regexp.Compile(command[3])
+  if err!=nil {t.Fatal(err)}
+  for _,name:=range []string{"TestComposeDatabaseTLSLive","TestComposeApplicationCRUD"} {
+   if !selected.MatchString(name) {t.Errorf("required live test %s is excluded by -run %q",name,command[3])}
+  }
+  if selected.MatchString("TestUnrelatedToCompose") {t.Errorf("Compose -run filter unexpectedly selects unrelated tests: %q",command[3])}
+  return
+ }
+ t.Fatal("Compose tls-test go test command missing")
 }
