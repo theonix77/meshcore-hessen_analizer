@@ -1,5 +1,19 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1 – DB-TLS-Transportgrenze / Admin-Sicherheitsprüfung (22.10.2026)
+
+**Code-HEAD:** [`461ea37bd495a60ca98bf8debcdb6d1a3ca8281f`](https://github.com/theonix77/meshcore-hessen_analizer/commit/461ea37bd495a60ca98bf8debcdb6d1a3ca8281f). `main` und das Draft-Stadium von PR #4 bleiben unverändert.
+
+**Nachgewiesener Konfigurationsfehler:** `backend/store.go::mysqlConfig` erlaubte vorher `DB_TLS_MODE=disabled` auch für einen *entfernten* `DB_HOST`, sofern die **davon unabhängige HTTP-Listen-Option** `ANALYZER_CONTAINER_BIND=1` gesetzt war. Damit konnte der Go-MySQL-Client Zugangsdaten über unverschlüsseltes TCP zu einem externen Datenbankhost senden. `ANALYZER_CONTAINER_BIND` ist keine Sicherheitsprüfung für die DB-Verbindung. Der Code erlaubte z. B. `DB_HOST=192.0.2.25`, `DB_TLS_MODE=disabled` und `ANALYZER_CONTAINER_BIND=1`.
+
+**Korrektur:** `mysqlConfig` akzeptiert `disabled` nur noch mit dem strikt geprüften Host `localhost` oder einer tatsächlichen IP-Loopback-Adresse. Die neue Hilfsfunktion `unencryptedDatabaseHostAllowed` in `backend/db_transport_policy.go` ist unabhängig von der HTTP-Bind-Option und prüft mit `net.ParseIP(host).IsLoopback()`. Ferne Adressen und Docker-Netzwerk-Hostnamen benötigen weiterhin `DB_TLS_MODE=required` mit dem bestehenden MySQL-Treiber-TLS-Check. Für isolierte lokale XAMPP-/MariaDB-Tests bleibt `127.0.0.1` mit `disabled` zugelassen. Produktivkonfigurationen **nicht** automatisch verändern; vor dem Deployment die reale TLS-DB-Verbindung überprüfen.
+
+**Testdateien:** `backend/db_transport_policy_test.go` (14 Tabellenfälle einschließlich IPv4/IPv6, entfernten Netzen, gefährlichen Namensvarianten) sowie `backend/store_security_test.go` (direkte `mysqlConfig`-Regression mit `ANALYZER_CONTAINER_BIND=1`, externem Host und den erlaubten TLS-/Loopback-Fällen). Der bisherige Login/OTP-/Session-/RBAC-/Backupcode wurde nicht verändert.
+
+**Tatsächlich ausgeführt:** Die *exakten committed Dateien* `backend/db_transport_policy.go` und `backend/db_transport_policy_test.go` wurden mit lokal installiertem **Go 1.23.2** per `GO111MODULE=off go test -count=1`, `go test -race -count=1` und `go vet` getestet: **14 Testfälle bestanden; Race-Test und Vet bestanden.** Git-Blob-Hashes der beiden Dateien `249596bf8aec88e6a58194c905f7ca72819abd23` und `00736f023b02220faf7f69739f1cefea7ba722ea`. Nicht ausgeführt: `backend/store_security_test.go` mit echtem `mysqlConfig`, die vollständige Go-1.26.9-Matrix, MariaDB 11.4, Migrationen, RBAC-/SMTP-/Restore-Integration, Node 24/Vitest/Playwright und KeyHelp-/XAMPP-Abnahme.
+
+**CI:** [Actions 39752572777](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39752572777) scheiterte für den Codecommit in **beiden Jobs vor Schritt 1** (je 0 Schritte, je 2 Annotationen; Grund nicht auslesbar). Ein **vollständiger privater commitgebundener Checkout** ist in dieser Umgebung weiterhin nicht lokal testbar. Keine Tests abgeschaltet, kein Rerun, keine Produktivänderung. **R1 bleibt Draft, nicht freigegeben.**
+
 ## R1-Sicherheitsprüfung ROUTE-02 / RX-06 – 21.10.2026: Empfangssignal-Kodierung
 
 **Code-HEAD:** [`ef6cd4bbaaad00323d06fd23e7f0c010c6545575`](https://github.com/theonix77/meshcore-hessen_analizer/commit/ef6cd4bbaaad00323d06fd23e7f0c010c6545575) (Commits `5f34ae3d`, `ef6cd4bb`). Ausgangs-HEAD `7f4ef59761e55c21a79969df673b573bcbe9dfcc` wurde vor der Bearbeitung verifiziert. Der bestehende Hash-/Hashbyte-Grenzen-Fix bleibt unverändert: 63 Hashes, max. 64 Pfadbytes, 1/2/3 Byte gewöhnliche Paket-Hashes; Trace-Antworten sind ein *anderes* Protokoll.
