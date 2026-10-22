@@ -42,6 +42,8 @@ Container, **niemals** eine unverschlüsselte Netzwerk-Datenbankverbindung.
   `DB_TLS_MODE=required` + `DB_TLS_CA_FILE` verwenden im MySQL-Connector
   x509-Verifikation **einschließlich ServerName=db**, nicht
   `skip-verify`, `preferred` oder Klartext-Fallback.
+- `.dockerignore` schließt `.local-compose-tls/`, Git-Historie und
+  Environment-Dateien aus dem **Docker-Build-Kontext** aus.
 - Die CA-**Signierschlüsseldatei** wird niemals in Container eingebunden.
   Der Server-Key wird nur MariaDB read-only bereitgestellt und vom Root-Entrypoint
   in eine mysql-eigene, unzugängliche Laufzeitdatei kopiert.

@@ -25,6 +25,10 @@ func TestComposeSecurityWiring(t *testing.T) {
  for _,line:=range checks{if !strings.Contains(compose,line){t.Errorf("missing Compose TLS/security wiring: %s",line)}}
  if strings.Contains(compose,"DB_TLS_MODE: disabled") {t.Fatal("Compose enables plaintext MySQL")}
  if strings.Contains(compose,"/run/meshcore-tls-source/ca.key"){t.Fatal("private CA signing key shared with Docker")}
+ ignoreData,err:=os.ReadFile(filepath.Join("..",".dockerignore"))
+ if err!=nil{t.Fatal("missing Docker build context exclusion:",err)}
+ if !strings.Contains(string(ignoreData),".local-compose-tls/"){t.Fatal("private CA keys exposed to Docker build context")}
+ if !strings.Contains(string(ignoreData),".git/"){t.Fatal("Git history included in Docker build context")}
  for _,p:=range []string{
   filepath.Join("..","deploy","compose","least-privilege.sql"),
   filepath.Join("..","deploy","compose","db-entrypoint.sh"),
