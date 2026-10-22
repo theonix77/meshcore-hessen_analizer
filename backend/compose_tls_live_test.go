@@ -53,23 +53,18 @@ func TestComposeDatabaseTLSLive(t *testing.T) {
  }
  rows,e:=checkedDB.QueryContext(ctx,"SHOW GRANTS")
  if e!=nil{t.Fatalf("cannot verify MariaDB least-privilege grants: %v",e)}
- seenSchema:=false
+ var grants []string
  for rows.Next(){
   var grant string
   if e=rows.Scan(&grant);e!=nil{break}
-  g:=strings.ToUpper(grant)
-  if strings.HasPrefix(g,"GRANT USAGE ON *.*"){continue}
-  if strings.Contains(g," ALL PRIVILEGES ")||strings.Contains(g," GRANT OPTION")||
-   strings.Contains(g," DROP")||strings.Contains(g," FILE")||
-   !strings.Contains(grant,"ON `analyzer`.*") {
-   t.Error("database account grants exceed the intended analyzer schema and privileges")
-  }
-  seenSchema=true
+  grants=append(grants,grant)
  }
  if e==nil{e=rows.Err()}
  rows.Close()
  if e!=nil{t.Fatalf("reading MariaDB grants failed: %v",e)}
- if !seenSchema{t.Fatal("no analyzer-scoped grants found")}
+ if e=validateApplicationGrants(grants);e!=nil{
+  t.Fatalf("MariaDB app privileges differ from the required least-privilege policy: %v",e)
+ }
  badHost:=cfg.Clone();badHost.TLS.ServerName="forged-db.invalid"
  if err=connect(badHost);err==nil{t.Fatal("wrong DB TLS hostname accepted")}
  untrusted:=cfg.Clone();untrusted.TLS.RootCAs=x509.NewCertPool()
