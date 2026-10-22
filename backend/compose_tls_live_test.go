@@ -5,6 +5,7 @@ import (
  "crypto/x509"
  "database/sql"
  "os"
+ "strings"
  "testing"
  "time"
 
@@ -28,6 +29,32 @@ func TestComposeDatabaseTLSLive(t *testing.T) {
   return nil
  }
  if err=connect(cfg);err!=nil{t.Fatalf("valid certificate cannot connect: %v",err)}
+ // The official image initially grants ALL on analyzer.*. The initialization
+ // SQL must reduce effective privileges; persistent old volumes do not rerun it.
+ connector,e:=mysql.NewConnector(cfg);if e!=nil{t.Fatal(e)}
+ checkedDB:=sql.OpenDB(connector)
+ defer checkedDB.Close()
+ ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
+ defer cancel()
+ rows,e:=checkedDB.QueryContext(ctx,"SHOW GRANTS")
+ if e!=nil{t.Fatalf("cannot verify MariaDB least-privilege grants: %v",e)}
+ seenSchema:=false
+ for rows.Next(){
+  var grant string
+  if e=rows.Scan(&grant);e!=nil{break}
+  g:=strings.ToUpper(grant)
+  if strings.HasPrefix(g,"GRANT USAGE ON *.*"){continue}
+  if strings.Contains(g," ALL PRIVILEGES ")||strings.Contains(g," GRANT OPTION")||
+   strings.Contains(g," DROP")||strings.Contains(g," FILE")||
+   !strings.Contains(grant,"ON `analyzer`.*") {
+   t.Error("database account grants exceed the intended analyzer schema and privileges")
+  }
+  seenSchema=true
+ }
+ if e==nil{e=rows.Err()}
+ rows.Close()
+ if e!=nil{t.Fatalf("reading MariaDB grants failed: %v",e)}
+ if !seenSchema{t.Fatal("no analyzer-scoped grants found")}
  badHost:=cfg.Clone();badHost.TLS.ServerName="forged-db.invalid"
  if err=connect(badHost);err==nil{t.Fatal("wrong DB TLS hostname accepted")}
  untrusted:=cfg.Clone();untrusted.TLS.RootCAs=x509.NewCertPool()
