@@ -8,6 +8,7 @@ import (
  "net/http"
  "net/http/httptest"
  "strings"
+ "sync"
  "testing"
  "time"
 )
@@ -182,4 +183,60 @@ func TestBootstrapRejectsInvalidAdminMailbox(t *testing.T) {
    t.Fatalf("accepted malformed bootstrap mailbox %q",addr)
   }
  }
+}
+
+ // A successful code may create exactly one administrative session, even when
+ // multiple requests reach the real MariaDB row lock at the same moment.
+func TestConcurrentOTPVerificationSingleSession(t *testing.T) {
+ t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("t",40))
+ db,s:=fixture(t)
+ suffix,e:=randomHex(8);if e!=nil{t.Fatal(e)}
+ email:="otp-race-"+suffix+"@example.invalid"
+ if e=bootstrapAdmin(db.db,email,"suitable test admin password 12345");e!=nil{t.Fatal(e)}
+ var mailed string
+ s.smtpSender=func(to,code string)error{
+  if to!=email{return errors.New("unexpected OTP destination")}
+  mailed=code
+  return nil
+ }
+ login:=authCall(s,"POST","/api/admin/login",credentials{Email:email,Password:"suitable test admin password 12345"},nil,"")
+ if login.Code!=200{t.Fatalf("login failed: %d %s",login.Code,login.Body.String())}
+ var response struct{Challenge string `json:"challenge"`}
+ if e=json.Unmarshal(login.Body.Bytes(),&response);e!=nil{t.Fatal(e)}
+ if len(response.Challenge)!=64 || len(mailed)!=8{t.Fatal("OTP challenge not initialized")}
+ const parallel=8
+ results:=make(chan int,parallel)
+ var wg sync.WaitGroup
+ start:=make(chan struct{})
+ for i:=0;i<parallel;i++{
+  wg.Add(1)
+  go func(){
+   defer wg.Done()
+   <-start
+   result:=authCall(s,"POST","/api/admin/verify",codeInput{Challenge:response.Challenge,Code:mailed},nil,"")
+   results<-result.Code
+  }()
+ }
+ close(start)
+ wg.Wait()
+ close(results)
+ success,invalid:=0,0
+ for status:=range results{
+  switch status{
+  case http.StatusOK:success++
+  case http.StatusUnauthorized:invalid++
+  default:t.Errorf("unexpected concurrent verification status %d",status)
+  }
+ }
+ if success!=1 || invalid!=parallel-1{
+  t.Fatalf("OTP was not exactly-once: %d success, %d invalid",success,invalid)
+ }
+ var adminID uint64
+ if e=db.db.QueryRow("SELECT id FROM admin_accounts WHERE email=?",email).Scan(&adminID);e!=nil{t.Fatal(e)}
+ var sessions int
+ if e=db.db.QueryRow("SELECT COUNT(*) FROM admin_sessions WHERE admin_id=?",adminID).Scan(&sessions);e!=nil{t.Fatal(e)}
+ if sessions!=1{t.Fatalf("OTP replay created %d sessions",sessions)}
+ var pending int
+ if e=db.db.QueryRow("SELECT COUNT(*) FROM otp_challenges WHERE id=?",response.Challenge).Scan(&pending);e!=nil{t.Fatal(e)}
+ if pending!=0{t.Fatal("successfully consumed OTP remained in database")}
 }
