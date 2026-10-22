@@ -1,0 +1,88 @@
+# Isolierte Docker-Compose-Entwicklung mit verifiziertem MariaDB-TLS
+
+**Nur Entwicklung/Test, kein KeyHelp, kein XAMPP, keine vorhandene Datenbank.**
+Die MariaDB läuft ausschließlich im Compose-internen Netzwerk; nur die Go-API
+wird lokal auf `127.0.0.1:${ANALYZER_PORT:-8081}` des Docker-Hosts veröffentlicht.
+`ANALYZER_CONTAINER_BIND=1` erlaubt ausschließlich das HTTP-Listening im
+Container, **niemals** eine unverschlüsselte Netzwerk-Datenbankverbindung.
+
+## Vorbereitung (Linux oder WSL2 mit Docker Compose und OpenSSL)
+
+1. Einen **separaten** lokalen Projektordner mit aktuellem Quellcode verwenden.
+   Sicherstellen, dass keine gleichnamigen Compose-Projekte oder Datenvolumes
+   vorhanden sind. Keine produktiven Docker-Kontexte verwenden.
+2. Im Repository-Hauptverzeichnis lokal `bash deploy/compose/generate-tls.sh`
+   ausführen. Das Skript erzeugt unter `.local-compose-tls/` eine **neue**
+   RSA-Test-CA und ein auf `DNS:db` beschränktes, 30 Tage gültiges Serverzertifikat.
+   Bei bereits vorhandenen Zertifikaten stoppt es absichtlich, ohne Schlüssel zu
+   überschreiben. `.local-compose-tls/` wird vollständig von Git ignoriert.
+3. Die Kette und DNS-ID selbst prüfen:
+
+   ```sh
+   openssl verify -CAfile .local-compose-tls/ca.crt -verify_hostname db .local-compose-tls/server.crt
+   openssl x509 -in .local-compose-tls/server.crt -noout -dates -ext subjectAltName
+   ```
+
+4. Eine private `.env` **nur für dieses isolierte Projekt** mit
+   `DB_PASSWORD`, `DB_ROOT_PASSWORD` und `ADMIN_OTP_SECRET` anlegen.
+   Zufällige, verschiedene Werte verwenden; keine Secrets hier oder in Git
+   eintragen. SMTP nur mit einem freigegebenen Testpostfach konfigurieren.
+5. `docker compose -p meshcore-r1-local config --quiet` und anschließend
+   `docker compose -p meshcore-r1-local up --build -d` ausführen.
+   Prüfungen: `docker compose -p meshcore-r1-local ps` und
+   `curl -fsS http://127.0.0.1:8081/api/health`.
+   Ohne funktionierende Datenbank-/CA-/Hostnamen-Verifikation darf der Backendstart
+   **nicht** erfolgreich sein.
+
+## Was die Konfiguration tatsächlich absichert
+
+- MariaDB wird mit `--require-secure-transport=ON` gestartet und benutzt das
+  mit der privaten lokalen CA signierte Zertifikat `DNS:db`.
+- Der nichtprivilegierte Go-Container liest **nur das öffentliche CA-Zertifikat**.
+  `DB_TLS_MODE=required` + `DB_TLS_CA_FILE` verwenden im MySQL-Connector
+  x509-Verifikation **einschließlich ServerName=db**, nicht
+  `skip-verify`, `preferred` oder Klartext-Fallback.
+- Die CA-**Signierschlüsseldatei** wird niemals in Container eingebunden.
+  Der Server-Key wird nur MariaDB read-only bereitgestellt und vom Root-Entrypoint
+  in eine mysql-eigene, unzugängliche Laufzeitdatei kopiert.
+- Das private Docker-Netz ist intern; die Go-Anwendung besitzt ein separates
+  Ausgangsnetz für SMTP. Der Datenbankservice wird **nicht** auf Hostports
+  veröffentlicht. Das Backend bleibt auf dem Host nur an Loopback gebunden.
+- Bei Erstinitialisierung einer **leeren** Datenbank senkt
+  `deploy/compose/least-privilege.sql` die vom MariaDB-Image eingerichteten
+  Standardrechte des `analyzer`-Users auf
+  SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/REFERENCES für `analyzer.*`.
+  Keine globalen Rechte, kein Restore-, DROP- oder GRANT-Privileg.
+  **Wichtig:** Docker führt Init-SQL bei einem **vorhandenen Volume nicht erneut**
+  aus. In solchen Umgebungen die tatsächlichen Grants separat mit dem
+  berechtigten Betreiber gegen diese Soll-Liste prüfen und korrigieren,
+  ohne ein bestehendes Datenvolume automatisch zu löschen.
+
+Zur Kontrolle der MariaDB-Einstellungen im isolierten Container interaktiv
+`docker compose -p meshcore-r1-local exec db mariadb -uroot -p` nutzen
+(Passwort wird im Terminal angefordert, nicht in der Kommandozeile).
+Dann `SHOW GLOBAL VARIABLES LIKE 'require_secure_transport';` sowie
+`SHOW GRANTS FOR 'analyzer'@'%';` prüfen.
+Für den TLS-Handshake aus dem Backend dient der erfolgreiche Start als
+**Integrations-Indikator**, aber eine vollständige R1-Abnahme erfordert
+einen wirklichen Docker-/MariaDB-Test sowie die separaten Negativtests.
+
+## Ablauf bei fehlenden, falschen oder abgelaufenen Zertifikaten
+
+Bei fehlender CA scheitert `mysqlConfig` vor der Verbindung. Eine fremde CA,
+ein falscher Service-DNS-Name oder ein ungültiges Zertifikat müssen während
+des TLS-Handshakes scheitern. Das Backend schaltet **nicht** auf Klartext um.
+Testfälle dafür liegen in `backend/db_tls_test.go` und
+`backend/store_security_test.go`. Die lokale XAMPP-MariaDB am echten Loopback
+`127.0.0.1` darf weiterhin separat mit `DB_TLS_MODE=disabled` laufen;
+**niemals** `DB_HOST=db` mit `DB_TLS_MODE=disabled`.
+
+Zertifikate sind nur 30 Tage gültig. Für eine erneute lokale Installation
+Compose **ohne `-v`** beenden, lokale Zertifikate sicher und absichtlich
+erneuern, `generate-tls.sh` erneut starten und Compose wieder hochfahren.
+Keine automatische Löschung des Datenvolumes oder produktiver Secrets.
+
+**Prüfstatus:** Der vollständige Compose-Containerstart sowie die echte
+MariaDB-11.4-/KeyHelp- und SMTP-Integration wurden nicht in dieser Umgebung
+ausgeführt. Die bestehenden Sicherheitsregressionen dürfen nicht als
+vollständige Container- oder Produktionsabnahme ausgewiesen werden.
