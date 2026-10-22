@@ -115,3 +115,7 @@ bereits existierendem Projekt gleichen Namens wird der Lauf vorab abgebrochen.
 Die regulären Frontend-/Backendjobs bleiben aktiv. **Der CI-Job wurde noch
 nicht fachlich ausgeführt**, da GitHub-Runs vor den ersten Schritten scheitern.
 Ein grüner separater CI-Lauf ersetzt nicht die reale KeyHelp-/Hardware-Abnahme.
+
+## MariaDB-Grants und transaktionaler Anwendungstest (22.10.2026)
+
+Der isolierte `tls-test`-Dienst kontrolliert seit `7667345a` alle tatsächlich vorhandenen Anwendungsschema-Grants auf exakt acht benötigte Einzelrechte statt auf unsichere Teilstringmuster. Seit `7dad3d40` wird zusätzlich per TLS-Connector und **Rollback-Transaktion** ein Testdatensatz in `service_events` mittels INSERT, SELECT, UPDATE und DELETE verarbeitet. Die neue Regression ist **noch nicht unter MariaDB 11.4 ausgeführt**; die notwendigen Container und CI-Runner waren in der Testumgebung nicht verfügbar. Nie den Testmodus gegen produktive Datenbanken verwenden.
