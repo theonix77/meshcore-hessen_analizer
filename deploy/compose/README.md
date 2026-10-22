@@ -67,6 +67,17 @@ Für den TLS-Handshake aus dem Backend dient der erfolgreiche Start als
 **Integrations-Indikator**, aber eine vollständige R1-Abnahme erfordert
 einen wirklichen Docker-/MariaDB-Test sowie die separaten Negativtests.
 
+## Negativtest im echten Container-Netz
+
+Nach gestartetem isoliertem Compose-Projekt (ohne Produktivdaten) kann
+`docker compose -p meshcore-r1-local --profile tls-test run --rm tls-test`
+einen **echten** MySQL-TLS-Handshake und die Session-Variable
+`Ssl_cipher` prüfen. Zusätzlich erzwingt der Test Verbindungsfehler bei
+einem falschen Hostnamen und bei einer nicht vertrauenswürdigen CA.
+Der Test-Container erhält **keinen** MariaDB-Root-Zugang und ändert keine
+Daten. Die Ausführung wurde in der aktuellen Chat-Testumgebung mangels
+Docker nicht durchgeführt und ist deshalb keine bereits bestandene Abnahme.
+
 ## Ablauf bei fehlenden, falschen oder abgelaufenen Zertifikaten
 
 Bei fehlender CA scheitert `mysqlConfig` vor der Verbindung. Eine fremde CA,

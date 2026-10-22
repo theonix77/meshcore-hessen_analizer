@@ -61,6 +61,29 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [private, outbound]
+  # Optional: echter Go/MySQL-TLS-Handshake im isolierten Container-Netz.
+  # Start: docker compose --profile tls-test run --rm tls-test
+  tls-test:
+    profiles: [tls-test]
+    image: golang:1.26.9-bookworm
+    working_dir: /src/backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: analyzer
+      DB_USER: analyzer
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD muss gesetzt sein}
+      DB_TLS_MODE: required
+      DB_TLS_CA_FILE: /run/meshcore-db-tls/ca.crt
+      ANALYZER_COMPOSE_TLS_TEST: "1"
+    volumes:
+      - ./backend:/src/backend:ro
+      - ./.local-compose-tls/ca.crt:/run/meshcore-db-tls/ca.crt:ro
+    command: ["go", "test", "-run", "^TestComposeDatabaseTLSLive$", "-count=1", "-v", "."]
+    networks: [private, outbound]
 volumes:
   mariadb-data:
 networks:
