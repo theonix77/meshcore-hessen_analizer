@@ -60,9 +60,10 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    networks: [private]
+    networks: [private, outbound]
 volumes:
   mariadb-data:
 networks:
   private:
     internal: true
+  outbound: {}
