@@ -54,12 +54,20 @@ func mysqlConfig() (*mysql.Config,error) {
  cfg.ReadTimeout=10*time.Second
  cfg.WriteTimeout=10*time.Second
  cfg.TLSConfig="true"
- if mode=="disabled" {cfg.TLSConfig="false"}
+ if mode=="disabled" {
+  if os.Getenv("DB_TLS_CA_FILE")!="" {return nil,errors.New("DB_TLS_CA_FILE erfordert DB_TLS_MODE=required")}
+  cfg.TLSConfig="false"
+ } else if caFile:=os.Getenv("DB_TLS_CA_FILE");caFile!="" {
+  verified,err:=verifiedMariaDBTLS(host,caFile)
+  if err!=nil{return nil,err}
+  cfg.TLS=verified
+ }
  return cfg,nil
 }
 func openStore() (*MariaDB,error) {
  cfg,err:=mysqlConfig();if err!=nil{return nil,err}
- db,err:=sql.Open("mysql",cfg.FormatDSN());if err!=nil{return nil,err}
+ connector,err:=mysql.NewConnector(cfg);if err!=nil{return nil,err}
+ db:=sql.OpenDB(connector)
  db.SetMaxOpenConns(8);db.SetMaxIdleConns(4);db.SetConnMaxLifetime(3*time.Minute)
  fail:=func(e error)(*MariaDB,error){db.Close();return nil,e}
  ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
