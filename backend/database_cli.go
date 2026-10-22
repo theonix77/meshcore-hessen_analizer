@@ -82,15 +82,9 @@ func verifyRestorePrivileges(ctx context.Context,name string) error {
  for rows.Next(){
   var grant string
   if err=rows.Scan(&grant);err!=nil{return err}
-  normalized:=strings.ToUpper(grant)
-  if strings.Contains(normalized,"WITH GRANT OPTION"){
-   return errors.New("restore user must not have GRANT OPTION")
-  }
-  if strings.HasPrefix(normalized,"GRANT USAGE ON *.* TO "){continue}
-  if !strings.HasPrefix(normalized,"GRANT ") || !strings.Contains(grant,allowedScope){
-   return errors.New("restore refused: database user has privileges outside the isolated target schema or unverified roles")
-  }
-  hasSchemaGrant=true
+  ok,scoped:=restrictedRestoreGrant(grant,name)
+  if !ok{return errors.New("restore refused: database user has excessive, out-of-schema or unverifiable privileges")}
+  if scoped{hasSchemaGrant=true}
  }
  if err=rows.Err();err!=nil{return err}
  if !hasSchemaGrant{return errors.New("restore refused: no target-schema grants")}
