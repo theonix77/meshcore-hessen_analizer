@@ -17,6 +17,9 @@ import (
 )
 
 func testTLSCert(t *testing.T) (string,tls.Certificate) {
+ return testTLSCertWithExpiry(t,time.Now().Add(time.Hour))
+}
+func testTLSCertWithExpiry(t *testing.T,expiry time.Time) (string,tls.Certificate) {
  t.Helper()
  caKey,err:=ecdsa.GenerateKey(elliptic.P256(),rand.Reader);if err!=nil{t.Fatal(err)}
  now:=time.Now()
@@ -24,7 +27,7 @@ func testTLSCert(t *testing.T) (string,tls.Certificate) {
  caDER,err:=x509.CreateCertificate(rand.Reader,caTpl,caTpl,&caKey.PublicKey,caKey);if err!=nil{t.Fatal(err)}
  caCert,err:=x509.ParseCertificate(caDER);if err!=nil{t.Fatal(err)}
  serverKey,err:=ecdsa.GenerateKey(elliptic.P256(),rand.Reader);if err!=nil{t.Fatal(err)}
- serverTpl:=&x509.Certificate{SerialNumber:big.NewInt(2),Subject:pkix.Name{CommonName:"db"},NotBefore:now.Add(-time.Hour),NotAfter:now.Add(time.Hour),KeyUsage:x509.KeyUsageDigitalSignature,ExtKeyUsage:[]x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},DNSNames:[]string{"db"}}
+ serverTpl:=&x509.Certificate{SerialNumber:big.NewInt(2),Subject:pkix.Name{CommonName:"db"},NotBefore:now.Add(-time.Hour),NotAfter:expiry,KeyUsage:x509.KeyUsageDigitalSignature,ExtKeyUsage:[]x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},DNSNames:[]string{"db"}}
  serverDER,err:=x509.CreateCertificate(rand.Reader,serverTpl,caCert,&serverKey.PublicKey,caKey);if err!=nil{t.Fatal(err)}
  keyDER,err:=x509.MarshalPKCS8PrivateKey(serverKey);if err!=nil{t.Fatal(err)}
  cert,err:=tls.X509KeyPair(pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:serverDER}),pem.EncodeToMemory(&pem.Block{Type:"PRIVATE KEY",Bytes:keyDER}));if err!=nil{t.Fatal(err)}
@@ -60,4 +63,13 @@ func TestVerifiedMariaDBTLS(t *testing.T){
  }
  badFile:=filepath.Join(t.TempDir(),"bad.crt");if err=os.WriteFile(badFile,[]byte("not a certificate"),0600);err!=nil{t.Fatal(err)}
  if _,err=verifiedMariaDBTLS("db",badFile);err==nil{t.Fatal("invalid CA PEM accepted")}
+}
+
+func TestVerifiedMariaDBTLSRejectsExpiredServerCertificate(t *testing.T) {
+ caFile,cert:=testTLSCertWithExpiry(t,time.Now().Add(-time.Minute))
+ cfg,err:=verifiedMariaDBTLS("db",caFile)
+ if err!=nil{t.Fatal(err)}
+ if err=attemptHandshake(t,cert,cfg);err==nil {
+  t.Fatal("expired DB certificate was trusted")
+ }
 }

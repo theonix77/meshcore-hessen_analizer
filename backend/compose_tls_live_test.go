@@ -29,6 +29,12 @@ func TestComposeDatabaseTLSLive(t *testing.T) {
   return nil
  }
  if err=connect(cfg);err!=nil{t.Fatalf("valid certificate cannot connect: %v",err)}
+ plaintext:=cfg.Clone()
+ plaintext.TLS=nil
+ plaintext.TLSConfig="false"
+ if err=connect(plaintext);err==nil{
+  t.Fatal("MariaDB accepted plaintext even with require_secure_transport=ON")
+ }
  // The official image initially grants ALL on analyzer.*. The initialization
  // SQL must reduce effective privileges; persistent old volumes do not rerun it.
  connector,e:=mysql.NewConnector(cfg);if e!=nil{t.Fatal(e)}
@@ -36,6 +42,15 @@ func TestComposeDatabaseTLSLive(t *testing.T) {
  defer checkedDB.Close()
  ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
  defer cancel()
+ var setting,value string
+ if e=checkedDB.QueryRowContext(ctx,"SHOW GLOBAL VARIABLES LIKE 'require_secure_transport'").Scan(&setting,&value);e!=nil{
+  t.Fatalf("cannot read MariaDB transport requirement: %v",e)
+ }
+ if !strings.EqualFold(value,"ON"){t.Fatalf("MariaDB require_secure_transport not enabled: %q",value)}
+ var schemaVersion int
+ if e=checkedDB.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&schemaVersion);e!=nil || schemaVersion!=5{
+  t.Fatalf("restricted DB user has not completed migrations 001..005: version %d, err %v",schemaVersion,e)
+ }
  rows,e:=checkedDB.QueryContext(ctx,"SHOW GRANTS")
  if e!=nil{t.Fatalf("cannot verify MariaDB least-privilege grants: %v",e)}
  seenSchema:=false
