@@ -143,10 +143,11 @@ func databaseTool(action,path string,confirm bool) error {
   }
   return nil
  }
- input,err:=os.Open(path);if err!=nil{return err}
- defer input.Close()
- stat,err:=input.Stat();if err!=nil{return err}
- if !stat.Mode().IsRegular() || stat.Size()<100 {return errors.New("restore requires an existing nonempty regular SQL dump file")}
+ // Execute a private, immutable snapshot ONLY after validating the matching
+ // checksum sidecar. No SQL is sent to MariaDB before these checks succeed.
+ input,cleanupSnapshot,err:=verifiedRestoreSnapshot(path)
+ if err!=nil{return fmt.Errorf("restore refused: %w",err)}
+ defer cleanupSnapshot()
  command:=exec.CommandContext(ctx,"mariadb","--defaults-file="+defaults,"--default-character-set=utf8mb4",name)
  command.Stdin=input
  command.Stdout=nil
