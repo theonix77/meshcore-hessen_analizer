@@ -22,7 +22,10 @@ export function exportMonitorCsv(events: readonly LocalEvent[]): string {
         safe.timeBasis,safe.firmware??"",
         safe.protocolVersion===undefined?"":String(safe.protocolVersion),uncertainty
       ];
-      return values.map(v=>csvField(v)).join(";");
+      // Only SNR/RSSI are bypassed: publicEventMetadata has already verified
+      // these are finite, in-range numeric measurements. A leading minus is
+      // not a CSV formula here; other (text) columns keep formula escaping.
+      return values.map((v,i)=>(i===8 || i===9) && v!=="" ? '"'+v+'"' : csvField(v)).join(";");
     })
   ];
   return rows.join("\r\n");
