@@ -413,3 +413,28 @@ it("passende Trace-Antwort vor Geräte-ACK beendet Anfrage ohne falschen Sendest
   expect(node.tests[0].reply?.lastSnr).toBe(-6);
   await node.disconnect();
 });
+
+it("markiert nach Abbruch unmittelbar nach letzter Geräteantwort keinen Node als verbunden",async()=>{
+  const close=vi.fn(async()=>{});
+  const self=new Uint8Array(80);self[0]=5;
+  const device=new Uint8Array(80);device[0]=13;device[1]=3;
+  vi.mocked(openSerial).mockImplementation(async(receive,disconnected)=>({
+    close,
+    send:async cmd=>{
+      queueMicrotask(()=>{
+        if(cmd[0]===1) receive(self);
+        else if(cmd[0]===22) receive(device);
+        else if(cmd[0]===4){
+          receive(Uint8Array.from([4]));
+          disconnected(); // loss after ACK, before connect() resumes
+        }
+      });
+    },
+  }));
+  const node=new NodeClient();
+  await expect(node.connect("serial")).rejects.toThrow("während der Geräteinitialisierung getrennt");
+  expect(node.connected).toBe(false);
+  expect(node.transport).toBeUndefined();
+  expect(node.connectionKind).toBeUndefined();
+  expect(close).toHaveBeenCalledOnce();
+});

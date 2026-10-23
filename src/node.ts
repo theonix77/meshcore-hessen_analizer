@@ -149,6 +149,10 @@ export class NodeClient {
       this.protocol = this.deviceInfo.formatVersion; // legacy persisted label
       this.firmware = this.deviceInfo.firmwareVersion || "Unbekannt";
       await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
+      // A USB/BLE disconnect may arrive in the same task as the final reply.
+      // Never claim a live connection whose transport has already been revoked.
+      if (generation !== this.connectionGeneration || this.transport !== opened)
+        throw Error("Verbindung während der Geräteinitialisierung getrennt.");
       this.connected = true;
       this.lastConnectedAt = new Date().toISOString();
       this.event("Verbindung", "Gerätedaten gelesen.");
