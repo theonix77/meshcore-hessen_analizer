@@ -1,6 +1,6 @@
 import { expect,it } from "vitest";
 import type { LocalEvent } from "./node";
-import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,validEventTime } from "./monitorFilters";
+import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,monitorPacketTypeKey,validEventTime } from "./monitorFilters";
 const now=Date.UTC(2026,9,20,12);
 const make=(id:string,ago:number,type="Empfang",source="Lokaler Companion"):LocalEvent=>({
  id,at:new Date(now-ago).toISOString(),type,source,detail:"Funkpaket am eigenen Node beobachtet.",
@@ -42,4 +42,27 @@ it("klassifiziert nur belegbare Quellen als live bzw. importiert",()=>{
 it("durchsucht nur erlaubte Metadaten, nicht nicht angezeigte Payloads",()=>{
  expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"aabb"},now)).toHaveLength(data.length);
  expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"keine-erfundene-kennung"},now)).toHaveLength(0);
+});
+
+it("RX-02: filtert Pakettypen getrennt nach Payload-Version, ohne Ereignistypen zu verwechseln",()=>{
+ const receive=(id:string,type:number,version:number):LocalEvent=>({
+  ...make(id,1000),packet:{...make(id,1000).packet!,type,version}
+ });
+ const input=[receive("trace-v1",9,1),receive("trace-v2",9,2),
+   receive("text-v1",2,1),{...make("no-header",1000),packet:undefined}];
+ expect(filterMonitorEvents(input,{...defaultMonitorFilters,packetType:"1:9"},now).map(e=>e.id))
+   .toEqual(["trace-v1"]);
+ expect(filterMonitorEvents(input,{...defaultMonitorFilters,packetType:"2:9"},now).map(e=>e.id))
+   .toEqual(["trace-v2"]);
+ expect(filterMonitorEvents(input,{...defaultMonitorFilters,packetType:"all"},now)).toHaveLength(4);
+ expect(filterMonitorEvents(input,{...defaultMonitorFilters,type:"Trace",packetType:"1:9"},now))
+   .toHaveLength(0);
+});
+it("RX-02: ungültige und fehlende Paketheader werden nicht als bestätigte Pakettypen angeboten",()=>{
+ const normal=make("valid",0);
+ expect(monitorPacketTypeKey(normal)).toBe("1:1");
+ expect(monitorPacketTypeKey({...normal,packet:undefined})).toBeNull();
+ expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:16}})).toBeNull();
+ expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,version:0}})).toBeNull();
+ expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:NaN}})).toBeNull();
 });

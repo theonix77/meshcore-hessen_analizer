@@ -7,17 +7,25 @@ export interface MonitorFilters {
   period: MonitorPeriod;
   origin: MonitorOrigin;
   type: string;
+  packetType: string;
   query: string;
   from: string;
   to: string;
   order: "newest" | "oldest";
 }
 export const defaultMonitorFilters: MonitorFilters = {
-  period:"all",origin:"all",type:"",query:"",from:"",to:"",order:"newest"
+  period:"all",origin:"all",type:"",packetType:"all",query:"",from:"",to:"",order:"newest"
 };
 export function eventOrigin(event:LocalEvent):Exclude<MonitorOrigin,"all">{
  const provenance=eventProvenance(event);
  return provenance==="derived"?"unknown":provenance;
+}
+/** Pakettyp und Payload-Version gehören zusammen: v2-Typen haben keine belegte v1-Bedeutung. */
+export function monitorPacketTypeKey(event: Pick<LocalEvent,"packet">): string | null {
+ const p=event.packet;
+ if(!p || !Number.isInteger(p.type) || p.type<0 || p.type>15 ||
+   !Number.isInteger(p.version) || p.version<1 || p.version>4) return null;
+ return `${p.version}:${p.type}`;
 }
 export const monitorOriginName = {
   local:"Lokaler Companion",imported:"Importierte Aufzeichnung (nicht live verifiziert)",
@@ -49,6 +57,7 @@ export function filterMonitorEvents(
   return events.filter(event=>{
     if (settings.origin!=="all" && eventOrigin(event)!==settings.origin) return false;
     if (settings.type && event.type!==settings.type) return false;
+    if (settings.packetType!=="all" && monitorPacketTypeKey(event)!==settings.packetType) return false;
     if (query && !searchable(event).includes(query)) return false;
     const time=validEventTime(event.at,now);
     if (settings.period==="all") return true;

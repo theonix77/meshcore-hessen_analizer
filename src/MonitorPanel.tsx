@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { publicEventMetadata } from "./privacy";
+import { payloadTypeMeaning } from "./protocol";
 import type { LocalEvent } from "./node";
 import { csvField, download } from "./storage";
-import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, type MonitorFilters } from "./monitorFilters";
+import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, monitorPacketTypeKey, type MonitorFilters } from "./monitorFilters";
 
 export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>}) {
  const [filters,setFilters]=useState<MonitorFilters>(defaultMonitorFilters);
@@ -15,6 +16,11 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
    setFilters(old=>({...old,[key]:value}));
  const types=[...new Set(available.map(e=>e.type))].sort();
  const origins=[...new Set(available.map(eventOrigin))];
+ const packetTypes=[...new Set(available.map(monitorPacketTypeKey).filter((v):v is string=>v!==null))]
+   .map(key=>{
+     const [version,type]=key.split(":").map(Number);
+     return {key,version,type,label:payloadTypeMeaning(type,version).label};
+   }).sort((a,b)=>a.version-b.version||a.type-b.type);
  const exportJson=()=>download("meshcore-ereignisse-gefiltert.json",
    JSON.stringify({version:1,source:"Gefilterter lokaler Browserexport (nicht unabhängig verifiziert)",
      filtered:true,events:visible.map(publicEventMetadata)},null,2));
@@ -73,6 +79,12 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
          <option value="">Alle Typen</option>{types.map(t=><option key={t} value={t}>{t}</option>)}
        </select>
      </label>
+     <label>Pakettyp aus dem Header
+       <select aria-label="Paketmonitor-Pakettyp" value={filters.packetType} onChange={e=>change("packetType",e.target.value)}>
+         <option value="all">Alle Pakettypen und Ereignisse ohne Paketheader</option>
+         {packetTypes.map(p=><option key={p.key} value={p.key}>{p.label} · Version {p.version}</option>)}
+       </select>
+     </label>
      <label>Datenherkunft
        <select aria-label="Paketmonitor-Datenherkunft" value={filters.origin} onChange={e=>change("origin",e.target.value as MonitorFilters["origin"])}>
          <option value="all">Alle nachgewiesenen Herkünfte</option>
@@ -97,12 +109,14 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
    {visible.map(e=>{
      const safe=publicEventMetadata(e);
+     const meaning=safe.packet?payloadTypeMeaning(safe.packet.type,safe.packet.version):undefined;
      const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
      return <details key={e.id}>
-       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {safe.type}{safe.type==="Trace"?" (beobachteter Rahmen)":""} · {monitorOriginName[eventOrigin(e)]} · {safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB · RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</summary>
+       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {safe.type}{meaning?" · "+meaning.label:""}{safe.type==="Trace"?" (beobachteter Rahmen)":""} · {monitorOriginName[eventOrigin(e)]} · {safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB · RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</summary>
        <p>{e.detail}</p>
-       <dl><dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
+       <dl>{meaning&&<><dt>Pakettyp und Version</dt><dd>{meaning.label} · Payload-Version {safe.packet!.version}. {meaning.note}</dd></>}
+         <dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
          <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
          <dt>Mess-/Beobachtungszeit</dt><dd>{e.at} ({e.timeBasis??"Zeitbasis nicht dokumentiert"})</dd>
          {safe.type==="Trace"&&<><dt>Trace-Zuordnung</dt><dd>{({
