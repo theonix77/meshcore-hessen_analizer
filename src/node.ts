@@ -80,6 +80,8 @@ export class NodeClient {
   private lastSend = 0;
   // Ignore callbacks from transports that belong to an older connection.
   private connectionGeneration = 0;
+  // A new port must not open until the old transport has released its resources.
+  private closing: Promise<void> = Promise.resolve();
   private emit() {
     this.onChange();
   }
@@ -107,17 +109,20 @@ export class NodeClient {
     if (this.busy || this.transport)
       throw Error("Bitte bestehende Verbindung zuerst trennen.");
     this.busy = true;
+    const generation = ++this.connectionGeneration;
     this.connectionError = "";
     this.connectionKind = kind;
     this.lastReceivedAt = undefined;
     this.emit();
     try {
+      await this.closing;
+      if (generation !== this.connectionGeneration)
+        throw Error("Verbindungsaufbau wurde abgebrochen.");
       this.stations = [];
       this.info = undefined;
       this.deviceInfo = undefined;
       this.protocol = 0;
       this.firmware = "Unbekannt";
-      const generation = ++this.connectionGeneration;
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -359,6 +364,12 @@ export class NodeClient {
   }
   private finish(status: string, detail: string) {
     clearTimeout(this.traceTimer);
+    if (this.active && this.pending) {
+      const request = this.pending;
+      this.pending = undefined;
+      clearTimeout(request.timer);
+      request.reject(Error("Trace-Anfrage beendet."));
+    }
     if (this.active) {
       this.active.status = status;
       this.active.detail = detail;
@@ -386,7 +397,9 @@ export class NodeClient {
       request.reject(Error("Verbindung verloren."));
     }
     this.event("Verbindung", reason==="manual"?"Manuell getrennt.":"Verbindung getrennt. Erneutes Verbinden nur manuell.");
-    return stale ? stale.close().catch(() => {}) : Promise.resolve();
+    const cleanup = stale ? stale.close().catch(() => {}) : Promise.resolve();
+    this.closing = Promise.all([this.closing, cleanup]).then(() => {});
+    return this.closing;
   }
   async disconnect() {
     await this.lost("manual");

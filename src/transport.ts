@@ -16,31 +16,58 @@ export async function openBLE(
   receive: Receiver,
   disconnected: () => void,
 ): Promise<Transport> {
+  if (typeof isSecureContext === "undefined" || !isSecureContext)
+    throw Error("Web Bluetooth benötigt HTTPS oder localhost.");
+  if (!("bluetooth" in navigator) || !navigator.bluetooth)
+    throw Error("Dieser Browser unterstützt Web Bluetooth nicht.");
   const device = await navigator.bluetooth.requestDevice({
     filters: [{ services: [uuid("1")] }],
   });
-  device.addEventListener("gattserverdisconnected", disconnected);
+  if (!device.gatt) throw Error("Das ausgewählte Gerät bietet keinen Bluetooth-GATT-Zugang.");
+  const gatt = device.gatt;
+  let rx: BluetoothRemoteGATTCharacteristic | undefined;
+  let closed = false;
+  let lost = false;
+  const onValue = () => {
+    if (closed || lost || !rx?.value) return;
+    const value = rx.value;
+    receive(new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice());
+  };
+  const onDisconnected = () => {
+    if (closed || lost) return;
+    lost = true;
+    rx?.removeEventListener("characteristicvaluechanged", onValue);
+    device.removeEventListener("gattserverdisconnected", onDisconnected);
+    disconnected();
+  };
+  device.addEventListener("gattserverdisconnected", onDisconnected);
   try {
-    const server = await device.gatt!.connect(),
-      service = await server.getPrimaryService(uuid("1"));
-    const tx = await service.getCharacteristic(uuid("2")),
-      rx = await service.getCharacteristic(uuid("3"));
-    rx.addEventListener("characteristicvaluechanged", () => {
-      const d = rx.value!;
-      receive(new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice());
-    });
+    const server = await gatt.connect();
+    const service = await server.getPrimaryService(uuid("1"));
+    const tx = await service.getCharacteristic(uuid("2"));
+    rx = await service.getCharacteristic(uuid("3"));
+    rx.addEventListener("characteristicvaluechanged", onValue);
     await rx.startNotifications();
     return {
       send: async (b) => {
+        if (closed || lost) throw Error("Bluetooth-Verbindung wurde getrennt.");
         await tx.writeValueWithResponse(b as unknown as BufferSource);
       },
       close: async () => {
-        device.gatt?.disconnect();
+        if (closed) return;
+        closed = true;
+        device.removeEventListener("gattserverdisconnected", onDisconnected);
+        rx?.removeEventListener("characteristicvaluechanged", onValue);
+        if (gatt.connected && rx) await rx.stopNotifications().catch(() => {});
+        gatt.disconnect();
       },
     };
-  } catch (e) {
-    device.gatt?.disconnect();
-    throw e;
+  } catch (error) {
+    closed = true;
+    device.removeEventListener("gattserverdisconnected", onDisconnected);
+    rx?.removeEventListener("characteristicvaluechanged", onValue);
+    gatt.disconnect();
+    throw error;
   }
 }
 export function serialError(error: unknown): Error {

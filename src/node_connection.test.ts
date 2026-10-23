@@ -360,3 +360,56 @@ it("HOP-07: unvollständiger Trace mit passendem Tag ist ein Protokollfehler",as
  expect(node.events[0].type).toBe("Protokollfehler");
  await node.disconnect();
 });
+
+it("wartet beim Wiederverbinden den tatsächlichen USB-Portverschluss ab",async()=>{
+  const first=fakeCompanion();
+  const node=new NodeClient();
+  await node.connect("serial");
+  let release:()=>void=()=>{};
+  first.close.mockImplementation(()=>new Promise<void>(resolve=>{release=resolve;}));
+  first.disconnect();
+  const next=fakeCompanion();
+  const reconnect=node.connect("serial");
+  await Promise.resolve();
+  expect(vi.mocked(openSerial)).toHaveBeenCalledTimes(1);
+  expect(node.connected).toBe(false);
+  release();
+  await reconnect;
+  expect(vi.mocked(openSerial)).toHaveBeenCalledTimes(2);
+  expect(node.connected).toBe(true);
+  await node.disconnect();
+  expect(next.close).toHaveBeenCalledOnce();
+});
+
+it("abgebrochene Trace-Anfrage wartet nicht acht Sekunden auf ein ausstehendes Geräte-ACK",async()=>{
+  const radio=fakeCompanion(false);
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  const sending=node.trace([repeater]);
+  expect(node.tests[0].status).toBe("Vorbereitet");
+  node.abort();
+  await sending;
+  expect(node.busy).toBe(false);
+  expect(node.tests[0].status).toBe("Abgebrochen");
+  expect(node.tests[0].reply).toBeUndefined();
+  expect(radio.commands.filter(c=>c[0]===36)).toHaveLength(1);
+  await node.disconnect();
+});
+
+it("passende Trace-Antwort vor Geräte-ACK beendet Anfrage ohne falschen Sendestatus",async()=>{
+  const radio=fakeCompanion(false);
+  const node=new NodeClient();
+  await node.connect("serial");
+  node.stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  const sending=node.trace([repeater]);
+  const command=radio.commands.find(c=>c[0]===36)!;
+  expect(command).toBeDefined();
+  const tag=new DataView(Uint8Array.from(command).buffer).getUint32(1,true);
+  radio.deliver(response(tag));
+  await sending;
+  expect(node.busy).toBe(false);
+  expect(node.tests[0].status).toBe("Antwort empfangen");
+  expect(node.tests[0].reply?.lastSnr).toBe(-6);
+  await node.disconnect();
+});

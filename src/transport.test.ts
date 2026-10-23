@@ -46,7 +46,8 @@ it("BLE schreibt nur nach Auswahl, übernimmt Frame-Ausschnitt, meldet Abbruch",
   await t.send(new Uint8Array([22, 3]));
   expect(tx.writeValueWithResponse).toHaveBeenCalledOnce();
   await t.close();
-  expect(lost).toHaveBeenCalledOnce();
+  // A requested close is not an unexpected Bluetooth disconnection.
+  expect(lost).not.toHaveBeenCalled();
 });
 it("USB umrahmt Befehle und gibt Reader/Writer beim Schließen frei", async () => {
   let finish: (v: { done: boolean }) => void = () => {};
@@ -99,4 +100,92 @@ it("meldet fehlenden Secure Context und nicht unterstützte Browser ohne Device-
 it("unterscheidet verweigerte Berechtigung und Browserabbruch",()=>{
   expect(serialError(new DOMException("denied","NotAllowedError")).message).toContain("verweigert");
   expect(serialError(new DOMException("cancelled","AbortError")).message).toContain("abgebrochen");
+});
+
+it("BLE entfernt Listener und Notifications bei manuellem Schließen; Schließen bleibt idempotent",async()=>{
+  vi.stubGlobal("isSecureContext",true);
+  let onChange = () => {};
+  let onLost = () => {};
+  const rx = {
+    value: new DataView(Uint8Array.from([137,0]).buffer),
+    addEventListener: vi.fn((_:string,fn:()=>void)=>{onChange=fn;}),
+    removeEventListener: vi.fn(),
+    startNotifications: vi.fn(async()=>{}),
+    stopNotifications: vi.fn(async()=>{}),
+  };
+  const tx = {writeValueWithResponse:vi.fn(async()=>{})};
+  const gatt = {
+    connected:true,
+    connect:vi.fn(async()=>({getPrimaryService:async()=>({
+      getCharacteristic:async(id:string)=>id.startsWith("6e400002")?tx:rx,
+    })})),
+    disconnect:vi.fn(()=>onLost()),
+  };
+  const device = {
+    gatt,
+    addEventListener:vi.fn((_:string,fn:()=>void)=>{onLost=fn;}),
+    removeEventListener:vi.fn(),
+  };
+  vi.stubGlobal("navigator",{bluetooth:{requestDevice:vi.fn(async()=>device)}});
+  const receive=vi.fn(),disconnected=vi.fn();
+  const link=await openBLE(receive,disconnected);
+  onChange();
+  expect(receive).toHaveBeenCalledTimes(1);
+  await link.close();
+  await link.close();
+  expect(rx.stopNotifications).toHaveBeenCalledOnce();
+  expect(rx.removeEventListener).toHaveBeenCalledOnce();
+  expect(device.removeEventListener).toHaveBeenCalledOnce();
+  expect(gatt.disconnect).toHaveBeenCalledOnce();
+  onChange();
+  onLost();
+  expect(receive).toHaveBeenCalledTimes(1);
+  expect(disconnected).not.toHaveBeenCalled();
+  await expect(link.send(Uint8Array.from([1]))).rejects.toThrow("getrennt");
+});
+
+it("BLE-Abbruch wird einmal gemeldet; alte GATT-Daten werden ignoriert",async()=>{
+  vi.stubGlobal("isSecureContext",true);
+  let onChange=()=>{},onLost=()=>{};
+  const rx={
+    value:new DataView(Uint8Array.from([137]).buffer),
+    addEventListener:vi.fn((_:string,fn:()=>void)=>{onChange=fn;}),
+    removeEventListener:vi.fn(),
+    startNotifications:vi.fn(async()=>{}),
+    stopNotifications:vi.fn(async()=>{}),
+  };
+  const gatt={
+    connected:false,
+    connect:vi.fn(async()=>({getPrimaryService:async()=>({
+      getCharacteristic:async(id:string)=>id.startsWith("6e400002")
+        ?{writeValueWithResponse:vi.fn(async()=>{})}:rx,
+    })})),
+    disconnect:vi.fn(),
+  };
+  const device={
+    gatt,
+    addEventListener:vi.fn((_:string,fn:()=>void)=>{onLost=fn;}),
+    removeEventListener:vi.fn(),
+  };
+  vi.stubGlobal("navigator",{bluetooth:{requestDevice:vi.fn(async()=>device)}});
+  const receive=vi.fn(),disconnected=vi.fn();
+  const link=await openBLE(receive,disconnected);
+  onLost();
+  onLost();
+  onChange();
+  expect(disconnected).toHaveBeenCalledOnce();
+  expect(receive).not.toHaveBeenCalled();
+  await expect(link.send(Uint8Array.from([1]))).rejects.toThrow("getrennt");
+  await link.close();
+  expect(gatt.disconnect).toHaveBeenCalledOnce();
+});
+
+it("BLE-Aufbaufehler gibt Listener und GATT-Zugang frei",async()=>{
+  vi.stubGlobal("isSecureContext",true);
+  const gatt={connect:vi.fn(async()=>{throw Error("synthetic GATT error");}),disconnect:vi.fn()};
+  const device={gatt,addEventListener:vi.fn(),removeEventListener:vi.fn()};
+  vi.stubGlobal("navigator",{bluetooth:{requestDevice:vi.fn(async()=>device)}});
+  await expect(openBLE(vi.fn(),vi.fn())).rejects.toThrow("synthetic GATT error");
+  expect(device.removeEventListener).toHaveBeenCalledWith("gattserverdisconnected",expect.any(Function));
+  expect(gatt.disconnect).toHaveBeenCalledOnce();
 });
