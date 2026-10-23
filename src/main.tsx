@@ -42,6 +42,10 @@ const pages = [
   "Hilfe",
   "Administration",
 ];
+function pageFromHash(): string {
+  try { return decodeURIComponent(location.hash.slice(1)) || "Dashboard"; }
+  catch { return "Dashboard"; }
+}
 function App() {
   const navRef = useRef<HTMLElement>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -50,7 +54,7 @@ function App() {
   }),
     [, render] = useState(0),
     [page, setPage] = useState(
-      decodeURIComponent(location.hash.slice(1)) || "Dashboard",
+      pageFromHash(),
     ),
     [error, setError] = useState(""),
     [route, setRoute] = useState<string[]>([]),
@@ -88,7 +92,7 @@ function App() {
   }, [persist]);
   useEffect(() => {
     const cb = () => {
-      setPage(decodeURIComponent(location.hash.slice(1)) || "Dashboard");
+      setPage(pageFromHash());
       setFilter("");
       setSince("");
       setType("");
