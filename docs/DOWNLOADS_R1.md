@@ -23,7 +23,7 @@
 | SHA256SUMS.txt | Hashwerte der erzeugten ZIPs |
 | BITTE-LESEN.txt | Herkunftscommit, Zuordnung und Einschränkungen |
 
-**XAMPP:** Es sind bewusst zwei verschiedene Frontend-Builds, weil die Asset-Pfade fest auf den jeweiligen Apache-Unterordner zeigen. Unter einer LAN-IP per HTTP stehen Web Serial/Bluetooth nicht zuverlässig zur Verfügung; für den lokalen Node localhost beziehungsweise HTTPS verwenden.
+**XAMPP:** Beide Frontend-ZIPs enthalten `htaccess.fullmode.example` und `XAMPP-HINWEISE.txt` im jeweiligen Analyzer-Verzeichnis. Die Proxyvorlage ist **absichtlich inaktiv**. Für Backend/API/WebSocket und Administration muss der Betreiber nach Prüfung der Apache-Module und `AllowOverride FileInfo` diese Datei **nur innerhalb des betreffenden Analyzer-Ordners** als `.htaccess` aktivieren und den Go-Dienst mit `-origin http://localhost` außerhalb von `htdocs` starten. Niemals in `htdocs` global aktivieren. Es sind bewusst zwei verschiedene Frontend-Builds, weil die Asset-Pfade fest auf den jeweiligen Apache-Unterordner zeigen. Unter einer LAN-IP per HTTP stehen Web Serial/Bluetooth nicht zuverlässig zur Verfügung; für den lokalen Node localhost beziehungsweise HTTPS verwenden.
 
 **Backend:** Für Admin/REST/WebSocket sind zusätzlich Go-Prozess, eigene MariaDB/MySQL-Datenbank, private Umgebungsvariablen, SMTP für E-Mail-OTP und die passende Proxykonfiguration nötig. Apache oder eine ZIP-Datei ersetzen den Go-Dienst nicht. Kein Backend in den öffentlich erreichbaren Webroot legen.
 

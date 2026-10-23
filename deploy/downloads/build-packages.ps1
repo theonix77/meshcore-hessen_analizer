@@ -29,6 +29,29 @@ function Build-Xampp([string]$folder, [string]$zipName) {
   $target = Join-Path $stage $folder
   New-Item -ItemType Directory -Force -Path $target | Out-Null
   Copy-Item -Path (Join-Path $dist "*") -Destination $target -Recurse -Force
+  # The optional Apache reverse proxy is required for local Go API/admin access.
+  # Include it in BOTH folder variants, but never ship it as active .htaccess.
+  # Activation requires the operator's explicit Apache/module/Origin review.
+  $proxyExample = Join-Path $root "deploy/xampp/htaccess.example"
+  if (!(Test-Path -LiteralPath $proxyExample -PathType Leaf)) {
+    throw "XAMPP-Proxyvorlage fehlt: $proxyExample"
+  }
+  Copy-Item -LiteralPath $proxyExample -Destination (Join-Path $target "htaccess.fullmode.example")
+  @(
+    "MeshCore Hessen Analyzer R1 – XAMPP-Vorabpaket (NICHT PRODUKTIV ABGENOMMEN)",
+    "Installationsordner: C:\\xampp\\htdocs\\$folder",
+    "Browser: http://localhost/$([uri]::EscapeDataString($folder))/",
+    "Der Analyzer funktioniert ohne Backend nur mit browserlokalen Funktionen.",
+    "Optionaler Backend-/Adminbetrieb: Die Datei htaccess.fullmode.example nach Prüfung",
+    "von mod_rewrite, mod_proxy, WebSocket-Upgrade und AllowOverride FileInfo",
+    "ausschliesslich innerhalb DIESES Analyzerordners in .htaccess umbenennen.",
+    "Die Proxyvorlage ist absichtlich nicht automatisch aktiv.",
+    "Go-Backend separat ausserhalb von htdocs starten:",
+    "analyzer -listen 127.0.0.1:8081 -origin http://localhost",
+    "MariaDB-Zugang und SMTP ausschliesslich serverseitig konfigurieren.",
+    "Keine produktive Installation vor vollstaendiger Abnahme.",
+    "Details: deploy/xampp/README.md und docs/DOWNLOADS_R1.md im Repository"
+  ) | Set-Content -LiteralPath (Join-Path $target "XAMPP-HINWEISE.txt") -Encoding UTF8
   Compress-Archive -LiteralPath $target -DestinationPath (Join-Path $workOut $zipName) -CompressionLevel Optimal -Force
 }
 function Build-Backend([string]$os, [string]$zipName, [string]$executable) {

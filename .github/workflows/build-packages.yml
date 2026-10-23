@@ -69,6 +69,12 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           unzip -l MeshCore-Analyzer-XAMPP-Standard.zip | grep 'meshcore-analyzer/index.html'
           unzip -l MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep 'MeshCore Hessen Analizer/index.html'
+          # Both XAMPP archives must include the opt-in proxy template and setup
+          # notes; the template must NOT be activated as .htaccess automatically.
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/XAMPP-HINWEISE.txt'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/XAMPP-HINWEISE.txt'
           unzip -l MeshCore-Analyzer-KeyHelp-Frontend.zip | grep 'index.html'
           unzip -l MeshCore-Analyzer-Backend-Linux-amd64.zip | grep 'analyzer'
           unzip -l MeshCore-Analyzer-Backend-Windows-amd64.zip | grep 'analyzer.exe'
