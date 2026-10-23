@@ -14,7 +14,7 @@ const safeFirmware = (v?: string) =>
   v && /^v?\d+\.\d+\.\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(v) ? v : undefined;
 
 const routes = ["Transport-Flood","Flood","Direct","Transport-Direct"];
-function publicPacket(p: LocalEvent["packet"]) {
+export function publicPacketMetadata(p: LocalEvent["packet"]) {
   if (!p || !routes.includes(p.route) || !Number.isInteger(p.type) ||
       p.type < 0 || p.type > 15 || !Number.isInteger(p.version) ||
       p.version < 1 || p.version > 4 || !Number.isInteger(p.width) ||
@@ -34,7 +34,7 @@ function publicPacket(p: LocalEvent["packet"]) {
 export function publicEventMetadata(e: LocalEvent) {
   const firmware = safeFirmware(e.firmware);
   const parsedTime = typeof e.at === "string" ? Date.parse(e.at) : NaN;
-  const packet = publicPacket(e.packet);
+  const packet = publicPacketMetadata(e.packet);
   return {
     at: Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : "1970-01-01T00:00:00.000Z",
     type: safeEventType(e.type),

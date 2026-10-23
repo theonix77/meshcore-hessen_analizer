@@ -10,7 +10,10 @@ it("identifiziert lokale eindeutige, unbekannte und kollidierende Repeater-Hashk
   expect(insights.find(x=>x.hash==="ef")).toMatchObject({confidence:"unbekannt"});
 });
 it("zählt ausschließlich tatsächlich verfügbare Pakete",()=>{
- expect(packetTypeCounts([frame("Flood",[]),frame("Direct",[]),frame("Flood",[]),{packet:undefined}])).toEqual([{route:"Flood",count:2},{route:"Direct",count:1}]);
+ expect(packetTypeCounts([frame("Flood",[]),frame("Direct",[]),frame("Flood",[]),{packet:undefined}])).toEqual([
+  {route:"Flood",count:2,local:0,imported:0,unknown:2},
+  {route:"Direct",count:1,local:0,imported:0,unknown:1}
+ ]);
  expect(analyzeHashes([],[])).toEqual([]);
 });
 
@@ -57,4 +60,39 @@ it("ROUTE-02: erster Transportcode ist Scope-Code, zweiter bleibt reserviert", (
     {scopeCode:4660,reservedCode:0,total:3,local:1,imported:1,unknown:1},
     {scopeCode:4660,reservedCode:8,total:1,local:1,imported:0,unknown:0},
   ]);
+});
+
+it("ROUTE-01/02: manipulierte Header erscheinen weder als Pfad noch als Statistik",()=>{
+ const valid=frame("Flood",["ab"]);
+ const forged=[
+   {...valid,packet:{...valid.packet!,hashes:["abb"]}},
+   {...valid,packet:{...valid.packet!,route:"not-a-route"}},
+   {...valid,packet:{...valid.packet!,width:2}},
+   {...valid,packet:{...valid.packet!,scopes:[17]}},
+   {...valid,packet:{...valid.packet!,type:16}},
+ ];
+ expect(analyzeHashes(forged,[])).toEqual([]);
+ expect(packetTypeCounts(forged)).toEqual([]);
+ expect(summarizePacketTypes(forged)).toEqual([]);
+ expect(summarizeTransportScopes(forged)).toEqual([]);
+});
+it("ROUTE-01: ein Hash zweimal im selben Paket zählt als eine Paketbeobachtung",()=>{
+ const input=[frame("Direct",["ab","ab"]),frame("Flood",["ab"])];
+ expect(analyzeHashes(input,[])).toMatchObject([{hash:"ab",packets:2}]);
+});
+it("ROUTE-01: Paket- und Hashstatistiken trennen Lokal, Import und unbekannt",()=>{
+ const event=(provenance:"local"|"imported"|"unknown")=>({
+  ...frame("Flood",["ab"]),
+  type:provenance==="imported"?"Import":"Empfang",
+  source:provenance==="local"?"Lokaler Companion":
+    provenance==="imported"?"Lokale Aufzeichnung (nicht live verifiziert)":"unbekannt",
+  provenance
+ });
+ const data=[event("local"),event("imported"),event("unknown")];
+ expect(analyzeHashes(data,[])[0]).toMatchObject({
+  packets:3,local:1,imported:1,unknown:1
+ });
+ expect(packetTypeCounts(data)[0]).toMatchObject({
+  route:"Flood",count:3,local:1,imported:1,unknown:1
+ });
 });

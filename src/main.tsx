@@ -23,6 +23,7 @@ import { MonitorPanel } from "./MonitorPanel";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
 import { payloadTypeMeaning } from "./protocol";
+import { publicPacketMetadata } from "./privacy";
 import { AdminPanel } from "./Admin";
 import { planTrace } from "./routeValidation";
 import { TraceComparisonPanel } from "./TraceComparisonPanel";
@@ -127,6 +128,10 @@ function App() {
       (!since || e.at >= new Date(since).toISOString()) &&
       JSON.stringify(e).toLowerCase().includes(filter.toLowerCase()),
   );
+  const routingObservations = events.flatMap(e=>{
+    const packet=publicPacketMetadata(e.packet);
+    return packet?[{event:e,packet}]:[];
+  });
   const tests = node.tests.filter(
     (t) =>
       (!type || t.status === type) &&
@@ -665,16 +670,16 @@ function App() {
             </article>
             <article className="panel">
               <h2>Routing- und Hashübersicht – abgeleitete Auswertung</h2>
-              <p className="caption">Datenbasis: {events.filter(e=>!!e.packet&&eventProvenance(e)==="local").length} lokale Empfangslogs,
-                {" "}{events.filter(e=>!!e.packet&&eventProvenance(e)==="imported").length} importierte Aufzeichnungen,
-                {" "}{events.filter(e=>!!e.packet&&eventProvenance(e)==="unknown").length} Ereignisse unbekannter Herkunft.
+              <p className="caption">Datenbasis: {routingObservations.filter(({event})=>eventProvenance(event)==="local").length} lokale Empfangslogs,
+                {" "}{routingObservations.filter(({event})=>eventProvenance(event)==="imported").length} importierte Aufzeichnungen,
+                {" "}{routingObservations.filter(({event})=>!["local","imported"].includes(eventProvenance(event))).length} Ereignisse unbekannter Herkunft.
                 Die Hashzuordnung wird aus vorhandenen Kennungen abgeleitet und ist kein bestätigter Funkweg.</p>
               <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
               <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Routingart</th><th>Beobachtete Pakete</th></tr></thead>
+                  <thead><tr><th>Routingart</th><th>Pakete gesamt</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
                   <tbody>
-                    {packetTypeCounts(events).map((r) => <tr key={r.route}><td>{r.route}</td><td>{r.count}</td></tr>)}
+                    {packetTypeCounts(events).map((r) => <tr key={r.route}><td>{r.route}</td><td>{r.count}</td><td>{r.local}</td><td>{r.imported}</td><td>{r.unknown}</td></tr>)}
                   </tbody>
                 </table>
               </div>
@@ -705,10 +710,10 @@ function App() {
               <h3>Beobachtete Pfad-Hashes</h3>
               {analyzeHashes(events, node.stations).length ? <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Hash</th><th>Beobachtungen</th><th>Lokale Zuordnung</th></tr></thead>
+                  <thead><tr><th>Hash</th><th>Pakete</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th><th>Lokale Zuordnung</th></tr></thead>
                   <tbody>{analyzeHashes(events,node.stations).map((h) => <tr key={h.hash}>
                     <td><code>{h.hash}</code></td>
-                    <td>{h.packets}</td>
+                    <td>{h.packets}</td><td>{h.local}</td><td>{h.imported}</td><td>{h.unknown}</td>
                     <td>{h.confidence === "unbekannt" ? "Keine bekannte Station" : h.confidence === "mehrdeutig" ? "Mehrdeutig: " + h.candidateNames.join(", ") : "Kennung passt lokal: " + h.candidateNames.join(", ")}</td>
                   </tr>)}</tbody>
                 </table>
@@ -718,36 +723,29 @@ function App() {
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               {tools}
-              {events
-                .filter((e) => e.packet)
-                .map((e) => (
+              {routingObservations.map(({event:e,packet:p})=>(
                   <details key={e.id}>
                     <summary>
-                      {e.packet!.route} · {e.packet!.hashes.length} Hops ·{" "}
-                      {new Date(e.at).toLocaleString("de-DE")}
+                      {p.route} · {p.hashes.length} Pfad-Hashes ·{" "}
+                      {new Date(e.at).toLocaleString("de-DE")} ·{" "}
+                      {eventProvenance(e)==="imported"?"Importiert (nicht live verifiziert)":
+                        eventProvenance(e)==="local"?"Lokaler Empfang":"Herkunft unbekannt"}
                     </summary>
-                    <p>Pakettyp: {payloadTypeMeaning(e.packet!.type,e.packet!.version).label} (Payload-Version {e.packet!.version})</p>
-                    {!payloadTypeMeaning(e.packet!.type,e.packet!.version).documented &&
-                      <p role="note">Pakettyp nicht verifiziert: {payloadTypeMeaning(e.packet!.type,e.packet!.version).note}</p>}
-                    <p>
-                      Transportcodes (1 = Scope-Code, 2 = reserviert):{" "}
-                      {e.packet!.scopes.length===2 ? e.packet!.scopes.join(", ") : "nicht vorhanden"}
-                    </p>
-                    {e.packet!.hashes.map((h, i) => {
-                      const matches = node.stations.filter((s) =>
-                        s.key.startsWith(h),
-                      );
-                      return (
-                        <p key={i}>
-                          {h}:{" "}
-                          {matches.length === 1
-                            ? matches[0].name
-                            : matches.length
-                              ? "Mehrdeutig: " +
-                                matches.map((s) => s.name).join(", ")
-                              : "Unbekannt"}
-                        </p>
-                      );
+                    <p>Pakettyp: {payloadTypeMeaning(p.type,p.version).label} (Payload-Version {p.version})</p>
+                    {!payloadTypeMeaning(p.type,p.version).documented &&
+                      <p role="note">Pakettyp nicht verifiziert: {payloadTypeMeaning(p.type,p.version).note}</p>}
+                    <p>Transportcodes (1 = Scope-Code, 2 = reserviert):{" "}
+                      {p.scopes.length===2?p.scopes.join(", "):"nicht vorhanden"}</p>
+                    {p.hashes.map((hash,i)=>{
+                      const matches=node.stations.filter(s=>/^[a-f0-9]{64}$/i.test(s.key) &&
+                        s.key.toLowerCase().startsWith(hash));
+                      return <p key={i}>{hash}:{" "}
+                        {matches.length===1
+                          ?"Lokaler Kennungsabgleich: "+(matches[0].name||matches[0].key.slice(0,12))
+                          :matches.length
+                            ?"Mehrdeutig: "+matches.map(s=>s.name||s.key.slice(0,12)).join(", ")
+                            :"Keine bekannte Station"}
+                        {" "}– kein Nachweis einer Paketweiterleitung.</p>;
                     })}
                   </details>
                 ))}

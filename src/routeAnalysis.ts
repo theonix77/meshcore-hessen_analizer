@@ -1,42 +1,59 @@
 import type { LocalEvent } from "./node";
 import type { Station } from "./protocol";
+import { publicPacketMetadata } from "./privacy";
 
-/** A hash match is a LOCAL candidate, never evidence that the repeater forwarded a packet. */
+/** Hash prefix matching remains a LOCAL candidate, not radio-forwarding proof. */
 export type HashInsight = {
   hash: string;
   packets: number;
+  local: number;
+  imported: number;
+  unknown: number;
   candidateNames: string[];
   confidence: "unbekannt" | "mehrdeutig" | "lokaler-kennungsabgleich";
 };
-export function analyzeHashes(events: Pick<LocalEvent, "packet">[], stations: Pick<Station, "key" | "name">[]): HashInsight[] {
-  const observations = new Map<string, number>();
+type RoutingObservation = Pick<LocalEvent,"packet"> &
+  Partial<Pick<LocalEvent,"type"|"source"|"provenance">>;
+/** Count each public path hash at most once per received packet. */
+export function analyzeHashes(events: RoutingObservation[], stations: Pick<Station,"key"|"name">[]): HashInsight[] {
+  const observations = new Map<string,{packets:number;local:number;imported:number;unknown:number}>();
   for (const event of events) {
-    for (const hash of event.packet?.hashes ?? []) {
-      if (!/^(?:[a-f0-9]{2}){1,8}$/i.test(hash)) continue;
-      observations.set(hash.toLowerCase(), (observations.get(hash.toLowerCase()) ?? 0) + 1);
+    const packet=publicPacketMetadata(event.packet);
+    if (!packet) continue;
+    for (const hash of new Set(packet.hashes)) {
+      const entry=observations.get(hash) ?? {packets:0,local:0,imported:0,unknown:0};
+      entry.packets++;
+      entry[origin(event)]++;
+      observations.set(hash,entry);
     }
   }
-  return [...observations].map(([hash,packets]) => {
-    const candidates = stations.filter(s => s.key.toLowerCase().startsWith(hash));
-    const confidence: HashInsight["confidence"] = candidates.length === 0 ? "unbekannt" :
-      candidates.length === 1 ? "lokaler-kennungsabgleich" : "mehrdeutig";
+  return [...observations].map(([hash,counts])=>{
+    const candidates=stations.filter(s=>/^[a-f0-9]{64}$/i.test(s.key) &&
+      s.key.toLowerCase().startsWith(hash));
     return {
-      hash,
-      packets,
-      candidateNames: candidates.map(s => s.name || s.key.slice(0, 12)),
-      confidence,
+      hash,...counts,
+      candidateNames:candidates.map(s=>s.name || s.key.slice(0,12)),
+      confidence: candidates.length===0?"unbekannt" as const:
+        candidates.length===1?"lokaler-kennungsabgleich" as const:"mehrdeutig" as const
     };
-  }).sort((a,b) => b.packets - a.packets || a.hash.localeCompare(b.hash));
+  }).sort((a,b)=>b.packets-a.packets||a.hash.localeCompare(b.hash));
 }
-export function packetTypeCounts(events: Pick<LocalEvent,"packet">[]): {route:string; count:number}[] {
-  const m = new Map<string,number>();
-  for (const e of events) {
-    if (!e.packet) continue;
-    m.set(e.packet.route,(m.get(e.packet.route) ?? 0)+1);
+export function packetTypeCounts(events: RoutingObservation[]): {
+  route:string;count:number;local:number;imported:number;unknown:number
+}[] {
+  const counts=new Map<string,{route:string;count:number;local:number;imported:number;unknown:number}>();
+  for (const event of events) {
+    const packet=publicPacketMetadata(event.packet);
+    if (!packet) continue;
+    const entry=counts.get(packet.route) ?? {
+      route:packet.route,count:0,local:0,imported:0,unknown:0
+    };
+    entry.count++;
+    entry[origin(event)]++;
+    counts.set(packet.route,entry);
   }
-  return [...m].map(([route,count]) => ({route,count})).sort((a,b)=>b.count-a.count);
+  return [...counts.values()].sort((a,b)=>b.count-a.count||a.route.localeCompare(b.route));
 }
-
 
 /** ROUTE-01/02: Packet summaries contain only already decoded header fields. */
 import { payloadTypeMeaning } from "./protocol";
@@ -82,9 +99,8 @@ function countOrigin<T extends { total: number; local: number; imported: number;
 export function summarizePacketTypes(events: Observation[]): PacketTypeObservation[] {
   const counts = new Map<string, PacketTypeObservation>();
   for (const e of events) {
-    const p = e.packet;
-    if (!p || !Number.isInteger(p.type) || p.type < 0 || p.type > 15 ||
-        !Number.isInteger(p.version) || p.version < 1 || p.version > 4) continue;
+    const p = publicPacketMetadata(e.packet);
+    if (!p) continue;
     const key = `${p.version}:${p.type}`;
     let item = counts.get(key);
     if (!item) {
@@ -104,9 +120,8 @@ export function summarizePacketTypes(events: Observation[]): PacketTypeObservati
 export function summarizeTransportScopes(events: Observation[]): ScopeObservation[] {
   const counts = new Map<string, ScopeObservation>();
   for (const e of events) {
-    const p = e.packet;
-    if (!p || !["Transport-Flood", "Transport-Direct"].includes(p.route) ||
-        p.scopes.length !== 2 || p.scopes.some(x => !Number.isInteger(x) || x < 0 || x > 65535)) continue;
+    const p = publicPacketMetadata(e.packet);
+    if (!p || !["Transport-Flood", "Transport-Direct"].includes(p.route)) continue;
     const [scopeCode, reservedCode] = p.scopes;
     const key = `${scopeCode}:${reservedCode}`;
     let item = counts.get(key);
