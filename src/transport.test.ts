@@ -10,6 +10,7 @@ it("erkennt fehlende Browser-APIs und unsicheren Kontext", () => {
   expect(capabilities().ble).toBe(false);
 });
 it("BLE schreibt nur nach Auswahl, übernimmt Frame-Ausschnitt, meldet Abbruch", async () => {
+  vi.stubGlobal("isSecureContext", true);
   let receiveNotification = () => {};
   let disconnect = () => {};
   const rx = {
@@ -18,6 +19,7 @@ it("BLE schreibt nur nach Auswahl, übernimmt Frame-Ausschnitt, meldet Abbruch",
       receiveNotification = cb;
     }),
     startNotifications: vi.fn(async () => {}),
+    removeEventListener: vi.fn(),
   };
   const tx = { writeValueWithResponse: vi.fn(async () => {}) };
   const service = {
@@ -34,6 +36,7 @@ it("BLE schreibt nur nach Auswahl, übernimmt Frame-Ausschnitt, meldet Abbruch",
     addEventListener: vi.fn((_: string, cb: () => void) => {
       disconnect = cb;
     }),
+    removeEventListener: vi.fn(),
   };
   const requestDevice = vi.fn(async () => device);
   vi.stubGlobal("navigator", { bluetooth: { requestDevice } });
