@@ -4,7 +4,7 @@ import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,monitorPacketType
 const now=Date.UTC(2026,9,20,12);
 const make=(id:string,ago:number,type="Empfang",source="Lokaler Companion"):LocalEvent=>({
  id,at:new Date(now-ago).toISOString(),type,source,detail:"Funkpaket am eigenen Node beobachtet.",
- packet:{route:"Flood",hashes:["aabb"],scopes:[17],type:1,version:1,width:1,payloadBytes:0}
+ packet:{route:"Flood",hashes:["aa"],scopes:[],type:1,version:1,width:1,payloadBytes:0}
 });
 const data=[
  make("hour",20*60_000),
@@ -16,7 +16,7 @@ const data=[
 ];
 it("kombiniert Zeit, Herkunft, Typ und Kennung ohne Originaldaten zu verändern",()=>{
  const before=JSON.stringify(data);
- const seen=filterMonitorEvents(data,{...defaultMonitorFilters,period:"hour",origin:"local",type:"Empfang",query:"aabb"},now);
+ const seen=filterMonitorEvents(data,{...defaultMonitorFilters,period:"hour",origin:"local",type:"Empfang",query:"aa"},now);
  expect(seen.map(x=>x.id)).toEqual(["hour"]);
  expect(JSON.stringify(data)).toBe(before);
 });
@@ -40,13 +40,13 @@ it("klassifiziert nur belegbare Quellen als live bzw. importiert",()=>{
  expect(eventOrigin(make("x",0,"Empfang","fremder Datenstrom"))).toBe("unknown");
 });
 it("durchsucht nur erlaubte Metadaten, nicht nicht angezeigte Payloads",()=>{
- expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"aabb"},now)).toHaveLength(data.length);
+ expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"aa"},now)).toHaveLength(data.length);
  expect(filterMonitorEvents(data,{...defaultMonitorFilters,query:"keine-erfundene-kennung"},now)).toHaveLength(0);
 });
 
 it("RX-02: filtert Pakettypen getrennt nach Payload-Version, ohne Ereignistypen zu verwechseln",()=>{
  const receive=(id:string,type:number,version:number):LocalEvent=>({
-  ...make(id,1000),packet:{...make(id,1000).packet!,type,version,scopes:[],width:2}
+  ...make(id,1000),packet:{...make(id,1000).packet!,type,version,hashes:["aabb"],scopes:[],width:2}
  });
  const input=[receive("trace-v1",9,1),receive("trace-v2",9,2),
    receive("text-v1",2,1),{...make("no-header",1000),packet:undefined}];
@@ -59,7 +59,7 @@ it("RX-02: filtert Pakettypen getrennt nach Payload-Version, ohne Ereignistypen 
    .toHaveLength(0);
 });
 it("RX-02: ungültige und fehlende Paketheader werden nicht als bestätigte Pakettypen angeboten",()=>{
- const normal={...make("valid",0),packet:{...make("valid",0).packet!,scopes:[],width:2}};
+ const normal={...make("valid",0),packet:{...make("valid",0).packet!,hashes:["aabb"],scopes:[],width:2}};
  expect(monitorPacketTypeKey(normal)).toBe("1:1");
  expect(monitorPacketTypeKey({...normal,packet:undefined})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:16}})).toBeNull();
@@ -67,4 +67,13 @@ it("RX-02: ungültige und fehlende Paketheader werden nicht als bestätigte Pake
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:NaN}})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,route:"not-a-route"}})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,hashes:["aabbcc"]}})).toBeNull();
+});
+
+it("RX-02: Suche übernimmt ausschließlich validierte Hash- und Scope-Felder",()=>{
+ const good=make("good",0);
+ const invalid={...good,id:"invalid",packet:{...good.packet!,hashes:["deadbeef"],scopes:[19]}};
+ expect(filterMonitorEvents([good,invalid],{...defaultMonitorFilters,query:"deadbeef"},now)).toHaveLength(0);
+ expect(filterMonitorEvents([good,invalid],{...defaultMonitorFilters,query:"19"},now)).toHaveLength(0);
+ expect(filterMonitorEvents([good,invalid],{...defaultMonitorFilters,query:"aa"},now).map(e=>e.id))
+   .toEqual(["good"]);
 });

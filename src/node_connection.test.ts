@@ -438,3 +438,15 @@ it("markiert nach Abbruch unmittelbar nach letzter Geräteantwort keinen Node al
   expect(node.connectionKind).toBeUndefined();
   expect(close).toHaveBeenCalledOnce();
 });
+
+it("RX-01: verkürzte Advert-Pushes erzeugen keine Stationskennung",async()=>{
+ const radio=fakeCompanion();
+ const n=new NodeClient();await n.connect("serial");
+ radio.deliver(Uint8Array.from([128,0xaa,0xbb]));
+ expect(n.events[0].type).toBe("Protokollfehler");
+ expect(n.events.some(e=>e.type==="Advert")).toBe(false);
+ const complete=new Uint8Array(33);complete[0]=128;complete.fill(0xab,1);
+ radio.deliver(complete);
+ expect(n.events[0]).toMatchObject({type:"Advert",source:"ab".repeat(32)});
+ await n.disconnect();
+});

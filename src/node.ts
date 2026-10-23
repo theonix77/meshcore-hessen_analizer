@@ -210,6 +210,8 @@ export class NodeClient {
         this.emit();
       }
       if (b[0] === 128) {
+        // PUSH_CODE_ADVERT: 1 byte code plus complete 32-byte public key.
+        if (b.length < 33) throw Error("Stationsankündigung ohne vollständige 32-Byte-Kennung.");
         this.event(
           "Advert",
           "Kennung beobachtet; Kontaktliste kann älter sein.",

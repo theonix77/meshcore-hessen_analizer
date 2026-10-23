@@ -38,9 +38,11 @@ export function validEventTime(value: string, now: number): number | null {
 }
 /** Avoid matching arbitrary JSON/protocol internals or undisclosed payloads. */
 function searchable(event: LocalEvent): string {
-  return [event.id,event.type,event.source,event.detail,
-    ...(event.packet?.hashes ?? []),event.packet?.route ?? "",
-    ...(event.packet?.scopes ?? []).map(String)
+  const safe=publicEventMetadata(event);
+  // Query exactly the validated packet header subset also used by the display/export.
+  return [event.id,safe.type,safe.source,event.detail,
+    ...(safe.packet?.hashes ?? []),safe.packet?.route ?? "",
+    ...(safe.packet?.scopes ?? []).map(String)
   ].filter(x=>typeof x==="string").join(" ").toLocaleLowerCase("de-DE");
 }
 export function filterMonitorEvents(

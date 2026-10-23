@@ -1,0 +1,35 @@
+import {expect,it} from "vitest";
+import {exportMonitorCsv} from "./monitorExport";
+import type {LocalEvent} from "./node";
+
+const receive:LocalEvent={
+ id:"synthetic",at:"2026-10-23T07:00:00.000Z",
+ type:"Empfang",source:"Lokaler Companion",provenance:"local",
+ timeBasis:"browser-receipt",detail:"DO_NOT_EXPORT_PRIVATE_DETAILS",
+ snr:-9.25,rssi:-97,
+ packet:{route:"Flood",type:9,version:1,width:2,
+   hashes:["aabb"],scopes:[],payloadBytes:42}
+};
+it("RX-02: CSV enthält Header-Pakettyp, Payload-Version, Pfad und gültige Signalwerte",()=>{
+ const text=exportMonitorCsv([receive]);
+ expect(text).toContain("MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes");
+ expect(text).toContain('"Trace (TRACE)";"1";"Flood";"aabb"');
+ expect(text).toContain('"-9.25";"-97"');
+ expect(text).not.toContain("DO_NOT_EXPORT_PRIVATE_DETAILS");
+ expect(text.split("\r\n")).toHaveLength(2);
+});
+it("RX-06: manipulierte Paket-Metadaten gelangen nicht in den CSV-Export",()=>{
+ const bad:LocalEvent={...receive,packet:{...receive.packet!,hashes:["PRIVATE_PACKET_BYTES"]}};
+ const text=exportMonitorCsv([bad]);
+ expect(text).not.toContain("PRIVATE_PACKET_BYTES");
+ expect(text).not.toContain("Trace (TRACE)");
+ expect(text.split("\r\n")[1].split(";")).toHaveLength(15);
+});
+it("RX-06: importierte Ereignisse werden nicht als Live-Empfang ausgegeben",()=>{
+ const event:LocalEvent={...receive,type:"Import",source:"=HYPERLINK(secret)",
+   provenance:"imported",packet:undefined};
+ const text=exportMonitorCsv([event]);
+ expect(text).toContain("Importierte Aufzeichnung (nicht live verifiziert)");
+ expect(text).toContain("Herkunft nicht verifiziert");
+ expect(text).not.toContain("HYPERLINK");
+});

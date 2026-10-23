@@ -2,7 +2,8 @@ import { useState } from "react";
 import { publicEventMetadata } from "./privacy";
 import { payloadTypeMeaning } from "./protocol";
 import type { LocalEvent } from "./node";
-import { csvField, download } from "./storage";
+import { download } from "./storage";
+import { exportMonitorCsv } from "./monitorExport";
 import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, monitorPacketTypeKey, type MonitorFilters } from "./monitorFilters";
 
 export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>}) {
@@ -24,20 +25,8 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
  const exportJson=()=>download("meshcore-ereignisse-gefiltert.json",
    JSON.stringify({version:1,source:"Gefilterter lokaler Browserexport (nicht unabhängig verifiziert)",
      filtered:true,events:visible.map(publicEventMetadata)},null,2));
- const exportCsv=()=>{
-   const rows=["Zeit;Typ;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;DeviceInfo-Format (Legacy);Unsicherheit",
-      ...visible.map(e=>{
-        const safe=publicEventMetadata(e);
-        const uncertainty = safe.timeBasis==="browser-receipt"
-          ? "Browser-Empfangszeit, nicht unabhängig verifiziert"
-          : "Aufzeichnungszeit oder Herkunft nicht unabhängig verifiziert";
-        return [safe.at,safe.type,monitorOriginName[eventOrigin(e)],safe.source,
-          safe.snr===undefined?"":String(safe.snr),safe.rssi===undefined?"":String(safe.rssi),safe.detail,
-          safe.timeBasis,safe.firmware??"",safe.protocolVersion===undefined?"":String(safe.protocolVersion),uncertainty]
-          .map(x=>csvField(String(x))).join(";");
-      })];
-   download("meshcore-ereignisse-gefiltert.csv",rows.join("\r\n"),"text/csv;charset=utf-8");
- };
+ const exportCsv=()=>download("meshcore-ereignisse-gefiltert.csv",
+   exportMonitorCsv(visible),"text/csv;charset=utf-8");
  return <article className="panel">
    <h2>Lokale Empfangsereignisse</h2>
    <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung oder Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher. Bei Trace ist SNR ausschließlich der am eigenen Node beobachtete Empfangspegel – kein bestätigter Hop-SNR-Wert.</p>
