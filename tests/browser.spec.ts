@@ -599,6 +599,9 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
           contact.fill(0x11,2,33);contact[33]=2;
           contact.set(new TextEncoder().encode("Simulierter Repeater"),100);
           enqueue(contact);
+          // Synthetischer Empfangslog: Header vom Typ ADVERT, -10 dB / -95 dBm.
+          // Kein dekodierter Nachrichtentext und kein Trace-Nachweis.
+          enqueue(Uint8Array.from([136,0xd8,0xa1,0x11,0x01,0xab,0x00]));
           enqueue(Uint8Array.from([4]));
         }else if(cmd[0]===36){
           traceCommands++;
@@ -622,6 +625,11 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await page.goto("/#Mein%20Node");
  await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
  await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.goto("/#Paketmonitor");
+ await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByLabel("Paketmonitor-Pakettyp").selectOption("1:4");
+ await expect(page.getByText("1 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await expect(page.locator("summary").filter({hasText:"SNR -10 dB"})).toContainText("RSSI -95 dBm");
  await page.goto("/#Hop-Test");
  const key=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticKey:string}).__meshcoreSyntheticKey);
  await page.getByLabel("Repeater auswählen").selectOption(key);
