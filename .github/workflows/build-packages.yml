@@ -10,6 +10,22 @@ jobs:
   packages:
     name: XAMPP, KeyHelp und Go-Backend
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: integration_only
+          MARIADB_DATABASE: analyzer_test
+        ports:
+          - 3306:3306
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: analyzer_test
+      DB_USER: root
+      DB_PASSWORD: integration_only
+      DB_TLS_MODE: disabled
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,11 +36,30 @@ jobs:
         with:
           go-version: '1.26.9'
           cache-dependency-path: backend/go.sum
-      - name: Tests und Frontend-Build
+      - name: Frontend-Tests und Build
         run: |
           npm ci
           npm test
           npm run build
+          npm audit --audit-level=high
+      - name: MariaDB fuer Backendtests abwarten
+        run: |
+          for attempt in $(seq 1 40); do
+            if docker exec "${{ job.services.mariadb.id }}" healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MariaDB nicht bereit" >&2
+          exit 1
+      - name: Backend-Tests und Sicherheitspruefung
+        working-directory: backend
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go test -race ./...
+          go vet ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - name: Fuenf getrennte Installationspakete erstellen
         shell: pwsh
         run: ./deploy/downloads/build-packages.ps1 -SourceCommit '${{ github.sha }}'
