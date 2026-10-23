@@ -4,6 +4,9 @@ export type MapKind = "alle" | "repeater" | "andere";
 export type MapAge = "alle" | "24h" | "7d" | "unbekannt";
 export const stationSource=(s:Station)=>s.source?.trim()||"Herkunft unbekannt";
 export const knownMapSources=(stations:readonly Station[])=>[...new Set(stations.map(stationSource))].sort();
+/** A previously selected data source must never hide all new contacts after reconnect. */
+export const resolvedMapSource=(selected:string,sources:readonly string[])=>
+  selected==="alle"||sources.includes(selected)?selected:"alle";
 export function validStationSeen(s:Station,now=Date.now()):number|null {
  const millis=s.seen*1000;
  return Number.isFinite(millis)&&millis>0&&millis<=now?millis:null;

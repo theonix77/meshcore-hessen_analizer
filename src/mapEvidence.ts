@@ -3,6 +3,8 @@ import type { Test } from "./node";
 import { hasMapLocation,validStationSeen,stationSource } from "./mapFilters";
 import {stationProvenance} from "./provenance";
 import {validatedLocalTrace} from "./hopEvidence";
+import {structurallyValidTrace} from "./traceComparison";
+import {traceEvidence} from "./provenance";
 
 export function confirmedStationTraces(station:Station,all:Station[],tests:Test[]):Test[]{
  // A hash in an unrelated reply does not establish a link to this station.
@@ -24,8 +26,11 @@ export function mapStationDetails(station:Station,all:Station[],tests:Test[],now
   evidence:seen===null?"Bekannter Kontakt ohne gültigen Beobachtungszeitpunkt":"Bekannter Kontakt mit gemeldeter letzter Beobachtung – kein Online-Nachweis",
   confirmedCount:confirmed.length,
   traceLabel:confirmed.length?confirmed.length+" passende, lokal bestätigte Trace-Antwort(en) im gespeicherten Verlauf. Nicht aktuell online.":"Kein eindeutig zugeordneter bestätigter Trace",
-  ambiguousHashes:tests.some(t=>t.reply?.hashes.some(hash=>
-   station.key.toLowerCase().startsWith(hash.toLowerCase()) &&
-   all.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase())).length>1)),
+  // Only coherent locally received traces can raise a collision warning.
+  // Arbitrary imported reply bytes or malformed historical paths are not evidence.
+  ambiguousHashes:tests.some(t=>traceEvidence(t)==="confirmed" &&
+   structurallyValidTrace(t) && t.reply!.hashes.some(hash=>
+     station.key.toLowerCase().startsWith(hash.toLowerCase()) &&
+     all.filter(s=>s.key.toLowerCase().startsWith(hash.toLowerCase())).length>1)),
  };
 }

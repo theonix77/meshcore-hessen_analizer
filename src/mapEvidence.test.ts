@@ -32,3 +32,14 @@ it("bestätigt nur vollständige lokale Traces und niemals zufällige Fremd-Hash
  expect(confirmedStationTraces(d,arr,[{...ok,reply:{...ok.reply!,hashes:["ff"]}}])).toHaveLength(0);
  expect(confirmedStationTraces(d,arr,[{...ok,route:[a.key]}])).toHaveLength(0);
 });
+
+it("NET-03: gefälschte, importierte und fehlerhafte Trace-Hashes erzeugen keine bestätigte Hashkollision",()=>{
+ const valid=t(["aa"]);
+ expect(mapStationDetails(a,[a,b],[valid],now).ambiguousHashes).toBe(true);
+ const imported={...valid,source:"Lokaler Import (nicht live verifiziert)"};
+ expect(mapStationDetails(a,[a,b],[imported],now).ambiguousHashes).toBe(false);
+ const invalidPath={...valid,reply:{...valid.reply!,hashes:["ff"]}};
+ expect(mapStationDetails(a,[a,b],[invalidPath],now).ambiguousHashes).toBe(false);
+ const untrusted={...valid,reply:{...valid.reply!,tag:42}};
+ expect(mapStationDetails(a,[a,b],[untrusted],now).ambiguousHashes).toBe(false);
+});

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { filterMapStations,knownMapSources,hasMapLocation } from "./mapFilters";
+import { filterMapStations,knownMapSources,hasMapLocation,resolvedMapSource } from "./mapFilters";
 import type { Station } from "./protocol";
 const now=Date.UTC(2026,9,20,10);
 const fixtures: Station[]=[
@@ -33,4 +33,15 @@ it("verhindert die Anzeige defekter, fehlender und außerhalb des Globus liegend
  expect(hasMapLocation({...fixtures[0],lat:NaN})).toBe(false);
  expect(hasMapLocation({...fixtures[0],lat:91})).toBe(false);
  expect(hasMapLocation(fixtures[0])).toBe(true);
+});
+
+it("NET-02: beim Wechsel der Node-Quelle bleibt kein verwaister Quellenfilter aktiv",()=>{
+ const originally=["Lokaler Kontakt","Manuell importierte Kontaktliste"];
+ expect(resolvedMapSource("Manuell importierte Kontaktliste",originally))
+   .toBe("Manuell importierte Kontaktliste");
+ const next=["Lokaler Kontakt"];
+ expect(resolvedMapSource("Manuell importierte Kontaktliste",next)).toBe("alle");
+ expect(filterMapStations(fixtures,"alle","alle",now,
+   resolvedMapSource("Manuell importierte Kontaktliste",next))).toHaveLength(4);
+ expect(resolvedMapSource("alle",[])).toBe("alle");
 });

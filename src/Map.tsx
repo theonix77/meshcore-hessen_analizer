@@ -3,7 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type {Station} from "./protocol";
 import type {Test} from "./node";
-import {filterMapStations,hasMapLocation,knownMapSources,stationSource,type MapAge,type MapKind} from "./mapFilters";
+import {filterMapStations,hasMapLocation,knownMapSources,resolvedMapSource,type MapAge,type MapKind} from "./mapFilters";
 import {mapStationDetails} from "./mapEvidence";
 import {validatedLocalTrace} from "./hopEvidence";
 
@@ -17,7 +17,11 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  const [selectedKey,setSelectedKey]=useState("");
  const [stationSearch,setStationSearch]=useState("");
  const sources=useMemo(()=>knownMapSources(stations),[stations]);
- const visible=useMemo(()=>filterMapStations(stations,kind,age,Date.now(),source),[stations,kind,age,source]);
+ const effectiveSource=resolvedMapSource(source,sources);
+ // Reconnecting a different companion can eliminate a previously selected source.
+ useEffect(()=>{if(source!==effectiveSource)setSource(effectiveSource);},[source,effectiveSource]);
+ const visible=useMemo(()=>filterMapStations(stations,kind,age,Date.now(),effectiveSource),
+   [stations,kind,age,effectiveSource]);
  const locations=useMemo(()=>visible.filter(hasMapLocation),[visible]);
  const selected=visible.find(s=>s.key===selectedKey);
  const details=selected?mapStationDetails(selected,stations,tests):null;
@@ -75,7 +79,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
     </select>
    </label>
    {sources.length>1&&<label>Datenquelle
-     <select aria-label="Karten-Datenquelle" value={source} onChange={e=>setSource(e.target.value)}>
+     <select aria-label="Karten-Datenquelle" value={effectiveSource} onChange={e=>setSource(e.target.value)}>
       <option value="alle">Alle vorhandenen Quellen</option>{sources.map(s=><option key={s} value={s}>{s}</option>)}
      </select>
    </label>}

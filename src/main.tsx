@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NodeClient, type Test } from "./node";
 import { capabilities } from "./transport";
@@ -132,6 +132,11 @@ function App() {
     const packet=publicPacketMetadata(e.packet);
     return packet?[{event:e,packet}]:[];
   });
+  // NodeClient mutates a Test when the radio reply arrives. A stable key
+  // preserves Leaflet map instances through unrelated RX/UI updates, while
+  // still refreshing the map after trace status/reply transitions.
+  const mapTraceKey = node.tests.map(t=>t.id+":"+t.status+":"+(t.replyAt??"")).join("|");
+  const mapTests = useMemo(()=>node.tests.filter(t=>t.reply),[node.tests,mapTraceKey]);
   const tests = node.tests.filter(
     (t) =>
       (!type || t.status === type) &&
@@ -340,7 +345,7 @@ function App() {
                 <h2>Deine Netzansicht</h2>
                 <NetworkMap
                   stations={node.stations}
-                  tests={node.tests.filter((t) => t.reply)}
+                  tests={mapTests}
                   route={route}
                   onSelect={choose}
                 />
@@ -613,7 +618,7 @@ function App() {
               <h2>Geplante Route</h2>
               <NetworkMap
                 stations={node.stations}
-                tests={node.tests.filter((t) => t.reply)}
+                tests={mapTests}
                 route={route}
                 onSelect={choose}
               />
