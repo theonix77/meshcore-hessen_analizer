@@ -294,7 +294,7 @@ Die Spalte „Prüfung“ nennt die relevanten Testdateien, **nicht** einen Einz
 | RX-05 | R2 / deaktiviert | `docs/Observer.md` | `keine R1-Observerausführung` | R2-Freigabe fehlt |
 | RX-06 | teilweise | `src/node.ts; src/storage.ts` | `src/protocol.test.ts` | Datenschutzprüfung Export/LocalStorage und echter Nachrichtenereignisse |
 | NET-01 | teilweise | `src/Map.tsx; src/node.ts` | `tests/browser.spec.ts` | Nur lokale Kontaktstationen; Observer-Anteile R2 |
-| NET-02 | implementiert / CI-geprüft | src/Map.tsx; src/mapFilters.ts | src/mapFilters.test.ts; tests/browser.spec.ts | Kartenquellen und Zeiten mit realen Stationen prüfen |
+| NET-02 | implementiert; neuer Grenzzeit-/Kartenlebenszyklus-Fix noch nicht CI-geprüft | src/Map.tsx; src/mapFilters.ts | src/mapFilters.test.ts; tests/browser.spec.ts (synthetischer Node-Kontakt, Altersgrenze, Karteninstanz, Route) | Neue Frontend-/Browserintegration und reale Kontakte/Koordinaten noch abnehmen |
 | NET-03 | implementiert / CI-geprüft | src/Map.tsx; src/mapEvidence.ts | src/mapEvidence.test.ts; tests/browser.spec.ts | Stationsdetails mit realen Koordinaten prüfen |
 | NET-04 | implementiert / CI-geprüft | `src/Map.tsx; src/main.tsx` | `tests/browser.spec.ts` | Reale Anzeige mit Datenquelle und Zeitstempel prüfen |
 | ROUTE-01 | teilweise | `src/protocol.ts; src/routeAnalysis.ts` | `src/protocol.test.ts` | Protokollversionsabdeckung/Fremdpakete mit realen Daten ergänzen |

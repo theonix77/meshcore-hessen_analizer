@@ -625,12 +625,12 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await page.goto("/#Mein%20Node");
  await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
  await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
- await page.goto("/#Paketmonitor");
+ await page.getByRole("navigation").getByRole("link",{name:"Paketmonitor"}).click();
  await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await page.getByLabel("Paketmonitor-Pakettyp").selectOption("1:4");
  await expect(page.getByText("1 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await expect(page.locator("summary").filter({hasText:"SNR -10 dB"})).toContainText("RSSI -95 dBm");
- await page.goto("/#Hop-Test");
+ await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
  const key=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticKey:string}).__meshcoreSyntheticKey);
  await page.getByLabel("Repeater auswählen").selectOption(key);
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
@@ -671,4 +671,86 @@ test("TRACE-Historie: doppelte Archiv-IDs lassen sich einzeln auswählen",async(
  await expect(page.getByRole("region",{name:"Trace-Vergleich"})).toBeVisible();
  await page.getByRole("button",{name:"Historie löschen"}).click();
  await expect(page.getByRole("region",{name:"Trace-Vergleich"})).toHaveCount(0);
+});
+
+test("NET-02/HOP-01: synthetischer Node-Kontakt bleibt nach Zeitgrenze korrekt gefiltert und als Route wählbar",async({page})=>{
+ // Synthetic Web Serial Companion; no actual radio reception or successful Trace.
+ const fixed="2026-10-23T12:00:00.000Z";
+ await page.clock.install({time:new Date(fixed)});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+   let pending:((item:{value?:Uint8Array;done:boolean})=>void)|undefined;
+   const queue:Uint8Array[]=[];
+   let closed=false;
+   const push=(payload:Uint8Array)=>{
+     const frame=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+     if(pending){const reply=pending;pending=undefined;reply({value:frame,done:false});}
+     else queue.push(frame);
+   };
+   const reader={
+     read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):
+       closed?Promise.resolve({done:true}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{pending=resolve;}),
+     cancel:async()=>{closed=true;if(pending){const reply=pending;pending=undefined;reply({done:true});}},
+     releaseLock:()=>{}
+   };
+   const writer={
+     write:async(raw:Uint8Array)=>{
+       const cmd=raw.slice(3);
+       queueMicrotask(()=>{
+         if(cmd[0]===1){
+           const self=new Uint8Array(80);self[0]=5;
+           self.set(new TextEncoder().encode("Synthetischer Node"),58);
+           push(self);
+         }else if(cmd[0]===22){
+           const device=new Uint8Array(80);device[0]=13;device[1]=3;
+           device.set(new TextEncoder().encode("v1.12.0"),60);
+           push(device);
+         }else if(cmd[0]===4){
+           const station=new Uint8Array(144);station[0]=3;station[1]=0xab;
+           station.fill(0x11,2,33);station[33]=2;
+           station.set(new TextEncoder().encode("Synthetischer Repeater"),100);
+           const view=new DataView(station.buffer);
+           const at=Date.parse("2026-10-22T12:00:02.000Z")/1000;
+           view.setUint32(132,at,true);
+           view.setInt32(136,50500000,true);
+           view.setInt32(140,8500000,true);
+           push(station);
+           push(Uint8Array.from([4]));
+         }
+       });
+     },
+     releaseLock:()=>{}
+   };
+   const port={
+     readable:{getReader:()=>reader},writable:{getWriter:()=>writer},
+     open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}
+   };
+   Object.defineProperty(navigator,"serial",{configurable:true,
+     value:{requestPort:async()=>port}});
+ });
+ await page.goto("/#Mein%20Node");
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ // Client-side navigation is essential: page.goto would reconnect a fresh app.
+ await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
+ await page.getByLabel("Karten-Beobachtungszeit").selectOption("24h");
+ await expect(page.getByText("1 Station(en) mit verwendbarer Koordinate von 1 passenden Kontakten.",{exact:false})).toBeVisible();
+ const pane=page.locator(".leaflet-map-pane");
+ await expect(pane).toBeVisible();
+ await page.locator(".leaflet-control-zoom-in").click();
+ await pane.evaluate(el=>el.setAttribute("data-kept-map","true"));
+ await page.getByLabel("Karten-Station suchen").fill("Synthetischer Repeater");
+ await page.getByRole("button",{name:/Synthetischer Repeater.*ab1111/}).click();
+ await page.getByRole("button",{name:"Repeater für Hop-Test übernehmen"}).click();
+ await expect(page.getByText("1 Ziel-Repeater",{exact:false})).toBeVisible();
+ // Route changes must update overlays, not destroy the manually zoomed map.
+ await expect(pane).toHaveAttribute("data-kept-map","true");
+ await page.clock.fastForward(3000);
+ await expect(page.getByText("0 Station(en) mit verwendbarer Koordinate von 0 passenden Kontakten.",{exact:false})).toBeVisible();
+ await expect(pane).toHaveAttribute("data-kept-map","true");
+ await expect(page.getByText("1 Ziel-Repeater",{exact:false})).toBeVisible();
+ await page.getByLabel("Karten-Beobachtungszeit").selectOption("alle");
+ await expect(page.getByText("1 Station(en) mit verwendbarer Koordinate von 1 passenden Kontakten.",{exact:false})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Kartenausschnitt auf sichtbare Stationen anpassen"})).toBeVisible();
+ await expect(pane).toHaveAttribute("data-kept-map","true");
 });

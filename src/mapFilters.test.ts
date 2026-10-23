@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { filterMapStations,knownMapSources,hasMapLocation,resolvedMapSource } from "./mapFilters";
+import { filterMapStations,knownMapSources,hasMapLocation,resolvedMapSource,nextMapRefreshDelay } from "./mapFilters";
 import type { Station } from "./protocol";
 const now=Date.UTC(2026,9,20,10);
 const fixtures: Station[]=[
@@ -44,4 +44,21 @@ it("NET-02: beim Wechsel der Node-Quelle bleibt kein verwaister Quellenfilter ak
  expect(filterMapStations(fixtures,"alle","alle",now,
    resolvedMapSource("Manuell importierte Kontaktliste",next))).toHaveLength(4);
  expect(resolvedMapSource("alle",[])).toBe("alle");
+});
+
+it("NET-02: aktualisiert den 24h-Filter unmittelbar nach Ablauf der Altersgrenze",()=>{
+ const sample={...fixtures[0],seen:(now-86_400_000+1_500)/1000};
+ expect(filterMapStations([sample],"alle","24h",now)).toHaveLength(1);
+ expect(nextMapRefreshDelay([sample],"24h",now)).toBe(1501);
+ expect(filterMapStations([sample],"alle","24h",now+1501)).toHaveLength(0);
+});
+it("NET-02: auch die 7-Tage-Grenze und zukünftige Zeitangaben werden erneut geprüft",()=>{
+ const almostOld={...fixtures[0],seen:(now-604_800_000+2000)/1000};
+ expect(nextMapRefreshDelay([almostOld],"7d",now)).toBe(2001);
+ expect(filterMapStations([almostOld],"alle","7d",now+2001)).toHaveLength(0);
+ const future={...fixtures[0],seen:(now+2500)/1000};
+ expect(filterMapStations([future],"alle","unbekannt",now)).toHaveLength(1);
+ expect(nextMapRefreshDelay([future],"unbekannt",now)).toBe(2500);
+ expect(filterMapStations([future],"alle","unbekannt",now+2500)).toHaveLength(0);
+ expect(nextMapRefreshDelay([],"24h",now)).toBe(60000);
 });
