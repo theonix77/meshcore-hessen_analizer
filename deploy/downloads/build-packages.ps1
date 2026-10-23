@@ -7,6 +7,8 @@ Set-StrictMode -Version Latest
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $out = Join-Path $root "release-assets"
 $stage = Join-Path $out "_stage"
+# Fresh archives stay separate from the last published set until build succeeds.
+$workOut = Join-Path $stage "_publish"
 function Run([string]$exe, [string[]]$arguments) {
   & $exe @arguments
   if ($LASTEXITCODE -ne 0) { throw "$exe fehlgeschlagen mit Code $LASTEXITCODE" }
@@ -27,7 +29,7 @@ function Build-Xampp([string]$folder, [string]$zipName) {
   $target = Join-Path $stage $folder
   New-Item -ItemType Directory -Force -Path $target | Out-Null
   Copy-Item -Path (Join-Path $dist "*") -Destination $target -Recurse -Force
-  Compress-Archive -LiteralPath $target -DestinationPath (Join-Path $out $zipName) -CompressionLevel Optimal -Force
+  Compress-Archive -LiteralPath $target -DestinationPath (Join-Path $workOut $zipName) -CompressionLevel Optimal -Force
 }
 function Build-Backend([string]$os, [string]$zipName, [string]$executable) {
   $dir = Join-Path $stage ("backend-" + $os)
@@ -39,7 +41,7 @@ function Build-Backend([string]$os, [string]$zipName, [string]$executable) {
   try { Run "go" @("build", "-trimpath", "-o", (Join-Path $dir $executable), ".") }
   finally { Pop-Location }
   Copy-Item -LiteralPath (Join-Path $root "backend/.env.example") -Destination (Join-Path $dir "env.example")
-  Compress-Archive -LiteralPath $dir -DestinationPath (Join-Path $out $zipName) -CompressionLevel Optimal -Force
+  Compress-Archive -LiteralPath $dir -DestinationPath (Join-Path $workOut $zipName) -CompressionLevel Optimal -Force
 }
 Push-Location $root
 try {
@@ -49,6 +51,7 @@ try {
   New-Item -ItemType Directory -Force -Path $out | Out-Null
   if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
   New-Item -ItemType Directory -Force -Path $stage | Out-Null
+  New-Item -ItemType Directory -Force -Path $workOut | Out-Null
   if (!$SourceCommit -and (Test-Path ".git")) { $SourceCommit = (& git rev-parse HEAD).Trim() }
   if (!$SourceCommit -and ((Split-Path $root -Leaf) -match "([0-9a-f]{40})$")) {
     $SourceCommit = $Matches[1]
@@ -66,7 +69,7 @@ try {
   if (!(Test-Path (Join-Path $dist "index.html")) -or !(Test-Path (Join-Path $dist "assets"))) {
     throw "KeyHelp-Build unvollstaendig"
   }
-  Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $out "MeshCore-Analyzer-KeyHelp-Frontend.zip") -CompressionLevel Optimal -Force
+  Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $workOut "MeshCore-Analyzer-KeyHelp-Frontend.zip") -CompressionLevel Optimal -Force
   if (!$FrontendOnly) {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
     Build-Backend "linux" "MeshCore-Analyzer-Backend-Linux-amd64.zip" "analyzer"
@@ -82,11 +85,39 @@ try {
     "Ohne Go-Backend funktionieren nur browserlokale Funktionen.",
     "Anleitung: docs/DOWNLOADS_R1.md im GitHub-Repository",
     "Keine R1-Freigabe ohne Gesamt- und Hardwareabnahme."
-  ) | Set-Content -LiteralPath (Join-Path $out "BITTE-LESEN.txt") -Encoding UTF8
-  $checks = @(Get-ChildItem -LiteralPath $out -Filter "*.zip" -File | Sort-Object Name | ForEach-Object {
+  ) | Set-Content -LiteralPath (Join-Path $workOut "BITTE-LESEN.txt") -Encoding UTF8
+  $checks = @(Get-ChildItem -LiteralPath $workOut -Filter "*.zip" -File | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
   })
-  [IO.File]::WriteAllLines((Join-Path $out "SHA256SUMS.txt"), [string[]]$checks, [Text.Encoding]::ASCII)
+  [IO.File]::WriteAllLines((Join-Path $workOut "SHA256SUMS.txt"), [string[]]$checks, [Text.Encoding]::ASCII)
+  # Reject partial/mixed archives. In -FrontendOnly mode old backend ZIPs
+  # must not masquerade as binaries belonging to this new build.
+  $allZips = @(
+    "MeshCore-Analyzer-XAMPP-Standard.zip",
+    "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip",
+    "MeshCore-Analyzer-KeyHelp-Frontend.zip",
+    "MeshCore-Analyzer-Backend-Linux-amd64.zip",
+    "MeshCore-Analyzer-Backend-Windows-amd64.zip"
+  )
+  $expected = @($allZips[0..2])
+  if (!$FrontendOnly) { $expected += @($allZips[3..4]) }
+  $built = @(Get-ChildItem -LiteralPath $workOut -File -Filter "*.zip" | ForEach-Object { $_.Name })
+  if (@(Compare-Object -ReferenceObject $expected -DifferenceObject $built).Count -ne 0) {
+    throw "Paketliste unvollstaendig oder enthaelt fremde Archive."
+  }
+  foreach ($required in @("BITTE-LESEN.txt", "SHA256SUMS.txt")) {
+    if (!(Test-Path -LiteralPath (Join-Path $workOut $required))) {
+      throw "Manifest fehlt: $required"
+    }
+  }
+  # Do not touch previous published archives if an earlier build step failed.
+  foreach ($name in ($allZips + @("BITTE-LESEN.txt", "SHA256SUMS.txt"))) {
+    $previous = Join-Path $out $name
+    if (Test-Path -LiteralPath $previous) { Remove-Item -LiteralPath $previous -Force }
+  }
+  Get-ChildItem -LiteralPath $workOut -File | ForEach-Object {
+    Move-Item -LiteralPath $_.FullName -Destination (Join-Path $out $_.Name)
+  }
   Get-ChildItem -LiteralPath $out -File | Select-Object Name, Length
 }
 finally {
