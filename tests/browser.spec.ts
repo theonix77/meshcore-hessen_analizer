@@ -566,6 +566,9 @@ test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CS
 });
 
 test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und Sendeintervall",async({page})=>{
+ // Detect accidental transmission of local Node data to an HTTP endpoint.
+ const posts:string[]=[];
+ page.on("request",req=>{if(req.method()==="POST")posts.push(req.url());});
  await page.addInitScript(()=>{
   // Simulierter Companion mit Web-Serial-Rahmen. Es findet keine Funkübertragung statt.
   const key="ab"+"11".repeat(31);
@@ -646,6 +649,32 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await expect(page.getByRole("alert")).toContainText("Mindestens 15 Sekunden");
  const sent=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticTraceCount:number}).__meshcoreSyntheticTraceCount);
  expect(sent).toBe(1);
+ // AT-13: same in-memory Node instance, no navigation reload or fabricated radio reply.
+ await page.getByRole("navigation").getByRole("link",{name:"Testhistorie"}).click();
+ await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ const exportPending=page.waitForEvent("download");
+ await page.getByRole("button",{name:"JSON exportieren"}).click();
+ const archive=await exportPending;
+ const stream=await archive.createReadStream();
+ let json="";
+ for await(const part of stream)json+=part.toString();
+ const exported=JSON.parse(json);
+ expect(exported.version).toBe(1);
+ expect(exported.tests).toHaveLength(1);
+ expect(exported.tests[0]).toMatchObject({
+   status:"Abgebrochen",provenance:"local",route:[key]
+ });
+ expect(exported.tests[0].reply).toBeUndefined();
+ expect(json).not.toContain("Gerät meldet Sendung; Funkantwort noch offen.");
+ // AT-03: manual disconnect does not destroy local results or promote old RX as live.
+ await page.getByRole("navigation").getByRole("link",{name:"Mein Node"}).click();
+ await page.getByRole("button",{name:"Trennen"}).click();
+ await expect(page.getByText("Nicht verbunden",{exact:true}).first()).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Paketmonitor"}).click();
+ await expect(page.getByText("Keine aktive Live-Datenquelle.",{exact:false})).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Testhistorie"}).click();
+ await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ expect(posts).toEqual([]);
 });
 
 test("TRACE-Historie: doppelte Archiv-IDs lassen sich einzeln auswählen",async({page})=>{
@@ -710,7 +739,7 @@ test("NET-02/HOP-01: synthetischer Node-Kontakt bleibt nach Zeitgrenze korrekt g
            station.fill(0x11,2,33);station[33]=2;
            station.set(new TextEncoder().encode("Synthetischer Repeater"),100);
            const view=new DataView(station.buffer);
-           const at=Date.parse("2026-10-22T12:00:02.000Z")/1000;
+           const at=Date.parse("2026-10-22T12:01:00.000Z")/1000; // 60s margin for UI interaction
            view.setUint32(132,at,true);
            view.setInt32(136,50500000,true);
            view.setInt32(140,8500000,true);
@@ -745,7 +774,7 @@ test("NET-02/HOP-01: synthetischer Node-Kontakt bleibt nach Zeitgrenze korrekt g
  await expect(page.getByText("1 Ziel-Repeater",{exact:false})).toBeVisible();
  // Route changes must update overlays, not destroy the manually zoomed map.
  await expect(pane).toHaveAttribute("data-kept-map","true");
- await page.clock.fastForward(3000);
+ await page.clock.fastForward(65000);
  await expect(page.getByText("0 Station(en) mit verwendbarer Koordinate von 0 passenden Kontakten.",{exact:false})).toBeVisible();
  await expect(pane).toHaveAttribute("data-kept-map","true");
  await expect(page.getByText("1 Ziel-Repeater",{exact:false})).toBeVisible();
