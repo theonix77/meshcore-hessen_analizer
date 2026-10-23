@@ -68,7 +68,7 @@ function App() {
     [width, setWidth] = useState(1),
     [persist, setPersist] = useState(false),
     [demo, setDemo] = useState(false),
-    [selected, setSelected] = useState<string[]>([]);
+    [selected, setSelected] = useState<Test[]>([]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("meshcore-theme", theme); } catch { /* No persistent storage permitted */ }
@@ -143,6 +143,7 @@ function App() {
       (!since || t.at >= new Date(since).toISOString()) &&
       JSON.stringify(t).toLowerCase().includes(filter.toLowerCase()),
   );
+  const selectedVisible = tests.filter(t=>selected.includes(t));
   const tools = (
     <div className="filters">
       <label>
@@ -817,6 +818,7 @@ function App() {
                 <button
                   onClick={() => {
                     node.tests = [];
+                    setSelected([]);
                     saveHistory([]);
                     render((n) => n + 1);
                   }}
@@ -835,6 +837,7 @@ function App() {
                       if (f) {
                         if (f.size > 2_000_000) throw Error("Datei zu groß.");
                         node.tests = importTests(await f.text());
+                        setSelected([]);
                         render((n) => n + 1);
                         if (persist) saveHistory(node.tests);
                       }
@@ -853,12 +856,12 @@ function App() {
                   <label className="check" key={t.id + t.at}>
                     <input
                       type="checkbox"
-                      checked={selected.includes(t.id)}
+                      checked={selected.includes(t)}
                       onChange={(e) =>
                         setSelected((s) =>
                           e.target.checked
-                            ? [...s, t.id]
-                            : s.filter((id) => id !== t.id),
+                            ? [...s, t]
+                            : s.filter((item) => item !== t),
                         )
                       }
                     />
@@ -867,8 +870,8 @@ function App() {
                   </label>
                 ))}
               </div>
-              <TraceComparisonPanel selected={tests.filter(t=>selected.includes(t.id))} />
-              {selected.length >= 2 && (
+              <TraceComparisonPanel selected={selectedVisible} />
+              {selectedVisible.length >= 2 && (
                 <div className="table-wrap">
                   <table>
                     <thead>
@@ -880,7 +883,7 @@ function App() {
                     </thead>
                     <tbody>
                       {tests
-                        .filter((t) => selected.includes(t.id))
+                        .filter((t) => selected.includes(t))
                         .map((t) => (
                           <tr key={t.id}>
                             <td>{t.at}</td>

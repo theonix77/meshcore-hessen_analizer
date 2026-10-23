@@ -647,3 +647,28 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  const sent=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticTraceCount:number}).__meshcoreSyntheticTraceCount);
  expect(sent).toBe(1);
 });
+
+test("TRACE-Historie: doppelte Archiv-IDs lassen sich einzeln auswählen",async({page})=>{
+ const key="ab".repeat(32);
+ const example=(at:string)=>({
+   id:"duplicate",at,route:[key],hashWidth:1,status:"Abgebrochen",
+   detail:"Synthetischer historischer Test ohne Funkantwort",firmware:"v1.12.0",
+   source:"Lokaler Import (nicht live verifiziert)"
+ });
+ await page.goto("/#Testhistorie");
+ await page.getByLabel("Datei lokal importieren").setInputFiles({
+   name:"synthetic-duplicate-history.json",mimeType:"application/json",
+   buffer:Buffer.from(JSON.stringify({version:1,tests:[
+     example("2026-10-22T08:00:00Z"),example("2026-10-22T09:00:00Z")
+   ]}))
+ });
+ const items=page.locator('article.panel .actions input[type="checkbox"]');
+ await expect(items).toHaveCount(2);
+ await items.nth(0).check();
+ await expect(items.nth(0)).toBeChecked();
+ await expect(items.nth(1)).not.toBeChecked();
+ await items.nth(1).check();
+ await expect(page.getByRole("region",{name:"Trace-Vergleich"})).toBeVisible();
+ await page.getByRole("button",{name:"Historie löschen"}).click();
+ await expect(page.getByRole("region",{name:"Trace-Vergleich"})).toHaveCount(0);
+});
