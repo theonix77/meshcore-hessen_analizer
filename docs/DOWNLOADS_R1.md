@@ -37,6 +37,8 @@ Im Stammordner des Projekts in PowerShell ausführen:
 
     powershell -ExecutionPolicy Bypass -File .\deploy\downloads\build-packages.ps1 -FrontendOnly
 
+Bei einem Git-Checkout muss der Arbeitsbaum sauber sein; eine angegebene `-SourceCommit` muss mit dem tatsächlichen HEAD übereinstimmen. Bei einer ZIP ohne `.git` ist die vollständige 40-stellige Commit-ID im entpackten Ordnernamen oder ausdrücklich als `-SourceCommit <SHA>` erforderlich. Ohne nachverfolgbare Herkunft verweigert das Skript den Paketbau; bei reinen ZIPs ist die SHA-Angabe durch den Betreiber anhand von GitHub zu bestätigen.
+
 Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.9 installieren und den Schalter -FrontendOnly weglassen.
 
 Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Ein offizielles GitHub Release erst nach Abschluss aller Pflichtprüfungen und ausdrücklicher Freigabe. Bis dahin bleibt PR #4 Draft und main unverändert.

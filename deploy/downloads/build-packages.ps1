@@ -75,13 +75,31 @@ try {
   if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
   New-Item -ItemType Directory -Force -Path $stage | Out-Null
   New-Item -ItemType Directory -Force -Path $workOut | Out-Null
-  if (!$SourceCommit -and (Test-Path ".git")) { $SourceCommit = (& git rev-parse HEAD).Trim() }
+  # A build from a Git checkout must match HEAD byte-for-byte for tracked
+  # source files. Otherwise an arbitrary -SourceCommit could mislabel artifacts.
+  $gitHead = ""
+  if (Test-Path -LiteralPath (Join-Path $root ".git")) {
+    $gitHead = (& git -C $root rev-parse --verify HEAD).Trim()
+    if ($LASTEXITCODE -ne 0 -or $gitHead -notmatch "^[0-9a-f]{40}$") {
+      throw "Git-HEAD konnte nicht verifiziert werden."
+    }
+    $changes = @(& git -C $root status --porcelain --untracked-files=normal)
+    if ($LASTEXITCODE -ne 0) { throw "Git-Arbeitsverzeichnis konnte nicht geprueft werden." }
+    if ($changes.Count -ne 0) {
+      throw "Git-Arbeitsverzeichnis ist nicht sauber. Paketbau nur aus committed Quellen."
+    }
+    if (!$SourceCommit) { $SourceCommit = $gitHead }
+  }
+  # Source ZIPs do not contain .git: require the exact SHA in the extracted
+  # directory name or an explicitly supplied 40-character source SHA.
   if (!$SourceCommit -and ((Split-Path $root -Leaf) -match "([0-9a-f]{40})$")) {
     $SourceCommit = $Matches[1]
   }
-  if (!$SourceCommit) { $SourceCommit = "unbekannt" }
-  if ($SourceCommit -ne "unbekannt" -and $SourceCommit -notmatch "^[0-9a-f]{40}$") {
-    throw "Ungueltige Quellcommit-Angabe"
+  if (!$SourceCommit -or $SourceCommit -notmatch "^[0-9a-f]{40}$") {
+    throw "40-stellige Quellcommit-Angabe erforderlich (Parameter -SourceCommit)."
+  }
+  if ($gitHead -and $SourceCommit -ne $gitHead) {
+    throw "SourceCommit stimmt nicht mit dem Git-HEAD ueberein."
   }
   Run $npm @("ci")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
