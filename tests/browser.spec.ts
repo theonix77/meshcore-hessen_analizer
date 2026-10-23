@@ -520,3 +520,15 @@ test("DATA-03: Stundenstatistik kennzeichnet Empfangs-SNR nicht als bestätigten
  await expect(page.getByText("Empfangs-SNR am eigenen Node (nicht Hop-SNR, keine bestätigte Route)",{exact:false}))
   .toBeVisible();
 });
+
+test("UI-Navigation toleriert fehlerhaft kodierte URL-Fragmente",async({page})=>{
+  const uncaught:string[]=[];
+  page.on("pageerror",error=>uncaught.push(error.message));
+  await page.goto("/#%zz");
+  await expect(page.getByRole("heading",{name:"Dashboard",exact:true})).toBeVisible();
+  await page.evaluate(()=>{location.hash="#%E0%A4%A";});
+  await expect(page.getByRole("heading",{name:"Dashboard",exact:true})).toBeVisible();
+  await page.goto("/#Hop-Test");
+  await expect(page.getByRole("heading",{name:"Hop-Test",exact:true})).toBeVisible();
+  expect(uncaught).toEqual([]);
+});
