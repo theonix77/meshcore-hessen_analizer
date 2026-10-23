@@ -1,5 +1,6 @@
 import type { LocalEvent } from "./node";
 import { eventProvenance } from "./provenance";
+import { publicEventMetadata } from "./privacy";
 
 export type MonitorPeriod = "all" | "hour" | "day" | "week" | "custom";
 export type MonitorOrigin = "all" | "local" | "imported" | "unknown";
@@ -21,11 +22,11 @@ export function eventOrigin(event:LocalEvent):Exclude<MonitorOrigin,"all">{
  return provenance==="derived"?"unknown":provenance;
 }
 /** Pakettyp und Payload-Version gehören zusammen: v2-Typen haben keine belegte v1-Bedeutung. */
-export function monitorPacketTypeKey(event: Pick<LocalEvent,"packet">): string | null {
- const p=event.packet;
- if(!p || !Number.isInteger(p.type) || p.type<0 || p.type>15 ||
-   !Number.isInteger(p.version) || p.version<1 || p.version>4) return null;
- return `${p.version}:${p.type}`;
+export function monitorPacketTypeKey(event: LocalEvent): string | null {
+ // Use the same validated public header subset as the monitor display/export.
+ // Malformed imports must never create apparently documented packet types.
+ const p=publicEventMetadata(event).packet;
+ return p ? `${p.version}:${p.type}` : null;
 }
 export const monitorOriginName = {
   local:"Lokaler Companion",imported:"Importierte Aufzeichnung (nicht live verifiziert)",

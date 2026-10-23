@@ -46,7 +46,7 @@ it("durchsucht nur erlaubte Metadaten, nicht nicht angezeigte Payloads",()=>{
 
 it("RX-02: filtert Pakettypen getrennt nach Payload-Version, ohne Ereignistypen zu verwechseln",()=>{
  const receive=(id:string,type:number,version:number):LocalEvent=>({
-  ...make(id,1000),packet:{...make(id,1000).packet!,type,version}
+  ...make(id,1000),packet:{...make(id,1000).packet!,type,version,scopes:[],width:2}
  });
  const input=[receive("trace-v1",9,1),receive("trace-v2",9,2),
    receive("text-v1",2,1),{...make("no-header",1000),packet:undefined}];
@@ -59,10 +59,12 @@ it("RX-02: filtert Pakettypen getrennt nach Payload-Version, ohne Ereignistypen 
    .toHaveLength(0);
 });
 it("RX-02: ungültige und fehlende Paketheader werden nicht als bestätigte Pakettypen angeboten",()=>{
- const normal=make("valid",0);
+ const normal={...make("valid",0),packet:{...make("valid",0).packet!,scopes:[],width:2}};
  expect(monitorPacketTypeKey(normal)).toBe("1:1");
  expect(monitorPacketTypeKey({...normal,packet:undefined})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:16}})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,version:0}})).toBeNull();
  expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,type:NaN}})).toBeNull();
+ expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,route:"not-a-route"}})).toBeNull();
+ expect(monitorPacketTypeKey({...normal,packet:{...normal.packet!,hashes:["aabbcc"]}})).toBeNull();
 });
