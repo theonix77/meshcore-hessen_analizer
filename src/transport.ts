@@ -12,6 +12,26 @@ export function capabilities() {
   };
 }
 const uuid = (n: string) => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`;
+
+/** Browser- und GATT-Fehler verständlich melden, ohne eine Hardwareursache zu erfinden. */
+export function bleError(error: unknown): Error {
+  const e = error instanceof Error ? error : new Error(String(error));
+  if (e.name === "NotFoundError")
+    return Error("Kein Bluetooth-Gerät ausgewählt oder Auswahl abgebrochen.");
+  if (e.name === "NotAllowedError")
+    return Error("Bluetooth-Zugriff verweigert. Website- und Geräteberechtigungen prüfen.");
+  if (e.name === "SecurityError")
+    return Error("Bluetooth durch Browser, Sicherheitskontext oder Richtlinie gesperrt.");
+  if (e.name === "NotSupportedError")
+    return Error("Bluetooth-Dienst oder GATT-Funktion wird nicht unterstützt.");
+  if (e.name === "AbortError")
+    return Error("Bluetooth-Geräteauswahl oder Verbindungsaufbau abgebrochen.");
+  if (e.name === "NetworkError")
+    return Error("Bluetooth-Verbindung abgebrochen. Gerät, Abstand und Berechtigung prüfen.");
+  if (e.name === "InvalidStateError")
+    return Error("Bluetooth-Gerät nicht bereit oder bereits anderweitig verbunden.");
+  return Error("Bluetooth-Verbindung fehlgeschlagen. Gerät, GATT-Dienst und Firmware prüfen.");
+}
 export async function openBLE(
   receive: Receiver,
   disconnected: () => void,
@@ -20,9 +40,14 @@ export async function openBLE(
     throw Error("Web Bluetooth benötigt HTTPS oder localhost.");
   if (!("bluetooth" in navigator) || !navigator.bluetooth)
     throw Error("Dieser Browser unterstützt Web Bluetooth nicht.");
-  const device = await navigator.bluetooth.requestDevice({
-    filters: [{ services: [uuid("1")] }],
-  });
+  let device: BluetoothDevice;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [uuid("1")] }],
+    });
+  } catch (error) {
+    throw bleError(error);
+  }
   if (!device.gatt) throw Error("Das ausgewählte Gerät bietet keinen Bluetooth-GATT-Zugang.");
   const gatt = device.gatt;
   let rx: BluetoothRemoteGATTCharacteristic | undefined;
@@ -67,7 +92,7 @@ export async function openBLE(
     device.removeEventListener("gattserverdisconnected", onDisconnected);
     rx?.removeEventListener("characteristicvaluechanged", onValue);
     gatt.disconnect();
-    throw error;
+    throw bleError(error);
   }
 }
 export function serialError(error: unknown): Error {

@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { capabilities, openBLE, openSerial, serialError } from "./transport";
+import { capabilities, openBLE, openSerial, serialError, bleError } from "./transport";
 afterEach(() => vi.unstubAllGlobals());
 it("erkennt fehlende Browser-APIs und unsicheren Kontext", () => {
   vi.stubGlobal("navigator", {});
@@ -188,7 +188,16 @@ it("BLE-Aufbaufehler gibt Listener und GATT-Zugang frei",async()=>{
   const gatt={connect:vi.fn(async()=>{throw Error("synthetic GATT error");}),disconnect:vi.fn()};
   const device={gatt,addEventListener:vi.fn(),removeEventListener:vi.fn()};
   vi.stubGlobal("navigator",{bluetooth:{requestDevice:vi.fn(async()=>device)}});
-  await expect(openBLE(vi.fn(),vi.fn())).rejects.toThrow("synthetic GATT error");
+  await expect(openBLE(vi.fn(),vi.fn())).rejects.toThrow("Bluetooth-Verbindung fehlgeschlagen");
   expect(device.removeEventListener).toHaveBeenCalledWith("gattserverdisconnected",expect.any(Function));
   expect(gatt.disconnect).toHaveBeenCalledOnce();
+});
+
+it("BLE meldet Auswahlabbruch und Berechtigungsfehler verständlich auf Deutsch",async()=>{
+  expect(bleError(new DOMException("cancelled","NotFoundError")).message).toContain("ausgewählt");
+  expect(bleError(new DOMException("denied","NotAllowedError")).message).toContain("verweigert");
+  expect(bleError(new DOMException("failed","NetworkError")).message).toContain("Bluetooth-Verbindung abgebrochen");
+  vi.stubGlobal("isSecureContext",true);
+  vi.stubGlobal("navigator",{bluetooth:{requestDevice:vi.fn(async()=>{throw new DOMException("denied","NotAllowedError");})}});
+  await expect(openBLE(vi.fn(),vi.fn())).rejects.toThrow("Bluetooth-Zugriff verweigert");
 });
