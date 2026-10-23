@@ -532,3 +532,110 @@ test("UI-Navigation toleriert fehlerhaft kodierte URL-Fragmente",async({page})=>
   await expect(page.getByRole("heading",{name:"Hop-Test",exact:true})).toBeVisible();
   expect(uncaught).toEqual([]);
 });
+
+test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CSV-Export",async({page})=>{
+ const at=new Date(Date.now()-60_000).toISOString();
+ const make=(type:number,version:number,hash:string)=>({
+  at,type:"Empfang",source:"Lokaler Companion",detail:"SYNTHETIC_PRIVATE_TEXT",
+  packet:{route:"Flood",type,version,width:1,hashes:[hash],scopes:[],payloadBytes:1}
+ });
+ const payload={version:1,events:[make(9,1,"aa"),make(9,2,"bb"),make(2,1,"cc")]};
+ await page.goto("/#Paketmonitor");
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"synthetic-packet-types.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify(payload))
+ });
+ await expect(page.getByText("3 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ const packetFilter=page.getByLabel("Paketmonitor-Pakettyp");
+ await packetFilter.selectOption("2:9");
+ await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await packetFilter.selectOption("1:9");
+ await page.getByLabel("Paketmonitor-Ereignistyp").selectOption("Import");
+ await page.getByLabel("Paketmonitor-Datenherkunft").selectOption("imported");
+ await expect(page.getByText("1 sichtbar von 3 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ const pending=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Sichtbare Ereignisse als CSV exportieren"}).click();
+ const download=await pending;
+ const stream=await download.createReadStream();
+ let text="";
+ for await(const chunk of stream)text+=chunk.toString();
+ expect(text).toContain("MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes");
+ expect(text).toContain('"Trace (TRACE)";"1";"Flood";"aa"');
+ expect(text).not.toContain("SYNTHETIC_PRIVATE_TEXT");
+ expect(text.split("\r\n")).toHaveLength(2);
+});
+
+test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und Sendeintervall",async({page})=>{
+ await page.addInitScript(()=>{
+  // Simulierter Companion mit Web-Serial-Rahmen. Es findet keine Funkübertragung statt.
+  const key="ab"+"11".repeat(31);
+  const queue:Uint8Array[]=[];
+  let waiting:((value:{value?:Uint8Array;done:boolean})=>void)|undefined;
+  let closed=false;
+  let traceCommands=0;
+  const enqueue=(payload:Uint8Array)=>{
+    const framed=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+    if(waiting){const finish=waiting;waiting=undefined;finish({value:framed,done:false});}
+    else queue.push(framed);
+  };
+  const reader={
+    read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):
+      closed?Promise.resolve({done:true}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{waiting=resolve;}),
+    cancel:async()=>{closed=true;if(waiting){const finish=waiting;waiting=undefined;finish({done:true});}},
+    releaseLock:()=>{}
+  };
+  const writer={
+    write:async(framed:Uint8Array)=>{
+      const cmd=framed.slice(3);
+      queueMicrotask(()=>{
+        if(cmd[0]===1){
+          const self=new Uint8Array(80);self[0]=5;
+          self.set(new TextEncoder().encode("Simulierter Node"),58);enqueue(self);
+        }else if(cmd[0]===22){
+          const device=new Uint8Array(80);device[0]=13;device[1]=3;
+          device.set(new TextEncoder().encode("v1.12.0"),60);enqueue(device);
+        }else if(cmd[0]===4){
+          const contact=new Uint8Array(144);contact[0]=3;contact[1]=0xab;
+          contact.fill(0x11,2,33);contact[33]=2;
+          contact.set(new TextEncoder().encode("Simulierter Repeater"),100);
+          enqueue(contact);
+          enqueue(Uint8Array.from([4]));
+        }else if(cmd[0]===36){
+          traceCommands++;
+          const tag=new DataView(cmd.buffer,cmd.byteOffset,cmd.byteLength).getUint32(1,true);
+          const ack=new Uint8Array(10);ack[0]=6;
+          const v=new DataView(ack.buffer);v.setUint32(2,tag,true);v.setUint32(6,1000,true);
+          enqueue(ack); // Nur Geräte-ACK, bewusst KEINE Funk-Trace-Antwort.
+        }
+      });
+    },
+    releaseLock:()=>{}
+  };
+  const port={
+    readable:{getReader:()=>reader},writable:{getWriter:()=>writer},
+    open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}
+  };
+  Object.defineProperty(navigator,"serial",{configurable:true,value:{requestPort:async()=>port}});
+  Object.defineProperty(window,"__meshcoreSyntheticTraceCount",{get:()=>traceCommands,configurable:true});
+  Object.defineProperty(window,"__meshcoreSyntheticKey",{value:key,configurable:true});
+ });
+ await page.goto("/#Mein%20Node");
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.goto("/#Hop-Test");
+ const key=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticKey:string}).__meshcoreSyntheticKey);
+ await page.getByLabel("Repeater auswählen").selectOption(key);
+ await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
+ await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
+ await page.getByRole("button",{name:"Einzeltest senden"}).click();
+ await expect(page.getByRole("heading",{name:"An Gerät übergeben"})).toBeVisible();
+ await expect(page.getByText("Gerät meldet Sendung; Funkantwort noch offen.")).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toHaveCount(0);
+ await page.getByRole("button",{name:"Warten abbrechen"}).click();
+ await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
+ await page.getByRole("button",{name:"Einzeltest senden"}).click();
+ await expect(page.getByRole("alert")).toContainText("Mindestens 15 Sekunden");
+ const sent=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticTraceCount:number}).__meshcoreSyntheticTraceCount);
+ expect(sent).toBe(1);
+});
