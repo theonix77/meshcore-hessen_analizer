@@ -237,3 +237,21 @@ it("RX-06/HOP-07: numeric import IDs cannot conceal a wrong trace reply tag",()=
   comparable:true,sourceWarning:true
  });
 });
+
+it("TRACE: Export und Import verwerfen frei erfundene Zehntel-dB-Messwerte",()=>{
+ const valid={
+  id:"17",at:"2026-10-23T08:00:00Z",route:["ab".repeat(32)],
+  status:"Antwort empfangen",detail:"simuliert",firmware:"v1.12.0",
+  source:"Lokaler Companion",hashWidth:1,
+  reply:{tag:17,auth:0,flags:0,hashes:["ab"],snrs:[-9.25],lastSnr:-7.25}
+ };
+ expect(exportTests([valid]).tests[0].reply?.snrs).toEqual([-9.25]);
+ for(const reply of [
+  {...valid.reply,snrs:[-9.1]},
+  {...valid.reply,lastSnr:-7.1}
+ ]){
+  expect(exportTests([{...valid,reply}]).tests[0].reply).toBeUndefined();
+  expect(()=>importTests(JSON.stringify({version:1,tests:[{...valid,reply}]})))
+    .toThrow("Ungültige Trace-Messwerte");
+ }
+});

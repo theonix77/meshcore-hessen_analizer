@@ -64,3 +64,16 @@ it("HOP-07: ein historischer 1-Byte-Trace bestätigt keinen neuen 2-Byte-Testpla
  expect(selectedTwoBytes.map(x=>x.status)).toEqual(["geplant","geplant"]);
  expect(selectedTwoBytes.every(x=>x.description.includes("keine passende bestätigte"))).toBe(true);
 });
+
+it("HOP-07: unkodierbare Dezimal-SNR belegt keinen historischen Hop",async()=>{
+ const {validatedLocalTrace}=await import("./hopEvidence");
+ const bad=verified();
+ bad.reply!.snrs[0]=-7.1;
+ expect(validatedLocalTrace(bad,stations)).toBe(false);
+ expect(hopEvidence([a,b],stations,[bad],1).every(x=>x.status==="geplant")).toBe(true);
+ bad.reply!.snrs[0]=-7.25;
+ bad.reply!.lastSnr=-8.1;
+ expect(validatedLocalTrace(bad,stations)).toBe(false);
+ bad.reply!.lastSnr=-8.25;
+ expect(validatedLocalTrace(bad,stations)).toBe(true);
+});

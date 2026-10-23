@@ -1,6 +1,7 @@
 import type { Station } from "./protocol";
 import type { Test } from "./node";
 import { traceEvidence } from "./provenance";
+import { isCompanionSnr } from "./protocol";
 
 export type HopStatus = "geplant" | "mehrdeutig" | "historisch-bestaetigt";
 export interface HopEvidence {
@@ -23,7 +24,7 @@ export function validatedLocalTrace(t:Test,stations:Station[]):boolean{
  const width=t.hashWidth??1;
  if(![1,2,4].includes(width)||t.reply.flags!==Math.log2(width)||
     !Array.isArray(t.reply.hashes)||!Array.isArray(t.reply.snrs)||
-    !Number.isFinite(t.reply.lastSnr)||t.reply.snrs.some(n=>!Number.isFinite(n)))return false;
+    !isCompanionSnr(t.reply.lastSnr)||t.reply.snrs.some(n=>!isCompanionSnr(n)))return false;
  const forward=t.route.map(key=>typeof key==="string"?key.slice(0,width*2).toLowerCase():"");
  const expected=[...forward,...forward.slice(0,-1).reverse()];
  if(t.reply.hashes.length!==expected.length||t.reply.snrs.length!==expected.length||

@@ -263,3 +263,9 @@ it("HOP-07/NODE-05: eingehendes 8-Byte-Trace-Format dekodieren, ohne 8-Byte-Send
  expect(node.tests).toHaveLength(0);
  expect(node.events[0]?.type).toBe("Trace");
 });
+
+it("TRACE: nur als signed-byte Viertel-dB kodierbare Messwerte akzeptieren",async()=>{
+ const {isCompanionSnr}=await import("./protocol");
+ for(const n of [-32,-9.25,0,31.75]) expect(isCompanionSnr(n)).toBe(true);
+ for(const n of [-32.25,32,-9.1,0.1,NaN,Infinity,"-9.25"])expect(isCompanionSnr(n)).toBe(false);
+});

@@ -1,5 +1,6 @@
 import type { Test } from "./node";
 import { traceEvidence } from "./provenance";
+import { isCompanionSnr } from "./protocol";
 
 export type HopDelta = {
   hop: number;
@@ -29,7 +30,7 @@ export function structurallyValidTrace(t:Test):boolean{
     r.flags!==Math.log2(width)||!Number.isInteger(r.tag)||
     r.tag<0||r.tag>0xffffffff||
     !Array.isArray(r.hashes)||!Array.isArray(r.snrs)||
-    !Number.isFinite(r.lastSnr)||r.lastSnr<-32||r.lastSnr>31.75)return false;
+    !isCompanionSnr(r.lastSnr))return false;
  // Numeric IDs encode request tags and must match even after import.
  // Older imported textual IDs remain inspectable, with sourceWarning=true.
  if((/^\d+$/.test(t.id) && Number(t.id)!==r.tag) ||
@@ -40,8 +41,7 @@ export function structurallyValidTrace(t:Test):boolean{
  return hashes.length===r.hashes.length&&hashes.length===r.snrs.length&&
    hashes.every((h,i)=>h.length===width*2&&
      typeof r.hashes[i]==="string"&&r.hashes[i].toLowerCase()===h &&
-     typeof r.snrs[i]==="number"&&Number.isFinite(r.snrs[i])&&
-     r.snrs[i]>=-32&&r.snrs[i]<=31.75);
+     isCompanionSnr(r.snrs[i]));
 }
 
 export function compareTraces(before: Test, after: Test): TraceComparison {

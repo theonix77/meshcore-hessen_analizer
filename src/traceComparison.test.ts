@@ -77,3 +77,13 @@ it("HOP-07: numerisch identifizierbare importierte Traces prüfen weiterhin den 
   comparable:true,sourceWarning:true
  });
 });
+
+it("TRACE: Vergleich verbietet nicht bytekodierbare Zehntel-dB-Werte",()=>{
+ const a=sample("31",[-9.25,-10,-4]);
+ const b=sample("32",[-9.1,-10,-4]);
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.snrs=[-9.25,-10,-4];b.reply!.lastSnr=-7.1;
+ expect(compareTraces(a,b).comparable).toBe(false);
+ b.reply!.lastSnr=-7.25;
+ expect(compareTraces(a,b).comparable).toBe(true);
+});

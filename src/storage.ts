@@ -1,4 +1,5 @@
 import type { Test } from "./node";
+import { isCompanionSnr } from "./protocol";
 const key = "meshcore-hessen-history-v1";
 /**
  * RX-06: A deliberately narrow archive/export shape.
@@ -13,9 +14,7 @@ function safeReply(r: Test["reply"], t: Test) {
       !Array.isArray(r.hashes) || r.hashes.length > 64 ||
       r.hashes.some(h => typeof h !== "string" || !/^(?:[a-f0-9]{2}){1,4}$/i.test(h)) ||
       !Array.isArray(r.snrs) || r.snrs.length !== r.hashes.length ||
-      r.snrs.some(n => typeof n !== "number" || !Number.isFinite(n) || n < -32 || n > 31.75) ||
-      typeof r.lastSnr !== "number" || !Number.isFinite(r.lastSnr) ||
-      r.lastSnr < -32 || r.lastSnr > 31.75) return undefined;
+      r.snrs.some(n => !isCompanionSnr(n)) || !isCompanionSnr(r.lastSnr)) return undefined;
   // A device ACK, a saved success label, or a syntactically plausible but
   // unrelated reply must never become a historical SNR measurement.
   const width=t.hashWidth??1;
@@ -126,8 +125,8 @@ export function importTests(input: string): Test[] {
         r.hashes.some((h) => !/^(?:[a-f0-9]{2}){1,8}$/i.test(h)) ||
         !Array.isArray(r.snrs) ||
         r.snrs.length !== r.hashes.length ||
-        r.snrs.some((n) => !Number.isFinite(n) || n < -32 || n > 31.75) ||
-        !Number.isFinite(r.lastSnr)
+        r.snrs.some((n) => !isCompanionSnr(n)) ||
+        !isCompanionSnr(r.lastSnr)
       )
         throw Error("Ungültige Trace-Messwerte.");
     }

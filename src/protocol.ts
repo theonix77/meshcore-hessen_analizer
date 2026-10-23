@@ -5,6 +5,11 @@ export function unhex(s: string): Uint8Array {
   return Uint8Array.from(s.match(/../g)!, (x) => parseInt(x, 16));
 }
 export const signed = (v: number) => (v > 127 ? v - 256 : v);
+// Companion TRACE_DATA SNRs are signed bytes with a 1/4 dB resolution.
+export function isCompanionSnr(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) &&
+    value >= -32 && value <= 31.75 && Number.isInteger(value * 4);
+}
 export function view(b: Uint8Array) {
   return new DataView(b.buffer, b.byteOffset, b.byteLength);
 }
