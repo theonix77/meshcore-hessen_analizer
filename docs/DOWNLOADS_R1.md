@@ -1,0 +1,42 @@
+# MeshCore Hessen Analyzer R1 – Download und Installation
+
+**Entwicklungsstand – keine produktive Freigabe.** Die GitHub-Funktion Code → Download ZIP liefert den **Quellcode**, nicht die fertigen XAMPP-Dateien. Die gebauten Dateien im dist-Ordner sind bewusst nicht im Quellcode eingecheckt.
+
+## Fertige Pakete von GitHub laden
+
+1. [Actions → R1-Vorabpakete zum Herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/workflows/build-packages.yml) öffnen.
+2. Einen erfolgreich abgeschlossenen Workflowlauf auf dem Branch dev/modernisierung-mariadb-admin-20261019 auswählen.
+3. Unter Artifacts die Datei MeshCore-Analyzer-R1-Vorabpakete herunterladen.
+4. Das heruntergeladene Sammelarchiv entpacken und das passende ZIP für XAMPP oder KeyHelp wählen.
+
+**Wenn die GitHub-Actions-Jobs vor dem ersten Schritt scheitern, gibt es noch kein automatisch erzeugtes Downloadpaket.** Der Workflow hängt von funktionierenden GitHub-Runnern ab. Ein grüner Paketbuild ersetzt keine reale USB-/BLE-, Funk-, MariaDB-/TLS-, SMTP-, Browser- oder Hostingabnahme.
+
+## Paketübersicht
+
+| Paket | Installation |
+| --- | --- |
+| MeshCore-Analyzer-XAMPP-Standard.zip | Nach C:\xampp\htdocs entpacken: Ordner meshcore-analyzer mit index.html und assets. Adresse http://localhost/meshcore-analyzer/ |
+| MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | Nach C:\xampp\htdocs entpacken: Ordner MeshCore Hessen Analizer mit index.html und assets. Adresse http://localhost/MeshCore%20Hessen%20Analizer/ |
+| MeshCore-Analyzer-KeyHelp-Frontend.zip | Nur den Archivinhalt (index.html und assets) in den Webroot einer eigenen Analyzer-Subdomain entpacken |
+| MeshCore-Analyzer-Backend-Linux-amd64.zip | Eigenständiger Go-Dienst, ausschließlich außerhalb des Webroots verwenden |
+| MeshCore-Analyzer-Backend-Windows-amd64.zip | Eigenständiger Go-Dienst, ausschließlich außerhalb von htdocs verwenden |
+| SHA256SUMS.txt | Hashwerte der erzeugten ZIPs |
+| BITTE-LESEN.txt | Herkunftscommit, Zuordnung und Einschränkungen |
+
+**XAMPP:** Es sind bewusst zwei verschiedene Frontend-Builds, weil die Asset-Pfade fest auf den jeweiligen Apache-Unterordner zeigen. Unter einer LAN-IP per HTTP stehen Web Serial/Bluetooth nicht zuverlässig zur Verfügung; für den lokalen Node localhost beziehungsweise HTTPS verwenden.
+
+**Backend:** Für Admin/REST/WebSocket sind zusätzlich Go-Prozess, eigene MariaDB/MySQL-Datenbank, private Umgebungsvariablen, SMTP für E-Mail-OTP und die passende Proxykonfiguration nötig. Apache oder eine ZIP-Datei ersetzen den Go-Dienst nicht. Kein Backend in den öffentlich erreichbaren Webroot legen.
+
+**KeyHelp:** Das Frontend ist für den Stamm einer eigenständigen Subdomain gebaut. Noch keine Produktivänderungen! Die KeyHelp-Betriebsanleitung ist unter deploy/keyhelp/README.md dokumentiert; Rechte, HTTPS, Reverse Proxy und das Go-Backend müssen getrennt abgenommen werden.
+
+## Alternativ auf Windows selbst Vorabpakete bauen
+
+Voraussetzung: vollständiger GitHub-Quellstand und Node.js 24 mit npm.
+
+Im Stammordner des Projekts in PowerShell ausführen:
+
+    powershell -ExecutionPolicy Bypass -File .\deploy\downloads\build-packages.ps1 -FrontendOnly
+
+Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.9 installieren und den Schalter -FrontendOnly weglassen.
+
+Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Ein offizielles GitHub Release erst nach Abschluss aller Pflichtprüfungen und ausdrücklicher Freigabe. Bis dahin bleibt PR #4 Draft und main unverändert.

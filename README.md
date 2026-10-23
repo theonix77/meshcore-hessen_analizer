@@ -1,5 +1,8 @@
 # MeshCore Hessen Analyzer – Entwicklungsbranch
 
+**Installationsdownloads für XAMPP und KeyHelp:** [Download-Anleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite. Auf dem Entwicklungsbranch werden nach erfolgreicher Paketerstellung unter [GitHub Actions → R1-Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/workflows/build-packages.yml) getrennte Frontend- und Backend-ZIPs bereitgestellt. Bis GitHub-Runner tatsächlich laufen, können die Pakete dort noch fehlen; keine R1-Freigabe.
+
+
 Eigenständige deutschsprachige React/TypeScript/Vite-Anwendung mit lokalem MeshCore-Companion über Web Bluetooth bzw. Web Serial, Hop-/Trace-Tests, Paketmonitor, Routingansicht, Karte, lokaler Testhistorie und optionalem Go-Backend.
 
 ## Tatsächlicher Code in diesem Branch

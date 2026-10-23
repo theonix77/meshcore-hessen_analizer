@@ -11,3 +11,4 @@ backend/analyzer*
 
 # Private Compose-CA, Zertifikate und Schlüssel niemals versionieren.
 .local-compose-tls/
+release-assets/
