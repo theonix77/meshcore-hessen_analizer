@@ -1,29 +1,47 @@
 import { test, expect } from "@playwright/test";
 
-test("Trennen waehrend einer Statusabfrage verhindert einen neuen Statusstream", async ({ page }) => {
+test("Trennen während ausstehender Backend-Antwort öffnet keinen Analyzer-Statusstream", async ({ page }) => {
   await page.goto("/#Hilfe");
-  let requestStarted!: () => void;
-  let respond!: () => void;
-  const started = new Promise<void>(resolve => { requestStarted = resolve; });
-  const allowedToRespond = new Promise<void>(resolve => { respond = resolve; });
-  let websocketCount = 0;
-  page.on("websocket", () => { websocketCount++; });
+  let signalRequested!: () => void;
+  let releaseResponse!: () => void;
+  let signalProcessed!: () => void;
+  const requested = new Promise<void>(resolve => { signalRequested = resolve; });
+  const released = new Promise<void>(resolve => { releaseResponse = resolve; });
+  const processed = new Promise<void>(resolve => { signalProcessed = resolve; });
+  const statusWebSockets: string[] = [];
+  page.on("websocket", ws => {
+    // Ignore Vite's HMR WebSocket and other unrelated browser connections.
+    if (new URL(ws.url()).pathname.endsWith("/ws/status")) {
+      statusWebSockets.push(ws.url());
+    }
+  });
+
   await page.route("**/api/status", async route => {
-    requestStarted();
-    await allowedToRespond;
+    signalRequested();
+    await released;
     try {
+      // Even if abort has already won, attempt the delayed server reply.
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({source: "backend", recorded_starts: 1}),
+        body: JSON.stringify({ source: "backend", recorded_starts: 1 }),
       });
-    } catch { /* The application may already have aborted the request. */ }
+    } catch {
+      // Aborting an in-flight request may prevent Playwright from fulfilling it.
+    } finally {
+      signalProcessed();
+    }
   });
-  await page.getByRole("button", {name: "Backend und Statusstream prüfen"}).click();
-  await started;
-  await page.getByRole("button", {name: "Statusstream trennen"}).click();
-  respond();
-  await page.waitForTimeout(200);
-  expect(websocketCount).toBe(0);
-  await expect(page.getByText("Nicht verbunden", {exact: true})).toBeVisible();
+
+  await page.getByRole("button", { name: "Backend und Statusstream prüfen" }).click();
+  await requested;
+  await expect(page.getByRole("status")).toHaveText("Backend wird geprüft …");
+  await page.getByRole("button", { name: "Statusstream trennen" }).click();
+  await expect(page.getByRole("status")).toHaveText("Nicht verbunden");
+  releaseResponse();
+  await processed;
+  // Wait for the HTTP-request lifecycle, not an arbitrary sleep duration.
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("status")).toHaveText("Nicht verbunden");
+  expect(statusWebSockets).toEqual([]);
 });
