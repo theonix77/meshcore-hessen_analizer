@@ -21,6 +21,7 @@ function safeReply(r: Test["reply"], t: Test) {
   if (t.status!=="Antwort empfangen" || ![1,2,4].includes(width) ||
       r.auth!==0 || r.flags!==Math.log2(width) ||
       !Array.isArray(t.route) || t.route.length<1 || t.route.length>16 ||
+      new Set(t.route).size!==t.route.length ||
       t.route.some(k=>typeof k!=="string" || !/^[a-f0-9]{64}$/i.test(k)) ||
       // A numeric test ID is the trace request tag even after an import.
       // Never let relabelling provenance as "imported" bypass tag matching.

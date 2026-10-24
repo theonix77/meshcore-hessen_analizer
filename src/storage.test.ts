@@ -255,3 +255,32 @@ it("TRACE: Export und Import verwerfen frei erfundene Zehntel-dB-Messwerte",()=>
     .toThrow("Ungültige Trace-Messwerte");
  }
 });
+
+it("HOP-07/RX-06: doppelte Repeater erzeugen keine SNR-Werte in Export, Import und Historie",()=>{
+ const a="ab".repeat(32);
+ const invalid={
+  id:"117",at:"2026-10-24T12:00:00Z",route:[a,a],
+  status:"Antwort empfangen",firmware:"v1.14.2",
+  source:"Lokaler Companion",provenance:"local" as const,detail:"",
+  hashWidth:1,reply:{tag:117,auth:0,flags:0,hashes:["ab","ab","ab"],snrs:[-8,-9,-7],lastSnr:-6}
+ };
+ const archived=exportTests([invalid]);
+ expect(archived.tests[0].reply).toBeUndefined();
+ expect(csv([invalid]).split("\r\n")[1]).not.toContain("-8, -9, -7");
+ const memory=new Map<string,string>();
+ vi.stubGlobal("localStorage",{
+  getItem:(key:string)=>memory.get(key)??null,
+  setItem:(key:string,value:string)=>{memory.set(key,value);}
+ });
+ try{
+  saveHistory([invalid]);
+  const loaded=loadHistory();
+  expect(loaded[0].reply).toBeUndefined();
+  expect(compareTraces(loaded[0],loaded[0]).comparable).toBe(false);
+  const imported=importTests(JSON.stringify({version:1,tests:[invalid]}));
+  expect(imported[0].reply).toBeUndefined();
+  expect(imported[0].provenance).toBe("imported");
+ }finally{vi.unstubAllGlobals();}
+ const valid={...invalid,route:[a],reply:{...invalid.reply,hashes:["ab"],snrs:[-8]}};
+ expect(exportTests([valid]).tests[0].reply?.snrs).toEqual([-8]);
+});
