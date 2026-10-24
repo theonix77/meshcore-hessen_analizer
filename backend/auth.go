@@ -338,9 +338,8 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  mux.HandleFunc("GET /api/admin/audit",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
   rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT event_type,at FROM security_audit ORDER BY id DESC LIMIT 100");if e!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return}
   defer rows.Close()
-  type event struct {Type string `json:"type"`; At time.Time `json:"at"` }
-  result:=[]event{}
-  for rows.Next(){var v event;if rows.Scan(&v.Type,&v.At)!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return};result=append(result,v)}
+  result,e:=readAdminAuditRows(rows)
+  if e!=nil{http.Error(w,"Abfrage fehlgeschlagen",503);return}
   writeJSON(w,map[string]any{"events":result})
  },false))
  mux.HandleFunc("GET /api/admin/system",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
@@ -351,9 +350,8 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   rows,e:=s.adminDB().QueryContext(r.Context(),"SELECT email,role,active FROM admin_accounts ORDER BY id ASC LIMIT 100")
   if e!=nil{http.Error(w,"Konten nicht verfügbar",503);return}
   defer rows.Close()
-  type entry struct{ Email string `json:"email"`; Role string `json:"role"`; Active bool `json:"active"` }
-  accounts:=[]entry{}
-  for rows.Next(){var x entry;if rows.Scan(&x.Email,&x.Role,&x.Active)!=nil{http.Error(w,"Konten nicht verfügbar",503);return};accounts=append(accounts,x)}
+  accounts,e:=readAdminAccountRows(rows)
+  if e!=nil{http.Error(w,"Konten nicht verfügbar",503);return}
   writeJSON(w,map[string]any{"accounts":accounts})
  },false))
  mux.HandleFunc("GET /api/admin/config",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
