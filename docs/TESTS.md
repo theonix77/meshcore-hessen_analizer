@@ -1,5 +1,22 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1 – Session-/MariaDB-Fehler, Hop-Historie und Rate-Limits (24.10.2026)
+
+**Code-Commits:** [`cfe77767`](https://github.com/theonix77/meshcore-hessen_analizer/commit/cfe77767b4239574d571c7e712ffe30f73fe4303), [`2c368d54`](https://github.com/theonix77/meshcore-hessen_analizer/commit/2c368d54716acccd12a8db5bfc0ccfb83af2927a), [`3d726853`](https://github.com/theonix77/meshcore-hessen_analizer/commit/3d72685309bedd978f8fba4b80fe487567c5ceb0), [`1a3c6902`](https://github.com/theonix77/meshcore-hessen_analizer/commit/1a3c6902afd8da4d4c36575461cd480489a339ea), [`6e46c824`](https://github.com/theonix77/meshcore-hessen_analizer/commit/6e46c824fef8d729e62a49937087693b696c045f).
+
+**Backend-Integration:** Die geschützte Sessionprüfung meldet bei `sql.ErrNoRows` weiterhin 401, aber bei MariaDB-Query-/Refreshfehlern **503** statt irreführender Sitzungswiderrufe. Passwort-Login und OTP-Abfrage behandeln DB-Lesefehler ebenfalls als 503. Ein neuer standardbibliotheksbasierter Klassifikator `admin_db_errors.go` ist in den drei Abläufen integriert. Die MariaDB-basierten Rate-Limit-Prüfungen von Login/OTP, Step-up, Konto-, Rollen-, Einladung- und Backup-Endpunkten geben **429 nur bei einem tatsächlichen Grenzwertverstoß** und **503 bei SQL-/Limiterfehlern** zurück; Autorisierung und Rate-Limits wurden nicht gelockert. `admin_rate_limit.go` wird von sieben Endpunktdateien genutzt.
+
+**Trace-/History-Integration:** `storage.ts::safeReply` übernimmt bei historischen Aufzeichnungen mit doppelten Repeatern oder mehr als 16 Repeatern keine Hop-SNR-Werte mehr in JSON, CSV, Import und persistierte Historie. Ergänzte Regression in `storage.test.ts` sowie durchgängiger synthetischer Companion-ACK → Trace-Antwort → Export/Import/Hop-Evidence-Test in `node_connection.test.ts`. Zusätzliche Frontend-/Browser-Regressionen unterscheiden DB-503 von echtem Sitzungswiderruf, ohne gespeicherte Rechte zu entfernen.
+
+**Tatsächlich ausgeführt (lokale isolierte Originaldateien mit überprüften Git-Blob-SHAs, nicht komplette Test-Suites):**
+- `GO111MODULE=off go test -race -count=1 -v admin_db_errors.go admin_db_errors_test.go` – **5/5 Untertests PASS**; `go vet` PASS.
+- `GO111MODULE=off go test -race -count=1 -v admin_rate_limit.go admin_rate_limit_test.go` – **4/4 Untertests PASS**; `go vet` PASS.
+- Sieben angepasste Go-Endpunktdateien, einschließlich `auth.go`, per `git hash-object` gegen aktuelle GitHub-Blobs verifiziert; `gofmt -e` **keine Go-Parserfehler**. Das ist keine vollständige Backendkompilierung.
+- `storage.ts` und `traceComparison.ts` bytegleich zum GitHub-Stand, mit globalem TypeScript 5.8.3 nach CommonJS transpiliert und tatsächlich ausgeführt: **6/6** abgegrenzte History-/SNR-/Import-/Export-Assertions PASS.
+- Unverändertes `adminApi.ts` bytegleich zum GitHub-Stand: **4** isolierte Assertions für 503 → 200 (Sitzung bleibt aktiv, Folgeanfrage möglich) PASS.
+
+**Nicht ausgeführt / noch offen:** aktuelle gesamte Vitest-/Playwright-Suite inklusive neuem Companion-/Browser-Test, Node.js 24/npm-Abhängigkeiten, vollständige TypeScript-/Vite- und Go-1.26.9-Builds, echte MariaDB-11.4-Testdatenbank inklusive Migrations-, OTP-/Session-, Backup-/Restore-Prüfungen, KeyHelp/XAMPP, SMTP und Funkhardware. **Fünf Installationsarchive nicht erstellt.** GitHub Actions [40105901518](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40105901518) (3 Jobs) und [40105897428](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40105897428) (Paketjob) erneut `failure` mit **0 Jobschritten**; konkrete Ursache nicht ermittelt. Keine spekulativen Workflowänderungen, keine R1-Freigabe.
+
 ## R1 – Admin-Sessions, Backend-Listen und Hop-Historie (24.10.2026)
 
 **Codecommits:** [`befde812`](https://github.com/theonix77/meshcore-hessen_analizer/commit/befde812e74b66b013b196b0763b755a81217609), [`848a4cd8`](https://github.com/theonix77/meshcore-hessen_analizer/commit/848a4cd80e4214dd11ff350cb198fb26722bc0b2), [`a26d868d`](https://github.com/theonix77/meshcore-hessen_analizer/commit/a26d868de1f3802ab2ea2491415afa99c1a6e2dd), [`16d33bb7`](https://github.com/theonix77/meshcore-hessen_analizer/commit/16d33bb7b3b158736dfa91182f9fbfd4ad44b150), [`4358a09f`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4358a09fd1b6d20b4d6dce4fbe406ab6bd31b767).

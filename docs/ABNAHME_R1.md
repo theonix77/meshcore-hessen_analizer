@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## R1 – DB-Ausfall-Abgrenzung und Trace-Historien-Sanitierung (24.10.2026)
+
+**Implementiert:** Geschützte Authentifizierung und OTP-Login verwechselt MariaDB-Ausfall nicht mehr mit ungültigen Anmeldedaten; sicherheitsrelevante Rate-Limiter geben bei Datenbankstörung 503 statt 429 zurück, verweigern Aktionen aber weiterhin. Ungültige doppelte Repeaterpfade liefern bei Speicherung/CSV-/JSON-Export keine SNR-Beweise. Neue synthetische Integrationstests ergänzen Admin-503 und Companion-Trace über lokale Historie bis zum Import.
+
+**Belegbar geprüft:** 5/5 Go-DB-Fehler-Untertests, 4/4 Go-Rate-Limit-Untertests mit `go test -race` und `go vet`, Go-Syntax/Blob-Abgleich der sieben angepassten Endpunktdateien, 6/6 isolierte TypeScript-Historien-Assertions und 4 isolierte Frontend-API-503-Assertions. **Noch nicht abgenommen:** realer Go-1.26.9-Gesamtbuild, MariaDB 11.4/Migration/OTP/Session/Restore, npm/Vite/Vitest/Playwright, Hardware sowie KeyHelp/XAMPP und fünf Paketarchive. PR #4 bleibt Draft, `main` unverändert; **keine R1-Freigabe**.
+
 ## R1 – Admin-Session-/Hop-Ergebnis-Abnahme (24.10.2026)
 
 **Implementiert und isoliert geprüft:** geschützter Admin-REST-Lebenszyklus mit Invalidierung alter JSON- und binärer Backup-Antworten; Step-up-Codefehler werden von Session-Widerruf unterschieden; Backend-Audit/Konten reagieren auf SQL-Row-Iteration-Fehler ohne partielle Erfolgsantwort; historische Hop-/SNR-Belege unterliegen denselben Repeater-Eindeutigkeitsregeln wie aktive Routen. Neue Codecommits: `befde812`, `848a4cd8`, `a26d868d`, `16d33bb7`, `4358a09f`.
