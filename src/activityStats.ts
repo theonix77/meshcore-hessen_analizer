@@ -30,8 +30,10 @@ export function activityStats(events:readonly LocalEvent[],now=Date.now()){
  });
  const bins=Array<number>(12).fill(0);
  for(const e of local){
-  const i=Math.floor((Date.parse(e.at)-start)/300000);
-  if(i>=0&&i<12)bins[i]++;
+  // The instant at "now" belongs to the final five-minute interval,
+  // not to a non-existent thirteenth bar.
+  const i=Math.min(11,Math.floor((Date.parse(e.at)-start)/300000));
+  if(i>=0)bins[i]++;
  }
  const signals=local.map(e=>e.snr).filter((n):n is number=>n!==undefined&&Number.isFinite(n));
  return {bins,localCount:local.length,importedCount:imported.length,

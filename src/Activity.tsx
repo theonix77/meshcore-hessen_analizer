@@ -1,8 +1,19 @@
+import {useEffect,useState} from "react";
 import type {LocalEvent} from "./node";
 import {activityStats} from "./activityStats";
+import {nextMonitorRefreshDelay} from "./monitorFilters";
 
 export function Activity({events,connected=false}:{events:LocalEvent[];connected?:boolean}){
- const stats=activityStats(events);
+ const [now,setNow]=useState(()=>Date.now());
+ // The dashboard keeps its sliding one-hour window current even if no frame
+ // arrives; the same expiry boundary as the packet monitor is respected.
+ useEffect(()=>{setNow(Date.now());},[events]);
+ useEffect(()=>{
+  const delay=nextMonitorRefreshDelay(events,"hour",now)??60_000;
+  const timer=window.setTimeout(()=>setNow(Date.now()),delay);
+  return()=>window.clearTimeout(timer);
+ },[events,now]);
+ const stats=activityStats(events,now);
  const max=Math.max(1,...stats.bins);
  return <article className="panel">
   <h2>Lokal empfangene Funkereignisse – letzte Stunde</h2>

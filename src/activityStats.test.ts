@@ -67,3 +67,19 @@ it("DATA-03: unsolicited trace reception may have an RX SNR without any confirme
  expect(stats).toMatchObject({localCount:1,signalCount:1,minSnr:-7,maxSnr:-7});
  expect(traceCounts([]).confirmed).toBe(0);
 });
+
+it("RX-02: ein Empfang exakt am oberen Zeitfensterrand erscheint im letzten Balken",()=>{
+ const at=new Date(now).toISOString();
+ const stats=activityStats([event("Empfang","local",-7,at)],now);
+ expect(stats.localCount).toBe(1);
+ expect(stats.bins.reduce((a,b)=>a+b,0)).toBe(1);
+ expect(stats.bins[11]).toBe(1);
+});
+it("RX-02: ein ohne neuen Empfang abgelaufenes Ereignis verschwindet aus Zähler und Diagramm",()=>{
+ const at=new Date(now-3_600_000+1000).toISOString();
+ const events=[event("Empfang","local",-5,at)];
+ expect(activityStats(events,now).localCount).toBe(1);
+ const expired=activityStats(events,now+1001);
+ expect(expired.localCount).toBe(0);
+ expect(expired.bins).toEqual(Array(12).fill(0));
+});
