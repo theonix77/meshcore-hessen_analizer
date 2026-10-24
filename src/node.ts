@@ -254,7 +254,13 @@ export class NodeClient {
             const width = active.hashWidth ?? 1;
             const forward = active.route.map(k=>k.slice(0,width*2).toLowerCase());
             const expected = [...forward,...forward.slice(0,-1).reverse()];
-            traceMatch = [1,2,4].includes(width) &&
+            // A new contact can introduce a hash collision while an earlier
+            // trace request is in flight. Revalidate against current contacts
+            // before treating the reply as evidence for named repeaters.
+            const currentPlan=planTrace(this.stations,active.route,width,this.supportsMultibyte());
+            traceMatch = currentPlan.valid &&
+              currentPlan.path.length === expected.length &&
+              currentPlan.path.every((hash,i)=>hash === expected[i]) &&
               reply.flags === Math.log2(width) &&
               reply.hashes.length === expected.length &&
               reply.hashes.every((hash,i)=>hash.toLowerCase() === expected[i])
@@ -265,14 +271,14 @@ export class NodeClient {
           matched:"Passende Trace-Antwort zum aktiven Test beobachtet; kein dauerhafter Online-Nachweis.",
           unmatched:"Trace-Rahmen beobachtet, keinem aktiven Test-Tag zugeordnet; kein Hop-Nachweis.",
           "invalid-auth":"Trace-Tag passt, Auth-Wert nicht gültig; keine bestätigte Messung.",
-          "path-mismatch":"Trace-Tag passt, Hashbreite oder Antwortpfad weichen ab; kein Hop-Nachweis.",
+          "path-mismatch":"Trace-Tag passt, Hashbreite, Kontakthash oder Antwortpfad nicht eindeutig; kein Hop-Nachweis.",
           "unsupported-width":"8-Byte-Trace-Rahmen beobachtet; aktive 8-Byte-Tests nicht freigegeben.",
         };
         // Final SNR is local reception signal strength, not a verified hop SNR.
         this.event("Trace",descriptions[traceMatch],{snr:reply.lastSnr,traceMatch});
         if (sameTag && traceMatch==="path-mismatch") {
           this.finish("Protokollfehler",
-            "Tag passt, aber Hashbreite oder Antwortpfad weichen von der Anfrage ab.");
+            "Tag passt, aber Hashbreite, Kontakthash oder Antwortpfad sind nicht mehr eindeutig.");
         } else if (active && sameTag && traceMatch==="matched") {
           active.reply = reply;
           active.replyAt = new Date().toISOString();

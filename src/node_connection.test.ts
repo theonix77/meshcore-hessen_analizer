@@ -188,6 +188,25 @@ it("abweichender gemeldeter Trace-Hash wird als Protokollfehler statt Erfolg mar
   await node.disconnect();
 });
 
+it("HOP-07: neuer Kontakt mit gleichem Hash während laufendem Trace verhindert falschen Routennachweis",async()=>{
+ const radio=fakeCompanion(),node=new NodeClient();
+ await node.connect("serial");
+ node.stations=[{key:repeater,name:"Repeater A",type:2,seen:0,source:"Lokaler Kontakt"}];
+ await node.trace([repeater]);
+ const command=radio.commands.find(c=>c[0]===36)!;
+ const tag=new DataView(Uint8Array.from(command).buffer).getUint32(1,true);
+ expect(node.tests[0].status).toBe("An Gerät übergeben");
+ // The local contact list can change independently of the in-flight radio test.
+ node.stations=[...node.stations,{
+  key:"ab"+"22".repeat(31),name:"Repeater B",type:2,seen:0,source:"Lokaler Kontakt"
+ }];
+ radio.deliver(response(tag));
+ expect(node.events[0].traceMatch).toBe("path-mismatch");
+ expect(node.tests[0].status).toBe("Protokollfehler");
+ expect(node.tests[0].reply).toBeUndefined();
+ await node.disconnect();
+});
+
 it("kennzeichnet vor Geräte-ACK nur 'Vorbereitet', erst danach 'An Gerät übergeben'",async()=>{
   const radio=fakeCompanion();
   const node=new NodeClient();
