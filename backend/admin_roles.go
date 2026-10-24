@@ -25,7 +25,7 @@ func (s *server) changeAccountRole(w http.ResponseWriter,r *http.Request,sess ad
  email,valid:=invitationEmail(input.Email)
  if !valid {http.Error(w,"Ungültige Adresse",400);return}
  allowed,err:=s.limit(r.Context(),fmt.Sprintf("admin-role-change:%d",sess.id),6,true)
- if err!=nil||!allowed{http.Error(w,"Änderungslimit erreicht",429);return}
+ if adminRateLimitRejected(w,err,allowed,"Änderungslimit erreicht"){return}
  cookie,err:=r.Cookie(adminCookie)
  if err!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  sessionHash:=digest(cookie.Value)

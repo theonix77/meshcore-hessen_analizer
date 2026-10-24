@@ -21,7 +21,7 @@ func (s *server) changeAccountState(w http.ResponseWriter,r *http.Request,sess a
  email,valid:=invitationEmail(input.Email)
  if !valid{http.Error(w,"Ungültige E-Mail-Adresse",400);return}
  allowed,e:=s.limit(r.Context(),fmt.Sprintf("admin-state:%d",sess.id),6,true)
- if e!=nil||!allowed{http.Error(w,"Änderungslimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Änderungslimit erreicht"){return}
  cookie,e:=r.Cookie(adminCookie)
  if e!=nil{http.Error(w,"Nicht angemeldet",401);return}
  key:=digest(cookie.Value)

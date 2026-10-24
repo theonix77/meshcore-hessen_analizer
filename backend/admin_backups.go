@@ -106,7 +106,7 @@ func (s *server) downloadBackup(w http.ResponseWriter,r *http.Request,sess admin
   http.Error(w,"Ungültiger Backup-Dateiname",400);return
  }
  allowed,e:=s.limit(r.Context(),"backup-download:"+stringID(sess.id),3,true)
- if e!=nil||!allowed{http.Error(w,"Downloadlimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Downloadlimit erreicht"){return}
  rootDir,e:=privateBackupRoot()
  if e!=nil{http.Error(w,"Privater Backup-Speicher nicht sicher konfiguriert",503);return}
  // os.Root (Go >=1.24) prevents escape via relative paths or symlinks.
@@ -169,7 +169,7 @@ func (s *server) verifyBackup(w http.ResponseWriter,r *http.Request,sess adminSe
  var input backupDownloadInput
  if readBody(r,&input)!=nil||!backupName.MatchString(input.Name){http.Error(w,"Ungültiger Backup-Dateiname",400);return}
  allowed,e:=s.limit(r.Context(),"backup-verify:"+stringID(sess.id),5,true)
- if e!=nil||!allowed{http.Error(w,"Prüflimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Prüflimit erreicht"){return}
  rootDir,e:=privateBackupRoot()
  if e!=nil{http.Error(w,"Privater Backup-Speicher nicht sicher konfiguriert",503);return}
  root,e:=os.OpenRoot(rootDir)

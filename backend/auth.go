@@ -242,7 +242,7 @@ func (s *server) login(w http.ResponseWriter,r *http.Request) {
   http.Error(w,genericLogin,401);return
  }
  allowed,e:=s.limit(r.Context(),"otp-send:"+email,5,true)
- if e!=nil||!allowed {http.Error(w,genericLogin,429);return}
+ if adminRateLimitRejected(w,e,allowed,genericLogin){return}
  challenge,e:=randomHex(32);if e!=nil{http.Error(w,genericLogin,503);return}
  code,e:=newCode();if e!=nil{http.Error(w,genericLogin,503);return}
  mac,e:=otpMAC(challenge,code);if e!=nil{http.Error(w,"Admin-Konfiguration unvollständig",503);return}
@@ -275,7 +275,7 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  for _,ch:=range input.Code {if ch<'0'||ch>'9'{http.Error(w,"Code ungültig",400);return}}
  ip:=clientIP(r)
  allowed,e:=s.limit(r.Context(),"otp-ip:"+ip,20,true)
- if e!=nil||!allowed{http.Error(w,"Zu viele Versuche",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Zu viele Versuche"){return}
  db:=s.adminDB()
  tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  defer tx.Rollback()
@@ -374,7 +374,7 @@ func (s *server) adminRoutes(mux *http.ServeMux){
  },false))
  mux.HandleFunc("POST /api/admin/smtp-test",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){
   allowed,e:=s.limit(r.Context(),fmt.Sprintf("smtp-test:%d",sess.id),3,true)
-  if e!=nil||!allowed{http.Error(w,"SMTP-Testlimit erreicht",429);return}
+  if adminRateLimitRejected(w,e,allowed,"SMTP-Testlimit erreicht"){return}
   var email string
   if e=s.adminDB().QueryRowContext(r.Context(),"SELECT email FROM admin_accounts WHERE id=?",sess.id).Scan(&email);e!=nil{http.Error(w,"Konto nicht verfügbar",503);return}
   id,e:=randomHex(4);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}

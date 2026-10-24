@@ -24,7 +24,7 @@ func (s *server) requestStepUp(w http.ResponseWriter,r *http.Request,sess adminS
  var input stepUpRequest
  if readBody(r,&input)!=nil || len(input.Password)>1024 {http.Error(w,"Ungültige Anfrage",400);return}
  allowed,e:=s.limit(r.Context(),fmt.Sprintf("stepup-request:%d",sess.id),3,true)
- if e!=nil||!allowed{http.Error(w,"Anfragelimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Anfragelimit erreicht"){return}
  var email,hash string
  db:=s.adminDB()
  if e=db.QueryRowContext(r.Context(),"SELECT email,password_hash FROM admin_accounts WHERE id=? AND active=TRUE",sess.id).Scan(&email,&hash);e!=nil{
@@ -58,7 +58,7 @@ func (s *server) verifyStepUp(w http.ResponseWriter,r *http.Request,sess adminSe
  if readBody(r,&input)!=nil||len(input.Challenge)!=64||len(input.Code)!=8{http.Error(w,"Ungültiger Code",400);return}
  for _,v:=range input.Code{if v<'0'||v>'9'{http.Error(w,"Ungültiger Code",400);return}}
  allowed,e:=s.limit(r.Context(),"stepup-otp-ip:"+clientIP(r),20,true)
- if e!=nil||!allowed{http.Error(w,"Zu viele Versuche",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Zu viele Versuche"){return}
  cookie,e:=r.Cookie(adminCookie);if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  tokenHash:=digest(cookie.Value)
  db:=s.adminDB()

@@ -51,7 +51,7 @@ func (s *server) inviteAdmin(w http.ResponseWriter,r *http.Request,sess adminSes
  email,valid:=invitationEmail(input.Email)
  if !valid{http.Error(w,"Ungültige E-Mail-Adresse",400);return}
  allowed,e:=s.limit(r.Context(),"admin-invite:"+stringID(sess.id),3,true)
- if e!=nil||!allowed{http.Error(w,"Einladungslimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Einladungslimit erreicht"){return}
  var existing int
  db:=s.adminDB()
  if e=db.QueryRowContext(r.Context(),"SELECT COUNT(*) FROM admin_accounts WHERE email=?",email).Scan(&existing);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
@@ -91,7 +91,7 @@ func (s *server) activateInvite(w http.ResponseWriter,r *http.Request){
  if _,e:=hex.DecodeString(input.Challenge);e!=nil{http.Error(w,"Ungültige Einladung",400);return}
  for _,c:=range input.Code{if c<'0'||c>'9'{http.Error(w,"Ungültiger Code",400);return}}
  allowed,e:=s.limit(r.Context(),"admin-activate-ip:"+clientIP(r),20,true)
- if e!=nil||!allowed{http.Error(w,"Zu viele Aktivierungsversuche",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Zu viele Aktivierungsversuche"){return}
  db:=s.adminDB()
  tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  defer tx.Rollback()
@@ -122,7 +122,7 @@ func (s *server) revokeInvitation(w http.ResponseWriter,r *http.Request,sess adm
  email,ok:=invitationEmail(input.Email)
  if !ok{http.Error(w,"Ungültige E-Mail-Adresse",400);return}
  allowed,e:=s.limit(r.Context(),"admin-invite-revoke:"+stringID(sess.id),6,true)
- if e!=nil||!allowed{http.Error(w,"Anfragelimit erreicht",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Anfragelimit erreicht"){return}
  cookie,e:=r.Cookie(adminCookie)
  if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  tokenHash:=digest(cookie.Value)

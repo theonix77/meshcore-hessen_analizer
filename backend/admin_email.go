@@ -31,7 +31,7 @@ func (s *server) requestAdminEmailChange(w http.ResponseWriter,r *http.Request,s
  newEmail,ok:=invitationEmail(input.Email)
  if !ok{http.Error(w,"Ungültige E-Mail-Adresse",400);return}
  allowed,e:=s.limit(r.Context(),fmt.Sprintf("change-email:%d",sess.id),3,true)
- if e!=nil||!allowed{http.Error(w,"Zu viele Anfragen",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Zu viele Anfragen"){return}
  cookie,e:=r.Cookie(adminCookie)
  if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  sessionHash:=digest(cookie.Value)
@@ -75,7 +75,7 @@ func (s *server) confirmAdminEmailChange(w http.ResponseWriter,r *http.Request,s
  if readBody(r,&input)!=nil||len(input.Challenge)!=64||len(input.Code)!=8{http.Error(w,"Ungültige Bestätigung",400);return}
  for _,v:=range input.Code{if v<'0'||v>'9'{http.Error(w,"Ungültiger Code",400);return}}
  allowed,e:=s.limit(r.Context(),"change-email-verify:"+clientIP(r),20,true)
- if e!=nil||!allowed{http.Error(w,"Zu viele Versuche",429);return}
+ if adminRateLimitRejected(w,e,allowed,"Zu viele Versuche"){return}
  cookie,e:=r.Cookie(adminCookie)
  if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  sessionHash:=digest(cookie.Value)
