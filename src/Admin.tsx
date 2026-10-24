@@ -32,7 +32,8 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
   }
   if (!response.ok) throw new Error(
-    response.status === 401 ? "Nicht angemeldet oder Sitzung abgelaufen." :
+    response.status === 401 && !unauthenticatedOperations.has(path) ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." :
+    response.status === 401 ? "Zugangsdaten oder Einmalcode nicht akzeptiert." :
     response.status === 429 ? "Zu viele Anfragen – später erneut versuchen." :
     response.status === 503 ? "Der Admin-Dienst ist nicht verfügbar. Backend, MariaDB und SMTP prüfen." :
     "Anfrage fehlgeschlagen (HTTP " + response.status + ")."
