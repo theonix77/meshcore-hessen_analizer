@@ -157,8 +157,13 @@ export class NodeClient {
       this.lastConnectedAt = new Date().toISOString();
       this.event("Verbindung", "Gerätedaten gelesen.");
     } catch (e) {
-      await this.lost("error");
-      this.connectionError=e instanceof Error?e.message:String(e);
+      // The current attempt may already have been invalidated by a manual
+      // disconnect or a transport-loss callback during device initialization.
+      // Do not run cleanup twice or overwrite a deliberate disconnect status.
+      if (generation === this.connectionGeneration) {
+        await this.lost("error");
+        this.connectionError=e instanceof Error?e.message:String(e);
+      }
       throw e;
     } finally {
       this.busy = false;

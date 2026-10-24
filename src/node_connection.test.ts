@@ -450,3 +450,25 @@ it("RX-01: verkürzte Advert-Pushes erzeugen keine Stationskennung",async()=>{
  expect(n.events[0]).toMatchObject({type:"Advert",source:"ab".repeat(32)});
  await n.disconnect();
 });
+
+it("NODE-06: manuelles Trennen während APP_START bleibt ein einziger Abbruch ohne Fehlerstatus",async()=>{
+  let signalStart!:()=>void;
+  const started=new Promise<void>(resolve=>{signalStart=resolve;});
+  const close=vi.fn(async()=>{});
+  vi.mocked(openSerial).mockImplementation(async()=>({
+    close,
+    send:async bytes=>{if(bytes[0]===1)signalStart();},
+  }));
+  const node=new NodeClient();
+  const connecting=node.connect("serial");
+  await started;
+  await node.disconnect();
+  await expect(connecting).rejects.toThrow("Verbindung verloren");
+  expect(node.connected).toBe(false);
+  expect(node.transport).toBeUndefined();
+  expect(node.busy).toBe(false);
+  expect(node.connectionError).toBe("");
+  expect(node.events.filter(e=>e.type==="Verbindung").map(e=>e.detail))
+    .toEqual(["Manuell getrennt."]);
+  expect(close).toHaveBeenCalledOnce();
+});
