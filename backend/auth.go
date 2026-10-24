@@ -298,23 +298,35 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  http.SetCookie(w,&http.Cookie{Name:adminCookie,Value:token,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:8*3600})
  writeJSON(w,map[string]string{"status":"authenticated","csrf":csrf,"role":role})
 }
-func (s *server) session(r *http.Request)(adminSession,bool){
- cookie,e:=r.Cookie(adminCookie);if e!=nil || len(cookie.Value)!=64{return adminSession{},false}
+// A missing or expired session is an authentication failure (401); a broken
+// database query/refresh is a service failure (503), never proof of revocation.
+// In either case no protected handler is executed.
+func adminSessionDatabaseFailure(err error) bool {
+ return err!=nil && !errors.Is(err,sql.ErrNoRows)
+}
+func (s *server) session(r *http.Request)(adminSession,bool,error){
+ cookie,e:=r.Cookie(adminCookie);if e!=nil || len(cookie.Value)!=64{return adminSession{},false,nil}
  db:=s.adminDB()
  var sess adminSession
  e=db.QueryRowContext(r.Context(),"SELECT a.id,a.role,s.csrf_hash FROM admin_sessions s JOIN admin_accounts a ON s.admin_id=a.id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 MINUTE) AND a.active=TRUE",digest(cookie.Value)).Scan(&sess.id,&sess.role,&sess.csrfHash)
- if e!=nil{return adminSession{},false}
+ if e!=nil{
+  if adminSessionDatabaseFailure(e){return adminSession{},false,e}
+  return adminSession{},false,nil
+ }
  // The idle limit and account state must still be valid at the update.
  // Rechecking closes the gap between the preceding SELECT and this write.
  // Preserve the role observed during the session lookup: concurrent
  // account downgrades must not authorize requests with stale admin rights.
  fresh,e:=refreshAdminSessionWithRole(r.Context(),db,digest(cookie.Value),sess.role)
- if e!=nil || !fresh {return adminSession{},false}
- return sess,true
+ if e!=nil{return adminSession{},false,e}
+ if !fresh{return adminSession{},false,nil}
+ return sess,true,nil
 }
 func (s *server) protected(next func(http.ResponseWriter,*http.Request,adminSession),modify bool) http.HandlerFunc{
  return func(w http.ResponseWriter,r *http.Request){
-  sess,ok:=s.session(r);if !ok{http.Error(w,"Nicht angemeldet",401);return}
+  sess,ok,err:=s.session(r)
+  if err!=nil{http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+  if !ok{http.Error(w,"Nicht angemeldet",401);return}
   if !roleMayAccess(sess.role,r.Method,r.URL.Path){http.Error(w,"Nicht berechtigt",403);return}
   if modify {
    csrf:=r.Header.Get("X-CSRF-Token")

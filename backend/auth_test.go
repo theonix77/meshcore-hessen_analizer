@@ -1,6 +1,7 @@
 package main
 
 import (
+ "database/sql"
  "bytes"
  "context"
  "encoding/json"
@@ -134,7 +135,7 @@ func TestOldSessionsExpire(t *testing.T){
  t.Setenv("ADMIN_OTP_SECRET",strings.Repeat("z",32))
  _,s:=fixture(t)
  if !time.Now().After(time.Now().Add(-time.Second)){t.Fatal("invalid clock")}
- if _,ok:=s.session(httptest.NewRequest("GET","/api/admin/session",nil));ok {t.Fatal("missing cookie allowed")}
+ if _,ok,err:=s.session(httptest.NewRequest("GET","/api/admin/session",nil));ok||err!=nil {t.Fatal("missing cookie allowed or produced an internal error")}
 }
 
 func TestLoginBruteForceWithForwardedHeaderSpoof(t *testing.T){
@@ -264,4 +265,10 @@ func TestSessionRefreshRejectsStaleAdminRole(t *testing.T){
  if _,e=store.db.Exec("UPDATE admin_accounts SET active=FALSE WHERE id=?",id);e!=nil{t.Fatal(e)}
  refreshed,e=refreshAdminSessionWithRole(context.Background(),store.db,key,"auditor")
  if e!=nil || refreshed{t.Fatalf("inactive account still refreshed: %v",e)}
+}
+
+func TestAdminSessionLookupClassifiesMissingAndUnavailable(t *testing.T) {
+ if adminSessionDatabaseFailure(nil) {t.Fatal("valid query must not be treated as unavailable")}
+ if adminSessionDatabaseFailure(sql.ErrNoRows) {t.Fatal("missing session is 401, not DB outage")}
+ if !adminSessionDatabaseFailure(errors.New("connection lost")) {t.Fatal("DB outage must not appear as revoked session")}
 }
