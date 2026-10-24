@@ -45,6 +45,27 @@ function searchable(event: LocalEvent): string {
     ...(safe.packet?.scopes ?? []).map(String)
   ].filter(x=>typeof x==="string").join(" ").toLocaleLowerCase("de-DE");
 }
+/**
+ * Schedule a refresh when a relative time-filter would change its result,
+ * even if no new Companion frame arrives. Cap idle refreshes at 60 seconds.
+ * An event with a future browser timestamp becomes eligible only at that time.
+ */
+export function nextMonitorRefreshDelay(
+  events: readonly LocalEvent[], period: MonitorPeriod, now=Date.now(),
+): number | null {
+  const duration = {hour:3_600_000, day:86_400_000, week:604_800_000}[
+    period as "hour" | "day" | "week"
+  ];
+  if (!duration) return null;
+  let delay=60_000;
+  for (const event of events) {
+    const seen=typeof event.at==="string"?Date.parse(event.at):NaN;
+    if (!Number.isFinite(seen) || seen<0) continue;
+    const changeAt=seen>now?seen:seen+duration+1;
+    if (changeAt>now) delay=Math.min(delay,changeAt-now);
+  }
+  return Math.max(1,Math.ceil(delay));
+}
 export function filterMonitorEvents(
   events: readonly LocalEvent[], settings: MonitorFilters, now=Date.now(),
 ): LocalEvent[] {

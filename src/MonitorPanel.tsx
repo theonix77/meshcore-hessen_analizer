@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { publicEventMetadata } from "./privacy";
 import { payloadTypeMeaning } from "./protocol";
 import type { LocalEvent } from "./node";
 import { download } from "./storage";
 import { exportMonitorCsv } from "./monitorExport";
-import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, monitorPacketTypeKey, type MonitorFilters } from "./monitorFilters";
+import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, monitorPacketTypeKey, nextMonitorRefreshDelay, type MonitorFilters } from "./monitorFilters";
 
 export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>}) {
  const [filters,setFilters]=useState<MonitorFilters>(defaultMonitorFilters);
@@ -12,7 +12,18 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
  const [failure,setFailure]=useState("");
  const [busy,setBusy]=useState(false);
  const available=paused ?? events;
- const visible=filterMonitorEvents(available,filters);
+ const [now,setNow]=useState(()=>Date.now());
+ const delay=nextMonitorRefreshDelay(available,filters.period,now);
+ // Relative time windows must expire without waiting for another RX frame.
+ useEffect(()=>{
+   if(delay===null)return;
+   const id=window.setTimeout(()=>setNow(Date.now()),delay);
+   return()=>window.clearTimeout(id);
+ },[delay,available,filters.period,now]);
+ // Switching from "all"/"custom" to a relative period must not use a
+ // potentially hours-old clock from the last filtered render.
+ useEffect(()=>{setNow(Date.now());},[filters.period]);
+ const visible=filterMonitorEvents(available,filters,now);
  const change=<K extends keyof MonitorFilters>(key:K,value:MonitorFilters[K])=>
    setFilters(old=>({...old,[key]:value}));
  const types=[...new Set(available.map(e=>e.type))].sort();

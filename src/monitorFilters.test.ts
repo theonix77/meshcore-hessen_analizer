@@ -1,6 +1,6 @@
 import { expect,it } from "vitest";
 import type { LocalEvent } from "./node";
-import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,monitorPacketTypeKey,validEventTime } from "./monitorFilters";
+import { defaultMonitorFilters,eventOrigin,filterMonitorEvents,monitorPacketTypeKey,nextMonitorRefreshDelay,validEventTime } from "./monitorFilters";
 const now=Date.UTC(2026,9,20,12);
 const make=(id:string,ago:number,type="Empfang",source="Lokaler Companion"):LocalEvent=>({
  id,at:new Date(now-ago).toISOString(),type,source,detail:"Funkpaket am eigenen Node beobachtet.",
@@ -76,4 +76,26 @@ it("RX-02: Suche übernimmt ausschließlich validierte Hash- und Scope-Felder",(
  expect(filterMonitorEvents([good,invalid],{...defaultMonitorFilters,query:"19"},now)).toHaveLength(0);
  expect(filterMonitorEvents([good,invalid],{...defaultMonitorFilters,query:"aa"},now).map(e=>e.id))
    .toEqual(["good"]);
+});
+
+it("RX-02: relative Paketmonitor-Zeitfenster aktualisieren sich auch ohne neuen Empfang",()=>{
+ const justBefore=make("boundary",3_600_000-1000);
+ const current=[justBefore];
+ expect(filterMonitorEvents(current,{...defaultMonitorFilters,period:"hour"},now)).toHaveLength(1);
+ expect(nextMonitorRefreshDelay(current,"hour",now)).toBe(1001);
+ expect(filterMonitorEvents(current,{...defaultMonitorFilters,period:"hour"},now+1001)).toHaveLength(0);
+ expect(nextMonitorRefreshDelay(current,"hour",now+1001)).toBe(60_000);
+ expect(nextMonitorRefreshDelay(current,"all",now)).toBeNull();
+ expect(nextMonitorRefreshDelay(current,"custom",now)).toBeNull();
+});
+it("RX-02: auch 24-Stunden-/7-Tage-Grenzen und zukünftige Empfangszeiten planen",()=>{
+ const day=make("day-boundary",86_400_000-300);
+ const week=make("week-boundary",604_800_000-700);
+ expect(nextMonitorRefreshDelay([day],"day",now)).toBe(301);
+ expect(nextMonitorRefreshDelay([week],"week",now)).toBe(701);
+ const future={...day,at:new Date(now+250).toISOString()};
+ expect(filterMonitorEvents([future],{...defaultMonitorFilters,period:"day"},now)).toHaveLength(0);
+ expect(nextMonitorRefreshDelay([future],"day",now)).toBe(250);
+ expect(filterMonitorEvents([future],{...defaultMonitorFilters,period:"day"},now+250)).toHaveLength(1);
+ expect(nextMonitorRefreshDelay([{...day,at:"ungültig"}],"day",now)).toBe(60_000);
 });
