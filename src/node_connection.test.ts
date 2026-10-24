@@ -1,6 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { NodeClient } from "./node";
 import { openSerial, type Transport } from "./transport";
+import { hopEvidence } from "./hopEvidence";
+import { exportTests, importTests, saveHistory, loadHistory } from "./storage";
+import { compareTraces } from "./traceComparison";
 
 vi.mock("./transport", async (importOriginal) => {
   const original = await importOriginal<typeof import("./transport")>();
@@ -490,4 +493,38 @@ it("NODE-06: manuelles Trennen während APP_START bleibt ein einziger Abbruch oh
   expect(node.events.filter(e=>e.type==="Verbindung").map(e=>e.detail))
     .toEqual(["Manuell getrennt."]);
   expect(close).toHaveBeenCalledOnce();
+});
+
+it("HOP-07/RX-06: Companion-ACK → korrelierter Trace → lokale Historie → Import ohne Live-Nachweis",async()=>{
+ const radio=fakeCompanion();
+ const node=new NodeClient();
+ const store=new Map<string,string>();
+ vi.stubGlobal("localStorage",{
+  getItem:(k:string)=>store.get(k)??null,
+  setItem:(k:string,v:string)=>{store.set(k,v);}
+ });
+ try {
+  await node.connect("serial");
+  const stations=[{key:repeater,name:"Repeater",type:2,seen:0,source:"Lokaler Kontakt"}];
+  node.stations=stations;
+  await node.trace([repeater]);
+  expect(node.tests[0].status).toBe("An Gerät übergeben");
+  expect(node.tests[0].reply).toBeUndefined();
+  const cmd=radio.commands.find(c=>c[0]===36)!;
+  const tag=new DataView(Uint8Array.from(cmd).buffer).getUint32(1,true);
+  radio.deliver(response(tag));
+  expect(node.tests[0].status).toBe("Antwort empfangen");
+  expect(node.tests[0].reply?.lastSnr).toBe(-6);
+  expect(hopEvidence([repeater],stations,node.tests,1)[0].status).toBe("historisch-bestaetigt");
+  expect(compareTraces(node.tests[0],node.tests[0]).comparable).toBe(true);
+  saveHistory(node.tests);
+  const imported=loadHistory();
+  expect(imported[0].provenance).toBe("imported");
+  expect(imported[0].reply?.lastSnr).toBe(-6);
+  expect(hopEvidence([repeater],stations,imported,1)[0].status).toBe("geplant");
+  expect(compareTraces(node.tests[0],imported[0]).sourceWarning).toBe(true);
+  const archive=exportTests(node.tests);
+  expect(importTests(JSON.stringify(archive))[0].provenance).toBe("imported");
+  await node.disconnect();
+ } finally {vi.unstubAllGlobals();}
 });

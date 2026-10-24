@@ -94,3 +94,15 @@ it("ADMIN: nach Logout verspätet fehlschlagendes JSON überschreibt den Anmelde
  rejectJSON(Error("invalid JSON"));
  await expect(pending).rejects.toBeInstanceOf(StaleAdminRequest);
 });
+
+it("ADMIN: MariaDB-Ausfall (503) sperrt Anfrage, aber widerruft nicht die gültige Session",async()=>{
+ acceptAdminSession();
+ const ended=vi.fn();
+ window.addEventListener(ADMIN_SESSION_ENDED,ended);
+ vi.stubGlobal("fetch",vi.fn()
+   .mockResolvedValueOnce(reply(503,"Admin-Datenbank derzeit nicht verfügbar"))
+   .mockResolvedValueOnce(reply(200,'{"status":"ok"}')));
+ await expect(adminApi("system")).rejects.toThrow("nicht verfügbar");
+ expect(ended).not.toHaveBeenCalled();
+ await expect(adminApi("system")).resolves.toEqual({status:"ok"});
+});
