@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## R1 NODE-06 / RX-02 – Verbindungsabbruch und Aktivitätsfenster (24.10.2026)
+
+**Implementiert:** [`cd1f6753`](https://github.com/theonix77/meshcore-hessen_analizer/commit/cd1f6753425540a4edb3fe9db063c3f305da2773) verhindert ein doppeltes Disconnect-Cleanup bei manuellem Geräteabbruch während des Verbindungsaufbaus; die Trennung darf danach keinen neu erzeugten Fehlerstatus haben. [`d9677a8c`](https://github.com/theonix77/meshcore-hessen_analizer/commit/d9677a8c08feec36f8bdb2a5635939971054aec1) behebt die Inkonsistenz zwischen Anzahl lokaler Empfangsereignisse und Diagrammbalken am rechten Rand sowie deren Stillstand ohne neue Funkframes. Die korrigierten Ansichten benutzen den bestehenden relativen Monitor-Ablauf und erfinden keine Messwerte.
+
+**Verifikation:** Reproduzierender, isoliert ausgeführter originaler TypeScript-Code mit synthetischem Companion und Uhrzeitfällen erfolgreich; Regressionen in den vorhandenen Vitest-Dateien **geschrieben, nicht ausgeführt**. Drei Go-Standardbibliotheks-Testgruppen einschließlich Race/Vet bestanden, keine Gesamtintegration. R1-Frontend-Build, Vitest, Playwright, Go 1.26.9, MariaDB 11.4/TLS/OTP/Restore, XAMPP/KeyHelp, SMTP und reale Funkhardware stehen ausdrücklich aus; fünf Pakete **nicht gebaut**. R1 weiterhin **nicht abgenommen**. GitHub CI an beiden Codecommits scheitert vor Schritt 1, Ursache unbekannt.
+
 ## RX-02 – Live-Ablauf relativer Paketmonitor-Zeitfilter (24.10.2026)
 
 **Code:** [`23303d11`](https://github.com/theonix77/meshcore-hessen_analizer/commit/23303d116350638b4856ae0814a1213392593ee0). Eine bestehende Integrationslücke bei ausbleibendem RX-Verkehr wurde behoben: Zeitfilter für 1 Stunde, 24 Stunden und 7 Tage werden jetzt auch ohne neue Companion-Ereignisse anhand der tatsächlichen Altersgrenze neu bewertet. Es werden nur vorhandene lokale beziehungsweise bewusst importierte Metadaten ausgewertet, keine Meldungen gesendet. Zusätzlich zu bestehenden Filtern sind zwei Unit-Regressionen ergänzt.

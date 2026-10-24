@@ -1,5 +1,19 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1 – Node-Initialisierung und Empfangsdiagramm (24.10.2026)
+
+**Zwei Codecommits auf dem aktuellen Entwicklungsbranch:**
+- [`cd1f6753`](https://github.com/theonix77/meshcore-hessen_analizer/commit/cd1f6753425540a4edb3fe9db063c3f305da2773) – `NodeClient.connect`: Fehler-Cleanup nur noch für die eigene, aktive Verbindungsgeneration. Ein manueller Disconnect während APP_START führte zuvor nach `disconnect()` zu einem zweiten Trennereignis und überschriebenem Fehlerstatus. `node_connection.test.ts` um gezielte Regression ergänzt.
+- [`d9677a8c`](https://github.com/theonix77/meshcore-hessen_analizer/commit/d9677a8c08feec36f8bdb2a5635939971054aec1) – `activityStats` zählt Ereignisse genau am rechten Stundenfensterrand jetzt auch in Diagrammbalken 12; `Activity` aktualisiert das relative Zeitfenster ohne neue Funkdaten. Zwei Regressionstests in `activityStats.test.ts` ergänzt. Der Zeitgrenzen-Timer ist an den bestehenden `nextMonitorRefreshDelay` gekoppelt.
+
+**Tatsächlich lokal ausgeführt (gezielte Tests, nicht vollständige Vitest-/Browser-Suite):** Synthetischer `openSerial`-Transport am originalen TypeScript-`NodeClient` nach Transpilation: Fehler reproduziert (zweifacher Disconnect, falscher Fehlerstatus), nach Änderung nur ein manueller Disconnect; drei gezielte Laufzeit-Assertions-Gruppen für Node und Aktivitätsstatistik **PASS**. Die finalen Quelldateien `node.ts`, `activityStats.ts` und `Activity.tsx` sind mit den auf GitHub erzeugten Git-Blob-SHAs bytegleich. TS-Transpilation der drei geänderten Module und zugehöriger Tests: **keine Syntaxdiagnostik**. Keine Typprüfung mit TS 5.9.3, kein voller Vite-Build.
+
+**Go-Teilprüfung aus unverändertem Backend-Originalstand (nicht vollständiger Build):** `GO111MODULE=off go test -race -count=1` und `go vet` für `restore_client_args.go + _test.go`, `app_grants.go + _test.go` und `db_transport_policy.go + _test.go`: **alle drei Gruppen bestanden** mit Go 1.23.2. MariaDB nicht gestartet.
+
+**Umgebung weiterhin blockiert:** `npm ci --offline --ignore-scripts --no-audit --no-fund` → `ENOTCACHED` für `why-is-node-running@2.3.0`; `npm test` → `vitest: not found`. Node 22.16.0 statt 24, Go 1.23.2 statt 1.26.9, Docker/MariaDB und PowerShell 7 nicht verfügbar. Aus dem alten Quell-ZIP `267b0ad4` wurde keine vollständige neue Projektkopie des HEAD erstellt; die gezielt geänderten Originalmodule wurden SHA-geprüft. **Keine fünf installierbaren R1-ZIPs erzeugt.**
+
+GitHub Actions [40089364534](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40089364534) (Frontend/Backend/Compose-TLS) und [40089360962](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40089360962) (Pakete) jeweils `failure` **vor dem ersten Schritt**. Genaues Runnerproblem unbekannt. Keine Workflow-/Sicherheitsabschwächung. `main` unverändert, PR #4 Draft, kein Merge, keine Funk-/Hardware-/Produktiv-Abnahme.
+
 ## RX-02 – Paketmonitor: Zeitfenster laufen ohne neue Frames ab (24.10.2026)
 
 **Codecommit:** [`23303d116350638b4856ae0814a1213392593ee0`](https://github.com/theonix77/meshcore-hessen_analizer/commit/23303d116350638b4856ae0814a1213392593ee0). Bisher berechnete `MonitorPanel` relative Empfangs-Zeitfilter nur bei einer React-Neudarstellung; bei ausbleibenden RX-Daten blieben abgelaufene Kontakte/Ereignisse sichtbar. `nextMonitorRefreshDelay` plant jetzt den nächsten Zeitgrenzübertritt (bis zu 60 s ohne Grenzübertritt), auch für zuvor zukünftige Zeitstempel, und der Monitor aktualisiert sich selbst. Zwei Regressionstests für Stunde/Tag/Woche, Zukunft, deaktivierte Timer und ungültige Zeitstempel ergänzt. Drei geänderte TS-/TSX-Dateien mit den auf GitHub gespeicherten Git-Blob-SHAs bytegleich abgeglichen.
