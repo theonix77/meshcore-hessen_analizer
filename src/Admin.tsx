@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { apiBase } from "./apiPaths";
 import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
   endAdminSession, isStaleAdminRequest } from "./adminApi";
 
@@ -82,10 +81,10 @@ export function AdminPanel() {
     return () => window.removeEventListener(ADMIN_SESSION_ENDED, expired);
   }, []);
   function reportError(e:unknown) {
-    if (!isStaleAdminRequest(e)) reportError(e);
+    if (!isStaleAdminRequest(e)) setError(e instanceof Error?e.message:String(e));
   }
   function reportBackupError(e:unknown) {
-    if (!isStaleAdminRequest(e)) reportBackupError(e);
+    if (!isStaleAdminRequest(e)) setBackupError(e instanceof Error?e.message:String(e));
   }
   useEffect(() => {
     let cancelled = false;
@@ -110,8 +109,8 @@ export function AdminPanel() {
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
-    void api<{accounts:Account[]}>("accounts").then(x=>setAccounts(x.accounts)).catch(e=>setError(String(e)));
-    void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(e=>setError(String(e)));
+    void api<{accounts:Account[]}>("accounts").then(x=>setAccounts(x.accounts)).catch(reportError);
+    void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(reportError);
   },[phase,profileRole]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
