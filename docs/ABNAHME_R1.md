@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## RX-02 – Live-Ablauf relativer Paketmonitor-Zeitfilter (24.10.2026)
+
+**Code:** [`23303d11`](https://github.com/theonix77/meshcore-hessen_analizer/commit/23303d116350638b4856ae0814a1213392593ee0). Eine bestehende Integrationslücke bei ausbleibendem RX-Verkehr wurde behoben: Zeitfilter für 1 Stunde, 24 Stunden und 7 Tage werden jetzt auch ohne neue Companion-Ereignisse anhand der tatsächlichen Altersgrenze neu bewertet. Es werden nur vorhandene lokale beziehungsweise bewusst importierte Metadaten ausgewertet, keine Meldungen gesendet. Zusätzlich zu bestehenden Filtern sind zwei Unit-Regressionen ergänzt.
+
+**Nachweisstatus:** 13 von 13 abgegrenzte Laufzeit-Assertions am bytegleich committeten TS-Modul bestanden; Syntax-Transpilation 45 TS-/TSX-Dateien ohne Diagnose; je 15 und 14 unveränderte Go-Standardbibliotheksprüfungen inklusive Race/Vet bestanden. Die neuen Vitest-Tests, der Gesamt-Frontend-Build, Browser-End-to-End, Go-1.26.9, reale MariaDB 11.4 und Installationspakete sind **nicht bestanden/nicht ausgeführt**, sondern durch fehlende npm-Pakete und Toolchain blockiert. Bestehende Abnahmeszenarien behalten ihren bisherigen offenen Status. GitHub-CI scheiterte erneut vor dem ersten Schritt; Ursache unbekannt. **Keine R1-Freigabe.**
+
 ## Session-RBAC: Rollenwechsel zwischen Lesen und Aktualisieren (22.10.2026)
 
 **Ausgangs-HEAD:** `5fcd6a0de48477fb58e1e462e1bdda1bf7ca5e1f`; **Codefix:** [`bfdea4a3`](https://github.com/theonix77/meshcore-hessen_analizer/commit/bfdea4a3afb7ddf35394f54c47a4b41b97c371f7). In `backend/auth.go::session` las der erste SELECT die Adminrolle. Der folgende atomare Session-UPDATE prüfte Aktivstatus und Zeitlimits, **nicht aber, ob die gelesene Rolle noch aktuell war**; nach einem dazwischenliegenden Rollenwechsel konnte damit ein veralteter Rollenwert für den aktuellen geschützten Aufruf zurückgegeben werden. `refreshAdminSessionWithRole` fügt für denselben UPDATE `AND a.role=?` mit dem zuvor aus der Datenbank gelesenen Rollenwert hinzu. Ein zwischen SELECT und UPDATE bereits abgeschlossener Rollenwechsel führt dadurch zu einer abgelehnten Sitzung, nicht zur alten Berechtigung. Bestehende CSRF-, RBAC-, Logout- und Step-up-Regeln bleiben unverändert.
