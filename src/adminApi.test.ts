@@ -1,0 +1,74 @@
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { ADMIN_SESSION_ENDED, acceptAdminSession, adminApi, beginAdminLogin,
+  endAdminSession, StaleAdminRequest } from "./adminApi";
+
+beforeEach(()=>{
+ vi.stubGlobal("window",new EventTarget());
+ beginAdminLogin();
+});
+afterEach(()=>vi.unstubAllGlobals());
+
+function reply(status:number,body:string){
+ return new Response(body,{status,headers:{"Content-Type":"application/json"}});
+}
+
+for (const [path,body] of [
+ ["step-up/request","Bestätigung fehlgeschlagen"],
+ ["step-up/verify","Code ungültig oder abgelaufen"],
+ ["email/confirm","Code ungültig oder abgelaufen"],
+] as const) {
+ it("ADMIN: fehlerhafter geschützter Nachweis "+path+" ist kein Session-Widerruf",async()=>{
+  acceptAdminSession();
+  const ended=vi.fn();
+  window.addEventListener(ADMIN_SESSION_ENDED,ended);
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(reply(401,body))
+    .mockResolvedValueOnce(reply(200,'{"status":"ok"}')));
+  await expect(adminApi(path,{method:"POST"})).rejects.toThrow(/fehlgeschlagen|ungültig/);
+  expect(ended).not.toHaveBeenCalled();
+  await expect(adminApi("system")).resolves.toEqual({status:"ok"});
+ });
+}
+
+it("ADMIN: 401 auf geschützter API widerruft lokale Ansicht und alte Daten",async()=>{
+ acceptAdminSession();
+ const events:string[]=[];
+ window.addEventListener(ADMIN_SESSION_ENDED,e=>{
+  events.push((e as CustomEvent<string>).detail);
+ });
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue(reply(401,"Nicht angemeldet")));
+ await expect(adminApi("system")).rejects.toBeInstanceOf(StaleAdminRequest);
+ expect(events).toEqual(["expired"]);
+});
+
+it("ADMIN: alte JSON-Antwort nach Logout darf keine Systemdaten zurückgeben",async()=>{
+ acceptAdminSession();
+ let finish!: (value:Response)=>void;
+ const delayed=new Promise<Response>(resolve=>{finish=resolve;});
+ vi.stubGlobal("fetch",vi.fn().mockReturnValue(delayed));
+ const pending=adminApi<{database:string}>("system");
+ endAdminSession("logout");
+ finish(reply(200,'{"database":"MariaDB/MySQL"}'));
+ await expect(pending).rejects.toBeInstanceOf(StaleAdminRequest);
+});
+
+it("ADMIN: Backup-Binärantwort nach Sitzungswiderruf darf nicht ausgeliefert werden",async()=>{
+ acceptAdminSession();
+ let release!: (value:Blob)=>void;
+ const delayedBlob=new Promise<Blob>(resolve=>{release=resolve;});
+ const response={ok:true,status:200,blob:()=>delayedBlob};
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue(response));
+ const pending=adminApi<Blob>("backups/download",{method:"POST"},"blob");
+ await Promise.resolve();
+ endAdminSession("expired");
+ release(new Blob(["private SQL"]));
+ await expect(pending).rejects.toBeInstanceOf(StaleAdminRequest);
+});
+
+it("ADMIN: 403 bleibt von Sitzungswiderruf verschieden",async()=>{
+ acceptAdminSession();
+ const ended=vi.fn();
+ window.addEventListener(ADMIN_SESSION_ENDED,ended);
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue(reply(403,"CSRF-Schutz")));
+ await expect(adminApi("accounts/role",{method:"POST"})).rejects.toThrow("CSRF");
+ expect(ended).not.toHaveBeenCalled();
+});

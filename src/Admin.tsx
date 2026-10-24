@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { apiBase } from "./apiPaths";
+import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
+  endAdminSession, isStaleAdminRequest } from "./adminApi";
 
 type Audit = { type: string; at: string };
 type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
@@ -11,35 +13,6 @@ type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: bo
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
-const ADMIN_SESSION_EXPIRED = "meshcore-admin-session-expired";
-const unauthenticatedOperations = new Set([
-  "login", "verify", "accounts/activate",
-  "step-up/request", "step-up/verify", "email/confirm",
-]);
-
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(apiBase + "admin/" + path, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  // A rejected protected API call means the server has revoked or expired
-  // this session. Clear previously displayed privileged data immediately.
-  // Credential/OTP verification may also use 401 for incorrect input and
-  // must not be mistaken for session revocation.
-  if (response.status === 401 && !unauthenticatedOperations.has(path)) {
-    window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
-  }
-  if (!response.ok) throw new Error(
-    response.status === 401 && !unauthenticatedOperations.has(path) ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." :
-    response.status === 401 ? "Zugangsdaten oder Einmalcode nicht akzeptiert." :
-    response.status === 429 ? "Zu viele Anfragen – später erneut versuchen." :
-    response.status === 503 ? "Der Admin-Dienst ist nicht verfügbar. Backend, MariaDB und SMTP prüfen." :
-    "Anfrage fehlgeschlagen (HTTP " + response.status + ")."
-  );
-  return response.json() as Promise<T>;
-}
 export function AdminPanel() {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
@@ -84,42 +57,56 @@ export function AdminPanel() {
   const [activationRepeat, setActivationRepeat] = useState("");
   const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
   useEffect(() => {
-    if (phase !== "session") return;
-    const expired = () => {
+    const expired = (event:Event) => {
       setPhase("login");
+      setActive("status");
       setCsrf("");
+      setProfileEmail(""); setEmail("");
       setProfileRole("auditor");
       setPassword(""); setCode(""); setChallenge("");
       setStepUpPassword(""); setStepUpCode(""); setStepUpChallenge("");
+      setNewPassword(""); setRepeatPassword("");
+      setNewAdminEmail(""); setEmailChangeCode(""); setEmailChangeChallenge("");
+      setActivationId(""); setActivationCode(""); setActivationPassword(""); setActivationRepeat("");
+      setInviteEmail(""); setInviteNotice(""); setAccountNotice("");
+      setBackupNotice(""); setBackupError(""); setChecksumResults({}); setConfig(undefined);
+      setSmtpStatus(""); setSessionNotice("");
       setStepUpPhase("password");
       setSystem(undefined); setMetrics(undefined); setAudit([]);
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
       setSessions([]); setBackupCatalog(undefined);
-      setError("Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden.");
+      setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
+        ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." : "");
     };
-    window.addEventListener(ADMIN_SESSION_EXPIRED, expired);
-    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, expired);
-  }, [phase]);
+    window.addEventListener(ADMIN_SESSION_ENDED, expired);
+    return () => window.removeEventListener(ADMIN_SESSION_ENDED, expired);
+  }, []);
+  function reportError(e:unknown) {
+    if (!isStaleAdminRequest(e)) reportError(e);
+  }
+  function reportBackupError(e:unknown) {
+    if (!isStaleAdminRequest(e)) reportBackupError(e);
+  }
   useEffect(() => {
     let cancelled = false;
     void api<{ status: string; csrf: string; role?: "admin"|"auditor" }>("session")
-      .then((session) => { if (!cancelled && session.csrf) { if(session.role) setProfileRole(session.role); setCsrf(session.csrf); setPhase("session"); } })
+      .then((session) => { if (!cancelled && session.csrf) { acceptAdminSession(); if(session.role) setProfileRole(session.role); setCsrf(session.csrf); setPhase("session"); } })
       .catch(() => { /* No authenticated session: show login without exposing details. */ });
     return () => { cancelled = true; };
   }, []);
   useEffect(() => {
     if (phase !== "session") return;
-    void api<System>("system").then(setSystem).catch((e) => setError(String(e)));
-    void api<Metrics>("metrics").then(setMetrics).catch((e) => setError(String(e)));
+    void api<System>("system").then(setSystem).catch(reportError);
+    void api<Metrics>("metrics").then(setMetrics).catch(reportError);
     void api<{email:string;role:"admin"|"auditor"}>("profile").then(x => {
       setProfileEmail(x.email);
       if (x.role === "auditor" || x.role === "admin") setProfileRole(x.role);
-    }).catch(e => setError(String(e)));
-    void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch((e) => setError(String(e)));
-    void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch((e) => setError(String(e)));
+    }).catch(reportError);
+    void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch(reportError);
+    void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
     // The backend validates roles for every request; this is only a UI filter.
 
-    void api<Config>("config").then(setConfig).catch((e) => setError(String(e)));
+    void api<Config>("config").then(setConfig).catch(reportError);
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
@@ -131,6 +118,7 @@ export function AdminPanel() {
     setBusy(true); setError("");
     try {
       if (phase === "login") {
+        beginAdminLogin();
         const result = await api<{ challenge: string }>("login", {
           method: "POST", body: JSON.stringify({ email, password }),
         });
@@ -141,10 +129,10 @@ export function AdminPanel() {
         const result = await api<{ csrf: string; role?: "admin"|"auditor" }>("verify", {
           method: "POST", body: JSON.stringify({ challenge, code }),
         });
-        if(result.role) setProfileRole(result.role); setCsrf(result.csrf); setCode(""); setPhase("session");
+        acceptAdminSession(); if(result.role) setProfileRole(result.role); setCsrf(result.csrf); setCode(""); setPhase("session");
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      reportError(error);
     } finally { setBusy(false); }
   }
   async function refreshBackupCatalog() {
@@ -152,7 +140,7 @@ export function AdminPanel() {
     try {
       const result=await api<BackupCatalog>("backups");
       setBackupCatalog(result);
-    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportBackupError(e);}
   }
   async function verifyPrivateBackup(item: BackupFile) {
     setBusy(true);setBackupError("");
@@ -162,25 +150,22 @@ export function AdminPanel() {
         body:JSON.stringify({name:item.name})
       });
       setChecksumResults(old=>({...old,[item.name]:result.message}));
-    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportBackupError(e);}
     finally{setBusy(false);}
   }
   async function downloadPrivateBackup(item: BackupFile) {
     setBusy(true);setError("");setBackupNotice("");
     try{
-      const response=await fetch(apiBase+"admin/backups/download",{
-        method:"POST",credentials:"same-origin",cache:"no-store",
-        headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+      const bytes=await api<Blob>("backups/download",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
         body:JSON.stringify({name:item.name})
-      });
-      if(!response.ok) throw new Error("Download nicht möglich (HTTP "+response.status+"). Eine aktuelle Sicherheitsbestätigung und eine geschützte SQL-Datei sind erforderlich.");
-      const bytes=await response.blob();
+      },"blob");
       const url=URL.createObjectURL(bytes);
       const link=document.createElement("a");link.href=url;link.download=item.name;link.click();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
       setStepUpPhase("password");
       setBackupNotice("Datei wurde zum Download übergeben. Prüfe ihre Integrität vor jeder Wiederherstellung.");
-    }catch(e){setBackupError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportBackupError(e);}
     finally{setBusy(false);}
   }
   async function smtpTest() {
@@ -189,7 +174,7 @@ export function AdminPanel() {
       await api("smtp-test", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
       setSmtpStatus("SMTP-Test wurde angenommen. Bitte die Admin-Mailbox auf tatsächlichen Eingang prüfen.");
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      reportError(error);
     } finally { setBusy(false); }
   }
   async function refreshSessions() {
@@ -197,7 +182,7 @@ export function AdminPanel() {
     try {
       const result = await api<{ sessions: SessionRow[] }>("sessions");
       setSessions(result.sessions);
-    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { reportError(error); }
   }
   async function requestStepUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setSessionNotice("");
@@ -209,7 +194,7 @@ export function AdminPanel() {
       setStepUpPassword("");
       setStepUpChallenge(result.challenge);
       setStepUpPhase("code");
-    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+    } catch (error) { reportError(error); }
     finally {setBusy(false);}
   }
   async function verifyStepUp(event: FormEvent<HTMLFormElement>) {
@@ -220,7 +205,7 @@ export function AdminPanel() {
         body: JSON.stringify({ challenge:stepUpChallenge, code:stepUpCode }) });
       setStepUpCode("");
       setStepUpPhase("confirmed");
-    } catch (error) {setError(error instanceof Error ? error.message : String(error));}
+    } catch (error) {reportError(error);}
     finally {setBusy(false);}
   }
   async function revokeOthers() {
@@ -233,7 +218,7 @@ export function AdminPanel() {
       setSessionNotice(result.other_sessions + " weitere Sitzung(en) wurden beendet. " +
         (result.notice_sent ? "Benachrichtigung wurde an die Admin-Mailbox übergeben." : "E-Mail-Benachrichtigung konnte nicht gesendet werden."));
       await refreshSessions();
-    } catch (error){setError(error instanceof Error ? error.message : String(error));}
+    } catch (error){reportError(error);}
     finally {setBusy(false);}
   }
   async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -245,12 +230,12 @@ export function AdminPanel() {
         method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({password:newPassword})
       });
       setNewPassword("");setRepeatPassword("");setStepUpPhase("password");
-      setCsrf("");setSessions([]);setAudit([]);setSystem(undefined);
+      endAdminSession("logout");
       setPhase("login");setActive("status");
       setAccountNotice(result.notice_sent
         ? "Passwort geändert. Alle Administratorsitzungen wurden beendet. Bitte erneut anmelden."
         : "Passwort geändert und alle Sitzungen beendet. Die Sicherheits-E-Mail konnte nicht zugestellt werden.");
-    } catch (error) {setError(error instanceof Error ? error.message : String(error));}
+    } catch (error) {reportError(error);}
     finally {setBusy(false);}
   }
   async function inviteAdministrator(event: FormEvent<HTMLFormElement>) {
@@ -260,7 +245,7 @@ export function AdminPanel() {
       setInviteNotice("Einladung an die angegebene Mailbox übergeben. Das neue Konto wird erst nach gültigem Einmalcode und selbst gewähltem Passwort aktiviert.");
       setInviteEmail("");setStepUpPhase("password");
       const list=await api<{invitations: Invitation[]}>("invitations");setInvitations(list.invitations);
-    } catch(e){setError(e instanceof Error?e.message:String(e));}
+    } catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function revokeInvitation(invitation: Invitation) {
@@ -275,7 +260,7 @@ export function AdminPanel() {
         (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Die Sicherheitsmail konnte nicht übergeben werden."));
       const result=await api<{invitations:Invitation[]}>("invitations");
       setInvitations(result.invitations);
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function updateAccountRole(account: Account) {
@@ -291,7 +276,7 @@ export function AdminPanel() {
         " geändert. Alle Sitzungen des betroffenen Kontos wurden beendet."+
         (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
       const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function updateAccountStatus(account: Account) {
@@ -305,7 +290,7 @@ export function AdminPanel() {
       setInviteNotice((response.active?"Konto aktiviert.":"Konto deaktiviert und Sitzungen beendet.") +
         (response.notice_sent?" Die Sicherheitsmail wurde an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
       const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function activateInvitation(event: FormEvent<HTMLFormElement>) {
@@ -319,7 +304,7 @@ export function AdminPanel() {
       setActivationId("");setActivationCode("");setActivationPassword("");setActivationRepeat("");
       setAccountNotice("Administratorkonto wurde aktiviert. Bitte mit Passwort und einem neuen E-Mail-Einmalcode anmelden.");
       setPhase("login");
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function requestAdminEmailChange(event: FormEvent<HTMLFormElement>){
@@ -333,7 +318,7 @@ export function AdminPanel() {
       setEmailChangePhase("code");
       setStepUpPhase("password");
       setAccountNotice("Einmalcode an die neue Mailbox gesendet. Die bisherige Adresse bleibt bis zur Bestätigung gültig.");
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function confirmAdminEmailChange(event: FormEvent<HTMLFormElement>){
@@ -344,22 +329,21 @@ export function AdminPanel() {
         body:JSON.stringify({challenge:emailChangeChallenge,code:emailChangeCode})
       });
       setEmailChangeCode("");setEmailChangeChallenge("");setEmailChangePhase("idle");
-      setProfileEmail("");setNewAdminEmail("");setCsrf("");setSessions([]);
+      endAdminSession("logout");
       setStepUpPhase("password");setActive("status");setPhase("login");
       setAccountNotice(result.notice_sent
         ?"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox wurde benachrichtigt. Bitte mit der neuen Adresse erneut anmelden."
         :"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox konnte nicht benachrichtigt werden. Bitte mit der neuen Adresse erneut anmelden.");
-    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    }catch(e){reportError(e);}
     finally{setBusy(false);}
   }
   async function logout() {
     setBusy(true); setError("");
     try {
       await api("logout", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
-      setCsrf(""); setSystem(undefined); setAudit([]); setPhase("login");
-      setSessions([]); setStepUpPhase("password"); setStepUpPassword("");setStepUpCode("");
+      endAdminSession("logout");
     } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
+      reportError(error);
     } finally { setBusy(false); }
   }
   return <section className="panel admin-panel" aria-label="Administration">
