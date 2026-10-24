@@ -26,7 +26,7 @@ export type TraceComparison = {
 export function structurallyValidTrace(t:Test):boolean{
  const r=t.reply, width=t.hashWidth??1;
  if(t.status!=="Antwort empfangen"||!r||![1,2,4].includes(width)||
-    t.route.length===0||t.route.length>16||r.auth!==0||
+    t.route.length===0||t.route.length>16||new Set(t.route).size!==t.route.length||r.auth!==0||
     r.flags!==Math.log2(width)||!Number.isInteger(r.tag)||
     r.tag<0||r.tag>0xffffffff||
     !Array.isArray(r.hashes)||!Array.isArray(r.snrs)||

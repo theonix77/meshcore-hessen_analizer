@@ -77,3 +77,11 @@ it("HOP-07: unkodierbare Dezimal-SNR belegt keinen historischen Hop",async()=>{
  bad.reply!.lastSnr=-8.25;
  expect(validatedLocalTrace(bad,stations)).toBe(true);
 });
+it("HOP-07: doppelte Repeater in historischen Routen sind kein Funknachweis",async()=>{
+ const {validatedLocalTrace}=await import("./hopEvidence");
+ const malformed=verified();
+ malformed.route=[a,a];
+ malformed.reply!.hashes=["a1","a1","a1"];
+ expect(validatedLocalTrace(malformed,stations)).toBe(false);
+ expect(hopEvidence([a,a],stations,[malformed],1).every(x=>x.status==="geplant")).toBe(true);
+});

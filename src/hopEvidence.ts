@@ -2,6 +2,7 @@ import type { Station } from "./protocol";
 import type { Test } from "./node";
 import { traceEvidence } from "./provenance";
 import { isCompanionSnr } from "./protocol";
+import { planTrace } from "./routeValidation";
 
 export type HopStatus = "geplant" | "mehrdeutig" | "historisch-bestaetigt";
 export interface HopEvidence {
@@ -25,14 +26,16 @@ export function validatedLocalTrace(t:Test,stations:Station[]):boolean{
  if(![1,2,4].includes(width)||t.reply.flags!==Math.log2(width)||
     !Array.isArray(t.reply.hashes)||!Array.isArray(t.reply.snrs)||
     !isCompanionSnr(t.reply.lastSnr)||t.reply.snrs.some(n=>!isCompanionSnr(n)))return false;
- const forward=t.route.map(key=>typeof key==="string"?key.slice(0,width*2).toLowerCase():"");
- const expected=[...forward,...forward.slice(0,-1).reverse()];
+ // Historical evidence must satisfy the SAME contact uniqueness, repeater
+ // type, route order and hash-collision constraints as an active trace.
+ // Firmware capability is not reconstructed from old history records.
+ const plan=planTrace(stations,t.route,width,true);
+ if(!plan.valid)return false;
+ const expected=plan.path;
  if(t.reply.hashes.length!==expected.length||t.reply.snrs.length!==expected.length||
     expected.some((hash,i)=>hash.length!==width*2||
       typeof t.reply!.hashes[i]!=="string"||hash!==t.reply!.hashes[i].toLowerCase()))return false;
- return t.route.every(key=>
-   stations.some(s=>s.key===key&&s.type===2)&&
-   stations.filter(s=>s.key.toLowerCase().startsWith(key.slice(0,width*2).toLowerCase())).length===1);
+ return true;
 }
 function matchConfirmedTrace(route:string[],tests:Test[],stations:Station[],width:number):Test|undefined{
  return tests.find(t=>(t.hashWidth??1)===width&&t.route.length===route.length&&

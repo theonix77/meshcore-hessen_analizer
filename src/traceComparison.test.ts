@@ -87,3 +87,11 @@ it("TRACE: Vergleich verbietet nicht bytekodierbare Zehntel-dB-Werte",()=>{
  b.reply!.lastSnr=-7.25;
  expect(compareTraces(a,b).comparable).toBe(true);
 });
+it("TRACE: doppelte Hinweg-Repeater machen historische SNR-Vergleiche ungültig",()=>{
+ const a=sample("41",[-8,-9,-7]),b=sample("42",[-7,-9,-8]);
+ a.route=[route[0],route[0]];
+ b.route=[route[0],route[0]];
+ a.reply!.hashes=["aa","aa","aa"];
+ b.reply!.hashes=["aa","aa","aa"];
+ expect(compareTraces(a,b).comparable).toBe(false);
+});
