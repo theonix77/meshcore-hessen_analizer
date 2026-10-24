@@ -11,6 +11,12 @@ type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: bo
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
+const ADMIN_SESSION_EXPIRED = "meshcore-admin-session-expired";
+const unauthenticatedOperations = new Set([
+  "login", "verify", "accounts/activate",
+  "step-up/request", "step-up/verify", "email/confirm",
+]);
+
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiBase + "admin/" + path, {
     credentials: "same-origin",
@@ -18,6 +24,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
+  // A rejected protected API call means the server has revoked or expired
+  // this session. Clear previously displayed privileged data immediately.
+  // Credential/OTP verification may also use 401 for incorrect input and
+  // must not be mistaken for session revocation.
+  if (response.status === 401 && !unauthenticatedOperations.has(path)) {
+    window.dispatchEvent(new Event(ADMIN_SESSION_EXPIRED));
+  }
   if (!response.ok) throw new Error(
     response.status === 401 ? "Nicht angemeldet oder Sitzung abgelaufen." :
     response.status === 429 ? "Zu viele Anfragen – später erneut versuchen." :
@@ -69,6 +82,23 @@ export function AdminPanel() {
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
   const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  useEffect(() => {
+    if (phase !== "session") return;
+    const expired = () => {
+      setPhase("login");
+      setCsrf("");
+      setProfileRole("auditor");
+      setPassword(""); setCode(""); setChallenge("");
+      setStepUpPassword(""); setStepUpCode(""); setStepUpChallenge("");
+      setStepUpPhase("password");
+      setSystem(undefined); setMetrics(undefined); setAudit([]);
+      setSecurityAlerts([]); setAccounts([]); setInvitations([]);
+      setSessions([]); setBackupCatalog(undefined);
+      setError("Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden.");
+    };
+    window.addEventListener(ADMIN_SESSION_EXPIRED, expired);
+    return () => window.removeEventListener(ADMIN_SESSION_EXPIRED, expired);
+  }, [phase]);
   useEffect(() => {
     let cancelled = false;
     void api<{ status: string; csrf: string; role?: "admin"|"auditor" }>("session")
