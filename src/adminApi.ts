@@ -33,12 +33,18 @@ export async function adminApi<T>(
   path:string, init?:RequestInit, resultType:"json"|"blob"="json",
 ):Promise<T> {
   const started=epoch;
-  const response=await fetch(apiBase+"admin/"+path,{
-    credentials:"same-origin",
-    cache:"no-store",
-    ...init,
-    headers:{"Content-Type":"application/json",...init?.headers},
-  });
+  let response:Response;
+  try {
+    response=await fetch(apiBase+"admin/"+path,{
+      credentials:"same-origin",
+      cache:"no-store",
+      ...init,
+      headers:{"Content-Type":"application/json",...init?.headers},
+    });
+  } catch(e) {
+    if(started!==epoch) throw new StaleAdminRequest();
+    throw e;
+  }
   if (started!==epoch) throw new StaleAdminRequest();
   if (!response.ok) {
     const message=response.status===401
@@ -65,7 +71,13 @@ export async function adminApi<T>(
   }
   // Parsing a successful JSON response or receiving a binary payload can
   // itself take time. Never return data from an older authenticated session.
-  const data=await (resultType==="blob" ? response.blob() : response.json());
+  let data:unknown;
+  try {
+    data=await (resultType==="blob" ? response.blob() : response.json());
+  } catch(e) {
+    if(started!==epoch) throw new StaleAdminRequest();
+    throw e;
+  }
   if (started!==epoch) throw new StaleAdminRequest();
   return data as T;
 }

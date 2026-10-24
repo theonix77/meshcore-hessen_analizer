@@ -72,3 +72,25 @@ it("ADMIN: 403 bleibt von Sitzungswiderruf verschieden",async()=>{
  await expect(adminApi("accounts/role",{method:"POST"})).rejects.toThrow("CSRF");
  expect(ended).not.toHaveBeenCalled();
 });
+
+it("ADMIN: nach Widerruf eintreffender Netzwerkfehler wird als alte Anfrage verworfen",async()=>{
+ acceptAdminSession();
+ let rejectNetwork!: (error:Error)=>void;
+ const delayed=new Promise<Response>((_,reject)=>{rejectNetwork=reject;});
+ vi.stubGlobal("fetch",vi.fn().mockReturnValue(delayed));
+ const pending=adminApi("system");
+ endAdminSession("logout");
+ rejectNetwork(Error("socket reset"));
+ await expect(pending).rejects.toBeInstanceOf(StaleAdminRequest);
+});
+it("ADMIN: nach Logout verspätet fehlschlagendes JSON überschreibt den Anmeldestatus nicht",async()=>{
+ acceptAdminSession();
+ let rejectJSON!: (error:Error)=>void;
+ const body=new Promise<unknown>((_,reject)=>{rejectJSON=reject;});
+ vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,status:200,json:()=>body}));
+ const pending=adminApi("metrics");
+ await Promise.resolve();
+ endAdminSession("logout");
+ rejectJSON(Error("invalid JSON"));
+ await expect(pending).rejects.toBeInstanceOf(StaleAdminRequest);
+});
