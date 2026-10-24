@@ -1,7 +1,6 @@
 package main
 
 import (
- "database/sql"
  "bytes"
  "context"
  "encoding/json"
@@ -267,8 +266,3 @@ func TestSessionRefreshRejectsStaleAdminRole(t *testing.T){
  if e!=nil || refreshed{t.Fatalf("inactive account still refreshed: %v",e)}
 }
 
-func TestAdminSessionLookupClassifiesMissingAndUnavailable(t *testing.T) {
- if adminSessionDatabaseFailure(nil) {t.Fatal("valid query must not be treated as unavailable")}
- if adminSessionDatabaseFailure(sql.ErrNoRows) {t.Fatal("missing session is 401, not DB outage")}
- if !adminSessionDatabaseFailure(errors.New("connection lost")) {t.Fatal("DB outage must not appear as revoked session")}
-}

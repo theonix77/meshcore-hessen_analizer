@@ -230,6 +230,9 @@ func (s *server) login(w http.ResponseWriter,r *http.Request) {
  db:=s.adminDB()
  var a account
  e:=db.QueryRowContext(r.Context(),"SELECT id,email,password_hash,role FROM admin_accounts WHERE email=? AND active=TRUE",email).Scan(&a.id,&a.email,&a.hash,&a.role)
+ if adminSessionDatabaseFailure(e) {
+  http.Error(w,"Anmeldedienst nicht verfügbar",503);return
+ }
  authenticated:=e==nil && validPassword(a.hash,input.Password)
  if !authenticated {
   // Avoid account-specific timing differences as far as feasible.
@@ -280,6 +283,7 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  var mac,role string
  var attempts int
  e=tx.QueryRow("SELECT c.admin_id,c.code_mac,c.attempts,a.role FROM otp_challenges c JOIN admin_accounts a ON a.id=c.admin_id WHERE c.id=? AND c.expires_at>UTC_TIMESTAMP(6) AND a.active=TRUE FOR UPDATE",input.Challenge).Scan(&id,&mac,&attempts,&role)
+ if adminSessionDatabaseFailure(e) {http.Error(w,"Anmeldedienst nicht verfügbar",503);return}
  if e!=nil || attempts>=5 || !changeableRole(role) {http.Error(w,"Code ungültig oder abgelaufen",401);return}
  got,e:=otpMAC(input.Challenge,input.Code)
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
@@ -297,12 +301,6 @@ func (s *server) verify(w http.ResponseWriter,r *http.Request) {
  s.audit(r.Context(),id,"login_success")
  http.SetCookie(w,&http.Cookie{Name:adminCookie,Value:token,Path:"/",Secure:true,HttpOnly:true,SameSite:http.SameSiteStrictMode,MaxAge:8*3600})
  writeJSON(w,map[string]string{"status":"authenticated","csrf":csrf,"role":role})
-}
-// A missing or expired session is an authentication failure (401); a broken
-// database query/refresh is a service failure (503), never proof of revocation.
-// In either case no protected handler is executed.
-func adminSessionDatabaseFailure(err error) bool {
- return err!=nil && !errors.Is(err,sql.ErrNoRows)
 }
 func (s *server) session(r *http.Request)(adminSession,bool,error){
  cookie,e:=r.Cookie(adminCookie);if e!=nil || len(cookie.Value)!=64{return adminSession{},false,nil}
