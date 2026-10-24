@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## R1 – Trace-Collision/REST-Status-Sicherheit (24.10.2026)
+
+**Code:** [`264671a3`](https://github.com/theonix77/meshcore-hessen_analizer/commit/264671a3440ff0e93f9bcdcff461dce5997e745f), [`4c729659`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4c7296597860354e72edb7ecae5804bbef896539), [`4e951c3d`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4e951c3d231dc173236055621c74a2d58a7f369b), [`b1d5c0e8`](https://github.com/theonix77/meshcore-hessen_analizer/commit/b1d5c0e895b47d04fd76e2a436b2dba218d0a7ea). Ein Hop-Trace wird nach neu auftretender Hashkollision während des Tests nicht als bestätigter Funkweg gespeichert. Der Backend-Status-Browsertest beobachtet nur den echten Status-WebSocket. Die Admin-Oberfläche versteckt gesicherte Informationen nach vom Backend verweigerter Session und fordert erneute Anmeldung.
+
+**Prüfung:** 5/5 isolierte, nach SHA-Abgleich am Original-`NodeClient` tatsächlich ausgeführte synthetische Laufzeitchecks PASS; Syntaxtranspilation der betroffenen TS-Module/Tests ohne Fehler; sechs Go-1.23.2-Teilgruppen inklusive Race/Vet PASS, keine vollständige Backendkompilierung. **Abnahme ausstehend:** neuer Vitest-/Playwright-Run und vollständiger TS/Go-1.26.9-Build, echte MariaDB 11.4/OTP/SMTP/Backup-Restore/Hosting/Hardware; alle fünf Installationsarchive noch nicht erstellt. Neuester CI-Run scheiterte vor den ersten Schritten, Ursache ungeklärt. Kein Merge, kein produktiver Eingriff, **R1 nicht freigegeben**.
+
 ## R1 NODE-06 / RX-02 – Verbindungsabbruch und Aktivitätsfenster (24.10.2026)
 
 **Implementiert:** [`cd1f6753`](https://github.com/theonix77/meshcore-hessen_analizer/commit/cd1f6753425540a4edb3fe9db063c3f305da2773) verhindert ein doppeltes Disconnect-Cleanup bei manuellem Geräteabbruch während des Verbindungsaufbaus; die Trennung darf danach keinen neu erzeugten Fehlerstatus haben. [`d9677a8c`](https://github.com/theonix77/meshcore-hessen_analizer/commit/d9677a8c08feec36f8bdb2a5635939971054aec1) behebt die Inkonsistenz zwischen Anzahl lokaler Empfangsereignisse und Diagrammbalken am rechten Rand sowie deren Stillstand ohne neue Funkframes. Die korrigierten Ansichten benutzen den bestehenden relativen Monitor-Ablauf und erfinden keine Messwerte.

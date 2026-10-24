@@ -1,5 +1,21 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1 – Trace-Antworten, Backend-WebSocket und Sitzungswiderruf (24.10.2026)
+
+**Vier Code-/Testcommits nach `db52bc53`:**
+- [`264671a3`](https://github.com/theonix77/meshcore-hessen_analizer/commit/264671a3440ff0e93f9bcdcff461dce5997e745f): `tests/backend-status.spec.ts` prüft ausschließlich Analyzer-WebSockets `/ws/status` (nicht Vite HMR), wartet auf den tatsächlich verzögerten HTTP-Reply-Versuch statt auf einen festen 200-ms-Schlaf und kontrolliert den Status nach Disconnect.
+- [`4c729659`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4c7296597860354e72edb7ecae5804bbef896539): `src/node.ts` validiert beim Eingang der korrelierten Trace-Antwort die live bekannte Repeaterroute erneut, damit neu hinzugekommene Hashkollisionen nicht fälschlich als erfolgreiche Funkroute bestätigt werden. Gezielte Regression in `src/node_connection.test.ts`.
+- [`4e951c3d`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4e951c3d231dc173236055621c74a2d58a7f369b): `src/Admin.tsx` leert nach geschützter REST-401-Antwort die angezeigten Sitzungsdaten/CSRF und kehrt zur Anmeldung zurück; 401 bei Login/OTP-Validierung wird davon ausgenommen. `tests/admin-session-expiry.spec.ts` ergänzt.
+- [`b1d5c0e8`](https://github.com/theonix77/meshcore-hessen_analizer/commit/b1d5c0e895b47d04fd76e2a436b2dba218d0a7ea): Meldung für widerrufene Sessions bleibt auch nach asynchroner Fehlerbehandlung eindeutig, ohne legitime falsche Login-/OTP-Eingaben als Sitzungswiderruf einzuordnen.
+
+**Lokal tatsächlich ausgeführt:** Die bestehenden Originalmodule `src/node.ts`, `src/protocol.ts`, `src/routeValidation.ts`, `src/deviceInfo.ts` und `src/Admin.tsx` wurden in einer isolierten Arbeitskopie der älteren Original-ZIP anhand der commitgebundenen Patches rekonstruiert und danach mit `git hash-object` gegen die aktuellen GitHub-Blobs byteidentisch nachgewiesen. Node 22.16.0/TypeScript 5.8.3 transpilierten diese und zugehörige existierende Tests ohne Syntaxfehler. Fünf isolierte, **tatsächlich ausgeführte** NodeClient-Prüfungen mit synthetischem Companion bestanden: Verbindung, Geräte-ACK ohne Funkbeweis, Hashkollision während Test, valide Antwort, Auth-Ungültigkeit. Diese Fälle sind **keine reale Funkmessung** und kein vollständiger Vitest-Lauf.
+
+Sechs bereits vorhandene Standardbibliotheks-basierte Go-Testgruppen aus dem ursprünglichen Projekt-ZIP `267b0ad4` – `app_grants`, `db_transport_policy`, `restore_client_args`, `restore_hash`, `manifest_json`, `backup_dir_permissions` – erneut mit `GO111MODULE=off go test -race -count=1` sowie `go vet` **bestanden**; sie ersetzen keinen Go-Gesamtbuild. `GOTOOLCHAIN=local go test ./...` scheitert tatsächlich an `go.mod requires go >= 1.26.9 (running go 1.23.2)`. Einmaliger Netzversuch `git ls-remote` scheitert an DNS. Das verfügbare Original-ZIP ist weiterhin auf `267b0ad4`, neuere Änderungen wurden nur für die bezeichneten Module exakt rekonstruiert.
+
+**Offen:** npm-24-/TypeScript-5.9.3-Gesamtbuild, Vitest/Playwright einschließlich beider neuer Browsertests, Go-1.26.9-Gesamtbuild/Vet, MariaDB-11.4-/OTP-/Session-/Restore-Integration, echte USB/BLE/Funkhardware, SMTP/KeyHelp/XAMPP und fünf Installationsarchive. `node_modules` ist nicht vorhanden; npm-Paketversorgung war zuvor wiederholt blockiert und wurde nicht erneut auf Verdacht geändert.
+
+**CI am neuesten Codecommit:** [40094687936](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40094687936) – Frontend/Backend/Compose-TLS je `failure` bei 0 Schritten; [40094683604](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40094683604) – Paketjob `failure` bei 0 Schritten. Ursache nicht nachgewiesen, keine spekulativen Workflowänderungen. PR #4 bleibt Draft, `main` unverändert, keine Produktiv-/Pi-/Observer-/MQTT-Eingriffe und **keine R1-Freigabe**.
+
 ## R1 – Node-Initialisierung und Empfangsdiagramm (24.10.2026)
 
 **Zwei Codecommits auf dem aktuellen Entwicklungsbranch:**
