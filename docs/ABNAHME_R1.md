@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## R1 – Admin-Session-/Hop-Ergebnis-Abnahme (24.10.2026)
+
+**Implementiert und isoliert geprüft:** geschützter Admin-REST-Lebenszyklus mit Invalidierung alter JSON- und binärer Backup-Antworten; Step-up-Codefehler werden von Session-Widerruf unterschieden; Backend-Audit/Konten reagieren auf SQL-Row-Iteration-Fehler ohne partielle Erfolgsantwort; historische Hop-/SNR-Belege unterliegen denselben Repeater-Eindeutigkeitsregeln wie aktive Routen. Neue Codecommits: `befde812`, `848a4cd8`, `a26d868d`, `16d33bb7`, `4358a09f`.
+
+**Belege:** 12/12 isolierte Admin-API-Assertions, 5/5 isolierte Hop-/SNR-Assertions, 3/3 `go test -race` und `go vet` auf neuen Go-Scannerdateien bestanden; originale Blob-SHAs geprüft. **Noch nicht abgenommen:** Frontend-Gesamtbuild/Vitest/Playwright, komplettes Go-Backend unter Go 1.26.9, reale MariaDB-11.4-/Admin-/Backupintegration, XAMPP/KeyHelp, Funkhardware und fünf Paketarchive. CI weiterhin vor Schritt 1 blockiert. `main` unverändert, PR #4 Draft, kein Merge, R1 nicht freigegeben.
+
 ## R1 – Trace-Collision/REST-Status-Sicherheit (24.10.2026)
 
 **Code:** [`264671a3`](https://github.com/theonix77/meshcore-hessen_analizer/commit/264671a3440ff0e93f9bcdcff461dce5997e745f), [`4c729659`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4c7296597860354e72edb7ecae5804bbef896539), [`4e951c3d`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4e951c3d231dc173236055621c74a2d58a7f369b), [`b1d5c0e8`](https://github.com/theonix77/meshcore-hessen_analizer/commit/b1d5c0e895b47d04fd76e2a436b2dba218d0a7ea). Ein Hop-Trace wird nach neu auftretender Hashkollision während des Tests nicht als bestätigter Funkweg gespeichert. Der Backend-Status-Browsertest beobachtet nur den echten Status-WebSocket. Die Admin-Oberfläche versteckt gesicherte Informationen nach vom Backend verweigerter Session und fordert erneute Anmeldung.

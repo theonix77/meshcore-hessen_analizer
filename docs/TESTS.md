@@ -1,5 +1,19 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## R1 – Admin-Sessions, Backend-Listen und Hop-Historie (24.10.2026)
+
+**Codecommits:** [`befde812`](https://github.com/theonix77/meshcore-hessen_analizer/commit/befde812e74b66b013b196b0763b755a81217609), [`848a4cd8`](https://github.com/theonix77/meshcore-hessen_analizer/commit/848a4cd80e4214dd11ff350cb198fb26722bc0b2), [`a26d868d`](https://github.com/theonix77/meshcore-hessen_analizer/commit/a26d868de1f3802ab2ea2491415afa99c1a6e2dd), [`16d33bb7`](https://github.com/theonix77/meshcore-hessen_analizer/commit/16d33bb7b3b158736dfa91182f9fbfd4ad44b150), [`4358a09f`](https://github.com/theonix77/meshcore-hessen_analizer/commit/4358a09fd1b6d20b4d6dce4fbe406ab6bd31b767).
+
+**Admin:** `src/adminApi.ts` zentralisiert JSON- und Backup-Blob-Anfragen, trennt authentifizierte Operationen von Login/OTP und erkennt gültige 401-Ablehnungen eines Step-up-/E-Mail-Codes an den expliziten Backend-Antworten. Sessionwechsel invalidieren ältere Antworten und spätere Fetch-/Parse-Fehler, sodass sie keine Privilegien- oder Backupdaten wieder einblenden. `src/Admin.tsx` räumt alle sensitiven Zustände bei Widerruf/Logout auf; unmittelbare Fehlerhandler sind nicht rekursiv. `src/adminApi.test.ts` ergänzt 9 Unit-Tests (einschließlich drei parametrisierten Step-up-Fällen; nicht mit Vitest ausgeführt).
+
+**Backend:** `backend/auth.go` prüft bei Audit- und Kontenabfragen jetzt Fehler **nach** `rows.Next()` durch `readAdminAuditRows` / `readAdminAccountRows`, statt bei DB-Leseabbruch unvollständige Daten als komplette Listen zu liefern. `backend/admin_rows.go` und `backend/admin_rows_test.go` ergänzen sichere Scanner und drei Standardbibliotheks-Regressionstests. Tatsächlich ausgeführt: `GO111MODULE=off go test -race -count=1 -v admin_rows.go admin_rows_test.go` – **3/3 PASS**; `GO111MODULE=off go vet admin_rows.go admin_rows_test.go` – **PASS**. Go-Parser für bytegleichen committeten `backend/auth.go`: PASS. Alle drei Go-Dateien bytegleich mit GitHub-Blobs.
+
+**Hop:** `src/hopEvidence.ts` prüft historische lokale Trace-Belege jetzt mit der bestehenden `planTrace`-Routevalidierung. `src/traceComparison.ts` lehnt doppelte Hinweg-Repeater beim SNR-Vergleich ebenfalls ab. Zwei Regressionen in den vorhandenen Tests ergänzt. Tatsächlich ausgeführt: **5/5 isolierte Laufzeit-Assertions** an bytegleichen committeten TS-Modulen (gültige Route bleibt gültig, doppelte Route weder historisch bestätigt noch vergleichbar); TS-Transpilation von fünf Originalmodulen ohne Syntaxdiagnostik.
+
+**Zusätzliche isolierte Admin-API-Prüfung:** `src/adminApi.ts` von GitHub SHA-identisch rekonstruiert und tatsächlich mit TypeScript 5.8.3/Node 22 ausgeführt: **12/12 Assertions PASS** (geschützte 401 mit ungültigem Step-up-Passwort/-Code, echte 401-Widerrufe, 403/CSRF, nach Logout verspätete JSON-/Blob-Antwort, Netzwerk- und Parsingfehler). Dies ist keine vollständige Vitest- oder React-/Playwright-Prüfung.
+
+**Offen:** Node 24, npm-Dependencies, vollständiger TypeScript/Vite-Build, `npm test`, Playwright, Go 1.26.9-Gesamtbuild, isolierte echte MariaDB 11.4 inkl. OTP, Admin-Session und Restore, echte Hardware/SMTP/KeyHelp/XAMPP und fünf vollständige ZIP-Archive. Letzte CI [40102013063](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40102013063) (drei Jobs) und [40102010068](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/40102010068) (Paketbau) mit **0 ausgeführten Jobs-Schritten** und Failure; Job-Log-Download liefert `BlobNotFound` (404), Ursache unbekannt. Keine spekulativen CI-Änderungen, keine R1-Freigabe.
+
 ## R1 – Trace-Antworten, Backend-WebSocket und Sitzungswiderruf (24.10.2026)
 
 **Vier Code-/Testcommits nach `db52bc53`:**
