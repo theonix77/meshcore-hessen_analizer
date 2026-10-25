@@ -106,6 +106,7 @@ try {
   # Playwright Chromium must already be installed; never silently skip E2E.
   Run $npm @("test")
   Run $npm @("run", "test:e2e")
+  Run $npm @("audit", "--audit-level=high")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
   Build-Xampp "MeshCore Hessen Analizer" "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip"
   Remove-Item Env:ANALYZER_XAMPP_FOLDER -ErrorAction SilentlyContinue
@@ -119,7 +120,8 @@ try {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
     Push-Location (Join-Path $root "backend")
     try {
-      Run "go" @("test", "./...")
+      Run "go" @("mod", "verify")
+      Run "go" @("test", "-race", "./...")
       Run "go" @("vet", "./...")
     }
     finally { Pop-Location }
