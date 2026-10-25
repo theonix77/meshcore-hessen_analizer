@@ -1,3 +1,4 @@
+import {parseMeshCorePacketLayout} from "./meshcorePacketLayout";
 /*
  * Adapted from liteScope frontend/src/components/PacketDetailPanel.tsx,
  * parseHexSections(). Copyright (c) 2026 riko.dev — MIT License.
@@ -20,10 +21,7 @@ const names = new Set<string>([
 ]);
 
 export function packetSections(raw: Uint8Array): PacketSection[] {
-  // MeshCore v1 permits up to 254 bytes:
-  // header 1 + transport 4 + path header 1 + path 64 + payload 184.
-  if (!(raw instanceof Uint8Array) || raw.length < 2 || raw.length > 254)
-    throw Error("Ungültige Paketlänge.");
+  const layout=parseMeshCorePacketLayout(raw);
   const result: PacketSection[] = [];
   let i = 0;
   const take = (section: PacketSectionName, length: number) => {
@@ -33,21 +31,11 @@ export function packetSections(raw: Uint8Array): PacketSection[] {
     i += length;
   };
   take("header",1);
-  const routeType = raw[0] & 3;
-  const payloadType = (raw[0] >> 2) & 15;
-  const version = (raw[0] >> 6) + 1;
-  if (routeType === 0 || routeType === 3) take("transport",4);
-  if (i >= raw.length) throw Error("Pfadheader fehlt.");
-  const pathByte = raw[i];
-  const hashSize = (pathByte >> 6) + 1;
-  const hopCount = pathByte & 0x3f;
-  if (hashSize === 4 || hopCount * hashSize > 64)
-    throw Error("Ungültige Pfadkodierung.");
+  take("transport",layout.transportBytes);
   take("pathLen",1);
-  take("path",hashSize * hopCount);
-  if (raw.length - i > 184) throw Error("Paketnutzdaten zu groß.");
+  take("path",layout.pathBytes);
   // Only packet-format version 1 identifies these public ADVERT sections.
-  if (version === 1 && payloadType === 4 && raw.length - i >= 100) {
+  if (layout.payloadVersion === 1 && layout.payloadType === 4 && raw.length - i >= 100) {
     take("pubKey",32);
     take("timestamp",4);
     take("signature",64);
