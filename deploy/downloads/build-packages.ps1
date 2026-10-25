@@ -102,6 +102,10 @@ try {
     throw "SourceCommit stimmt nicht mit dem Git-HEAD ueberein."
   }
   Run $npm @("ci")
+  # Local archive builds must not bypass the original unit and browser gates.
+  # Playwright Chromium must already be installed; never silently skip E2E.
+  Run $npm @("test")
+  Run $npm @("run", "test:e2e")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
   Build-Xampp "MeshCore Hessen Analizer" "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip"
   Remove-Item Env:ANALYZER_XAMPP_FOLDER -ErrorAction SilentlyContinue
@@ -113,6 +117,12 @@ try {
   Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $workOut "MeshCore-Analyzer-KeyHelp-Frontend.zip") -CompressionLevel Optimal -Force
   if (!$FrontendOnly) {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
+    Push-Location (Join-Path $root "backend")
+    try {
+      Run "go" @("test", "./...")
+      Run "go" @("vet", "./...")
+    }
+    finally { Pop-Location }
     Build-Backend "linux" "MeshCore-Analyzer-Backend-Linux-amd64.zip" "analyzer"
     Build-Backend "windows" "MeshCore-Analyzer-Backend-Windows-amd64.zip" "analyzer.exe"
   }
