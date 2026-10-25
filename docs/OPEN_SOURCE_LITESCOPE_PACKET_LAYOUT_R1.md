@@ -1,9 +1,27 @@
 # R1: MIT-lizenzierte liteScope-Paketbyteabschnitte
 
-Quelle: `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, Original `frontend/src/components/PacketDetailPanel.tsx` (`parseHexSections`), Copyright (c) 2026 riko.dev, **MIT**. Lizenztext unverändert unter `third_party/litescope/LICENSE.md`.
+## Herkunft und Lizenz
 
-Adaptierung: `src/litescopePacketSections.ts` gibt aus dem vorhandenen MeshCore-Binärrahmen ausschließlich **Offset, Länge und Abschnittstyp** für Header, Transportcodes, Pfadkodierung/-hashes und verifizierbare v1-ADVERT-Felder zurück. **Keine verschlüsselten Nutzdaten, privaten Schlüssel, Textnachrichten oder Rohbytes** gelangen in Darstellung oder Export. Unterstützte Pfadhashgrößen sind 1–3 Bytes; 4-Byte-Pfad-Header sind reserviert, nicht zu verwechseln mit den separat freigegebenen Trace-Hashbreiten. Die Anwendung bleibt lokal und verwendet keine Observer-Quelle.
+Quelle: `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, Original `frontend/src/components/PacketDetailPanel.tsx` / `parseHexSections`, Copyright (c) 2026 riko.dev, **MIT**. Der unveränderte MIT-Lizenztext liegt unter `third_party/litescope/LICENSE.md`; die Attribution steht zusätzlich in `THIRD_PARTY_NOTICES.md`.
 
-**Abgrenzung:** `Kpa-clawbot/CoreScope@cb38ac356cce6bf4b70317d5481a526ecd0ea401` steht unter GPL-3.0; kein Import. LiteScopes `backend/internal/decoder/decoder.go` kennzeichnet sich selbst als CoreScope-Portierung und wurde trotz MIT-Repositorylizenz **nicht kopiert** (Herkunfts-/GPL-Frage offen). `MeshCore-Beacon/beacon-server@826fa942e6391e75bc697a04d2ae28f719f01df6` steht unter AGPL-3.0; nicht importiert. `yellowcooln/meshcore-health-check@38a95584f2b7c81832a492e3f040476cf4254187` hat im untersuchten Root keine sichtbare Lizenzdatei und ist Observer-orientiert; nicht importiert.
+Nicht übernommen wurden der CoreScope-abgeleitete liteScope-Go-Decoder, CoreScope-GPL-Code, Beacon-AGPL-Code oder nicht nachweislich lizenzierter Mesh-Health-Check-Code.
 
-Anbindung: `src/protocol.ts` liefert die strukturierten Abschnitte optional mit, `src/MonitorPanel.tsx` zeigt diese nur datensparsam an; `publicPacketMetadata` bleibt unverändert und entfernt sie beim Export. Regression: `src/litescopePacketSections.test.ts`. Dies ist keine R1-Gesamt-, Browser- oder Hardwareabnahme.
+## Tatsächliche Produktintegration
+
+`src/litescopePacketSections.ts` adaptiert die liteScope-Byteabschnittserkennung auf den bereits vorhandenen MeshCore-Hessen-Binärparser. Ausgegeben werden nur Abschnittsname, Offset und Länge für Header, optionale Transportcodes, Pfadheader/-hashes sowie verifizierbare v1-ADVERT-Felder. Rohbytes, verschlüsselte Nachrichteninhalte und private Schlüssel werden nicht in diese Metadaten übernommen.
+
+`src/protocol.ts` bindet die Abschnitte optional in das bestehende `Packet`-Ergebnis ein. `src/MonitorPanel.tsx` zeigt sie als öffentliche Paketstruktur an. `publicPacketMetadata` exportiert `sections` weiterhin nicht, sodass die bestehende datensparsame Export-Allowlist unverändert bleibt.
+
+Die ursprünglichen Integrationscommits sind `30c3d546` (Adapter, Tests, Lizenz/Herkunft), `ab6bdf0e` (Parseranbindung), `6ac2c4ea` (Monitoranzeige) und `70416b5c` (Third-Party-Notice).
+
+## Gegencheck gegen MeshCore
+
+Die offizielle MeshCore-Paketspezifikation bestätigt: 1-Byte-Header, optionale 4-Byte-Transportcodes, 1-Byte-Pfadheader, 1–3 Byte breite Pfadhashes, maximal 64 Pfadbytes und maximal 184 Payloadbytes; der 4-Byte-Pfadhashcode ist reserviert.
+
+Beim Gegencheck am 25.10.2026 wurden zwei konservative Korrekturen nachgezogen. `c210cdac` / `059b62ab` verhindern, dass abgeschnittene ADVERT-Erweiterungen mit gesetztem Name-Flag fälschlich als Name ausgezeichnet werden. `ab4e20f6` / `273ff86e` korrigieren die maximale gültige Gesamtpaketlänge von 253 auf **254 Byte** (1 + 4 + 1 + 64 + 184) und ergänzen dafür einen Grenzwert-Regressionsfall.
+
+## Tests und Grenzen
+
+Für die ursprüngliche Integration wurden isolierte Adapter- und `packet()`-Prüfungen ausgeführt. Nach den beiden Gegenchecks wurde der aktuelle Adapter zusätzlich mit TypeScript 5.8.3 unter `--strict` kompiliert und mit Node.js 22.16.0 gezielt geprüft: ein gültiges 254-Byte-Maximalpaket wird akzeptiert, 255 Byte werden verworfen, die Metadatenvalidierung akzeptiert das gültige 254-Byte-Layout und ein abgeschnittenes ADVERT bleibt opak. **4/4 gezielte Assertions bestanden.**
+
+Das ist kein Ersatz für den nativen Repository-Lauf mit Node 24, TypeScript 5.9.3, Vitest, Vite und Playwright. GitHub Actions startet für die aktuellen Commits weiterhin keine Testschritte; R1 bleibt deshalb nicht freigegeben. Observer/MQTT, Raspberry-Pi-Testbot und Produktivsysteme bleiben unverändert.
