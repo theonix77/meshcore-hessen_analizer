@@ -40,7 +40,9 @@ func (s *server) requestStepUp(w http.ResponseWriter,r *http.Request,sess adminS
  tx,e:=db.BeginTx(r.Context(),nil);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  defer tx.Rollback()
  var sessionKey string
- if e=tx.QueryRowContext(r.Context(),"SELECT token_hash FROM admin_sessions WHERE token_hash=? FOR UPDATE",tokenHash).Scan(&sessionKey);e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
+ e=tx.QueryRowContext(r.Context(),"SELECT token_hash FROM admin_sessions WHERE token_hash=? FOR UPDATE",tokenHash).Scan(&sessionKey)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+ if e!=nil{http.Error(w,"Sitzung abgelaufen",401);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_challenges WHERE session_hash=?",tokenHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",tokenHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"INSERT INTO admin_stepup_challenges(id,session_hash,code_mac,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 5 MINUTE))",challenge,tokenHash,mac);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
@@ -67,6 +69,7 @@ func (s *server) verifyStepUp(w http.ResponseWriter,r *http.Request,sess adminSe
  var mac string
  var attempts int
  e=tx.QueryRowContext(r.Context(),"SELECT code_mac,attempts FROM admin_stepup_challenges WHERE id=? AND session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",input.Challenge,tokenHash).Scan(&mac,&attempts)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
  if e!=nil||attempts>=5{http.Error(w,"Code ungültig oder abgelaufen",401);return}
  received,e:=otpMAC(input.Challenge,input.Code)
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
