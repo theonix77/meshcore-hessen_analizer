@@ -1,3 +1,4 @@
+import { packetSections, type PacketSection } from "./litescopePacketSections";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -73,6 +74,8 @@ export interface Packet {
   scopes: number[];
   payloadBytes: number;
   tracePathSnrs?: number[];
+  /** Public byte offsets only; raw messages remain private. */
+  sections?: PacketSection[];
 }
 export function packet(b: Uint8Array): Packet {
   need(b, 2);
@@ -103,6 +106,7 @@ export function packet(b: Uint8Array): Packet {
     width,
     scopes,
     payloadBytes,
+    sections: packetSections(b),
   };
 }
 
