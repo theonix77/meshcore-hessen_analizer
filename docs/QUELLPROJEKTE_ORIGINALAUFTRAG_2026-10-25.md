@@ -1,0 +1,65 @@
+# Quellprojekt- und Originalauftragsabgleich – MeshCore Hessen Analyzer
+**Stand:** 25.10.2026 · **Status:** verbindliche Korrektur der Projektinterpretation, **keine** Freigabe für Fremdcode-Kopien, MQTT, Migration, Merge oder Deployment.
+
+## 1. Nachweisbarer ursprünglicher Nutzerwunsch
+Quelle: Vom Auftraggeber erneut bereitgestellter vollständiger Anfangsverlauf (25.10.2026, 731 Zeilen). Die folgenden Punkte sind Aussagen des ursprünglichen Dialogs, nicht rückwirkend behauptete Testabnahmen:
+
+1. Ein **einziger selbst hostbarer Open-Source-Analyzer** soll bewährte MeshCore-Netzanalyse und lokale Hop-Tests verbinden und zusätzliche Diagnosen ermöglichen.
+2. **Bereits funktionierenden Open-Source-Code vor Neuprogrammierung prüfen**: CoreScope wurde als **erste technische Referenz und Pilotbasis** vorgeschlagen; über eine endgültige Basis sollte **erst nach einem echten Vergleich mit liteScope** entschieden werden. Eine bedingungslose Komplettfusion aller Repositories wurde nicht festgelegt.
+3. MeshCore Beacon und Mesh Health Check wurden im Ursprungsgespräch als **weitere existierende Referenzimplementierungen** für Ingest/Serverarchitektur bzw. beobachtergestützte Empfangstests genannt. Ihre Auslassung aus dem bisherigen Pflichtenheft war ein Dokumentationsfehler.
+4. **HopRadar-Funktionen gehören als integrierter Bereich in dieselbe Webanwendung**, nicht nur als Link: eigener Node per BLE/USB, Kontakte/Repeater, Karte, frei geordnete Route, Trace, Hop-SNR, Zustände/Timeout, RX-Monitor, Streckenvisualisierung, Vergleich und Historie. Weitere dort sichtbare Funktionen sind anhand aktueller Website zu erfassen und mit vorhandenen lokalen Modulen abzugleichen. **Kein ungeprüftes Kopieren des HopRadar-Quellcodes** (keine bestätigte Open-Source-Lizenz).
+5. Die **primäre persönliche Funkquelle ist der eigene Companion des Nutzers**. Kein zentraler Pi und keine Anmeldung erforderlich, um lokale Funktionen zu verwenden. Serverseitige Datenquellen sind davon getrennt; keine Daten ohne Einwilligung hochladen.
+6. Die **zentral beobachtete Live-Netzwerkanalyse und Quervergleich mit Observer-Empfangsbelegen** sind langfristiges Produktziel und sollen nicht aus den Anforderungen verschwinden. Die **spätere ausdrückliche R1-Umsetzungsfreigabe** hat Observer/MQTT und Pi-Integration aber **bis R2 gesperrt**. Nicht als in R1 aktiv oder fertig ausweisen und nicht eigenmächtig einschalten.
+7. Die **Netz-, Gelände-, Funkstrecken- und Reichweitenplanung ist auf meshcore-hessen.de bereits vorhanden**. Keine zweite Planung bauen; allenfalls verlinken oder reale Messdaten integrieren.
+8. Nutzer-PC-Node und der bereits vom Hessen-Testbot verwendete Pi-Node sind **verschiedene Geräte**. Produktiv-Pi und Testbot bleiben unberührt.
+
+## 2. Existierende externe Projekte – Rolle, Lizenz und Gate
+
+| Quelle | URL | im Vorhaben vorgesehene Rolle | Lizenz-/Übernahmegrenze |
+|---|---|---|---|
+| **CoreScope** | https://github.com/Kpa-clawbot/CoreScope | zuerst als umfangreiche **Pilotbasis** prüfen; vorhandene MQTT/Paketdecoder, Live-Feed, Routing-/Scope-, Karten- und Statistikmodule vergleichen | GPL-3.0; aktuelle exakte Lizenz/Commit und Copyleft-Pflichten **vor** Import protokollieren |
+| **liteScope** | https://github.com/RikoDEV/litescope | konkurrierende **Go/React-Referenzcodebasis** inkl. MQTT, Beobachtungen und i18n gegen CoreScope bewerten; geeignete Teile wiederverwenden statt neu schreiben | README nennt MIT; tatsächlichen Original-Lizenztext, Commit und Copyright-Hinweise vor Import prüfen |
+| **MeshCore Beacon** | https://github.com/MeshCore-Beacon/beacon-server und https://github.com/MeshCore-Beacon/beacon-web | alternative modulare Observer-/MQTT-/REST-/WebSocket-Architektur, zentrale Datenanalyse; spätere R2-Prüfung | AGPL-3.0; PostgreSQL/Redis nicht als R1-Pflichtarchitektur übernehmen |
+| **Mesh Health Check** | https://github.com/yellowcooln/meshcore-health-check | vorhandene Logik für Testcodes und Zuordnung zu Observer-Belegen vergleichen, sobald R2/Observer erlaubt | Lizenz-/Dateiherkunft vor Quellcodeübernahme **offen prüfen** |
+| **HopRadar** | https://hopradar.net/ | **Funktionsvorbild** für lokal arbeitenden Hop-Test samt Bedienfluss, Karte/RX-Ansichten | kein belegter frei lizenzierter Quellcode; eigenständig implementieren bzw. erlaubte Bibliotheken einsetzen |
+| **HessenMesh Analyzer** | https://analyzer.hessenmesh.de/ | ursprüngliches Vergleichsbeispiel | tatsächlicher Umfang/Quellcode/Lizenz nicht vollständig verifiziert |
+| **Offizielles meshcore.js** | https://github.com/meshcore-dev/meshcore.js | Companion-/WebSerial-/BLE-Adapter und Protokollbibliothek, versionsgebunden | Bibliotheksstand/Kompatibilität/Lizenz nachweisbar prüfen |
+| **Offizielles meshcore_py** | https://github.com/meshcore-dev/meshcore_py | offizielle TRACE_DATA-/send_trace-Protokollreferenz für Tests, keine ungefragte Python-Laufzeitpflicht | konkrete Version/Lizenz dokumentieren |
+
+**Sicherheitsgrenze:** Vorhandene Drittanbieterkanalentschlüsselung oder Chat-Speicherung ist **keine** automatische Erlaubnis, private Schlüssel/Nachrichten zu verarbeiten. Für R1 bleiben ausschließlich die erlaubten lokalen Datentypen nutzbar.
+
+## 3. Sofort geltende Umsetzung – zuerst Quellabgleich, dann gezielte Integration
+
+Für **jedes** Funktionspaket muss eine konkrete Tabelle gepflegt werden: Originalquelle/Commit, dort vorhandenes Verhalten, bereits vorhandene Analyzer-Dateien, Funktionsteststatus, fehlendes Delta, kompatible Lizenz, Entscheidung **übernehmen / adaptieren / Eigenimplementierung erhalten / R2 zurückstellen**. Ohne diese Prüfung keine weitere Eigenentwicklung, die nur existierenden Code nachstellt.
+
+**A. Derzeitiger lokaler Kern (R1):**
+- Companion BLE/WebSerial, Geräte- und Kontaktinformationen, Node-Status, Hop-/Trace, RX/Paketmonitor, Karte, Routing/Scopes, Historie, Vergleiche.
+- Gegen HopRadar **Feature für Feature** testen, aber **keine** parallele Gelände-/Fresnel-/Reichweitenplanung hinzufügen.
+- Jede Behauptung einer fehlenden Funktion anhand der **aktuellen** Quelltexte und des Testlaufs belegen, nicht aus fehlendem CI-Runnerstart ableiten.
+
+**B. Serverkern (R1):**
+- Bestehendes Go-/REST-/WebSocket-/MariaDB-Backend und Admin-Sicherheit **erhalten**; gegen geeignete CoreScope-/liteScope-Architekturbausteine vergleichen, ohne SQLite als neue Pflichtdatenbank einzuschleppen.
+- Backend für serverseitige Verwaltungsfunktionen erforderlich; die persönlichen Browserfunktionen müssen unabhängig davon funktionieren.
+- Nur berechtigte Datenflüsse; keine Observer-Aktivierung in R1.
+
+**C. Zentraler Live-/Observer-Kern (R2, noch gesperrt):**
+- CoreScope/liteScope/Beacon-Ingest, deduplizierte Observerperspektiven und Health-Check-Abgleich separat vergleichen, **nicht** als erledigt bezeichnen, aber im Projektziel erhalten.
+- Migration/Schema/Protokoll/Autorisierung erst nach ausdrücklicher R2-Freigabe implementieren/aktivieren. Kein Zugriff auf Hessen-Testbot-/Pi-Geräte.
+
+## 4. Entscheidungspunkte und nachweisbare Grenzen
+
+- **Originalauftrag:** Wünschte die Kombination bestehender Analyse- und Hop-Test-Funktionen und die Prüfung wiederverwendbarer Codebasen. Er autorisierte nicht automatisch beliebiges Kopieren inkompatibel lizenzierter Repositories.
+- **Spätere R1-Freigaben:** MariaDB/MySQL statt SQLite, verpflichtende sichere Administration, XAMPP/KeyHelp, helles Defaultdesign; Observer/MQTT/Pi bleiben inaktiv. Diese Entscheidungen werden nicht durch den Ursprungsabgleich aufgehoben.
+- **Bisheriger Fehlpfad:** Umfangreiche Eigenimplementierung ohne abschließenden CoreScope-vs-liteScope-Pilotentscheid und ohne dokumentierte Übernahme-/Nichtübernahmeentscheidung; unvollständige Quellenliste; veraltete README-Behauptungen.
+- **Testwahrheit:** Fehlgeschlagene GitHub-Actions-Jobs mit null Schritten **sind keine fehlgeschlagenen Anwendungstests**. Teiltests am Quelltext sind keine Gesamtintegration. Künftige Abnahme muss jede Aussage nachweisen.
+- **Noch offen:** Endgültige Drittcode-/Lizenzentscheidung (O-07), reproduzierbare umfassende Build-/Integrationstests, echte Hardware-/SMTP-/Hostingabnahme. Vor abgeschlossener Lizenzprüfung wird **kein** Drittcode in den privaten Produktbranch kopiert.
+
+## 5. Verbindliche nächste technische Arbeit
+
+1. Reale aktuelle Upstream-SHAs/Lizenztexte festhalten und die Originale in einer isolierten Testkopie vergleichen.
+2. Nach vorhandenen Modulen im Analyzer suchen (besonders `src/protocol.ts`, `src/node.ts`, `src/hopEvidence.ts`, `src/traceComparison.ts`, Backend REST/WebSocket/Admin). Kein Neuaufbau allein wegen unvollständiger CI.
+3. **CoreScope-vs-liteScope-Pilot** mit reproduzierbarer Vergleichstabelle für Pakete/Routing/Scopes/Statistik/Karte/Performance/Übernahmekosten durchführen, Beacon und Health Check als zusätzliche, teils R2-gated Kandidaten.
+4. Vor einem echten Codeimport: Modullizenz, Commit, Urheberhinweis, Transitivabhängigkeiten, Sicherheit, Zielintegration (MariaDB) und dafür nötige Tests dokumentieren.
+5. Erst danach nachweislich fehlende/defekte R1-Integrationsstücke gezielt implementieren; vollständigen Go-/Vite-/Browser-/MariaDB- und Installationsnachweis separat nachholen.
+
+**Nicht im Zuge dieser Korrektur geändert:** `main`, produktive Server, Datenbanken, Pi/Testbot, Observer-Flags, Systemarchitektur oder Freigabestatus.
