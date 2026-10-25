@@ -53,12 +53,29 @@ export function packetSections(raw: Uint8Array): PacketSection[] {
       const flags = raw[i];
       take("flags",1);
       // Incomplete or unknown extensions remain uninterpreted payload.
-      if ((flags & 0x10) && i + 8 <= raw.length) {
+      if (flags & 0x10) {
+        // A truncated location must not be reinterpreted as a node name.
+        if (i + 8 > raw.length) {
+          take("payload",raw.length-i);
+          return result;
+        }
         take("latitude",4);
         take("longitude",4);
       }
-      if ((flags & 0x20) && i + 2 <= raw.length) take("payload",2);
-      if ((flags & 0x40) && i + 2 <= raw.length) take("payload",2);
+      if (flags & 0x20) {
+        if (i + 2 > raw.length) {
+          take("payload",raw.length-i);
+          return result;
+        }
+        take("payload",2);
+      }
+      if (flags & 0x40) {
+        if (i + 2 > raw.length) {
+          take("payload",raw.length-i);
+          return result;
+        }
+        take("payload",2);
+      }
       if ((flags & 0x80) && i < raw.length) {
         let end=i;
         while (end < raw.length && end-i < 33) {
