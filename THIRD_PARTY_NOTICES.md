@@ -1,6 +1,6 @@
 # Drittanbieter-Lizenztexte
 
-Automatisch aus lokal installierten Abhängigkeiten gesammelt. Eigener Anwendungscode: MIT. Kein Code aus HopRadar, CoreScope oder liteScope übernommen. MeshCore-SDK nur als Referenz geprüft, nicht eingebunden.
+Die Abhängigkeits-Lizenztexte wurden für die Entwicklungsfassung aus lokal installierten Abhängigkeiten zusammengestellt. Eigener Anwendungscode: MIT. Kein Code aus HopRadar oder CoreScope übernommen. Aus liteScope wurde dagegen die MIT-lizenzierte Funktion `parseHexSections` für öffentliche Paket-Byteabschnitte adaptiert; Herkunft und Original-Lizenztext stehen im liteScope-Abschnitt unten sowie unter `third_party/litescope/LICENSE.md`. MeshCore-SDK nur als Referenz geprüft, nicht eingebunden.
 
 ## node_modules/leaflet 1.9.4
 
