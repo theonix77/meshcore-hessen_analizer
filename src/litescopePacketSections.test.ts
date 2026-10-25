@@ -38,13 +38,25 @@ it("liteScope: invalid path lengths and oversized packets fail closed",()=>{
   expect(()=>packetSections(raw)).toThrow();
  }
 });
+it("liteScope: maximum legal 254-byte transport packet is accepted",()=>{
+ const raw=new Uint8Array(254);
+ raw[0]=0x00; // v1 REQ, transport flood
+ raw[5]=0x60; // 32 path hashes x 2 bytes = MAX_PATH_SIZE 64
+ const sections=packetSections(raw);
+ expect(sections.map(v=>[v.section,v.offset,v.length])).toEqual([
+  ["header",0,1],["transport",1,4],["pathLen",5,1],
+  ["path",6,64],["payload",70,184],
+ ]);
+ expect(packet(raw)).toMatchObject({width:2,payloadBytes:184});
+ expect(safePacketSections(sections)).toEqual(sections);
+});
 it("liteScope: untrusted imported section metadata cannot fabricate contents",()=>{
  const safe=packetSections(Uint8Array.from([1,0x01,0xaa]));
  expect(safePacketSections(safe)).toEqual(safe);
  expect(safePacketSections([{...safe[0],section:"private"},...safe.slice(1)])).toEqual([]);
  expect(safePacketSections([safe[0],{...safe[1],offset:100},...safe.slice(2)])).toEqual([]);
  expect(safePacketSections([{...safe[0],length:400},...safe.slice(1)])).toEqual([]);
- expect(JSON.stringify(safePacketSections(safe.map(x=>({...x,secret:"PRIVATE"}))))).not.toContain("PRIVATE");
+ expect(JSON.stringify(safePacketSections(safe.map(x=>({...x,secret:"PRIVATE"})))).not.toContain("PRIVATE");
 });
 
 it("liteScope: abgeschnittene Standortdaten mit gesetztem Name-Flag bleiben opak",()=>{
