@@ -796,6 +796,7 @@ test("Lokale Analyzer-Einstellungen lassen sich ohne Backend importieren und unz
   });
   await expect(page.getByRole("status").filter({hasText:"Einstellungen lokal importiert"})).toBeVisible();
   await page.goto("/#Hop-Test");
+  await page.getByText("Routenfavoriten auf diesem Gerät", {exact:true}).click();
   await expect(page.getByRole("button",{name:"Lokale Route laden"})).toBeVisible();
   await page.goto("/#Mein%20Node");
   await file.setInputFiles({
