@@ -1,5 +1,15 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## 25.10.2026 – Echte Open-Source-Integration liteScope (Paketbyteabschnitte)
+
+**Upstream:** `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, `frontend/src/components/PacketDetailPanel.tsx` / `parseHexSections`; Copyright (c) 2026 riko.dev, MIT, Lizenztext in `third_party/litescope/LICENSE.md`. Original- und Adapterdetails in `docs/OPEN_SOURCE_LITESCOPE_PACKET_LAYOUT_R1.md`.
+
+**Produktintegration (Codecommits):** `30c3d546` (adaptierter Decoder, Originaltests erweitert, MIT-Lizenz/Herkunft), `ab6bdf0e` (Aufruf in `src/protocol.ts`), `6ac2c4ea` (Darstellung in `src/MonitorPanel.tsx`), `70416b5c` (THIRD_PARTY_NOTICES). Bestehende Paketschnittstelle ergänzt optional um `sections`, keine Änderung der öffentlichen JSON-Allowlist oder entschlüsselten Inhalte.
+
+**Wirklich ausgeführte isolierte Prüfungen am exakten aktuellen Git-Blob** `src/litescopePacketSections.ts` SHA `9bbf4077f8ccb75bc3eae9f1d823015f355d43be`: **15/15 PASS** – 2-Byte-Pfadhashes, Transportcode-Offsets, ADVERT-PubKey/Timestamp/Signatur/Flags/Location/Name, abschließende Nutzdaten, abgeschnittene Zusatzfelder, ungültige Größen/Path-Header, manipulierte Import-Layouts und Schutz gegen private Zusatzfelder. **8/8 weitere PASS** für den echten `packet()`-Funktionskörper aus `src/protocol.ts` SHA `21d25d779aa029152eacd20c34db9da4943e5c49`, mit dem Originaladapter ausgeführt (Offsetdarstellung, bestehende Hash-/Scope-Analyse, unvollständige Pfade, datensparsame Export-Allowlist). Ausführung als isolierte JavaScript-Logik nach Entfernen reiner TypeScript-Typannotationen, **kein natives Vitest, kein Vite/TypeScript-Gesamtbuild und kein echter Browserlauf**.
+
+**Offen:** native Tests `src/litescopePacketSections.test.ts`, kompletter Node-24-/Vitest-/Playwright-Build und Browseransicht, reale PC-Node-Hardware. Go-Decoder aus liteScope mit explizitem „Ported from CoreScope“-Kommentar wurde **nicht** übernommen (mögliche GPL-Herkunft), CoreScope GPL und Beacon AGPL ebenfalls nicht; Observer/MQTT bleiben R2. Keine fertigen ZIPs aus dieser isolierten Prüfung ableiten.
+
 ## 25.10.2026 – R1-Integrationskorrekturen: SQL-/OTP-Sicherheit, Rollenentzug, Companion/Historie
 
 **Geprüfter GitHub-Code-HEAD:** `0e95fe170bb0871b030344d1855ea825837e4182`. Codecommits dieses Durchgangs: `2eb2df4f`, `c02e368c`, `7315844a`, `2472025d`, `61babf2f`, `78bdef96`, `1a7ae9cd`, `0003ef14`, `0e95fe17`. Parallel auf demselben Branch entstandene Dokumentationscommits wurden nicht überschrieben.

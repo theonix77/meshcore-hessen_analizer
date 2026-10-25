@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## 25.10.2026 – R1 Open-Source-Decoderübernahme, Teilabnahme
+
+**Tatsächlich implementiert:** Wiederverwendung von liteScopes MIT-lizenzierter `parseHexSections`-Darstellung im bestehenden MeshCore-Hessen-Paketparser und lokalen Paketmonitor: Sichtbar sind öffentliche Header-/Pfad-/ADVERT-Feldpositionen und Längen, nicht verschlüsselte Inhalte. Herkunftscommit `f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9` sowie Copyright/MIT-Lizenz im Repo erhalten; Zielcodes `src/litescopePacketSections.ts`, `src/protocol.ts`, `src/MonitorPanel.tsx`, passende Unit-Tests. Keine fremden Go-Decoder oder Observer/MQTT-Komponenten aktiviert.
+
+**Isolierte Testnachweise bestanden:** 15/15 Adapterfälle sowie 8/8 Quellintegrationstests am geprüften Git-Blob. **Noch nicht abgenommen:** native Vitest-/Playwright-Suite mit Node24, TypeScript-/Produktionsbuild, Browseransicht, XAMPP/KeyHelp/Hardware, MariaDB-Gesamtabnahme. Diese sourcebasierten Integrationsprüfungen gelten ausdrücklich nicht als R1-Gesamtfreigabe. Siehe `docs/TESTS.md` und `docs/OPEN_SOURCE_LITESCOPE_PACKET_LAYOUT_R1.md`.
+
 ## 25.10.2026 – Integrationsteilprüfung und Freigabegrenze
 
 **Implementiert, gezielt und tatsächlich isoliert geprüft:** korrektes Fail-Closed-Verhalten bei SQL-Ausfällen versus fehlenden Admin-Challenges/Rollen; Entfernen veralteter privilegierter UI nach explizitem serverseitigem 403; vollständiger synthetischer Companion→Trace/SNR→lokaler History-/Export-/Import-Ablauf. **9/9 Go-Race-Testfälle**, **8/8 TS-Admin-Assertions**, **15/15 synthetische Companion-/History-Assertions** bestanden, konkrete Git-Blob-Identität der getesteten Module bestätigt.
