@@ -88,6 +88,7 @@ func (s *server) confirmAdminEmailChange(w http.ResponseWriter,r *http.Request,s
  e=tx.QueryRowContext(r.Context(),
   "SELECT old_email,new_email,code_mac,attempts FROM admin_email_changes WHERE id=? AND admin_id=? AND session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",
   input.Challenge,sess.id,sessionHash).Scan(&oldEmail,&newEmail,&mac,&attempts)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
  if e!=nil||attempts>=5{http.Error(w,"Code ungültig oder abgelaufen",401);return}
  got,e:=otpMAC(input.Challenge,input.Code)
  if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
@@ -98,9 +99,10 @@ func (s *server) confirmAdminEmailChange(w http.ResponseWriter,r *http.Request,s
   http.Error(w,"Code ungültig oder abgelaufen",401);return
  }
  changed,e:=tx.ExecContext(r.Context(),"UPDATE admin_accounts SET email=? WHERE id=? AND email=? AND active=TRUE",newEmail,sess.id,oldEmail)
- if e!=nil{http.Error(w,"Neue Adresse nicht verfügbar",409);return}
+ if e!=nil{http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
  count,e:=changed.RowsAffected()
- if e!=nil||count!=1{http.Error(w,"Altes Konto wurde zwischenzeitlich geändert",409);return}
+ if e!=nil{http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+ if count!=1{http.Error(w,"Altes Konto wurde zwischenzeitlich geändert",409);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_email_changed',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
