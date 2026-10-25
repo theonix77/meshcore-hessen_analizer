@@ -199,9 +199,14 @@ export function csv(tests: Test[]) {
 }
 /** Human-readable export uses the identical privacy whitelist as JSON/CSV. */
 export function diagnosticReport(tests: Test[]): string {
-  return exportTests(tests).tests.map(t =>
-    `${t.at} · ${t.status}\n${t.detail}\nQuelle: ${t.source}\n`
-  ).join("\n");
+  return exportTests(tests).tests.map(t => {
+    const route = t.route.map(hash => hash.slice(0, 8)).join(" → ") || "Keine Route";
+    const measurements = t.reply
+      ? t.reply.hashes.map((hash, i) => `Hop ${i+1} (${hash}): ${t.reply!.snrs[i]} dB`).join("\n") +
+        `\nEmpfang am eigenen Node: ${t.reply.lastSnr} dB`
+      : "Keine technisch validierte Trace-Antwort / keine Hop-SNR-Werte.";
+    return `${t.at} · ${t.status}\nRoute: ${route}\n${measurements}\n${t.detail}\nQuelle: ${t.source} · Herkunft: ${t.provenance}\n`;
+  }).join("\n");
 }
 export function download(
   name: string,
