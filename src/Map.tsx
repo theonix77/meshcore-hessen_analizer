@@ -13,6 +13,8 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  const ref=useRef<HTMLDivElement>(null);
  const mapRef=useRef<L.Map|null>(null);
  const layersRef=useRef<L.LayerGroup|null>(null);
+ const tilesRef=useRef<L.TileLayer|null>(null);
+ const [mapBackground,setMapBackground]=useState(false);
  const initiallyFitted=useRef(false);
  const [now,setNow]=useState(()=>Date.now());
  const [kind,setKind]=useState<MapKind>("alle");
@@ -51,10 +53,25 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    observer?.disconnect();
    mapRef.current=null;
    layersRef.current=null;
+   tilesRef.current=null;
    initiallyFitted.current=false;
    map.remove();
   };
  },[]);
+ // No external map requests before an explicit user click.
+ useEffect(()=>{
+  const map=mapRef.current;
+  if(!map)return;
+  if(mapBackground&&!tilesRef.current){
+   tilesRef.current=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende',
+    maxZoom:19,
+   }).addTo(map);
+  }else if(!mapBackground&&tilesRef.current){
+   map.removeLayer(tilesRef.current);
+   tilesRef.current=null;
+  }
+ },[mapBackground]);
  useEffect(()=>{
   const map=mapRef.current,layers=layersRef.current;
   if(!map||!layers)return;
@@ -127,6 +144,12 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
   <p role="status" className="caption">{locations.length} Station(en) mit verwendbarer Koordinate von {visible.length} passenden Kontakten.
    {sources.length===1?" Datenquelle: "+sources[0]+".":sources.length===0?" Keine lokale Datenquelle vorhanden.":""}
    {" "}Zuletzt gesehen ist keine aktuelle Erreichbarkeitsbestätigung.</p>
+  <div className="actions">
+   <button type="button" aria-pressed={mapBackground} onClick={()=>setMapBackground(old=>!old)}>
+    {mapBackground?"Externen Kartenhintergrund entfernen":"OpenStreetMap-Hintergrund laden"}
+   </button>
+  </div>
+  <p className="caption">Der geografische OpenStreetMap-Kartenhintergrund wird erst auf ausdrücklichen Klick geladen. Dabei stellt dein Browser eine Verbindung zum externen Kartenserver her und übermittelt unter anderem die IP-Adresse. Ohne Zustimmung werden keine externen Kartendaten angefordert.</p>
   <div ref={ref} className="network-map" aria-label="Interaktive Stationskarte"/>
   {locations.length>0&&<button type="button" onClick={fitVisible}>
    Kartenausschnitt auf sichtbare Stationen anpassen
