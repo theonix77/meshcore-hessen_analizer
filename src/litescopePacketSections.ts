@@ -20,7 +20,9 @@ const names = new Set<string>([
 ]);
 
 export function packetSections(raw: Uint8Array): PacketSection[] {
-  if (!(raw instanceof Uint8Array) || raw.length < 2 || raw.length > 253)
+  // MeshCore v1 permits up to 254 bytes:
+  // header 1 + transport 4 + path header 1 + path 64 + payload 184.
+  if (!(raw instanceof Uint8Array) || raw.length < 2 || raw.length > 254)
     throw Error("Ungültige Paketlänge.");
   const result: PacketSection[] = [];
   let i = 0;
@@ -97,7 +99,7 @@ export function safePacketSections(input: unknown): PacketSection[] {
   for(const item of input){
     if (!item || typeof item!=="object" || !names.has(item.section) ||
         !Number.isInteger(item.offset) || !Number.isInteger(item.length) ||
-        item.offset!==cursor || item.length<1 || cursor+item.length>253) return [];
+        item.offset!==cursor || item.length<1 || cursor+item.length>254) return [];
     output.push({section:item.section,offset:item.offset,length:item.length});
     cursor+=item.length;
   }
