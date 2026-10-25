@@ -1,4 +1,5 @@
 import { packetSections, type PacketSection } from "./litescopePacketSections";
+import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -78,34 +79,21 @@ export interface Packet {
   sections?: PacketSection[];
 }
 export function packet(b: Uint8Array): Packet {
-  need(b, 2);
-  const route = b[0] & 3;
-  let i = 1;
-  const scopes: number[] = [];
-  if (route === 0 || route === 3) {
-    need(b, 6);
-    scopes.push(view(b).getUint16(1, true), view(b).getUint16(3, true));
-    i = 5;
-  }
-  const count = b[i] & 63,
-    width = (b[i] >> 6) + 1;
-  i++;
-  if (width === 4 || count * width > 64)
-    throw Error("Nicht unterstützte Pfadkodierung.");
-  need(b, i + count * width);
-  const hashes = Array.from({ length: count }, (_, n) =>
-    hex(b.slice(i + n * width, i + (n + 1) * width)),
+  const layout = parseMeshCorePacketLayout(b);
+  const scopes: number[] = layout.transportBytes
+    ? [view(b).getUint16(1,true),view(b).getUint16(3,true)] : [];
+  const hashes = Array.from({ length: layout.hashCount }, (_, n) =>
+    hex(b.slice(layout.pathOffset+n*layout.hashSize,
+      layout.pathOffset+(n+1)*layout.hashSize)),
   );
-  const payloadBytes = b.length - i - count * width;
-  if (payloadBytes > 184) throw Error("Paket zu groß.");
   return {
-    route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][route],
-    type: (b[0] >> 2) & 15,
-    version: (b[0] >> 6) + 1,
+    route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][layout.routeType],
+    type: layout.payloadType,
+    version: layout.payloadVersion,
     hashes,
-    width,
+    width: layout.hashSize,
     scopes,
-    payloadBytes,
+    payloadBytes: b.length-layout.payloadOffset,
     sections: packetSections(b),
   };
 }
