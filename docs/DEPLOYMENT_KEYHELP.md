@@ -17,14 +17,14 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 | Webfrontend | React + TypeScript, gebündelt mit Vite | Als **statische Build-Dateien** im Webroot einer **eigenen, in KeyHelp angelegten Subdomain** oder über den Proxy erreichbar; keine WordPress-/PHP-Abhängigkeit |
 | Karten/Traces | Leaflet **oder** MapLibre, je nach nachweislich passender Integration | Tile-/Attributionsbedingungen einhalten; kein zweiter Reichweiten-/Geländeplaner |
 | Backend | **Go**, eigenständiger API-Dienst mit wenigen Runtime-Abhängigkeiten | Nicht in Apache/PHP hineinprogrammieren: eigener Prozess/Service auf privatem Loopback-Port oder anderer ausdrücklich freigegebener Host |
-| Datenbank | **SQLite** für R1, WAL-/Migration-/Backupkonzept | Dateispeicher **außerhalb** des öffentlichen Webroots; nur les-/schreibbar für Backenddienst |
-| Alternative Datenbank | PostgreSQL erst als spätere Skalierungsoption | **Keine Pflichtinstallation** oder Veränderung der KeyHelp-MariaDB |
+| Datenbank | **MariaDB/MySQL** für R1 mit Migrationen, geprüften Benutzerrechten und Backup-/Restoreverfahren | Separate Datenbank/Accounts; keine Dumps oder Zugangsdaten im öffentlichen Webroot |
+| Alternative Datenbank | PostgreSQL in R1 **nicht** erforderlich | Bestehende produktive KeyHelp-/MariaDB-Instanzen nicht ohne gesonderte Freigabe verändern |
 | API | REST, Auth-/Validierungs-/Rate-Limit-Konzept | Ausschließlich freigegebene Routen via HTTPS Reverse Proxy unter eigenem Namespace (z. B. `/api/`) |
 | Echtzeitkanal | WebSocket-Unterstützung für echte freigegebene Ereignisse/Backendstatus | Proxy mit getesteten Upgrade-Headern; **keine simulierten Funk-Live-Daten** |
 | MQTT/Observer | Nur interne, standardmäßig **deaktivierte** Interfaces und Feature-Flag | In R1 **kein** Mosquitto, MQTT-Listener, Observer-Service/Port oder sichtbare UI |
 | Deployment | Native Build-/Service-Anleitung **und** Docker Compose für Entwicklungs-/Testumgebung | Docker auf Produktivserver **optional und erst nach Kapazitäts-/Rechteprüfung**; **nicht voraussetzen** |
 
-**Datenschutz:** Lokale Node-Verbindung und persönliche Hop-Tests erfolgen browserseitig. Persönliche Kontakte/Logs/Schlüssel werden nicht automatisch an das Go-Backend gesendet. SQLite speichert keine solchen Inhalte ohne separates Opt-in.
+**Datenschutz:** Lokale Node-Verbindung und persönliche Hop-Tests erfolgen browserseitig. Persönliche Kontakte/Logs/Schlüssel werden nicht automatisch an das Go-Backend gesendet. Die MariaDB-Anbindung verarbeitet keine solchen Inhalte ohne separates Opt-in.
 
 ## KeyHelp-spezifische Integration
 
@@ -44,7 +44,7 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 - Ein Apache-VHost liefert statische Dateien und kann als Reverse Proxy dienen. **Er startet nicht automatisch einen Go-Prozess**. Rechte und Dienstverwaltung müssen vor Produktivbetrieb geklärt werden.
 - Apache dokumentiert, dass ab Version 2.4.47 `mod_proxy_http` WebSocket-Upgrades handhaben kann; ältere Installationen können andere Regeln/Module benötigen. **Keine erfundenen Menüpfade, Module oder Konfigurationsannahmen.**
 - `docker compose up` ist ein isolierter Entwicklungs-/Testpfad. Auf einem von KeyHelp verwalteten Produktivserver darf es keine Konflikte mit Apache-Ports 80/443 und bestehenden Datenbanken verursachen. Ports nur an Loopback veröffentlichen, falls überhaupt erforderlich.
-- SQLite-Backup muss eine konsistente Datenbankkopie berücksichtigen (z. B. SQLite-Backup-API, nicht einfach eine live offene WAL-Datenbankdatei kopieren).
+- MariaDB-Backups müssen einen konsistenten Datenbank-Snapshot, Manifest/Prüfsumme und einen geprüften Restore in **separater isolierter Testdatenbank** verwenden. Keine produktiven Dumps im Webroot und kein unautorisierter produktiver Restore. Maßgeblich: `DATENBANK_MARIADB_R1.md` und `SICHERHEIT_ADMIN_R1.md`.
 - Sollten Root-Zugriff oder dauerhafte Go-Prozesse auf dem KeyHelp-Server nicht möglich sein, **nicht** stillschweigend Funktionsfähigkeit behaupten: Frontend dort hosten, Backend optional auf einem getrennten freigegebenen Host bereitstellen oder beim vorhandenen Browser-lokalen Modus bleiben. Entscheidung und Grenzen dokumentieren.
 - Der **produktive Raspberry Pi 4 B mit 1 GB RAM, Hessen-Testbot und Uptime Kuma** ist **nicht** das vorgeschriebene Analyzer-Backend und bleibt in R1 unberührt.
 
