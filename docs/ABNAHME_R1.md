@@ -1,10 +1,16 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
-## 25.10.2026 – R1 Open-Source-Decoderübernahme, Teilabnahme
+## 25.10.2026 – R1 Open-Source-Integration, Teilabnahme
 
-**Tatsächlich implementiert:** Wiederverwendung von liteScopes MIT-lizenzierter `parseHexSections`-Darstellung im bestehenden MeshCore-Hessen-Paketparser und lokalen Paketmonitor: Sichtbar sind öffentliche Header-/Pfad-/ADVERT-Feldpositionen und Längen, nicht verschlüsselte Inhalte. Herkunftscommit `f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9` sowie Copyright/MIT-Lizenz im Repo erhalten; Zielcodes `src/litescopePacketSections.ts`, `src/protocol.ts`, `src/MonitorPanel.tsx`, passende Unit-Tests. Keine fremden Go-Decoder oder Observer/MQTT-Komponenten aktiviert.
+**Tatsächlich integriert:** MIT-lizenzierte Paket-Byteabschnittserkennung aus `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9` (`frontend/src/components/PacketDetailPanel.tsx::parseHexSections`) in `src/litescopePacketSections.ts`, angebunden an `src/protocol.ts` und `src/MonitorPanel.tsx`. Copyright/MIT-Lizenz und Herkunft bleiben im Repository erhalten. Keine Observer-/MQTT-Komponente und kein fremder Go-Decoder wurden aktiviert.
 
-**Isolierte Testnachweise bestanden:** 15/15 Adapterfälle sowie 8/8 Quellintegrationstests am geprüften Git-Blob. **Noch nicht abgenommen:** native Vitest-/Playwright-Suite mit Node24, TypeScript-/Produktionsbuild, Browseransicht, XAMPP/KeyHelp/Hardware, MariaDB-Gesamtabnahme. Diese sourcebasierten Integrationsprüfungen gelten ausdrücklich nicht als R1-Gesamtfreigabe. Siehe `docs/TESTS.md` und `docs/OPEN_SOURCE_LITESCOPE_PACKET_LAYOUT_R1.md`.
+**Gegencheck abgeschlossen:** abgeschnittene ADVERT-Erweiterungen werden konservativ als Payload behandelt (`c210cdac`, `059b62ab`). Die zunächst zu enge Gesamtpaketgrenze 253 wurde anhand der offiziellen MeshCore-Struktur auf **254 Byte** korrigiert (`ab4e20f6`) und mit Regression `273ff86e` abgesichert. Aktueller Adapter-Blob `4903760d644ca8627fe516cab71fb0bf3cbe0eb8`.
+
+**Ausgeführter Delta-Nachweis:** TypeScript 5.8.3 `--strict` und Node.js 22.16.0, **4/4 gezielte Assertions PASS** für 254-Byte-Maximalpaket, 255-Byte-Reject, Metadatenvalidierung und abgeschnittenes ADVERT. Frühere isolierte Prüfungen bleiben in `docs/TESTS.md` historisch mit ihren jeweiligen Blob-SHAs dokumentiert.
+
+**Lizenz-/Architekturgrenzen:** CoreScope GPL-3.0 und MeshCore Beacon AGPL-3.0 wurden nicht importiert. Der liteScope-Go-Decoder wurde wegen CoreScope-Portierungsvermerk nicht übernommen. Mesh Health Check besitzt im geprüften Commit keine `LICENSE`/`LICENSE.md` und bleibt ohne Übernahme. Observer-/MQTT-Funktionen bleiben R2.
+
+**Nicht abgenommen:** nativer Node-24-/TypeScript-5.9.3-/Vitest-/Vite-/Playwright-Gesamtlauf, reale USB/BLE-/Funkhardware und übrige R1-Gesamtmatrix. GitHub Actions scheitert weiterhin vor Jobschritten; daher keine Produktivfreigabe.
 
 ## 25.10.2026 – Integrationsteilprüfung und Freigabegrenze
 
