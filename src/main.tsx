@@ -31,7 +31,7 @@ import { structurallyValidTrace } from "./traceComparison";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
-import { filterRoutingRecords, routingScopeValues, routingHashValues } from "./routingFilters";
+import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -66,6 +66,7 @@ function App() {
     [raw, setRaw] = useState(""),
     [routingScope, setRoutingScope] = useState(""),
     [routingHash, setRoutingHash] = useState(""),
+    [routingRepeater, setRoutingRepeater] = useState(""),
     [decoded, setDecoded] = useState(""),
     [confirm, setConfirm] = useState(false),
     [width, setWidth] = useState(1),
@@ -135,7 +136,9 @@ function App() {
     const packet=publicPacketMetadata(e.packet);
     return packet?[{event:e,packet}]:[];
   });
-  const filteredRoutingObservations = filterRoutingRecords(routingObservations,routingScope,routingHash);
+  const filteredRoutingObservations = filterRoutingRepeaterCandidates(
+    filterRoutingRecords(routingObservations,routingScope,routingHash),routingRepeater
+  );
   // NodeClient mutates a Test when the radio reply arrives. A stable key
   // preserves Leaflet map instances through unrelated RX/UI updates, while
   // still refreshing the map after trace status/reply transitions.
@@ -746,9 +749,17 @@ function App() {
                     {routingHashValues(routingObservations).map(h=><option key={h} value={h}>{h}</option>)}
                   </select>
                 </label>
-                <button type="button" onClick={()=>{setRoutingScope("");setRoutingHash("");}}>Routingfilter zurücksetzen</button>
+                <label>Lokaler Repeater-Kandidat
+                  <select aria-label="Routing-Repeater filtern" value={routingRepeater} onChange={e=>setRoutingRepeater(e.target.value)}>
+                    <option value="">Alle bekannten Repeater</option>
+                    {node.stations.filter(station=>station.type===2 && /^[0-9a-f]{64}$/i.test(station.key)).map(station=>
+                      <option key={station.key} value={station.key}>{station.name || "Unbenannt"} · {station.key.slice(0,12)}</option>
+                    )}
+                  </select>
+                </label>
+                <button type="button" onClick={()=>{setRoutingScope("");setRoutingHash("");setRoutingRepeater("");}}>Routingfilter zurücksetzen</button>
               </div>
-              <p role="status">{filteredRoutingObservations.length} von {routingObservations.length} beobachteten Paketen passend. Die Filter belegen keine Funkweiterleitung.</p>
+              <p role="status">{filteredRoutingObservations.length} von {routingObservations.length} beobachteten Paketen passend. Repeaterzuordnung ist nur ein Hash-Präfix-Kandidatenabgleich; Hashkollisionen und Funkweiterleitung sind nicht nachgewiesen.</p>
               {filteredRoutingObservations.map(({event:e,packet:p})=>(
                   <details key={e.id}>
                     <summary>
