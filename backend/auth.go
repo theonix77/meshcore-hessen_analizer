@@ -342,7 +342,8 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   changed,e:=s.adminDB().ExecContext(r.Context(),"UPDATE admin_sessions SET csrf_hash=? WHERE token_hash=? AND csrf_hash=?",digest(csrf),digest(cookie.Value),sess.csrfHash)
   if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
   n,e:=changed.RowsAffected()
-  if e!=nil||n!=1{http.Error(w,"Sitzung nicht mehr gültig",401);return}
+  if e!=nil{http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+  if n!=1{http.Error(w,"Sitzung nicht mehr gültig",401);return}
   writeJSON(w,map[string]any{"status":"authenticated","role":sess.role,"admin_id":sess.id,"csrf":csrf})
  },false))
  mux.HandleFunc("GET /api/admin/audit",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
