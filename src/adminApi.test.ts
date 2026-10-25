@@ -106,3 +106,25 @@ it("ADMIN: MariaDB-Ausfall (503) sperrt Anfrage, aber widerruft nicht die gülti
  expect(ended).not.toHaveBeenCalled();
  await expect(adminApi("system")).resolves.toEqual({status:"ok"});
 });
+
+for (const message of ["Nicht berechtigt","Administrationsberechtigung nicht mehr vorhanden","Keine Administrationsberechtigung"]) {
+ it("SERVER-403: Rollenentzug entfernt geschützte UI ("+message+")",async()=>{
+  acceptAdminSession();
+  const ended=vi.fn();
+  window.addEventListener(ADMIN_SESSION_ENDED,ended);
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(reply(403,message)));
+  await expect(adminApi("accounts/role",{method:"POST"})).rejects.toBeInstanceOf(StaleAdminRequest);
+  expect(ended).toHaveBeenCalledOnce();
+ });
+}
+it("SERVER-403: gültige Session bleibt bei fehlendem Step-up bestehen",async()=>{
+ acceptAdminSession();
+ const ended=vi.fn();
+ window.addEventListener(ADMIN_SESSION_ENDED,ended);
+ vi.stubGlobal("fetch",vi.fn()
+  .mockResolvedValueOnce(reply(403,"Erneute Passwort- und E-Mail-Bestätigung erforderlich"))
+  .mockResolvedValueOnce(reply(200,'{"status":"ok"}')));
+ await expect(adminApi("accounts/role",{method:"POST"})).rejects.toThrow("CSRF-Token oder Sicherheitsbestätigung");
+ expect(ended).not.toHaveBeenCalled();
+ await expect(adminApi("system")).resolves.toEqual({status:"ok"});
+});
