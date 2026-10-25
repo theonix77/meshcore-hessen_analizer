@@ -11,6 +11,17 @@
 
 **Wenn die GitHub-Actions-Jobs vor dem ersten Schritt scheitern, gibt es noch kein automatisch erzeugtes Downloadpaket.** Der Workflow hängt von funktionierenden GitHub-Runnern ab. Ein grüner Paketbuild ersetzt keine reale USB-/BLE-, Funk-, MariaDB-/TLS-, SMTP-, Browser- oder Hostingabnahme.
 
+## Eine Anwendung – zielabhängige Installationsvarianten
+
+**Es wird nur ein MeshCore Hessen Analyzer installiert und unter genau einer Webadresse geöffnet.** Die folgenden Archive sind **alternative Builds derselben Anwendung**, keine getrennten Websites oder Funktionspakete.
+
+- **XAMPP:** Genau **eine** der beiden Frontend-Ordner-Varianten auswählen, passend zum vorhandenen tatsächlichen Ordner. Niemals beide XAMPP-Archive parallel installieren, um unterschiedliche Analyzer-Funktionen zu erhalten.
+- **KeyHelp:** Statt eines XAMPP-Frontends das KeyHelp-Frontend für den Stamm einer eigenen HTTPS-Subdomain verwenden.
+- **Go-Backend:** Nur bei benötigter Backend-/Adminfunktion zusätzlich **ein** zur Serverplattform passendes Go-Binary außerhalb des Webroots einsetzen. Das Backend ist ein technischer Dienst derselben Anwendung, keine zweite Website.
+- **MariaDB/MySQL:** Eigene Datenbank für die Backend-/Adminfunktionen; niemals die KeyHelp-interne Datenbank oder einen öffentlichen Webroot dafür benutzen.
+
+Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine Zahl gleichzeitig benötigter Installationen. Die Archive entstehen nur, wenn die vorgeschriebenen Tests und Builds erfolgreich sind. Aktuell ist kein vollständiger nativer Paketbau nachgewiesen.
+
 ## Paketübersicht
 
 | Paket | Installation |
