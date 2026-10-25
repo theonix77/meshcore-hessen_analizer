@@ -42,7 +42,9 @@ Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine
 
 ## Alternativ auf Windows selbst Vorabpakete bauen
 
-Voraussetzung: vollständiger GitHub-Quellstand und Node.js 24 mit npm.
+Voraussetzung: vollständiger GitHub-Quellstand, **Node.js 24 mit npm**, die projektgebundenen npm-Abhängigkeiten sowie das passende **Playwright-Chromium**. Der lokale Paketbauer führt vor dem Archivieren jetzt die vorhandene Vitest- und Playwright-Browsertestmatrix aus. Für Backendpakete werden außerdem Go 1.26.9, die originalen Go-Tests und `go vet` vorausgesetzt; erforderliche MariaDB-Testbedingungen müssen erfüllt sein. Bei einem fehlgeschlagenen Test wird kein neuer Archivsatz veröffentlicht.
+
+Den Testbrowser nach `npm ci` einmalig mit `npx playwright install chromium` installieren (offizielle Dokumentation: https://playwright.dev/docs/browsers).
 
 Im Stammordner des Projekts in PowerShell ausführen:
 
