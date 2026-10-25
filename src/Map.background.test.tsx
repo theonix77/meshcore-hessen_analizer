@@ -1,4 +1,6 @@
-import {expect,it} from "vitest";
+import {expect,it,vi} from "vitest";
+// Leaflet uses browser APIs; mock the map module during server-side markup tests.
+vi.mock("leaflet",()=>({default:{}}));
 import {renderToStaticMarkup} from "react-dom/server";
 import {NetworkMap} from "./Map";
 
