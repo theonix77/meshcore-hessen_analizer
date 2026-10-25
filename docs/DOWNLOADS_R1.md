@@ -55,3 +55,39 @@ Bei einem Git-Checkout muss der Arbeitsbaum sauber sein; eine angegebene `-Sourc
 Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.9 installieren und den Schalter -FrontendOnly weglassen.
 
 Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Ein offizielles GitHub Release erst nach Abschluss aller Pflichtprüfungen und ausdrücklicher Freigabe. Bis dahin bleibt PR #4 Draft und main unverändert.
+
+
+## Unabhaengiger vollstaendiger lokaler R1-Build (Windows und Linux)
+
+**Ausgangspunkt:** Vollstaendiger sauberer Git-Checkout des aktuellen Entwicklungsbranches; niemals ein ungeprueftes Quellcode-ZIP mit erfundener Commit-Kennung versehen. Installiere Node.js **24**, Go **1.26.9**, PowerShell 7 (`pwsh` auf Linux), Chromium fuer Playwright und eine **isolierte MariaDB-11.4-Testinstanz** mit eigener Datenbank `analyzer_test` und einem eigens dafuer berechtigten Benutzer. Niemals die produktive KeyHelp-Datenbank verwenden. Die Docker-Compose-TLS-Integration ist ein separater Originaltest (`bash deploy/compose/ci-tls-test.sh`) und wird durch diese Paketerstellung nicht als bestanden behauptet.
+
+**Windows 11 / PowerShell**, im Wurzelverzeichnis des sauberen Checkouts:
+
+```powershell
+node --version
+go version
+npm ci
+npx playwright install chromium
+$env:DB_HOST = '127.0.0.1'
+$env:DB_NAME = 'analyzer_test'
+$env:DB_USER = '<TESTDATENBANK_BENUTZER>'
+$env:DB_PASSWORD = '<TESTDATENBANK_PASSWORT>'
+$env:DB_TLS_MODE = 'disabled'
+powershell -ExecutionPolicy Bypass -File .\deploy\downloads\build-packages.ps1
+```
+
+Die Platzhalter werden durch **eigene** Testzugangsdaten ersetzt; keine Geheimnisse in Git, Logs oder Tickets speichern. Der bestehende Paketbauer verlangt nun vor dem Archivieren `npm ci`, alle Vitest- und Playwright-Tests, `npm audit --audit-level=high`, Vite/TypeScript-Build sowie bei den Backendvarianten `go mod verify`, `go test -race ./...` und `go vet ./...`. Die Tests benötigen die im Repository vorgesehene Testdatenbank. Ein fehlerhafter Lauf erzeugt keinen **neuen** vollständigen Paketsatz.
+
+**Isoliertes Linux mit PowerShell 7**, im gleichen Checkout nach Installation der Toolchains und des Playwright-Browsers:
+
+```bash
+npm ci
+npx playwright install chromium
+export DB_HOST=127.0.0.1 DB_NAME=analyzer_test DB_USER='<TESTDATENBANK_BENUTZER>'
+export DB_PASSWORD='<TESTDATENBANK_PASSWORT>' DB_TLS_MODE=disabled
+bash deploy/downloads/build-local-linux.sh
+```
+
+`build-local-linux.sh` verweigert falsche Node-/Go-Version, unsauberen oder falschen Git-Branch, fehlende Testdatenbank-Einstellungen und ruft **denselben vorhandenen Paketbauer** auf. Anschliessend prueft es `SHA256SUMS.txt` mit `sha256sum -c`. Auf beiden Systemen ist jede generierte ZIP ein alternatives Installationsziel desselben Analyzers, keine zweite Anwendung.
+
+**Nachweise statt Behauptungen:** Die genannten Befehle sind reproduzierbare auszufuehrende Verfahren, **keine in dieser Entwicklungsumgebung erfolgreich nachgewiesenen Gesamtbuilds**. Ein echter Freigabenachweis benoetigt das unveraenderte Commit, die vollstaendigen Testlogs, die lokal erzeugten Archive, deren SHA256 und die gesonderten MariaDB-/Restore-, Browser-Hardware-, SMTP- und KeyHelp-Abnahmen. Ohne diese Nachweise keine R1-Produktivfreigabe.
