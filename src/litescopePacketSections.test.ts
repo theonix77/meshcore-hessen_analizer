@@ -46,3 +46,13 @@ it("liteScope: untrusted imported section metadata cannot fabricate contents",()
  expect(safePacketSections([{...safe[0],length:400},...safe.slice(1)])).toEqual([]);
  expect(JSON.stringify(safePacketSections(safe.map(x=>({...x,secret:"PRIVATE"}))))).not.toContain("PRIVATE");
 });
+
+it("liteScope: abgeschnittene Standortdaten mit gesetztem Name-Flag bleiben opak",()=>{
+ const raw=new Uint8Array(107); // header/path + 100 ADVERT bytes + flags + 4 bytes
+ raw[0]=0x11;raw[102]=0x90; // location and name, but only half of location
+ raw.set([65,66,67,0],103);
+ const sections=packetSections(raw);
+ expect(sections.some(v=>["latitude","longitude","name"].includes(v.section))).toBe(false);
+ expect(sections.at(-1)).toMatchObject({section:"payload",offset:103,length:4});
+ expect(JSON.stringify(sections)).not.toContain("ABC");
+});
