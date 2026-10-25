@@ -73,8 +73,10 @@ func (s *server) changeAccountRole(w http.ResponseWriter,r *http.Request,sess ad
  // to reject a concurrent downgrade of the requesting session.
  var actorRole string
  var actorActive bool
- if err=tx.QueryRowContext(r.Context(),
-  "SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive);err!=nil || !actorActive || actorRole!="admin" {
+ err=tx.QueryRowContext(r.Context(),
+  "SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive)
+ if adminSessionDatabaseFailure(err){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+ if err!=nil || !actorActive || actorRole!="admin" {
   http.Error(w,"Administrationsberechtigung nicht mehr vorhanden",403);return
  }
  if _,err=tx.ExecContext(r.Context(),
