@@ -31,6 +31,7 @@ import { structurallyValidTrace } from "./traceComparison";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
+import { loadFavoriteStations,saveFavoriteStations,toggleFavoriteStation } from "./stationFavorites";
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
@@ -60,6 +61,7 @@ function App() {
     ),
     [error, setError] = useState(""),
     [route, setRoute] = useState<string[]>([]),
+    [favoriteStations,setFavoriteStations] = useState<string[]>(loadFavoriteStations),
     [filter, setFilter] = useState(""),
     [type, setType] = useState(""),
     [since, setSince] = useState(""),
@@ -125,7 +127,7 @@ function App() {
   }, []);
   const stations = node.stations.filter((s) =>
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
-  );
+  ).sort((a,b)=>Number(favoriteStations.includes(b.key.toLowerCase()))-Number(favoriteStations.includes(a.key.toLowerCase())));
   const events = node.events.filter(
     (e) =>
       (!type || e.type === type) &&
@@ -457,6 +459,7 @@ function App() {
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Name oder Kennung suchen"
               />
+              <p className="caption">Favoriten enthalten nur öffentliche Stationskennungen und werden ausschließlich in diesem Browser gespeichert. Nicht automatisch online synchronisiert.</p>
               {stations.length === 0 ? (
                 <p>Keine Kontakte verfügbar.</p>
               ) : (
@@ -472,6 +475,13 @@ function App() {
                           : "unbekannt"}
                       </small>
                     </div>
+                    <button type="button" aria-pressed={favoriteStations.includes(s.key.toLowerCase())}
+                      aria-label={favoriteStations.includes(s.key.toLowerCase())?"Favorit entfernen: "+(s.name||s.key.slice(0,8)):"Als Favorit speichern: "+(s.name||s.key.slice(0,8))}
+                      onClick={()=>{
+                        const next=toggleFavoriteStation(favoriteStations,s.key);
+                        try{saveFavoriteStations(next);setFavoriteStations(next);}
+                        catch{setError("Browser-Favoriten konnten nicht gespeichert werden.");}
+                      }}>{favoriteStations.includes(s.key.toLowerCase())?"★ Favorit":"☆ Merken"}</button>
                     {s.type === 2 && (
                       <button onClick={() => choose(s)}>Zur Route +</button>
                     )}
