@@ -32,6 +32,7 @@ import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
 import { loadFavoriteStations,saveFavoriteStations,toggleFavoriteStation } from "./stationFavorites";
+import { exportLocalSettings,getLocalRoutesRaw,parseLocalSettings,storeLocalRoutes } from "./localSettings";
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
@@ -62,6 +63,7 @@ function App() {
     [error, setError] = useState(""),
     [route, setRoute] = useState<string[]>([]),
     [favoriteStations,setFavoriteStations] = useState<string[]>(loadFavoriteStations),
+    [localSettingsNotice,setLocalSettingsNotice] = useState(""),
     [filter, setFilter] = useState(""),
     [type, setType] = useState(""),
     [since, setSince] = useState(""),
@@ -450,6 +452,34 @@ function App() {
               {node.connected && <p className="caption" role="status">
                 {node.traceCapabilities().status}
               </p>}
+            </article>
+            <article className="panel">
+              <h2>Lokale Einstellungen sichern</h2>
+              <p className="caption">Exportiert ausschließlich öffentliche Stationskennungen und gespeicherte Routen. Keine Nachrichten, Schlüssel, Empfangslogs oder Kontakteinträge mit persönlichen Namen.</p>
+              <div className="actions">
+                <button type="button" onClick={()=>{
+                  download("meshcore-analyzer-einstellungen.json",exportLocalSettings(favoriteStations,getLocalRoutesRaw()));
+                }}>Einstellungen als JSON exportieren</button>
+                <label>Einstellungen aus JSON importieren
+                  <input type="file" accept=".json,application/json" aria-label="Lokale Einstellungen importieren"
+                    onChange={async event=>{
+                      const file=event.target.files?.[0];
+                      event.target.value="";
+                      if(!file)return;
+                      try{
+                        if(file.size>100_000)throw Error("Einstellungsdatei zu groß (maximal 100 KB).");
+                        const settings=parseLocalSettings(await file.text());
+                        storeLocalRoutes(settings.routes);
+                        saveFavoriteStations(settings.favoriteStations);
+                        setFavoriteStations(settings.favoriteStations);
+                        setLocalSettingsNotice("Einstellungen lokal importiert. Gespeicherte Routen stehen im Hop-Test bereit.");
+                      }catch(e){
+                        setLocalSettingsNotice(e instanceof Error?e.message:"Import fehlgeschlagen.");
+                      }
+                    }}/>
+                </label>
+              </div>
+              {localSettingsNotice&&<p role="status">{localSettingsNotice}</p>}
             </article>
             <article className="panel">
               <h2>Kontakte ({node.stations.length})</h2>
