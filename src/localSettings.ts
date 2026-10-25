@@ -50,4 +50,6 @@ export function parseLocalSettings(text:string):{favoriteStations:string[];route
 export function storeLocalRoutes(routes:SavedRoute[]):void{
  localStorage.setItem(ROUTE_KEY,JSON.stringify(normalizeSavedRoutes(routes)));
 }
-export function getLocalRoutesRaw():string|null{return localStorage.getItem(ROUTE_KEY);}
+export function getLocalRoutesRaw():string|null{
+ try{return localStorage.getItem(ROUTE_KEY);}catch{return null;}
+}
