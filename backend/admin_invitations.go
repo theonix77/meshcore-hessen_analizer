@@ -99,6 +99,7 @@ func (s *server) activateInvite(w http.ResponseWriter,r *http.Request){
  var attempts int
  e=tx.QueryRowContext(r.Context(),
   "SELECT email,code_mac,attempts FROM admin_invitations WHERE id=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",input.Challenge).Scan(&email,&mac,&attempts)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
  if e!=nil||attempts>=5{http.Error(w,"Einladung ungültig oder abgelaufen",401);return}
  received,e:=otpMAC(input.Challenge,input.Code);if e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if subtle.ConstantTimeCompare([]byte(mac),[]byte(received))!=1{
@@ -140,6 +141,7 @@ func (s *server) revokeInvitation(w http.ResponseWriter,r *http.Request,sess adm
  var actorRole string
  var actorActive bool
  e=tx.QueryRowContext(r.Context(),"SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
  if e!=nil||actorRole!="admin"||!actorActive{http.Error(w,"Keine Administrationsberechtigung",403);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",tokenHash);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_invitations WHERE id=?",inviteID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
