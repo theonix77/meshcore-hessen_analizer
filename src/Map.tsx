@@ -156,7 +156,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
   </button>}
   <p className="caption">Grüner Punkt: lokal bekannter Kontakt, <strong>keine bestätigte Verbindung</strong>.
    Grau gestrichelt: geplante Route, kein Nachweis. Blau: in einem gespeicherten lokalen Trace gemeldeter eindeutiger Abschnitt, kein aktueller Online-Status.
-   Keine externen Kartenabfragen.</p>
+   Externe Kartenkacheln ausschließlich nach deiner ausdrücklichen Aktivierung.</p>
   <div className="filters">
    <label>Station anhand Name oder Kennung auswählen
     <input aria-label="Karten-Station suchen" value={stationSearch} maxLength={120} onChange={e=>setStationSearch(e.target.value)}/>
