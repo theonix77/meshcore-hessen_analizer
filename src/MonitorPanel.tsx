@@ -134,7 +134,14 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
          <dt>Pfad-Hashes</dt><dd>{safe.packet?.hashes.join(", ")||"Keine validierten Kennungen"}</dd>
          <dt>Routing</dt><dd>{safe.packet?.route||"Nicht validiert"}</dd>
          {sections.length>0&&<><dt>Paketaufbau (liteScope, öffentliche Byteabschnitte)</dt><dd>
-           {sections.map(p=>`${p.section}: Byte ${p.offset}–${p.offset+p.length-1} (${p.length})`).join(" · ")}. Keine Rohdaten oder Nachrichtentexte.
+           <table aria-label="Öffentliche Paketabschnitte">
+             <thead><tr><th scope="col">Abschnitt</th><th scope="col">Byte von</th><th scope="col">Byte bis</th><th scope="col">Länge</th></tr></thead>
+             <tbody>{sections.map((part,index)=><tr key={index}>
+               <th scope="row">{part.section}</th>
+               <td>{part.offset}</td><td>{part.offset+part.length-1}</td><td>{part.length}</td>
+             </tr>)}</tbody>
+           </table>
+           <p className="caption">Nur Strukturmetadaten. Keine Rohdaten oder Nachrichtentexte.</p>
          </dd></>}
 
        </dl>
