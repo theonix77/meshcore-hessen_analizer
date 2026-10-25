@@ -31,6 +31,7 @@ import { structurallyValidTrace } from "./traceComparison";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
+import { filterRoutingRecords, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
 const pages = [
@@ -63,6 +64,8 @@ function App() {
     [type, setType] = useState(""),
     [since, setSince] = useState(""),
     [raw, setRaw] = useState(""),
+    [routingScope, setRoutingScope] = useState(""),
+    [routingHash, setRoutingHash] = useState(""),
     [decoded, setDecoded] = useState(""),
     [confirm, setConfirm] = useState(false),
     [width, setWidth] = useState(1),
@@ -132,6 +135,7 @@ function App() {
     const packet=publicPacketMetadata(e.packet);
     return packet?[{event:e,packet}]:[];
   });
+  const filteredRoutingObservations = filterRoutingRecords(routingObservations,routingScope,routingHash);
   // NodeClient mutates a Test when the radio reply arrives. A stable key
   // preserves Leaflet map instances through unrelated RX/UI updates, while
   // still refreshing the map after trace status/reply transitions.
@@ -729,7 +733,23 @@ function App() {
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               {tools}
-              {routingObservations.map(({event:e,packet:p})=>(
+              <div className="filters">
+                <label>Scope-Code
+                  <select aria-label="Routing-Scope filtern" value={routingScope} onChange={e=>setRoutingScope(e.target.value)}>
+                    <option value="">Alle Scope-Codes</option>
+                    {routingScopeValues(routingObservations).map(n=><option key={n} value={String(n)}>{n}</option>)}
+                  </select>
+                </label>
+                <label>Pfad-Hash
+                  <select aria-label="Routing-Hash filtern" value={routingHash} onChange={e=>setRoutingHash(e.target.value)}>
+                    <option value="">Alle Pfad-Hashes</option>
+                    {routingHashValues(routingObservations).map(h=><option key={h} value={h}>{h}</option>)}
+                  </select>
+                </label>
+                <button type="button" onClick={()=>{setRoutingScope("");setRoutingHash("");}}>Routingfilter zurücksetzen</button>
+              </div>
+              <p role="status">{filteredRoutingObservations.length} von {routingObservations.length} beobachteten Paketen passend. Die Filter belegen keine Funkweiterleitung.</p>
+              {filteredRoutingObservations.map(({event:e,packet:p})=>(
                   <details key={e.id}>
                     <summary>
                       {p.route} · {p.hashes.length} Pfad-Hashes ·{" "}
