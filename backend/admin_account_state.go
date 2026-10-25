@@ -58,7 +58,9 @@ func (s *server) changeAccountState(w http.ResponseWriter,r *http.Request,sess a
  if !input.Active&&targetRole=="admin"&&activeCount<=1{http.Error(w,"Letzter Administrator darf nicht deaktiviert werden",403);return}
  var actorRole string
  var actorActive bool
- if e=tx.QueryRowContext(r.Context(),"SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive);e!=nil||!actorActive||actorRole!="admin"{
+ e=tx.QueryRowContext(r.Context(),"SELECT role,active FROM admin_accounts WHERE id=?",sess.id).Scan(&actorRole,&actorActive)
+ if adminSessionDatabaseFailure(e){http.Error(w,"Admin-Datenbank derzeit nicht verfügbar",503);return}
+ if e!=nil||!actorActive||actorRole!="admin"{
   http.Error(w,"Administrationsberechtigung nicht mehr vorhanden",403);return
  }
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",key);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
