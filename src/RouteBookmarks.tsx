@@ -1,29 +1,8 @@
 import { useState } from "react";
-const storageKey = "meshcore-hessen-routes-v1";
-interface SavedRoute {
-  name: string;
-  keys: string[];
-}
+import {getLocalRoutesRaw,normalizeSavedRoutes,storeLocalRoutes,type SavedRoute} from "./localSettings";
 function load(): SavedRoute[] {
-  try {
-    const data = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    if (!Array.isArray(data)) return [];
-    return data
-      .slice(0, 50)
-      .filter(
-        (r) =>
-          r &&
-          typeof r.name === "string" &&
-          r.name.length <= 60 &&
-          Array.isArray(r.keys) &&
-          r.keys.length <= 16 &&
-          r.keys.every(
-            (k: unknown) => typeof k === "string" && /^[a-f0-9]{64}$/i.test(k),
-          ),
-      );
-  } catch {
-    return [];
-  }
+  try {return normalizeSavedRoutes(JSON.parse(getLocalRoutesRaw()||"[]"));}
+  catch{return [];}
 }
 export function RouteBookmarks({
   route,
@@ -37,8 +16,10 @@ export function RouteBookmarks({
     [error, setError] = useState("");
   function save(next: SavedRoute[]) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setRoutes(next);
+      const normalized=normalizeSavedRoutes(next);
+      if(normalized.length!==next.length)throw Error("Ungültige oder doppelte Route.");
+      storeLocalRoutes(normalized);
+      setRoutes(normalized);
       setError("");
     } catch {
       setError("Routen konnten nicht lokal gespeichert werden.");
@@ -64,7 +45,8 @@ export function RouteBookmarks({
           !name.trim() ||
           !route.length ||
           route.length > 16 ||
-          routes.length >= 50
+          routes.length >= 50 ||
+          new Set(route).size !== route.length
         }
         onClick={() => {
           save([...routes, { name: name.trim(), keys: [...route] }]);
