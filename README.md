@@ -17,7 +17,7 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 
 ## Aktueller Integrations- und Abnahmestand (25.10.2026)
 
-Vor dieser Dokumentationskorrektur stand der Branch bei `be462c14fb39b7b885123c4cf1cff758acb1a0f3` ([Draft-PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4)). Umfangreiche Node-, Hop-, RX-/Karten-, Admin-/Go-/MariaDB- und Installationsimplementierungen sind vorhanden. **Offen ist der aktuelle umfassende Abnahmenachweis**: kompletter Vite/Vitest/Playwright- und Go-Build, MariaDB-/SMTP-Integration, reale USB/BLE/Funkprüfungen, XAMPP/KeyHelp-Installation und fünf echte ZIPs. Die jüngsten GitHub-Actions-Jobs scheiterten **vor Testschritt 1**: weder ein fehlgeschlagener Anwendungstest noch ein Nachweis fehlender Funktionen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
+Vor dieser Dokumentationskorrektur stand der Branch bei `be462c14fb39b7b885123c4cf1cff758acb1a0f3` ([Draft-PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4)). Umfangreiche Node-, Hop-, RX-/Karten-, Admin-/Go-/MariaDB- und Installationsimplementierungen sind vorhanden. **Offen ist der aktuelle umfassende Abnahmenachweis**: kompletter Vite/Vitest/Playwright- und Go-Build, MariaDB-/SMTP-Integration, reale USB/BLE/Funkprüfungen, XAMPP/KeyHelp-Installation und die für das jeweilige Ziel tatsächlich erforderlichen, geprüften Installationsartefakte. Die jüngsten GitHub-Actions-Jobs scheiterten **vor Testschritt 1**: weder ein fehlgeschlagener Anwendungstest noch ein Nachweis fehlender Funktionen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
 
 ## Tatsächlicher Code in diesem Branch
 
