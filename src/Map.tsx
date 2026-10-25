@@ -103,7 +103,12 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
     const a=unique(t.reply.hashes[i-1]),c=unique(t.reply.hashes[i]);
     if(a&&c&&hasMapLocation(a)&&hasMapLocation(c)){
      const label=document.createElement("span");
-     label.textContent="Gespeicherte, lokal bestätigte Trace-Antwort "+t.at+"; kein aktueller Online-Nachweis";
+     const snr = t.reply.snrs[i];
+     const hasSnr = typeof snr==="number" && Number.isFinite(snr);
+     label.textContent="Gespeicherte lokale Trace-Antwort "+t.at+
+       " · Abschnitt "+i+" ("+(i<t.route.length?"Hinweg":"Rückweg")+")"+
+       (hasSnr?" · gemeldeter Hop-SNR "+snr+" dB":" · kein gültiger Hop-SNR")+
+       " · kein aktueller Online-Nachweis";
      L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#3c75d4",weight:3})
       .bindTooltip(label).addTo(layers);
     }
