@@ -783,3 +783,24 @@ test("NET-02/HOP-01: synthetischer Node-Kontakt bleibt nach Zeitgrenze korrekt g
  await expect(page.getByRole("button",{name:"Kartenausschnitt auf sichtbare Stationen anpassen"})).toBeVisible();
  await expect(pane).toHaveAttribute("data-kept-map","true");
 });
+
+test("Lokale Analyzer-Einstellungen lassen sich ohne Backend importieren und unzulässige Daten werden abgewiesen", async ({page}) => {
+  await page.goto("/#Mein%20Node");
+  const file=page.getByLabel("Lokale Einstellungen importieren");
+  await file.setInputFiles({
+    name:"public-settings.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({
+      version:1,favoriteStations:["ab".repeat(32)],
+      routes:[{name:"Lokale Route",keys:["ab".repeat(32)]}],
+    })),
+  });
+  await expect(page.getByRole("status").filter({hasText:"Einstellungen lokal importiert"})).toBeVisible();
+  await page.goto("/#Hop-Test");
+  await expect(page.getByRole("button",{name:"Lokale Route laden"})).toBeVisible();
+  await page.goto("/#Mein%20Node");
+  await file.setInputFiles({
+    name:"invalid.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({version:1,favoriteStations:["SECRET"],routes:[]})),
+  });
+  await expect(page.getByRole("status").filter({hasText:"Ungültige Kennung"})).toBeVisible();
+});
