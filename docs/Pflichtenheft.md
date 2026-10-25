@@ -436,8 +436,8 @@ Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden 
 7. liteScope – alternative Open-Source-Codebasis: https://github.com/RikoDEV/litescope
 8. MeshCore Beacon – alternative Observer-/Serverarchitektur: https://github.com/MeshCore-Beacon/beacon-server und https://github.com/MeshCore-Beacon/beacon-web
 9. Mesh Health Check – bestehende Empfangstestlogik: https://github.com/yellowcooln/meshcore-health-check
-8. Apache HTTP Server 2.4 – WebSocket-Proxy: https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html
-9. MDN – Web Bluetooth / Web Serial: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API und https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API
-10. Bundesnetzagentur: https://www.bundesnetzagentur.de/
+10. Apache HTTP Server 2.4 – WebSocket-Proxy: https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html
+11. MDN – Web Bluetooth / Web Serial: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API und https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API
+12. Bundesnetzagentur: https://www.bundesnetzagentur.de/
 
 **Prüfhinweis:** Dieses Pflichtenheft legt Anforderungen und Prüfbedingungen fest. Es bestätigt weder die unbekannte aktuelle Firmware des Pi-Nodes noch das tatsächliche Verhalten des vorhandenen Bot-Codes oder des nicht direkt abrufbaren HessenMesh-Analyzers. Diese Nachweise sind ausdrücklich Gegenstand von Etappe 0.
