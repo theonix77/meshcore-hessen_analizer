@@ -1,5 +1,11 @@
 # R1 – aktueller Abnahmestand (Entwicklungsbranch)
 
+## 25.10.2026 – Integrationsteilprüfung und Freigabegrenze
+
+**Implementiert, gezielt und tatsächlich isoliert geprüft:** korrektes Fail-Closed-Verhalten bei SQL-Ausfällen versus fehlenden Admin-Challenges/Rollen; Entfernen veralteter privilegierter UI nach explizitem serverseitigem 403; vollständiger synthetischer Companion→Trace/SNR→lokaler History-/Export-/Import-Ablauf. **9/9 Go-Race-Testfälle**, **8/8 TS-Admin-Assertions**, **15/15 synthetische Companion-/History-Assertions** bestanden, konkrete Git-Blob-Identität der getesteten Module bestätigt.
+
+**Kein R1-Gesamtnachweis:** originaler GitHub-HEAD noch nicht mit Node 24/Vite/Vitest/Playwright und Go 1.26.9 vollständig gebaut; keine isolierte echte MariaDB 11.4, keine Datenbank-OTP-/Restore-Transaktionsprüfung, keine getestete XAMPP-/KeyHelp-Installation und keine der fünf fertigen ZIPs. GitHub Actions beginnt weiterhin keinen Jobschritt; lokal fehlen spezifizierte Toolchains/Paketversorgung. Betroffene Hardware- und Betreiberabnahmen offen. `main` unverändert, PR #4 Draft, **keine R1-Freigabe**.
+
 ## R1 – DB-Ausfall-Abgrenzung und Trace-Historien-Sanitierung (24.10.2026)
 
 **Implementiert:** Geschützte Authentifizierung und OTP-Login verwechselt MariaDB-Ausfall nicht mehr mit ungültigen Anmeldedaten; sicherheitsrelevante Rate-Limiter geben bei Datenbankstörung 503 statt 429 zurück, verweigern Aktionen aber weiterhin. Ungültige doppelte Repeaterpfade liefern bei Speicherung/CSV-/JSON-Export keine SNR-Beweise. Neue synthetische Integrationstests ergänzen Admin-503 und Companion-Trace über lokale Historie bis zum Import.

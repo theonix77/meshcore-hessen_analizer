@@ -1,5 +1,22 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## 25.10.2026 – R1-Integrationskorrekturen: SQL-/OTP-Sicherheit, Rollenentzug, Companion/Historie
+
+**Geprüfter GitHub-Code-HEAD:** `0e95fe170bb0871b030344d1855ea825837e4182`. Codecommits dieses Durchgangs: `2eb2df4f`, `c02e368c`, `7315844a`, `2472025d`, `61babf2f`, `78bdef96`, `1a7ae9cd`, `0003ef14`, `0e95fe17`. Parallel auf demselben Branch entstandene Dokumentationscommits wurden nicht überschrieben.
+
+**Backend:** Sechs Go-Endpunktdateien unterscheiden nun `sql.ErrNoRows` (fehlende Sitzung/Challenge/Rolle) von tatsächlichen SQL-Fehlern für Step-up-OTP, E-Mail-Code, Einladungsaktivierung, erneute Berechtigungsprüfung und CSRF-Sitzungsrotation. Bei Datenbank-, Treiber-, Timeout- und Transaktionsfehlern 503 (fail closed) statt falschem 401/403/409. Rechte/CSRF/OTP bleiben aktiv. Regression in `backend/admin_db_errors_test.go` um Treiberfehler, Transaktionsabbruch und Deadline erweitert.
+
+**Frontend:** `src/adminApi.ts` wirft bisherige privilegierte Ansichten bei explizitem 403-Rollenentzug (`Nicht berechtigt`, `Administrationsberechtigung nicht mehr vorhanden`, `Keine Administrationsberechtigung`) weg, aber nicht bei CSRF-/Step-up-403. Vitest-Regressionsfälle in `src/adminApi.test.ts` ergänzt.
+
+**Tatsächlich ausgeführt in isolierter lokaler Umgebung:**
+- `GO111MODULE=off go test -race -count=1 -v admin_db_errors.go admin_db_errors_test.go`: **9/9 Untertests PASS**, `GO111MODULE=off go vet admin_db_errors.go admin_db_errors_test.go`: **PASS**. Neue Testdatei Git-Blob `53aa3ddf21b8cf3ee784b53e79b3168166e07962` und Klassifikator-Blob `8494c5dfcd3979c3ac2da302b924102dc7036185` exakt bestätigt; Go 1.23.2 – kein Go-1.26.9-Gesamtbuild.
+- `src/adminApi.ts` Git-Blob `5903428aab985d283c1db4b6bbff86f67a95079d`, TypeScript 5.8.3 nach JS transpiliert und isoliert mit künstlichen HTTP-Responses ausgeführt: **8/8 Assertions PASS** (3 unterschiedliche Rollenentzüge, CSRF, Step-up, invalid proof, 503, verspätete Antwort nach Logout). Neue Vitest-Datei geschrieben, **nicht** nativ ausgeführt.
+- `NodeClient`, `hopEvidence`, `traceComparison` und `storage` exakt aus ZIP `267b0ad4` + GitHub-Patches rekonstruiert; vollständige Git-Blob-SHAs mit dem aktuellen Quellstand abgeglichen (`d00e8d95`, `261c9cf1`, `e15af691`, `09ea7d77`). Mit synthetischem Companion wurde der **15/15** erfolgreiche zusammenhängende Ablauf aus APP_START, Geräte-Info, Kontakt, ACK, fremdem Tag, passendem Trace, SNR, Historie, Export/Import, Kollisionsfall, Abbruch und verspäteter Antwort tatsächlich ausgeführt. Kein realer Funk-, USB-/BLE- oder Vitest-/Playwright-Test.
+- Erneuter belegter Build-Block: `npm ci --offline` → `ENOTCACHED` für `why-is-node-running@2.3.0` bei leerem npm-Cache; `npm run build` → TS2688 fehlende `vite/client`, `w3c-web-serial`, `web-bluetooth`; `GOTOOLCHAIN=local go test ./...` → Go 1.26.9 erforderlich, Go 1.23.2 vorhanden; Node 22.16 statt vorgeschriebenem Node 24. DNS für GitHub/Registry nicht verfügbar, keine Docker-/MariaDB-11.4-/PowerShell-7-Instanz. Keine Dependencies entfernt oder Tests deaktiviert.
+- GitHub Actions `40184895336` (Frontend/Backend/Compose) und `40184891509` (Pakete) jeweils **failure, 0 ausgeführte Jobs-Schritte**. Kein positiver CI-Beleg; Ursache noch unbewiesen.
+
+**Offen und ausdrücklich NICHT bestanden:** vollständiger aktueller TypeScript-/Vite-/Vitest-/Playwright-Lauf, Go-1.26.9-Gesamtbuild/Race/Vet, MariaDB-Migrationen und reale OTP-/Sessions-/Restore-Integration, fünf echte ZIP-Pakete, KeyHelp/XAMPP/SMTP- sowie physische PC-Companion-/Funk-Abnahme. R1 bleibt Draft, kein Release, `main` unverändert, Pi/Observer/MQTT und andere Projekte nicht berührt.
+
 ## R1 – Session-/MariaDB-Fehler, Hop-Historie und Rate-Limits (24.10.2026)
 
 **Code-Commits:** [`cfe77767`](https://github.com/theonix77/meshcore-hessen_analizer/commit/cfe77767b4239574d571c7e712ffe30f73fe4303), [`2c368d54`](https://github.com/theonix77/meshcore-hessen_analizer/commit/2c368d54716acccd12a8db5bfc0ccfb83af2927a), [`3d726853`](https://github.com/theonix77/meshcore-hessen_analizer/commit/3d72685309bedd978f8fba4b80fe487567c5ceb0), [`1a3c6902`](https://github.com/theonix77/meshcore-hessen_analizer/commit/1a3c6902afd8da4d4c36575461cd480489a339ea), [`6e46c824`](https://github.com/theonix77/meshcore-hessen_analizer/commit/6e46c824fef8d729e62a49937087693b696c045f).
