@@ -47,9 +47,21 @@ export async function adminApi<T>(
   }
   if (started!==epoch) throw new StaleAdminRequest();
   if (!response.ok) {
-    const message=response.status===401
+    const message=(response.status===401||response.status===403)
       ? (await response.text().catch(()=>"")).trim() : "";
     if (started!==epoch) throw new StaleAdminRequest();
+    // A live downgrade/revocation may return 403 rather than 401. Only the
+    // backend's explicit permission-denied responses invalidate the local
+    // privileged view; CSRF and missing step-up grants must remain distinct.
+    const permissionRevoked=response.status===403 && (
+      message==="Nicht berechtigt" ||
+      message==="Administrationsberechtigung nicht mehr vorhanden" ||
+      message==="Keine Administrationsberechtigung"
+    );
+    if(permissionRevoked && authenticated){
+      endAdminSession("expired");
+      throw new StaleAdminRequest();
+    }
     const proofRejected=invalidProof401[path]===message;
     if (response.status===401 && !publicOperations.has(path) && !proofRejected) {
       if (authenticated) {
