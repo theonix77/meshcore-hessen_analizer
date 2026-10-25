@@ -632,3 +632,14 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ```
+
+## liteScope PacketDetailPanel (MIT) – öffentliches Paket-Byte-Layout
+
+Copyright (c) 2026 riko.dev.
+
+- Original: `RikoDEV/litescope` @ `f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`
+- Datei: `frontend/src/components/PacketDetailPanel.tsx`, Funktion `parseHexSections`
+- Adaptierung: `src/litescopePacketSections.ts` (nur Abschnittsnamen, Offsets und Längen)
+- Original-MIT-Lizenztext: `third_party/litescope/LICENSE.md`
+- Integration: `src/protocol.ts`, `src/MonitorPanel.tsx`, `src/litescopePacketSections.test.ts`
+- Kein Code aus dem CoreScope-abgeleiteten liteScope-Go-Decoder übernommen.
