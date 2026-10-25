@@ -31,6 +31,7 @@ import { structurallyValidTrace } from "./traceComparison";
 import { traceEvidence,traceEvidenceText,eventProvenance } from "./provenance";
 import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
+import { diagnoseLocalTrace } from "./traceDiagnosis";
 import { loadFavoriteStations,saveFavoriteStations,toggleFavoriteStation } from "./stationFavorites";
 import { exportLocalSettings,getLocalRoutesRaw,parseLocalSettings,storeLocalRoutes } from "./localSettings";
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
@@ -210,6 +211,10 @@ function App() {
             .join(" → ")}
         </p>
         <p>{t.detail}</p>
+        <section aria-label="Lokale Trace-Diagnose" className="route-preview">
+          <h4>{diagnoseLocalTrace(t).headline}</h4>
+          <ul>{diagnoseLocalTrace(t).notes.map(note=><li key={note}>{note}</li>)}</ul>
+        </section>
         <small>Firmware: {t.firmware}</small>
         {t.reply && validReply && (
           <>
