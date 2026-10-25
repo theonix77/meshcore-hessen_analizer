@@ -1,3 +1,4 @@
+import { safePacketSections } from "./litescopePacketSections";
 import { useEffect, useState } from "react";
 import { publicEventMetadata } from "./privacy";
 import { payloadTypeMeaning } from "./protocol";
@@ -110,6 +111,7 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
    {visible.map(e=>{
      const safe=publicEventMetadata(e);
      const meaning=safe.packet?payloadTypeMeaning(safe.packet.type,safe.packet.version):undefined;
+     const sections=safe.packet?safePacketSections(e.packet?.sections):[];
      const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
      return <details key={e.id}>
@@ -131,6 +133,10 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
          <dt>Unsicherheit</dt><dd>{e.uncertainty??"Nicht dokumentiert"}</dd>
          <dt>Pfad-Hashes</dt><dd>{safe.packet?.hashes.join(", ")||"Keine validierten Kennungen"}</dd>
          <dt>Routing</dt><dd>{safe.packet?.route||"Nicht validiert"}</dd>
+         {sections.length>0&&<><dt>Paketaufbau (liteScope, öffentliche Byteabschnitte)</dt><dd>
+           {sections.map(p=>`${p.section}: Byte ${p.offset}–${p.offset+p.length-1} (${p.length})`).join(" · ")}. Keine Rohdaten oder Nachrichtentexte.
+         </dd></>}
+
        </dl>
        <details><summary>Technische Metadaten (datensparsam)</summary><pre>{JSON.stringify(safe,null,2)}</pre></details>
      </details>;
