@@ -54,3 +54,29 @@ export function storeLocalRoutes(routes:SavedRoute[]):void{
 export function getLocalRoutesRaw():string|null{
  try{return localStorage.getItem(ROUTE_KEY);}catch{return null;}
 }
+/**
+ * Apply both local settings keys as one logical operation.
+ * If storage blocks the second write, restore the prior values where possible.
+ */
+export function applyLocalSettings(settings:{favoriteStations:string[];routes:SavedRoute[]}):void {
+ const FAVORITES_KEY="meshcore-hessen-favorite-stations-v1";
+ const previousRoutes=localStorage.getItem(ROUTE_KEY);
+ const previousFavorites=localStorage.getItem(FAVORITES_KEY);
+ const cleanRoutes=normalizeSavedRoutes(settings.routes);
+ const cleanFavorites=normalizeFavorites(settings.favoriteStations);
+ if(cleanRoutes.length!==settings.routes.length||cleanFavorites.length!==settings.favoriteStations.length)
+  throw Error("Ungültige lokale Einstellungen.");
+ try{
+  localStorage.setItem(ROUTE_KEY,JSON.stringify(cleanRoutes));
+  localStorage.setItem(FAVORITES_KEY,JSON.stringify(cleanFavorites));
+ }catch(error){
+  try{
+   if(previousRoutes===null)localStorage.removeItem(ROUTE_KEY);
+   else localStorage.setItem(ROUTE_KEY,previousRoutes);
+   if(previousFavorites===null)localStorage.removeItem(FAVORITES_KEY);
+   else localStorage.setItem(FAVORITES_KEY,previousFavorites);
+  }catch{ /* Browser may forbid rollback too. Do not report success. */ }
+  throw error;
+ }
+ if(typeof window!=="undefined")window.dispatchEvent(new Event("meshcore-local-routes-updated"));
+}
