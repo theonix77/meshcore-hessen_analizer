@@ -1,15 +1,15 @@
 # MeshCore Hessen Analyzer R1 – Download und Installation
 
-**Entwicklungsstand – keine produktive Freigabe.** Die GitHub-Funktion Code → Download ZIP liefert den **Quellcode**, nicht die fertigen XAMPP-Dateien. Die gebauten Dateien im dist-Ordner sind bewusst nicht im Quellcode eingecheckt.
+**Technischer Releasekandidat – externe Zielsystemabnahme weiterhin erforderlich.** Die GitHub-Funktion Code → Download ZIP liefert den **Quellcode**, nicht die fertigen XAMPP-Dateien. Die gebauten Dateien im dist-Ordner sind bewusst nicht im Quellcode eingecheckt.
 
 ## Fertige Pakete von GitHub laden
 
-1. [Actions → R1-Vorabpakete zum Herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/workflows/build-packages.yml) öffnen.
-2. Einen erfolgreich abgeschlossenen Workflowlauf auf dem Branch dev/modernisierung-mariadb-admin-20261019 auswählen.
-3. Unter Artifacts die Datei MeshCore-Analyzer-R1-Vorabpakete herunterladen.
-4. Das heruntergeladene Sammelarchiv entpacken und das passende ZIP für XAMPP oder KeyHelp wählen.
+1. [GitHub-Pre-Release `r1-rc-20261026-bdf33f9`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261026-bdf33f9) öffnen.
+2. Unter **Assets** das zur Plattform passende Frontend- und gegebenenfalls Backend-ZIP sowie `SHA256SUMS.txt` und `BITTE-LESEN.txt` herunterladen.
+3. Die SHA-256-Prüfsumme vor dem Entpacken kontrollieren.
+4. Genau die passende XAMPP- oder KeyHelp-Variante installieren; die Varianten nicht miteinander vermischen.
 
-**Wenn die GitHub-Actions-Jobs vor dem ersten Schritt scheitern, gibt es noch kein automatisch erzeugtes Downloadpaket.** Der Workflow hängt von funktionierenden GitHub-Runnern ab. Ein grüner Paketbuild ersetzt keine reale USB-/BLE-, Funk-, MariaDB-/TLS-, SMTP-, Browser- oder Hostingabnahme.
+Die veröffentlichten Dateien stammen aus Commit `bdf33f9d54b8351b623980f74634cb0da38c3963`, der in `main` enthalten ist. Die GitHub-Actions-Jobs scheiterten vor ihren ersten eigentlichen Schritten; die Assets wurden deshalb nach dem dokumentierten erfolgreichen lokalen Test-, Build-, Archiv- und Prüfsummenlauf als Pre-Release hochgeladen. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
 
 ## Eine Anwendung – zielabhängige Installationsvarianten
 
@@ -20,7 +20,7 @@
 - **Go-Backend:** Nur bei benötigter Backend-/Adminfunktion zusätzlich **ein** zur Serverplattform passendes Go-Binary außerhalb des Webroots einsetzen. Das Backend ist ein technischer Dienst derselben Anwendung, keine zweite Website.
 - **MariaDB/MySQL:** Eigene Datenbank für die Backend-/Adminfunktionen; niemals die KeyHelp-interne Datenbank oder einen öffentlichen Webroot dafür benutzen.
 
-Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine Zahl gleichzeitig benötigter Installationen. Die Archive entstehen nur, wenn die vorgeschriebenen Tests und Builds erfolgreich sind. Aktuell ist kein vollständiger nativer Paketbau nachgewiesen.
+Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine Zahl gleichzeitig benötigter Installationen. Der veröffentlichte Satz enthält fünf geprüfte Archive desselben Quellstands. Der Go-Race-Test konnte auf dem Windows-Buildrechner ohne GCC/CGO nicht ausgeführt werden und wird ausdrücklich nicht als bestanden bezeichnet.
 
 ## Paketübersicht
 
@@ -54,12 +54,12 @@ Bei einem Git-Checkout muss der Arbeitsbaum sauber sein; eine angegebene `-Sourc
 
 Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.9 installieren und den Schalter -FrontendOnly weglassen.
 
-Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Ein offizielles GitHub Release erst nach Abschluss aller Pflichtprüfungen und ausdrücklicher Freigabe. Bis dahin bleibt PR #4 Draft und main unverändert.
+Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Der vorhandene GitHub-Eintrag ist deshalb ausdrücklich ein **Pre-Release**. PR #4 wurde nach ausdrücklicher Freigabe in `main` gemergt; reale Hardware-, SMTP- und Hostingprüfungen bleiben getrennt nachzuweisen.
 
 
 ## Unabhaengiger vollstaendiger lokaler R1-Build (Windows und Linux)
 
-**Ausgangspunkt:** Vollstaendiger sauberer Git-Checkout des aktuellen Entwicklungsbranches; niemals ein ungeprueftes Quellcode-ZIP mit erfundener Commit-Kennung versehen. Installiere Node.js **24**, Go **1.26.9**, PowerShell 7 (`pwsh` auf Linux), Chromium fuer Playwright und eine **isolierte MariaDB-11.4-Testinstanz** mit eigener Datenbank `analyzer_test` und einem eigens dafuer berechtigten Benutzer. Niemals die produktive KeyHelp-Datenbank verwenden. Die Docker-Compose-TLS-Integration ist ein separater Originaltest (`bash deploy/compose/ci-tls-test.sh`) und wird durch diese Paketerstellung nicht als bestanden behauptet.
+**Ausgangspunkt:** Vollstaendiger sauberer Git-Checkout von `main`; niemals ein ungeprueftes Quellcode-ZIP mit erfundener Commit-Kennung versehen. Installiere Node.js **24**, Go **1.26.9**, PowerShell 7 (`pwsh` auf Linux), Chromium fuer Playwright und eine **isolierte MariaDB-Testinstanz** mit eigener Datenbank `analyzer_test` und einem eigens dafuer berechtigten Benutzer. Niemals die produktive KeyHelp-Datenbank verwenden. Docker ist weder fuer den Paketbau noch fuer den Livebetrieb erforderlich; die Compose-TLS-Integration ist lediglich ein separater optionaler Entwicklungstest.
 
 **Windows 11 / PowerShell**, im Wurzelverzeichnis des sauberen Checkouts:
 
@@ -90,4 +90,4 @@ bash deploy/downloads/build-local-linux.sh
 
 `build-local-linux.sh` verweigert falsche Node-/Go-Version, unsauberen oder falschen Git-Branch, fehlende Testdatenbank-Einstellungen und ruft **denselben vorhandenen Paketbauer** auf. Anschliessend prueft es `SHA256SUMS.txt` mit `sha256sum -c`. Auf beiden Systemen ist jede generierte ZIP ein alternatives Installationsziel desselben Analyzers, keine zweite Anwendung.
 
-**Nachweise statt Behauptungen:** Die genannten Befehle sind reproduzierbare auszufuehrende Verfahren, **keine in dieser Entwicklungsumgebung erfolgreich nachgewiesenen Gesamtbuilds**. Ein echter Freigabenachweis benoetigt das unveraenderte Commit, die vollstaendigen Testlogs, die lokal erzeugten Archive, deren SHA256 und die gesonderten MariaDB-/Restore-, Browser-Hardware-, SMTP- und KeyHelp-Abnahmen. Ohne diese Nachweise keine R1-Produktivfreigabe.
+**Nachweise statt Behauptungen:** Fuer Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` sind Frontendtests, Browsertests, Produktionsbuilds, npm-Audit, native MariaDB-Go-Tests, Go-Vet, beide Backendbuilds, Archive und SHA-256-Pruefsummen lokal nachgewiesen. Der Go-Race-Test sowie Browser-Hardware-, echte SMTP- und KeyHelp-Abnahmen bleiben offen und werden nicht als erfolgreich dargestellt.

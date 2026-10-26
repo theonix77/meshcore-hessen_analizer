@@ -1,6 +1,6 @@
-# MeshCore Hessen Analyzer – Entwicklungsbranch
+# MeshCore Hessen Analyzer – technischer R1-Releasekandidat
 
-**Installationsdownloads für XAMPP und KeyHelp:** [Download-Anleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite. Auf dem Entwicklungsbranch werden nach erfolgreicher Paketerstellung unter [GitHub Actions → R1-Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/workflows/build-packages.yml) getrennte Frontend- und Backend-ZIPs bereitgestellt. Bis GitHub-Runner tatsächlich laufen, können die Pakete dort noch fehlen; keine R1-Freigabe.
+**Installationsdownloads für XAMPP und KeyHelp:** [GitHub-Pre-Release `r1-rc-20261026-bdf33f9`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261026-bdf33f9) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite. Der Pre-Release enthält drei Frontendvarianten, Linux-/Windows-Backend, `SHA256SUMS.txt` und `BITTE-LESEN.txt`; Paketquellstand ist `bdf33f9d54b8351b623980f74634cb0da38c3963`.
 
 
 **Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
@@ -11,13 +11,13 @@ Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über d
 
 Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
 
-**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die endgültige Codebasis/Quellfusion (Pflichtenheft O-07) ist noch offen. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
+**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
 
 **Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
 
-## Aktueller Integrations- und Abnahmestand (25.10.2026)
+## Aktueller Integrations- und Abnahmestand (26.10.2026)
 
-Vor dieser Dokumentationskorrektur stand der Branch bei `be462c14fb39b7b885123c4cf1cff758acb1a0f3` ([Draft-PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4)). Umfangreiche Node-, Hop-, RX-/Karten-, Admin-/Go-/MariaDB- und Installationsimplementierungen sind vorhanden. **Offen ist der aktuelle umfassende Abnahmenachweis**: kompletter Vite/Vitest/Playwright- und Go-Build, MariaDB-/SMTP-Integration, reale USB/BLE/Funkprüfungen, XAMPP/KeyHelp-Installation und die für das jeweilige Ziel tatsächlich erforderlichen, geprüften Installationsartefakte. Die jüngsten GitHub-Actions-Jobs scheiterten **vor Testschritt 1**: weder ein fehlgeschlagener Anwendungstest noch ein Nachweis fehlender Funktionen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
+Der geprüfte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde über [PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) in `main` integriert. Lokal bestanden 210 Vitest-Tests, 68 Playwright-Prüfungen für Desktop/Mobil, alle Vite-/TypeScript-Zielbuilds, `npm audit` ohne Befund, `go mod verify`, die vollständige Go-Suite gegen eine getrennte native MariaDB und `go vet`. Fünf Installations-ZIPs, Binärmetadaten und SHA-256-Prüfsummen wurden kontrolliert und als Pre-Release veröffentlicht. **Nicht als bestanden behauptet:** Go-Race ohne verfügbare GCC/CGO-Toolchain sowie reale USB-/BLE-/Funk-, SMTP- und produktive KeyHelp-Abnahmen. Die GitHub-Actions-Läufe scheiterten erneut vor ihren eigentlichen Testschritten; maßgeblich sind daher die konkret protokollierten lokalen Prüfungen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
 
 ## Tatsächlicher Code in diesem Branch
 
@@ -164,10 +164,11 @@ curl --fail --silent --show-error https://analyzer.example.de/api/health
 
 Abschließend im Browser HTTPS, statische Assets, Admin-Login mit E-Mail-Code, `/api/health`, WebSocket-Status und Zertifikatserneuerung prüfen. Reale SMTP-, KeyHelp-, BLE-/USB- und Funkabnahmen dürfen erst nach tatsächlichem Test als bestanden bezeichnet werden.
 
-**Isoliertes Docker-Compose-TLS:** Die frühere Klartextverbindung zum Service `db`
-ist abgeschaltet. Sichere, lokal generierte CA, Start und opt-in echte
-Zertifikatstests: [Compose-Testanleitung](deploy/compose/README.md).
-Diese Containerintegration muss vor einer Freigabe noch tatsächlich ausgeführt werden.
+**Docker ist für Installation und Livebetrieb nicht erforderlich.** Das Frontend, der
+Go-Dienst und MariaDB werden gemäß der SSH-Anleitung nativ betrieben. Eine ältere,
+optionale und vollständig getrennte Container-TLS-Testumgebung bleibt ausschließlich
+für zusätzliche Entwicklungsprüfungen dokumentiert: [Compose-Testanleitung](deploy/compose/README.md).
+Sie ist kein Bestandteil der Livekonfiguration.
 
 ## Anforderungen und Dokumentation
 
@@ -183,7 +184,7 @@ Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companio
 
 Die Administrationsansicht zeigt jetzt ausschließlich nach vollständigem Login Betriebskennzahlen und eine auf die eigene Kennung begrenzte Sitzungsliste. `POST /api/admin/step-up/request` und `POST /api/admin/step-up/verify` verlangen für kritische Änderungen **erneut Passwort und frischen fünf Minuten gültigen E-Mail-Code**. Die Freigabe ist an die Sitzung gebunden und pro Aktion nur einmal nutzbar. Implementierte geschützte Aktionen sind das Beenden anderer Sitzungen und der Wechsel des eigenen Passworts (anschließend Abmeldung aller Sitzungen).
 
-Ein funktionierendes SMTP-Konto ist für diese Änderungen zwingend. Die CI verwendet synthetische E-Mail-Zustellung statt echter Mailbox. Der aktuelle Rollen-/Kontencode ist auf dem Entwicklungsbranch weitergewachsen; der genaue Implementierungsgrad ist separat zu prüfen. Ein Restore der **produktiven** Datenbank über die GUI ist aus Sicherheitsgründen nicht freigegeben.
+Ein funktionierendes SMTP-Konto ist für Anmeldung und Step-up zwingend. Die automatisierten Tests verwenden synthetische E-Mail-Zustellung statt einer echten Mailbox; die reale SMTP-Zustellung ist deshalb Teil der Zielsystemabnahme. Ein Restore der **produktiven** Datenbank über die GUI ist aus Sicherheitsgründen nicht freigegeben.
 
 ## Weiterentwicklung: PC-Node, Einladungen, XAMPP
 
