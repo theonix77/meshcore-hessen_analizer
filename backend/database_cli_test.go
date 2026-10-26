@@ -52,7 +52,8 @@ func TestBackupCredentialFile(t *testing.T){
  defer clean()
  info,err:=os.Stat(path)
  if err!=nil{t.Fatal(err)}
- if info.Mode().Perm()!=0600{t.Fatalf("insecure permission %v",info.Mode().Perm())}
+ // Windows ACLs are not represented by POSIX FileMode permission bits.
+ if runtime.GOOS!="windows" && info.Mode().Perm()!=0600{t.Fatalf("insecure permission %v",info.Mode().Perm())}
  data,err:=os.ReadFile(path)
  if err!=nil{t.Fatal(err)}
  if !strings.Contains(string(data),"test-quote\\\"secret"){t.Fatal("credential not safely escaped")}

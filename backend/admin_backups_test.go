@@ -32,7 +32,11 @@ func TestPrivateBackupCatalogRejectsWebrootAndSymlinks(t *testing.T){
  t.Setenv("ANALYZER_PUBLIC_ROOT",web)
  safe:=filepath.Join(private,"meshcore-analyzer-backup_20261020.sql")
  if e:=os.WriteFile(safe,[]byte("SQL dump placeholder, only file metadata are listed"),0600);e!=nil{t.Fatal(e)}
- if e:=os.WriteFile(filepath.Join(private,"secret.sql"),[]byte("NOT PRIVATE"),0644);e!=nil{t.Fatal(e)}
+ // Windows does not expose POSIX 0644 through os.FileMode. The equivalent
+ // permission rejection remains covered on Unix, which is the live target.
+ if runtime.GOOS!="windows" {
+  if e:=os.WriteFile(filepath.Join(private,"secret.sql"),[]byte("NOT PRIVATE"),0644);e!=nil{t.Fatal(e)}
+ }
  if e:=os.Symlink(safe,filepath.Join(private,"linked.sql"));e!=nil && runtime.GOOS!="windows"{t.Fatal(e)}
  catalog,e:=readBackupOverview()
  if e!=nil{t.Fatal(e)}

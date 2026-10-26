@@ -56,6 +56,114 @@ go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
 
 XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
 
+## Livebetrieb per SSH auf dem KeyHelp-/Apache-Server
+
+Die folgenden Schritte werden ausschließlich in einer autorisierten SSH-Sitzung ausgeführt. Sie verändern keine vorhandene Webseite, keine KeyHelp-Systemdatenbank und keinen globalen Apache-Port. Vorher müssen die tatsächliche Linux-Distribution, verfügbare `systemd`-/Dienstrechte, der KeyHelp-Webroot der eigenen Analyzer-Subdomain und der von KeyHelp unterstützte Weg für domainspezifische Apache-Direktiven geprüft werden.
+
+### 1. Dateien und Dienstkonto
+
+Das Frontend-ZIP wird nur in den Webroot der **eigenen Analyzer-Subdomain** entpackt. Backend, Konfiguration, Zertifikate und Backups liegen außerhalb jedes Webroots. Beispiel mit bewusst getrennten Pfaden:
+
+```sh
+sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin meshcore-analyzer
+sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0750 /opt/meshcore-analyzer
+sudo install -d -o root -g meshcore-analyzer -m 0750 /etc/meshcore-analyzer
+sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0700 /var/lib/meshcore-analyzer/backups
+sudo install -o meshcore-analyzer -g meshcore-analyzer -m 0750 analyzer /opt/meshcore-analyzer/analyzer
+```
+
+Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schritte nicht erzwingen. Dann muss der Betreiber einen unterstützten Dienstweg oder einen getrennten freigegebenen Backend-Host bereitstellen; das statische Frontend bleibt unabhängig nutzbar.
+
+### 2. Eigene MariaDB-Datenbank
+
+In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–005 werden beim ersten Backendstart ausgeführt.
+
+Bei einer Datenbank auf einem anderen Host ist verifiziertes TLS Pflicht. Das private CA-Zertifikat wird außerhalb des Webroots abgelegt; `DB_HOST` muss exakt zum DNS-Namen im Datenbankzertifikat passen. Nur bei MariaDB auf demselben Loopback-Host darf ausdrücklich `DB_TLS_MODE=disabled` verwendet werden.
+
+### 3. Private Environment-Datei
+
+Die Datei `/etc/meshcore-analyzer/environment` wird über SSH angelegt, gehört `root:meshcore-analyzer` und erhält Modus `0640`. Keine echten Werte in Git, Tickets, Chat oder Shell-Skripte kopieren.
+
+```dotenv
+DB_HOST=db.example.internal
+DB_PORT=3306
+DB_NAME=analyzer
+DB_USER=analyzer
+DB_PASSWORD=EIN_EIGENES_LANGES_DATENBANKPASSWORT
+DB_TLS_MODE=required
+DB_TLS_CA_FILE=/etc/meshcore-analyzer/mariadb-ca.pem
+
+ADMIN_OTP_SECRET=MINDESTENS_32_ZUFAELLIGE_BYTES
+SMTP_HOST=mail.example.invalid
+SMTP_PORT=587
+SMTP_USER=analyzer@example.invalid
+SMTP_PASSWORD=EIN_EIGENES_SMTP_PASSWORT
+SMTP_FROM=analyzer@example.invalid
+SMTP_TLS_MODE=starttls
+
+# Nur der tatsächliche lokale Apache-Reverse-Proxy, sonst leer lassen.
+TRUSTED_PROXY_IPS=127.0.0.1,::1
+
+ANALYZER_BACKUP_DIR=/var/lib/meshcore-analyzer/backups
+ANALYZER_PUBLIC_ROOT=/PFAD/ZUM/KEYHELP-WEBROOT-DER-ANALYZER-SUBDOMAIN
+
+# Vorbereitete Module: Die Werte werden nur serverseitig geprüft.
+# MQTT und Observer bleiben im aktuellen Build trotzdem deaktiviert.
+ANALYZER_MQTT_BROKER=mqtts://broker.example.internal:8883
+ANALYZER_MQTT_CA_FILE=/etc/meshcore-analyzer/mqtt-ca.pem
+ANALYZER_OBSERVER_ID=hessen-observer-01
+```
+
+Zufallswerte lokal auf dem Server erzeugen, beispielsweise `openssl rand -hex 32` für `ADMIN_OTP_SECRET`. Die Environment-Datei anschließend prüfen, ohne ihren Inhalt in Logs auszugeben:
+
+```sh
+sudo chown root:meshcore-analyzer /etc/meshcore-analyzer/environment
+sudo chmod 0640 /etc/meshcore-analyzer/environment
+sudo test "$(stat -c %a /etc/meshcore-analyzer/environment)" = 640
+```
+
+`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. MQTT-/Observer-Ziel, CA und Kennung erscheinen in der Admin-GUI nur als „serverseitig hinterlegt“; konkrete Werte oder Passwörter werden nicht an den Browser übertragen. Es gibt keinen Web-Schalter zur Aktivierung.
+
+### 4. Backend als Loopback-Dienst
+
+[`deploy/keyhelp/analyzer.service.example`](deploy/keyhelp/analyzer.service.example) auf die festgelegte HTTPS-Origin und die tatsächlichen Pfade anpassen, danach als eigenen Dienst installieren:
+
+```sh
+sudo install -o root -g root -m 0644 deploy/keyhelp/analyzer.service.example /etc/systemd/system/meshcore-analyzer.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now meshcore-analyzer.service
+sudo systemctl status --no-pager meshcore-analyzer.service
+sudo journalctl -u meshcore-analyzer.service -n 100 --no-pager
+```
+
+`ExecStart` muss eine **exakte** öffentliche Origin enthalten, zum Beispiel `-origin https://analyzer.example.de`. Das Backend bindet nur an `127.0.0.1:8081`; Port 8081 wird weder in der Firewall noch in KeyHelp öffentlich freigegeben.
+
+Das erste Adminkonto wird einmalig in einer geschützten SSH-Sitzung angelegt. Dafür den Dienst kurz stoppen, ein mindestens zwölf Zeichen langes Einmal-Bootstrap-Passwort verdeckt einlesen und nur für diesen Prozess übergeben:
+
+```sh
+sudo systemctl stop meshcore-analyzer.service
+read -rsp 'Einmaliges Bootstrap-Passwort: ' ADMIN_BOOTSTRAP_PASSWORD; printf '\n'
+export ADMIN_BOOTSTRAP_PASSWORD
+sudo --preserve-env=ADMIN_BOOTSTRAP_PASSWORD -u meshcore-analyzer \
+  /bin/sh -c 'set -a; . /etc/meshcore-analyzer/environment; set +a; exec /opt/meshcore-analyzer/analyzer -bootstrap-admin admin@example.de'
+unset ADMIN_BOOTSTRAP_PASSWORD
+sudo systemctl start meshcore-analyzer.service
+```
+
+Das Passwort wird nicht als Kommandozeilenargument gespeichert. Danach ist für jede Anmeldung zusätzlich der achtstellige E-Mail-Code erforderlich. Eine verlorene Mailbox wird ausschließlich über den dokumentierten Offline-Recovery-Weg behandelt, nie über eine öffentliche Umgehungsroute.
+
+### 5. Apache-/KeyHelp-Proxy und Prüfung
+
+Das Fragment [`deploy/keyhelp/apache-domain.conf.example`](deploy/keyhelp/apache-domain.conf.example) ausschließlich für die Analyzer-Subdomain über den von der installierten KeyHelp-Version unterstützten Mechanismus eintragen. Es proxyt nur `/api/` und `/ws/` an Loopback; `/`, Assets und `/.well-known/acme-challenge/` bleiben beim vorhandenen KeyHelp-/Apache-Setup. Vor einem Reload immer Konfiguration und betroffene Subdomain prüfen:
+
+```sh
+sudo apachectl configtest
+sudo systemctl reload apache2
+curl --fail --silent --show-error https://analyzer.example.de/api/health
+```
+
+Abschließend im Browser HTTPS, statische Assets, Admin-Login mit E-Mail-Code, `/api/health`, WebSocket-Status und Zertifikatserneuerung prüfen. Reale SMTP-, KeyHelp-, BLE-/USB- und Funkabnahmen dürfen erst nach tatsächlichem Test als bestanden bezeichnet werden.
+
 **Isoliertes Docker-Compose-TLS:** Die frühere Klartextverbindung zum Service `db`
 ist abgeschaltet. Sichere, lokal generierte CA, Start und opt-in echte
 Zertifikatstests: [Compose-Testanleitung](deploy/compose/README.md).

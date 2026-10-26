@@ -46,7 +46,8 @@ func TestComposeSecurityWiring(t *testing.T) {
 func TestComposeTLSProfileSelectsAllLiveTests(t *testing.T) {
  data,err:=os.ReadFile(filepath.Join("..","compose.yaml"))
  if err!=nil {t.Fatal(err)}
- contents:=string(data)
+ // Repository checkouts use CRLF on Windows; the YAML structure is identical.
+ contents:=strings.ReplaceAll(string(data),"\r\n","\n")
  start:=strings.Index(contents,"\n  tls-test:\n")
  if start<0 {t.Fatal("Compose tls-test service missing")}
  for _,line:=range strings.Split(contents[start:],"\n") {
