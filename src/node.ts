@@ -241,6 +241,11 @@ export class NodeClient {
           "Bestätigung",
           "Empfangsbestätigung beobachtet; ohne zugehörigen Sendetest keine Zustellzuordnung.",
         );
+      if (b[0] === 142) {
+        // Official MeshCore Companion ControlData push (0x8E).
+        // Log metadata only; control payload may be sensitive.
+        this.event("Steuerdaten", "Companion-Steuerdaten empfangen; Inhalte werden nicht gespeichert.");
+      }
       if (b[0] === 137) {
         const reply = traceReply(b);
         const active = this.active;
@@ -288,7 +293,7 @@ export class NodeClient {
       }
       // Only a successfully parsed frame from the current transport updates
       // this timestamp; import and historical recordings never touch it.
-      if ([3,4,5,13,128,130,131,136,137,138].includes(b[0]))
+      if ([3,4,5,13,128,130,131,136,137,138,142].includes(b[0]))
         this.lastReceivedAt=new Date().toISOString();
     } catch (e) {
       this.event("Protokollfehler", String(e));
