@@ -1,49 +1,214 @@
-# MeshCore Hessen – Analyzer & Hop-Tester
+# MeshCore Hessen Analyzer – Entwicklungsbranch
 
-> **Hosting/Datenbank R1:** Produktivserver **Apache/KeyHelp + MariaDB/MySQL**; XAMPP-Tests unter Windows ebenfalls MariaDB/MySQL. Die frühere SQLite-Entscheidung ist durch [DATENBANK_MARIADB_R1.md](docs/DATENBANK_MARIADB_R1.md) aufgehoben. PR #2 wird noch angepasst; keine bereits abgeschlossene Datenbankumstellung behaupten.
+**Installationsdownloads für XAMPP und KeyHelp:** [Download-Anleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite. Auf dem Entwicklungsbranch werden nach erfolgreicher Paketerstellung unter [GitHub Actions → R1-Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/workflows/build-packages.yml) getrennte Frontend- und Backend-ZIPs bereitgestellt. Bis GitHub-Runner tatsächlich laufen, können die Pakete dort noch fehlen; keine R1-Freigabe.
 
-Selbst hostbares Open-Source-Projekt für MeshCore mit deutschsprachiger Weboberfläche. **Aktuell wird die erste Version ohne aktive Observer entwickelt.**
 
-> **Projektstand:** Entwicklung vorbereitet; Codex-Auftrag und Pflichtenheft vorhanden. Eine fertige Webanwendung oder erfolgreiche Hardware-Tests werden hier nicht behauptet.
+**Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
 
-## Projektziel
+Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. Der zentrale Observer-/MQTT-Datenweg ist für R1 deaktiviert, bleibt aber langfristiges Produktziel.
 
-- **Hop-Tester über den eigenen Companion-Node:** Bluetooth/USB, Trace-Tests, Hop-Auswertung, SNR-Werte und Routenhistorie.
-- **Netzwerkanalyse:** Lokaler Live-Empfang, Paket- und Routinganalyse, Regionen/Scopes, Repeater und historische Messwerte. Ohne verfügbare reale Daten keine erfundene öffentliche Live-Netzkarte.
-- **Fehlersuche:** Klare Trennung von beobachteten Paketen, bestätigten Zustellungen und nur vermuteten Funkwegen.
-- **Vorhandene Netzplanung erhalten:** Keine Neuentwicklung der Planungsfunktionen der MeshCore-Hessen-Webseite.
-- **Selbst hostbar:** Bereits genutzter **Apache-Server unter KeyHelp** (separate Subdomain, vorhandene Websites bleiben unberührt); Go-Backend/SQLite nur bei geeigneten Rechten als separater Dienst.
-- **Hessen-Testbot erhalten:** Raspberry Pi mit angeschlossenem Companion bleibt zunächst unverändert. Keine konkurrierenden seriellen Verbindungen oder öffentlich zugängliche Sendefunktion.
+## Originalauftrag und Fremdcode-Wiederverwendung (Korrektur 25.10.2026)
 
-## Datenquellen
+Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
 
-1. Persönlicher Companion-Node des Benutzers (lokal im Browser, ohne automatischen Upload).
-2. **Observer sind für Release R1 deaktiviert und öffentlich unsichtbar.** Nur interne Schnittstellen-Platzhalter ohne MQTT-Datenaufnahme.
-3. **Raspberry Pi/Hessen-Testbot bleiben unverändert.** Eine spätere Anbindung wird technisch dokumentiert, aber in R1 nicht aktiviert.
+**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die endgültige Codebasis/Quellfusion (Pflichtenheft O-07) ist noch offen. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
 
-Ein Observer erfasst ausschließlich Pakete, die am jeweiligen Standort empfangen werden. Das belegt weder eine vollständige Netzsicht noch automatisch die Zustellung einer Nachricht.
+**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
 
-## Dokumentation
+## Aktueller Integrations- und Abnahmestand (25.10.2026)
 
-- [Aktuelle Entwicklungsfreigabe R1](docs/UMSETZUNGSFREIGABE.md)
-- [Verbindliche KeyHelp-/Apache-Hostingvorgaben](docs/DEPLOYMENT_KEYHELP.md)
-- [Verbindliche MariaDB/MySQL-Entscheidung und XAMPP-Tests](docs/DATENBANK_MARIADB_R1.md)
-- [Admin- und Sicherheitsfreigabe R1](docs/SICHERHEIT_ADMIN_R1.md)
-- [Einmalauftrag für Codex](docs/CODEX_MASTER_AUFTRAG.md)
-- [AGENTS.md: verbindliche Entwicklungsregeln](AGENTS.md)
-- [Pflichtenheft](docs/Pflichtenheft.md)
-- [Observer – Zweck und Grenzen](docs/Observer.md)
+Vor dieser Dokumentationskorrektur stand der Branch bei `be462c14fb39b7b885123c4cf1cff758acb1a0f3` ([Draft-PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4)). Umfangreiche Node-, Hop-, RX-/Karten-, Admin-/Go-/MariaDB- und Installationsimplementierungen sind vorhanden. **Offen ist der aktuelle umfassende Abnahmenachweis**: kompletter Vite/Vitest/Playwright- und Go-Build, MariaDB-/SMTP-Integration, reale USB/BLE/Funkprüfungen, XAMPP/KeyHelp-Installation und die für das jeweilige Ziel tatsächlich erforderlichen, geprüften Installationsartefakte. Die jüngsten GitHub-Actions-Jobs scheiterten **vor Testschritt 1**: weder ein fehlgeschlagener Anwendungstest noch ein Nachweis fehlender Funktionen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
 
-## Datenschutz und Sicherheit
+## Tatsächlicher Code in diesem Branch
 
-Keine privaten Schlüssel, Zugangsdaten oder persönlichen Nachrichten in Git einchecken. Beobachtungen und Standorte werden nicht automatisch öffentlich veröffentlicht. Aktive Tests über den Raspberry Pi sind nicht öffentlich freigegeben.
+- **Helles Design ist Standard**, mit persistentem manuellem Dunkelmodus. Das vorhandene MeshCore-Hessen-Logo wird nicht nachgezeichnet.
+- Browserlokale Node-/Trace-Funktionen stammen aus `codex/release-r1`; diagnostische Meldungen für gescheitertes Öffnen von USB-Ports wurden ergänzt. Reale Funkhardwaretests stehen weiterhin aus.
+- Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
+- Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
+- Umfangreiche **Admin-Implementierung**: Bootstrap, Passwort/OTP, Sessions, CSRF, Rollen/Step-up, Audit, Konten- und Backupfunktionen. Implementierung ist nicht gleich vollständige Sicherheits- und Datenbankabnahme.
+- Raspberry-Pi-/Observer-Datenaufnahme bleibt vollständig deaktiviert.
 
-## Open-Source-Status
+## Aktuelle Einschränkungen
 
-**Ziel ist eine Open-Source-Veröffentlichung.** Das Repository ist derzeit privat. Die endgültige Softwarelizenz ist noch nicht festgelegt; vor einer öffentlichen Codeveröffentlichung wird eine passende Lizenzdatei ergänzt.
+Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. In früheren Berichten als fehlend bezeichnete Rollen-/Konto-/Step-up-/E-Mail-/Recovery-/Backupfunktionen wurden später teilweise implementiert; der Stand ist ausschließlich anhand des **aktuellen Codes** und geeigneter Tests zu bewerten. Nicht ausgeführte Tests sind kein Nachweis für fehlende Implementierung. Echte SMTP-, MariaDB-, Browser-, KeyHelp- und Sicherheitsabnahmen bleiben erforderlich.
 
-## Technische Referenzen
+**Build-/Testergebnisse:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) für Commit **232e32b7** ist erfolgreich: Frontend, XAMPP-Assetpfade einschließlich des tatsächlichen Ordners mit Leerzeichen, Node-Mocktests, Admin-Browserprüfungen, MariaDB-Go-Tests und isolierter Restore. Die reale PC-Node-Verbindung und Hosting sind noch nicht abgenommen.
 
-- [Offizielle MeshCore-Dokumentation](https://docs.meshcore.io/)
-- [MeshCore-Python-Bibliothek](https://github.com/meshcore-dev/meshcore_py)
-- [meshcore-packet-capture](https://github.com/agessaman/meshcore-packet-capture)
+## Lokaler Start
+
+Siehe [XAMPP- und KeyHelp-Anleitung](deploy/keyhelp/README.md) und [MariaDB-Umgebungsvorlage](backend/.env.example). Im Frontend:
+
+```sh
+npm ci
+npm run build
+npm test
+npm run dev
+```
+
+Im Backend (nach Einrichtung einer **eigenen** Datenbank und serverseitiger Umgebungsvariablen):
+
+```sh
+cd backend
+go mod tidy
+go test ./...
+go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
+```
+
+XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
+
+## Livebetrieb per SSH auf dem KeyHelp-/Apache-Server
+
+Die folgenden Schritte werden ausschließlich in einer autorisierten SSH-Sitzung ausgeführt. Sie verändern keine vorhandene Webseite, keine KeyHelp-Systemdatenbank und keinen globalen Apache-Port. Vorher müssen die tatsächliche Linux-Distribution, verfügbare `systemd`-/Dienstrechte, der KeyHelp-Webroot der eigenen Analyzer-Subdomain und der von KeyHelp unterstützte Weg für domainspezifische Apache-Direktiven geprüft werden.
+
+### 1. Dateien und Dienstkonto
+
+Das Frontend-ZIP wird nur in den Webroot der **eigenen Analyzer-Subdomain** entpackt. Backend, Konfiguration, Zertifikate und Backups liegen außerhalb jedes Webroots. Beispiel mit bewusst getrennten Pfaden:
+
+```sh
+sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin meshcore-analyzer
+sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0750 /opt/meshcore-analyzer
+sudo install -d -o root -g meshcore-analyzer -m 0750 /etc/meshcore-analyzer
+sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0700 /var/lib/meshcore-analyzer/backups
+sudo install -o meshcore-analyzer -g meshcore-analyzer -m 0750 analyzer /opt/meshcore-analyzer/analyzer
+```
+
+Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schritte nicht erzwingen. Dann muss der Betreiber einen unterstützten Dienstweg oder einen getrennten freigegebenen Backend-Host bereitstellen; das statische Frontend bleibt unabhängig nutzbar.
+
+### 2. Eigene MariaDB-Datenbank
+
+In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–005 werden beim ersten Backendstart ausgeführt.
+
+Bei einer Datenbank auf einem anderen Host ist verifiziertes TLS Pflicht. Das private CA-Zertifikat wird außerhalb des Webroots abgelegt; `DB_HOST` muss exakt zum DNS-Namen im Datenbankzertifikat passen. Nur bei MariaDB auf demselben Loopback-Host darf ausdrücklich `DB_TLS_MODE=disabled` verwendet werden.
+
+### 3. Private Environment-Datei
+
+Die Datei `/etc/meshcore-analyzer/environment` wird über SSH angelegt, gehört `root:meshcore-analyzer` und erhält Modus `0640`. Keine echten Werte in Git, Tickets, Chat oder Shell-Skripte kopieren.
+
+```dotenv
+DB_HOST=db.example.internal
+DB_PORT=3306
+DB_NAME=analyzer
+DB_USER=analyzer
+DB_PASSWORD=EIN_EIGENES_LANGES_DATENBANKPASSWORT
+DB_TLS_MODE=required
+DB_TLS_CA_FILE=/etc/meshcore-analyzer/mariadb-ca.pem
+
+ADMIN_OTP_SECRET=MINDESTENS_32_ZUFAELLIGE_BYTES
+SMTP_HOST=mail.example.invalid
+SMTP_PORT=587
+SMTP_USER=analyzer@example.invalid
+SMTP_PASSWORD=EIN_EIGENES_SMTP_PASSWORT
+SMTP_FROM=analyzer@example.invalid
+SMTP_TLS_MODE=starttls
+
+# Nur der tatsächliche lokale Apache-Reverse-Proxy, sonst leer lassen.
+TRUSTED_PROXY_IPS=127.0.0.1,::1
+
+ANALYZER_BACKUP_DIR=/var/lib/meshcore-analyzer/backups
+ANALYZER_PUBLIC_ROOT=/PFAD/ZUM/KEYHELP-WEBROOT-DER-ANALYZER-SUBDOMAIN
+
+# Vorbereitete Module: Die Werte werden nur serverseitig geprüft.
+# MQTT und Observer bleiben im aktuellen Build trotzdem deaktiviert.
+ANALYZER_MQTT_BROKER=mqtts://broker.example.internal:8883
+ANALYZER_MQTT_CA_FILE=/etc/meshcore-analyzer/mqtt-ca.pem
+ANALYZER_OBSERVER_ID=hessen-observer-01
+```
+
+Zufallswerte lokal auf dem Server erzeugen, beispielsweise `openssl rand -hex 32` für `ADMIN_OTP_SECRET`. Die Environment-Datei anschließend prüfen, ohne ihren Inhalt in Logs auszugeben:
+
+```sh
+sudo chown root:meshcore-analyzer /etc/meshcore-analyzer/environment
+sudo chmod 0640 /etc/meshcore-analyzer/environment
+sudo test "$(stat -c %a /etc/meshcore-analyzer/environment)" = 640
+```
+
+`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. MQTT-/Observer-Ziel, CA und Kennung erscheinen in der Admin-GUI nur als „serverseitig hinterlegt“; konkrete Werte oder Passwörter werden nicht an den Browser übertragen. Es gibt keinen Web-Schalter zur Aktivierung.
+
+### 4. Backend als Loopback-Dienst
+
+[`deploy/keyhelp/analyzer.service.example`](deploy/keyhelp/analyzer.service.example) auf die festgelegte HTTPS-Origin und die tatsächlichen Pfade anpassen, danach als eigenen Dienst installieren:
+
+```sh
+sudo install -o root -g root -m 0644 deploy/keyhelp/analyzer.service.example /etc/systemd/system/meshcore-analyzer.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now meshcore-analyzer.service
+sudo systemctl status --no-pager meshcore-analyzer.service
+sudo journalctl -u meshcore-analyzer.service -n 100 --no-pager
+```
+
+`ExecStart` muss eine **exakte** öffentliche Origin enthalten, zum Beispiel `-origin https://analyzer.example.de`. Das Backend bindet nur an `127.0.0.1:8081`; Port 8081 wird weder in der Firewall noch in KeyHelp öffentlich freigegeben.
+
+Das erste Adminkonto wird einmalig in einer geschützten SSH-Sitzung angelegt. Dafür den Dienst kurz stoppen, ein mindestens zwölf Zeichen langes Einmal-Bootstrap-Passwort verdeckt einlesen und nur für diesen Prozess übergeben:
+
+```sh
+sudo systemctl stop meshcore-analyzer.service
+read -rsp 'Einmaliges Bootstrap-Passwort: ' ADMIN_BOOTSTRAP_PASSWORD; printf '\n'
+export ADMIN_BOOTSTRAP_PASSWORD
+sudo --preserve-env=ADMIN_BOOTSTRAP_PASSWORD -u meshcore-analyzer \
+  /bin/sh -c 'set -a; . /etc/meshcore-analyzer/environment; set +a; exec /opt/meshcore-analyzer/analyzer -bootstrap-admin admin@example.de'
+unset ADMIN_BOOTSTRAP_PASSWORD
+sudo systemctl start meshcore-analyzer.service
+```
+
+Das Passwort wird nicht als Kommandozeilenargument gespeichert. Danach ist für jede Anmeldung zusätzlich der achtstellige E-Mail-Code erforderlich. Eine verlorene Mailbox wird ausschließlich über den dokumentierten Offline-Recovery-Weg behandelt, nie über eine öffentliche Umgehungsroute.
+
+### 5. Apache-/KeyHelp-Proxy und Prüfung
+
+Das Fragment [`deploy/keyhelp/apache-domain.conf.example`](deploy/keyhelp/apache-domain.conf.example) ausschließlich für die Analyzer-Subdomain über den von der installierten KeyHelp-Version unterstützten Mechanismus eintragen. Es proxyt nur `/api/` und `/ws/` an Loopback; `/`, Assets und `/.well-known/acme-challenge/` bleiben beim vorhandenen KeyHelp-/Apache-Setup. Vor einem Reload immer Konfiguration und betroffene Subdomain prüfen:
+
+```sh
+sudo apachectl configtest
+sudo systemctl reload apache2
+curl --fail --silent --show-error https://analyzer.example.de/api/health
+```
+
+Abschließend im Browser HTTPS, statische Assets, Admin-Login mit E-Mail-Code, `/api/health`, WebSocket-Status und Zertifikatserneuerung prüfen. Reale SMTP-, KeyHelp-, BLE-/USB- und Funkabnahmen dürfen erst nach tatsächlichem Test als bestanden bezeichnet werden.
+
+**Isoliertes Docker-Compose-TLS:** Die frühere Klartextverbindung zum Service `db`
+ist abgeschaltet. Sichere, lokal generierte CA, Start und opt-in echte
+Zertifikatstests: [Compose-Testanleitung](deploy/compose/README.md).
+Diese Containerintegration muss vor einer Freigabe noch tatsächlich ausgeführt werden.
+
+## Anforderungen und Dokumentation
+
+Verbindlich sind [AGENTS.md](AGENTS.md), [Pflichtenheft](docs/Pflichtenheft.md), [Originalauftrag und Quellprojektvergleich](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md), [MariaDB-Entscheidung](docs/DATENBANK_MARIADB_R1.md), [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md), [KeyHelp-Hosting](docs/DEPLOYMENT_KEYHELP.md). Die neuen Anforderungen haben Vorrang vor älteren Aussagen in anderen Dateien.
+
+Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companion_protocol/), [offizielles meshcore.js](https://github.com/meshcore-dev/meshcore.js), [Go MySQL Driver](https://github.com/go-sql-driver/mysql) und [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
+## Isolierte Datenbanksicherung (Operator-CLI)
+
+`backend/database_cli.go` ergänzt `-backup-db /absoluter/pfad.sql` für lokale MariaDB-Dumps und `-restore-db /absoluter/pfad.sql -confirm-test-restore` **ausschließlich** für separate Datenbanken mit Suffix `_test` bzw. `_restore`. Die Bedienung erfolgt außerhalb der Weboberfläche mit eigenen eingeschränkten Datenbankzugängen. Das Backup ist vertraulich und nur lokal abzulegen. Ein produktiver Restore ist ausdrücklich noch nicht freigegeben; ein SQL-Dump und Restore in eine separate MariaDB-Testdatenbank wurden in GitHub Actions erfolgreich geprüft.
+
+## Ergänzungen im Adminbereich
+
+Die Administrationsansicht zeigt jetzt ausschließlich nach vollständigem Login Betriebskennzahlen und eine auf die eigene Kennung begrenzte Sitzungsliste. `POST /api/admin/step-up/request` und `POST /api/admin/step-up/verify` verlangen für kritische Änderungen **erneut Passwort und frischen fünf Minuten gültigen E-Mail-Code**. Die Freigabe ist an die Sitzung gebunden und pro Aktion nur einmal nutzbar. Implementierte geschützte Aktionen sind das Beenden anderer Sitzungen und der Wechsel des eigenen Passworts (anschließend Abmeldung aller Sitzungen).
+
+Ein funktionierendes SMTP-Konto ist für diese Änderungen zwingend. Die CI verwendet synthetische E-Mail-Zustellung statt echter Mailbox. Der aktuelle Rollen-/Kontencode ist auf dem Entwicklungsbranch weitergewachsen; der genaue Implementierungsgrad ist separat zu prüfen. Ein Restore der **produktiven** Datenbank über die GUI ist aus Sicherheitsgründen nicht freigegeben.
+
+## Weiterentwicklung: PC-Node, Einladungen, XAMPP
+
+Der lokale Companion initialisiert zuerst `APP_START` und dann `DEVICE_QUERY`. Simulierte Tests kontrollieren Abbruch, Portfreigabe und Wiederverbinden. [Realer PC-Test](docs/PC_NODE_ABNAHME.md).
+
+Historisch ergänzte Migration 004 zeitlich begrenzte Administrator-Einladungen; spätere Rollen-, E-Mail- und Recovery-Funktionen wurden weiterbearbeitet. Die damals offene Liste beschreibt **nicht** den aktuellen HEAD.
+
+Für Standardordner und vorhandenen XAMPP-Ordner mit Leerzeichen bestehen getrennte Build-/Paketkonfigurationen: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Pi-Testbot und Observer bleiben unangetastet.
+
+## Historischer Entwicklungsstand vom 19.10.2026 (nicht aktueller HEAD)
+
+**Neuer bestätigter CI-Stand:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) – Commit `232e32b7`, beide Jobs erfolgreich. Enthält MariaDB-Migration 004, geschützte Administrator-Einladungen mit Einmalcode und selbst gewähltem Passwort sowie das Aktivieren/Deaktivieren vorhandener Admin-Konten mit Step-up und Session-Widerruf. Der gesonderte Windows-PC-Companion initialisiert jetzt vor DEVICE_QUERY mit APP_START; Simulations-Tests prüfen Portverlust und Wiederverbindung.
+
+**XAMPP:** Für den Projektordner `MeshCore Hessen Analizer` überprüft der CI-Build die echten HTML-Asset-Referenzen mit Leerzeichen. Der Browser führt das URL-Encoding aus; es ist falsch, schon im generierten HTML zwingend `%20` zu erwarten.
+
+**Damals offen:** reale USB-/Bluetooth-Prüfung mit dem **PC-Node**, SMTP, KeyHelp/XAMPP und Sicherheitsabnahme. Die historischen Hinweise auf fehlende Rechte-/Recovery-/E-Mail-/Backup-Funktionen sind aufgrund nachfolgender Codecommits nicht mehr als aktuelle Bestandsaussage zu verwenden. Der separate Pi-Node bleibt ausschließlich dem Hessen-Testbot zugeordnet und unverändert.
+
+## Rollen, Einladungswiderruf und Betreiber-Recovery
+
+Serverseitige Rollenmatrix mit Admin- und rein lesender Prüferrolle, kritische Rollenänderungen mit Einmal-Step-up, Audit/Session-Widerruf und Schutz des letzten Administrators: [Rollenmatrix](docs/RBAC_ADMIN_R1.md). Ausstehende Admin-Einladungen können nach erneuter Bestätigung widerrufen werden; ein widerrufener Code aktiviert kein Konto mehr. Bei Postfachverlust gibt es **keinen OTP-Bypass**; der Betreiber-Notfallweg ist in [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) beschrieben.
+
+## Geschützte Backupverwaltung (Entwicklungsstand)
+
+Private SQL-Backups können jetzt über die Administratoransicht mit Metadaten aufgelistet, anhand eines privaten Prüfsummen-Manifests nachgeprüft und nach erneuter Passwort-/E-Mail-Bestätigung heruntergeladen werden. Die sichere Betreiberablage muss **außerhalb des Apache-Webroots** liegen. SQL-Upload, Web-Restore und Wiederherstellung in produktive Datenbanken bleiben verboten. [Betriebs-/Sicherheitsdetails](docs/BACKUP_ADMIN_R1.md).
+
+## Paketmonitor, Stationskarte und Metadaten-Herkunft (20.10.2026)
+
+Neue [Filter, Herkunftsregeln und Export-Semantik](docs/FUNKTIONEN_DATENHERKUNFT_R1.md) für den lokal betriebenen Paketmonitor und die Stationskarte. Empfangsereignisse können kombiniert nach Zeit, Typ, Herkunft und Kennung gefiltert und sortiert werden. JSON/CSV enthalten nur die sichtbare Ansicht. Die Karte zeigt tatsächliche Kontaktquellen, Details und trennt geplante Routen von eindeutig zugeordneten lokalen Trace-Antworten. Alte JSON-Aufzeichnungen werden nach erneutem Import ausdrücklich als **nicht live verifiziert** behandelt. [CI 39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084) bestätigt 64 Unit-Tests, 34 Browserprüfungen und erfolgreiche Go/MariaDB-Tests; die zusätzliche Routing-Herkunftszählung ist danach entstanden.

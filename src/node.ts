@@ -1,0 +1,429 @@
+import {
+  contact,
+  hex,
+  packet,
+  selfInfo,
+  signed,
+  traceCommand,
+  traceReply,
+  view,
+  type Station,
+  type TraceReply,
+  type Packet,
+} from "./protocol";
+import { openBLE, openSerial, type Transport } from "./transport";
+import { planTrace } from "./routeValidation";
+import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
+export interface LocalEvent {
+  id: string;
+  at: string;
+  type: string;
+  source: string;
+  provenance?: "local" | "imported" | "derived" | "unknown";
+  /** Companion version, when the device actually reported it. */
+  firmware?: string;
+  protocolVersion?: number;
+  connectionId?: number;
+  /** at is browser receipt time for live frames, historical timestamp for imports. */
+  timeBasis?: "browser-receipt" | "recorded" | "unknown";
+  uncertainty?: string;
+  snr?: number;
+  rssi?: number;
+  /** A received TRACE_DATA packet is not itself a confirmed hop measurement. */
+  traceMatch?: "matched" | "unmatched" | "invalid-auth" | "path-mismatch" | "unsupported-width";
+  packet?: Packet;
+  detail: string;
+}
+export interface Test {
+  id: string;
+  at: string;
+  route: string[];
+  status: string;
+  firmware: string;
+  hashWidth?: number;
+  reply?: TraceReply;
+  detail: string;
+  source: string;
+  provenance?: "local" | "imported" | "derived" | "unknown";
+  protocolVersion?: number;
+  replyAt?: string;
+  timeBasis?: "browser-send" | "recorded" | "unknown";
+  uncertainty?: string;
+}
+type Pending = {
+  accept: (b: Uint8Array) => boolean;
+  resolve: (b: Uint8Array) => void;
+  reject: (e: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+};
+export class NodeClient {
+  transport?: Transport;
+  connected = false;
+  busy = false;
+  stations: Station[] = [];
+  info?: ReturnType<typeof selfInfo>;
+  deviceInfo?: DeviceInfo;
+  firmware = "Unbekannt";
+  protocol = 0;
+  connectionKind?: "ble" | "serial";
+  currentConnectionId?: number;
+  lastReceivedAt?: string;
+  lastConnectedAt?: string;
+  lastDisconnectAt?: string;
+  connectionError = "";
+  events: LocalEvent[] = [];
+  tests: Test[] = [];
+  onChange = () => {};
+  private pending?: Pending;
+  private active?: Test;
+  private traceTimer?: ReturnType<typeof setTimeout>;
+  private lastSend = 0;
+  // Ignore callbacks from transports that belong to an older connection.
+  private connectionGeneration = 0;
+  // A new port must not open until the old transport has released its resources.
+  private closing: Promise<void> = Promise.resolve();
+  private emit() {
+    this.onChange();
+  }
+  private event(type: string, detail: string, extra: Partial<LocalEvent> = {}) {
+    this.events = [
+      {
+        id: crypto.randomUUID(),
+        at: new Date().toISOString(),
+        type,
+        source: "Lokaler Companion",
+        provenance: "local" as const,
+        ...(this.currentConnectionId!==undefined?{connectionId:this.currentConnectionId}:{}),
+        timeBasis: "browser-receipt" as const,
+        uncertainty: "Browser-Empfangszeit; Zeitpunkt der Funkübertragung nicht unabhängig verifiziert.",
+        ...(this.connected && this.firmware!=="Unbekannt" ? {firmware:this.firmware}:{}),
+        ...(this.protocol>0?{protocolVersion:this.protocol}:{}),
+        detail,
+        ...extra,
+      },
+      ...this.events,
+    ].slice(0, 1000);
+    this.emit();
+  }
+  async connect(kind: "ble" | "serial") {
+    if (this.busy || this.transport)
+      throw Error("Bitte bestehende Verbindung zuerst trennen.");
+    this.busy = true;
+    const generation = ++this.connectionGeneration;
+    this.connectionError = "";
+    this.connectionKind = kind;
+    this.lastReceivedAt = undefined;
+    this.emit();
+    try {
+      await this.closing;
+      if (generation !== this.connectionGeneration)
+        throw Error("Verbindungsaufbau wurde abgebrochen.");
+      this.stations = [];
+      this.info = undefined;
+      this.deviceInfo = undefined;
+      this.protocol = 0;
+      this.firmware = "Unbekannt";
+      const opened = await (kind === "ble" ? openBLE : openSerial)(
+        (b) => { if (generation === this.connectionGeneration) this.receive(b); },
+        () => { if (generation === this.connectionGeneration) void this.lost(); },
+      );
+      if (generation !== this.connectionGeneration) {
+        await opened.close();
+        throw Error("Verbindungsaufbau wurde abgebrochen.");
+      }
+      this.transport = opened;
+      this.currentConnectionId = generation;
+      // Official Companion protocol: APP_START must be the first command.
+      // Await its self-info response before querying the firmware version.
+      const start = new Uint8Array([
+        1, 0, 0, 0, 0, 0, 0, 0,
+        ...new TextEncoder().encode("Hessen Analyzer"),
+      ]);
+      this.info = selfInfo(await this.request(start, (b) => b[0] === 5));
+      const device = await this.request(
+        new Uint8Array([22, 3]),
+        (b) => b[0] === 13,
+      );
+      this.deviceInfo = parseDeviceInfo(device);
+      // DeviceInfo byte 1 is a response FORMAT revision, not firmware semver.
+      this.protocol = this.deviceInfo.formatVersion; // legacy persisted label
+      this.firmware = this.deviceInfo.firmwareVersion || "Unbekannt";
+      await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
+      // A USB/BLE disconnect may arrive in the same task as the final reply.
+      // Never claim a live connection whose transport has already been revoked.
+      if (generation !== this.connectionGeneration || this.transport !== opened)
+        throw Error("Verbindung während der Geräteinitialisierung getrennt.");
+      this.connected = true;
+      this.lastConnectedAt = new Date().toISOString();
+      this.event("Verbindung", "Gerätedaten gelesen.");
+    } catch (e) {
+      // The current attempt may already have been invalidated by a manual
+      // disconnect or a transport-loss callback during device initialization.
+      // Do not run cleanup twice or overwrite a deliberate disconnect status.
+      if (generation === this.connectionGeneration) {
+        await this.lost("error");
+        this.connectionError=e instanceof Error?e.message:String(e);
+      }
+      throw e;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+  private request(
+    command: Uint8Array,
+    accept: Pending["accept"],
+    timeout = 8000,
+  ) {
+    if (this.pending)
+      return Promise.reject(Error("Geräteanfrage läuft bereits."));
+    return new Promise<Uint8Array>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending = undefined;
+        reject(Error("Gerät antwortet nicht. Bitte neu verbinden."));
+      }, timeout);
+      this.pending = { accept, resolve, reject, timer };
+      this.transport!.send(command).catch((e) => {
+        if (this.pending?.timer === timer) {
+          clearTimeout(timer);
+          this.pending = undefined;
+          reject(e);
+        }
+      });
+    });
+  }
+  receive(b: Uint8Array) {
+    try {
+      if (!b.length) throw Error("Leerer Rahmen.");
+      if (b[0] === 1 && this.pending) {
+        const p = this.pending;
+        this.pending = undefined;
+        clearTimeout(p.timer);
+        p.reject(Error(`Gerätefehler ${b[1] ?? "unbekannt"}`));
+      } else if (this.pending?.accept(b)) {
+        const p = this.pending;
+        this.pending = undefined;
+        clearTimeout(p.timer);
+        p.resolve(b);
+      }
+      if (b[0] === 3 || b[0] === 138) {
+        const s = contact(b);
+        this.stations = [
+          ...this.stations.filter((x) => x.key !== s.key),
+          s,
+        ].slice(-5000);
+        this.emit();
+      }
+      if (b[0] === 128) {
+        // PUSH_CODE_ADVERT: 1 byte code plus complete 32-byte public key.
+        if (b.length < 33) throw Error("Stationsankündigung ohne vollständige 32-Byte-Kennung.");
+        this.event(
+          "Advert",
+          "Kennung beobachtet; Kontaktliste kann älter sein.",
+          { source: hex(b.slice(1, 33)) },
+        );
+      }
+      if (b[0] === 136) {
+        if (b.length < 5) throw Error("Empfangslog unvollständig.");
+        this.event("Empfang", "Funkpaket am eigenen Node beobachtet.", {
+          snr: signed(b[1]) / 4,
+          rssi: signed(b[2]),
+          packet: packet(b.slice(3)),
+        });
+      }
+      if (b[0] === 131)
+        this.event(
+          "Nachricht",
+          "Das Gerät meldet wartende Nachrichten. Inhalte werden nicht automatisch ausgelesen.",
+        );
+      if (b[0] === 130)
+        this.event(
+          "Bestätigung",
+          "Empfangsbestätigung beobachtet; ohne zugehörigen Sendetest keine Zustellzuordnung.",
+        );
+      if (b[0] === 142) {
+        // Official MeshCore Companion ControlData push (0x8E).
+        // Log metadata only; control payload may be sensitive.
+        this.event("Steuerdaten", "Companion-Steuerdaten empfangen; Inhalte werden nicht gespeichert.");
+      }
+      if (b[0] === 137) {
+        const reply = traceReply(b);
+        const active = this.active;
+        const sameTag = !!active && Number(active.id) === reply.tag;
+        let traceMatch: NonNullable<LocalEvent["traceMatch"]> =
+          reply.flags === 3 ? "unsupported-width" : "unmatched";
+        if (active && sameTag) {
+          if (reply.auth !== 0) {
+            traceMatch = "invalid-auth";
+          } else {
+            const width = active.hashWidth ?? 1;
+            const forward = active.route.map(k=>k.slice(0,width*2).toLowerCase());
+            const expected = [...forward,...forward.slice(0,-1).reverse()];
+            // A new contact can introduce a hash collision while an earlier
+            // trace request is in flight. Revalidate against current contacts
+            // before treating the reply as evidence for named repeaters.
+            const currentPlan=planTrace(this.stations,active.route,width,this.supportsMultibyte());
+            traceMatch = currentPlan.valid &&
+              currentPlan.path.length === expected.length &&
+              currentPlan.path.every((hash,i)=>hash === expected[i]) &&
+              reply.flags === Math.log2(width) &&
+              reply.hashes.length === expected.length &&
+              reply.hashes.every((hash,i)=>hash.toLowerCase() === expected[i])
+              ? "matched" : "path-mismatch";
+          }
+        }
+        const descriptions:Record<NonNullable<LocalEvent["traceMatch"]>,string> = {
+          matched:"Passende Trace-Antwort zum aktiven Test beobachtet; kein dauerhafter Online-Nachweis.",
+          unmatched:"Trace-Rahmen beobachtet, keinem aktiven Test-Tag zugeordnet; kein Hop-Nachweis.",
+          "invalid-auth":"Trace-Tag passt, Auth-Wert nicht gültig; keine bestätigte Messung.",
+          "path-mismatch":"Trace-Tag passt, Hashbreite, Kontakthash oder Antwortpfad nicht eindeutig; kein Hop-Nachweis.",
+          "unsupported-width":"8-Byte-Trace-Rahmen beobachtet; aktive 8-Byte-Tests nicht freigegeben.",
+        };
+        // Final SNR is local reception signal strength, not a verified hop SNR.
+        this.event("Trace",descriptions[traceMatch],{snr:reply.lastSnr,traceMatch});
+        if (sameTag && traceMatch==="path-mismatch") {
+          this.finish("Protokollfehler",
+            "Tag passt, aber Hashbreite, Kontakthash oder Antwortpfad sind nicht mehr eindeutig.");
+        } else if (active && sameTag && traceMatch==="matched") {
+          active.reply = reply;
+          active.replyAt = new Date().toISOString();
+          this.finish("Antwort empfangen",
+            "Passende Trace-Antwort; keine Nachrichtenzustellbestätigung.");
+        }
+      }
+      // Only a successfully parsed frame from the current transport updates
+      // this timestamp; import and historical recordings never touch it.
+      if ([3,4,5,13,128,130,131,136,137,138,142].includes(b[0]))
+        this.lastReceivedAt=new Date().toISOString();
+    } catch (e) {
+      this.event("Protokollfehler", String(e));
+      if (
+        b[0] === 137 &&
+        this.active &&
+        b.length >= 8 &&
+        view(b).getUint32(4, true) === Number(this.active.id)
+      )
+        this.finish("Protokollfehler", "Antwortformat ungültig.");
+    }
+  }
+  traceCapabilities() { return traceCapabilities(this.deviceInfo); }
+  supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
+  async trace(route: string[], width = 1) {
+    if (!this.connected || this.busy || this.active || this.protocol < 3)
+      throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
+    if (!this.traceCapabilities().widths.includes(width as 1 | 2 | 4))
+      throw Error("Die gewählte Trace-Hashbreite ist durch die gemeldeten Geräteinformationen nicht bestätigt.");
+    if (Date.now() - this.lastSend < 15000)
+      throw Error("Mindestens 15 Sekunden zwischen Sendetests warten.");
+    const preflight = planTrace(this.stations, route, width, this.supportsMultibyte());
+    if (!preflight.valid)
+      throw Error(preflight.errors.join(" "));
+    const path = preflight.path;
+    const tag = crypto.getRandomValues(new Uint32Array(1))[0];
+    const command = traceCommand(tag, path, width);
+    this.lastSend = Date.now();
+    this.active = {
+      id: String(tag),
+      at: new Date().toISOString(),
+      route: [...route],
+      hashWidth: width,
+      status: "Vorbereitet",
+      firmware: this.firmware,
+      ...(this.protocol>0?{protocolVersion:this.protocol}:{}),
+      timeBasis: "browser-send",
+      uncertainty: "Zeitpunkt der Anfrage aus Browseruhr; Antwortzeit separat gespeichert, kein Zustellbeleg.",
+      source: "Lokaler Companion",
+      provenance: "local",
+      detail: "Noch keine Funkantwort.",
+    };
+    this.tests = [this.active, ...this.tests].slice(0, 200);
+    this.busy = true;
+    this.emit();
+    this.traceTimer = setTimeout(
+      () =>
+        this.finish(
+          "Zeitüberschreitung",
+          "Keine passende Antwort. Ursache nicht nachweisbar.",
+        ),
+      60000,
+    );
+    try {
+      const sent = await this.request(
+        command,
+        (b) =>
+          b[0] === 6 && b.length >= 10 && view(b).getUint32(2, true) === tag,
+        8000,
+      );
+      if (this.active) {
+        this.active.status = "An Gerät übergeben";
+        this.active.detail = "Gerät meldet Sendung; Funkantwort noch offen.";
+        clearTimeout(this.traceTimer);
+        this.traceTimer = setTimeout(
+          () =>
+            this.finish(
+              "Zeitüberschreitung",
+              "Keine passende Antwort. Ursache nicht nachweisbar.",
+            ),
+          Math.min(
+            120000,
+            Math.max(10000, view(sent).getUint32(6, true) + 5000),
+          ),
+        );
+        this.emit();
+      }
+    } catch (e) {
+      if (this.active) this.finish("Fehler", String(e));
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
+  abort() {
+    this.finish(
+      "Abgebrochen",
+      "Lokales Warten beendet. Bereits gesendete Funkpakete können nicht zurückgerufen werden.",
+    );
+  }
+  private finish(status: string, detail: string) {
+    clearTimeout(this.traceTimer);
+    if (this.active && this.pending) {
+      const request = this.pending;
+      this.pending = undefined;
+      clearTimeout(request.timer);
+      request.reject(Error("Trace-Anfrage beendet."));
+    }
+    if (this.active) {
+      this.active.status = status;
+      this.active.detail = detail;
+      this.active = undefined;
+    }
+    this.emit();
+  }
+  private lost(reason:"unexpected"|"manual"|"error"="unexpected"): Promise<void> {
+    // Invalidate old BLE/USB callback closures before closing the transport.
+    ++this.connectionGeneration;
+    const stale = this.transport;
+    this.transport = undefined;
+    this.connected = false;
+    this.connectionKind=undefined;
+    this.currentConnectionId=undefined;
+    this.lastDisconnectAt=new Date().toISOString();
+    if(reason==="unexpected")
+      this.connectionError="Die Verbindung zum lokalen Companion wurde unerwartet getrennt. Erneutes Verbinden ist nur manuell möglich.";
+    if(reason==="manual") this.connectionError="";
+    this.finish("Abgebrochen", reason==="manual"?"Manuell getrennt.":"Verbindung verloren.");
+    if (this.pending) {
+      const request = this.pending;
+      this.pending = undefined;
+      clearTimeout(request.timer);
+      request.reject(Error("Verbindung verloren."));
+    }
+    this.event("Verbindung", reason==="manual"?"Manuell getrennt.":"Verbindung getrennt. Erneutes Verbinden nur manuell.");
+    const cleanup = stale ? stale.close().catch(() => {}) : Promise.resolve();
+    this.closing = Promise.all([this.closing, cleanup]).then(() => {});
+    return this.closing;
+  }
+  async disconnect() {
+    await this.lost("manual");
+  }
+}

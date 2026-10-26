@@ -1,0 +1,604 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
+  endAdminSession, isStaleAdminRequest } from "./adminApi";
+
+type Audit = { type: string; at: string };
+type SecurityAlert = { at: string; status: "sent" | "failed" | "no_recipient" | "pending" };
+type Account = { email: string; role: string; active: boolean };
+type Invitation = { email: string; expires: string };
+type BackupFile = { name:string; bytes:number; modified:string; format:string; integrity:string; created_at?:string; schema_version?:number };
+type BackupCatalog = { status:string; backups:BackupFile[] };
+type Config = {
+  smtp_configured: boolean;
+  smtp_tls_mode: string;
+  otp_enabled: boolean;
+  mqtt_enabled: boolean;
+  mqtt_broker_configured: boolean;
+  mqtt_tls_configured: boolean;
+  observer_enabled: boolean;
+  observer_identity_configured: boolean;
+  managed_via: "ssh_environment";
+};
+type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
+type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
+type SessionRow = { current: boolean; created: string; seen: string; expires: string };
+export function AdminPanel() {
+  const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [code, setCode] = useState("");
+  const [csrf, setCsrf] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [system, setSystem] = useState<System>();
+  const [metrics, setMetrics] = useState<Metrics>();
+  const [audit, setAudit] = useState<Audit[]>([]);
+  const [securityAlerts, setSecurityAlerts] = useState<SecurityAlert[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [config, setConfig] = useState<Config>();
+  const [smtpStatus, setSmtpStatus] = useState("");
+  const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
+  const [backupError,setBackupError] = useState("");
+  const [backupNotice,setBackupNotice] = useState("");
+  const [checksumResults,setChecksumResults] = useState<Record<string,string>>({});
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [stepUpPhase, setStepUpPhase] = useState<"password" | "code" | "confirmed">("password");
+  const [stepUpPassword, setStepUpPassword] = useState("");
+  const [stepUpChallenge, setStepUpChallenge] = useState("");
+  const [stepUpCode, setStepUpCode] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [accountNotice, setAccountNotice] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [profileRole, setProfileRole] = useState<"admin"|"auditor">("admin");
+  const [newAdminEmail, setNewAdminEmail] = useState("");
+  const [emailChangePhase, setEmailChangePhase] = useState<"idle" | "code">("idle");
+  const [emailChangeChallenge, setEmailChangeChallenge] = useState("");
+  const [emailChangeCode, setEmailChangeCode] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [inviteNotice, setInviteNotice] = useState("");
+  const [activationId, setActivationId] = useState("");
+  const [activationCode, setActivationCode] = useState("");
+  const [activationPassword, setActivationPassword] = useState("");
+  const [activationRepeat, setActivationRepeat] = useState("");
+  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  useEffect(() => {
+    const expired = (event:Event) => {
+      setPhase("login");
+      setActive("status");
+      setCsrf("");
+      setProfileEmail(""); setEmail("");
+      setProfileRole("auditor");
+      setPassword(""); setCode(""); setChallenge("");
+      setStepUpPassword(""); setStepUpCode(""); setStepUpChallenge("");
+      setNewPassword(""); setRepeatPassword("");
+      setNewAdminEmail(""); setEmailChangeCode(""); setEmailChangeChallenge("");
+      setActivationId(""); setActivationCode(""); setActivationPassword(""); setActivationRepeat("");
+      setInviteEmail(""); setInviteNotice(""); setAccountNotice("");
+      setBackupNotice(""); setBackupError(""); setChecksumResults({}); setConfig(undefined);
+      setSmtpStatus(""); setSessionNotice("");
+      setStepUpPhase("password");
+      setSystem(undefined); setMetrics(undefined); setAudit([]);
+      setSecurityAlerts([]); setAccounts([]); setInvitations([]);
+      setSessions([]); setBackupCatalog(undefined);
+      setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
+        ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." : "");
+    };
+    window.addEventListener(ADMIN_SESSION_ENDED, expired);
+    return () => window.removeEventListener(ADMIN_SESSION_ENDED, expired);
+  }, []);
+  function reportError(e:unknown) {
+    if (!isStaleAdminRequest(e)) setError(e instanceof Error?e.message:String(e));
+  }
+  function reportBackupError(e:unknown) {
+    if (!isStaleAdminRequest(e)) setBackupError(e instanceof Error?e.message:String(e));
+  }
+  useEffect(() => {
+    let cancelled = false;
+    void api<{ status: string; csrf: string; role?: "admin"|"auditor" }>("session")
+      .then((session) => { if (!cancelled && session.csrf) { acceptAdminSession(); if(session.role) setProfileRole(session.role); setCsrf(session.csrf); setPhase("session"); } })
+      .catch(() => { /* No authenticated session: show login without exposing details. */ });
+    return () => { cancelled = true; };
+  }, []);
+  useEffect(() => {
+    if (phase !== "session") return;
+    void api<System>("system").then(setSystem).catch(reportError);
+    void api<Metrics>("metrics").then(setMetrics).catch(reportError);
+    void api<{email:string;role:"admin"|"auditor"}>("profile").then(x => {
+      setProfileEmail(x.email);
+      if (x.role === "auditor" || x.role === "admin") setProfileRole(x.role);
+    }).catch(reportError);
+    void api<{ events: Audit[] }>("audit").then((x) => setAudit(x.events)).catch(reportError);
+    void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
+    // The backend validates roles for every request; this is only a UI filter.
+
+    void api<Config>("config").then(setConfig).catch(reportError);
+  }, [phase]);
+  useEffect(() => {
+    if (phase!=="session" || profileRole!=="admin") return;
+    void api<{accounts:Account[]}>("accounts").then(x=>setAccounts(x.accounts)).catch(reportError);
+    void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(reportError);
+  },[phase,profileRole]);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError("");
+    try {
+      if (phase === "login") {
+        beginAdminLogin();
+        const result = await api<{ challenge: string }>("login", {
+          method: "POST", body: JSON.stringify({ email, password }),
+        });
+        setPassword("");
+        setChallenge(result.challenge);
+        setPhase("code");
+      } else {
+        const result = await api<{ csrf: string; role?: "admin"|"auditor" }>("verify", {
+          method: "POST", body: JSON.stringify({ challenge, code }),
+        });
+        acceptAdminSession(); if(result.role) setProfileRole(result.role); setCsrf(result.csrf); setCode(""); setPhase("session");
+      }
+    } catch (error) {
+      reportError(error);
+    } finally { setBusy(false); }
+  }
+  async function refreshBackupCatalog() {
+    setBackupError("");
+    try {
+      const result=await api<BackupCatalog>("backups");
+      setBackupCatalog(result);
+    }catch(e){reportBackupError(e);}
+  }
+  async function verifyPrivateBackup(item: BackupFile) {
+    setBusy(true);setBackupError("");
+    try {
+      const result=await api<{verified:boolean;message:string}>("backups/verify",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({name:item.name})
+      });
+      setChecksumResults(old=>({...old,[item.name]:result.message}));
+    }catch(e){reportBackupError(e);}
+    finally{setBusy(false);}
+  }
+  async function downloadPrivateBackup(item: BackupFile) {
+    setBusy(true);setError("");setBackupNotice("");
+    try{
+      const bytes=await api<Blob>("backups/download",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({name:item.name})
+      },"blob");
+      const url=URL.createObjectURL(bytes);
+      const link=document.createElement("a");link.href=url;link.download=item.name;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setStepUpPhase("password");
+      setBackupNotice("Datei wurde zum Download übergeben. Prüfe ihre Integrität vor jeder Wiederherstellung.");
+    }catch(e){reportBackupError(e);}
+    finally{setBusy(false);}
+  }
+  async function smtpTest() {
+    setBusy(true); setError(""); setSmtpStatus("");
+    try {
+      await api("smtp-test", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
+      setSmtpStatus("SMTP-Test wurde angenommen. Bitte die Admin-Mailbox auf tatsächlichen Eingang prüfen.");
+    } catch (error) {
+      reportError(error);
+    } finally { setBusy(false); }
+  }
+  async function refreshSessions() {
+    setError("");
+    try {
+      const result = await api<{ sessions: SessionRow[] }>("sessions");
+      setSessions(result.sessions);
+    } catch (error) { reportError(error); }
+  }
+  async function requestStepUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(""); setSessionNotice("");
+    try {
+      const result = await api<{ challenge: string }>("step-up/request",{
+        method: "POST", headers: { "X-CSRF-Token": csrf },
+        body: JSON.stringify({ password: stepUpPassword }),
+      });
+      setStepUpPassword("");
+      setStepUpChallenge(result.challenge);
+      setStepUpPhase("code");
+    } catch (error) { reportError(error); }
+    finally {setBusy(false);}
+  }
+  async function verifyStepUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      await api("step-up/verify", { method:"POST",
+        headers: { "X-CSRF-Token": csrf },
+        body: JSON.stringify({ challenge:stepUpChallenge, code:stepUpCode }) });
+      setStepUpCode("");
+      setStepUpPhase("confirmed");
+    } catch (error) {reportError(error);}
+    finally {setBusy(false);}
+  }
+  async function revokeOthers() {
+    setBusy(true); setError("");
+    try {
+      const result = await api<{other_sessions: number; notice_sent: boolean}>("sessions/revoke-other", {
+        method:"POST",headers:{"X-CSRF-Token":csrf},body:"{}"
+      });
+      setStepUpPhase("password");setStepUpChallenge("");
+      setSessionNotice(result.other_sessions + " weitere Sitzung(en) wurden beendet. " +
+        (result.notice_sent ? "Benachrichtigung wurde an die Admin-Mailbox übergeben." : "E-Mail-Benachrichtigung konnte nicht gesendet werden."));
+      await refreshSessions();
+    } catch (error){reportError(error);}
+    finally {setBusy(false);}
+  }
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setAccountNotice("");
+    if (newPassword !== repeatPassword) {setError("Die neuen Passwörter stimmen nicht überein.");return;}
+    setBusy(true);
+    try {
+      const result = await api<{status: string; notice_sent: boolean}>("password/change", {
+        method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({password:newPassword})
+      });
+      setNewPassword("");setRepeatPassword("");setStepUpPhase("password");
+      endAdminSession("logout");
+      setPhase("login");setActive("status");
+      setAccountNotice(result.notice_sent
+        ? "Passwort geändert. Alle Administratorsitzungen wurden beendet. Bitte erneut anmelden."
+        : "Passwort geändert und alle Sitzungen beendet. Die Sicherheits-E-Mail konnte nicht zugestellt werden.");
+    } catch (error) {reportError(error);}
+    finally {setBusy(false);}
+  }
+  async function inviteAdministrator(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();setBusy(true);setError("");setInviteNotice("");
+    try {
+      await api("accounts/invite", {method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({email:inviteEmail})});
+      setInviteNotice("Einladung an die angegebene Mailbox übergeben. Das neue Konto wird erst nach gültigem Einmalcode und selbst gewähltem Passwort aktiviert.");
+      setInviteEmail("");setStepUpPhase("password");
+      const list=await api<{invitations: Invitation[]}>("invitations");setInvitations(list.invitations);
+    } catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function revokeInvitation(invitation: Invitation) {
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{notice_sent:boolean}>("invitations/revoke",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:invitation.email})
+      });
+      setStepUpPhase("password");
+      setInviteNotice("Einladung widerrufen, Einmalcode ungültig."+
+        (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Die Sicherheitsmail konnte nicht übergeben werden."));
+      const result=await api<{invitations:Invitation[]}>("invitations");
+      setInvitations(result.invitations);
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function updateAccountRole(account: Account) {
+    const nextRole = account.role === "admin" ? "auditor" : "admin";
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{role:string;notice_sent:boolean}>("accounts/role",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:account.email,role:nextRole})
+      });
+      setStepUpPhase("password");
+      setInviteNotice("Die Rolle wurde zu "+(response.role==="admin"?"Administrator":"Prüfer (nur Lesen)")+
+        " geändert. Alle Sitzungen des betroffenen Kontos wurden beendet."+
+        (response.notice_sent?" Sicherheitsmail an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
+      const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function updateAccountStatus(account: Account) {
+    setBusy(true);setError("");setInviteNotice("");
+    try {
+      const response=await api<{status:string;active:boolean;notice_sent:boolean}>("accounts/status",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:account.email,active:!account.active})
+      });
+      setStepUpPhase("password");
+      setInviteNotice((response.active?"Konto aktiviert.":"Konto deaktiviert und Sitzungen beendet.") +
+        (response.notice_sent?" Die Sicherheitsmail wurde an SMTP übergeben.":" Sicherheitsmail konnte nicht übergeben werden."));
+      const data=await api<{accounts:Account[]}>("accounts");setAccounts(data.accounts);
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function activateInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();setError("");
+    if(activationPassword!==activationRepeat){setError("Die Passwörter stimmen nicht überein.");return;}
+    setBusy(true);
+    try{
+      await api("accounts/activate",{method:"POST",body:JSON.stringify({
+        challenge:activationId.trim(),code:activationCode.trim(),password:activationPassword
+      })});
+      setActivationId("");setActivationCode("");setActivationPassword("");setActivationRepeat("");
+      setAccountNotice("Administratorkonto wurde aktiviert. Bitte mit Passwort und einem neuen E-Mail-Einmalcode anmelden.");
+      setPhase("login");
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function requestAdminEmailChange(event: FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");setAccountNotice("");
+    try{
+      const result=await api<{challenge:string}>("email/request",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({email:newAdminEmail})
+      });
+      setEmailChangeChallenge(result.challenge);
+      setEmailChangePhase("code");
+      setStepUpPhase("password");
+      setAccountNotice("Einmalcode an die neue Mailbox gesendet. Die bisherige Adresse bleibt bis zur Bestätigung gültig.");
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function confirmAdminEmailChange(event: FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");
+    try{
+      const result=await api<{notice_sent:boolean}>("email/confirm",{
+        method:"POST",headers:{"X-CSRF-Token":csrf},
+        body:JSON.stringify({challenge:emailChangeChallenge,code:emailChangeCode})
+      });
+      setEmailChangeCode("");setEmailChangeChallenge("");setEmailChangePhase("idle");
+      endAdminSession("logout");
+      setStepUpPhase("password");setActive("status");setPhase("login");
+      setAccountNotice(result.notice_sent
+        ?"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox wurde benachrichtigt. Bitte mit der neuen Adresse erneut anmelden."
+        :"E-Mail geändert und alle Sitzungen beendet. Die bisherige Mailbox konnte nicht benachrichtigt werden. Bitte mit der neuen Adresse erneut anmelden.");
+    }catch(e){reportError(e);}
+    finally{setBusy(false);}
+  }
+  async function logout() {
+    setBusy(true); setError("");
+    try {
+      await api("logout", { method: "POST", headers: { "X-CSRF-Token": csrf }, body: "{}" });
+      endAdminSession("logout");
+    } catch (error) {
+      reportError(error);
+    } finally { setBusy(false); }
+  }
+  return <section className="panel admin-panel" aria-label="Administration">
+    {phase === "session" ? <>
+      <div className="admin-heading">
+        <div><h2>Systemverwaltung</h2><p>{profileRole==="auditor" ? "Prüfer · nur lesender Zugriff" : "Geschützter Administrationsbereich"}</p></div>
+        <button disabled={busy} onClick={() => void logout()}>Sicher abmelden</button>
+      </div>
+      <div className="actions" role="group" aria-label="Adminbereiche">
+        <button aria-pressed={active === "status"} onClick={() => setActive("status")}>Systemstatus</button>
+        <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
+        {profileRole==="admin" && <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "backups"} onClick={() => {setActive("backups");void refreshBackupCatalog();}}>Datensicherungen</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
+      </div>
+      {active === "status" && <div>
+        <h3>Backend und Datenbank</h3>
+        {system ? <dl>
+          <dt>Status</dt><dd>{system.status}</dd>
+          <dt>Datenbank</dt><dd>{system.database}</dd>
+          <dt>Laufzeit</dt><dd>{system.uptime_seconds} Sekunden</dd>
+          <dt>Registrierte Starts</dt><dd>{system.recorded_starts}</dd>
+          <dt>Schema-Version</dt><dd>{metrics?.schema_version ?? "Noch nicht verfügbar"}</dd>
+          <dt>Aktive Admin-Sessions</dt><dd>{metrics?.active_sessions ?? "Noch nicht verfügbar"}</dd>
+          <dt>Ausstehende Anmeldecodes</dt><dd>{metrics?.pending_login_codes ?? "Noch nicht verfügbar"}</dd>
+          <dt>Sicherheitsereignisse</dt><dd>{metrics?.audit_events ?? "Noch nicht verfügbar"}</dd>
+        </dl> : <p>Systeminformationen werden geladen.</p>}
+        {profileRole==="admin" && <>
+          <h3>Vorbereitete Datendienste</h3>
+          {config ? <dl>
+            <dt>MQTT</dt><dd>{config.mqtt_enabled ? "Aktiv" : "Deaktiviert"}</dd>
+            <dt>MQTT-Brokerziel</dt><dd>{config.mqtt_broker_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
+            <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>Verwaltung</dt><dd>{config.managed_via === "ssh_environment" ? "Ausschließlich serverseitig über SSH" : "Nicht verfügbar"}</dd>
+          </dl> : <p>Dienststatus wird geladen.</p>}
+          <p className="caption">Diese Ansicht zeigt nur, ob die Vorbereitung vorhanden ist. Brokeradresse, Zertifikatspfade und Kennungen werden nicht an den Browser ausgegeben. MQTT und Observer können in dieser Releasefassung nicht über die Weboberfläche aktiviert werden.</p>
+        </>}
+      </div>}
+      {profileRole==="admin" && active === "accounts" && <div>
+        <h3>Administratorkonten</h3>
+        <p>Neue Konten werden nur nach erneuter Passwort- und E-Mail-Bestätigung eingeladen. Der Empfänger legt ein eigenes Passwort fest; bis zur Aktivierung erhält er keine Berechtigung. Die Aktivierung und Deaktivierung vorhandener Konten benötigt ebenfalls eine frische Sicherheitsbestätigung. Rollenänderungen sind nur nach erneuter Passwort- und E-Mail-Bestätigung erlaubt. Eigene E-Mail-Änderungen sind im Bereich Sitzungen möglich.</p>
+        {accounts.length ? <div className="table-wrap"><table><thead><tr><th>E-Mail</th><th>Rolle</th><th>Status</th><th>Verwaltung</th></tr></thead>
+          <tbody>{accounts.map((a) => <tr key={a.email}>
+            <td>{a.email}</td><td>{a.role}</td><td>{a.active ? "Aktiv" : "Deaktiviert"}</td>
+            <td>{stepUpPhase==="confirmed" && a.email !== profileEmail
+              ? <div className="actions">
+                  <button disabled={busy} type="button" onClick={()=>void updateAccountStatus(a)}>
+                    {a.active?"Deaktivieren":"Aktivieren"}
+                  </button>
+                  <button disabled={busy} type="button" onClick={()=>void updateAccountRole(a)}>
+                    {a.role==="admin"?"Zu Prüfer ändern":"Zu Administrator ändern"}
+                  </button>
+                </div>
+              : <span className="caption">{a.email===profileEmail?"Eigenes Konto": "Erneute Bestätigung erforderlich"}</span>}
+            </td>
+          </tr>)}</tbody>
+        </table></div> : <p>Keine Konten verfügbar.</p>}
+        <h3>Ausstehende Einladungen</h3>
+        {invitations.length ? <div className="table-wrap"><table><thead><tr><th>Empfänger</th><th>Gültig bis</th><th>Aktion</th></tr></thead><tbody>
+          {invitations.map((x)=><tr key={x.email}><td>{x.email}</td><td>{new Date(x.expires).toLocaleString("de-DE")}</td>
+            <td>{stepUpPhase==="confirmed"
+              ? <button disabled={busy} type="button" onClick={()=>void revokeInvitation(x)}>Einladung widerrufen</button>
+              : <span className="caption">Erneute Bestätigung erforderlich</span>}
+            </td></tr>)}
+        </tbody></table></div> : <p>Keine ausstehenden Einladungen.</p>}
+        <h3>Administratorkonto einladen</h3>
+        {stepUpPhase === "password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Mein Passwort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={(e)=>setStepUpPassword(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Bestätigungscode an meine E-Mail senden</button>
+        </form>}
+        {stepUpPhase === "code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Bestätigungscode für Administrator<input inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required
+            value={stepUpCode} onChange={(e)=>setStepUpCode(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Berechtigung bestätigen</button>
+        </form>}
+        {stepUpPhase === "confirmed" && <form className="admin-form" onSubmit={(event)=>void inviteAdministrator(event)}>
+          <label>E-Mail des neuen Administrators<input type="email" maxLength={254} required
+            value={inviteEmail} onChange={(e)=>setInviteEmail(e.target.value)}/></label>
+          <button className="primary" disabled={busy} type="submit">Einladung einmalig versenden</button>
+        </form>}
+        {inviteNotice && <p role="status">{inviteNotice}</p>}
+      </div>}
+      {profileRole==="admin" && active === "sessions" && <div>
+        <h3>Meine Administratorsitzungen</h3>
+        <p>Hier kannst du andere Sitzungen deines Kontos nach erneuter Passwort- und E-Mail-Bestätigung beenden. Die aktuelle Sitzung bleibt bestehen.</p>
+        <div className="table-wrap"><table><thead><tr><th>Erstellt</th><th>Letzter Zugriff</th><th>Status</th></tr></thead>
+          <tbody>{sessions.map((item,i) => <tr key={i}>
+            <td>{new Date(item.created).toLocaleString("de-DE")}</td>
+            <td>{new Date(item.seen).toLocaleString("de-DE")}</td>
+            <td>{item.current ? "Dieses Gerät" : "Andere Sitzung"}</td>
+          </tr>)}</tbody>
+        </table></div>
+        <p className="caption">Sitzungskennungen und Sicherheitscodes werden nicht angezeigt. Sicherheitscodes sind nur fünf Minuten gültig.</p>
+        {stepUpPhase === "password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Passwort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={(e)=>setStepUpPassword(e.target.value)} /></label>
+          <button disabled={busy} className="primary" type="submit">E-Mail-Code zur Sicherheitsbestätigung anfordern</button>
+        </form>}
+        {stepUpPhase === "code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Neuer achtstelliger E-Mail-Code<input inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required value={stepUpCode}
+            onChange={(e)=>setStepUpCode(e.target.value)} /></label>
+          <div className="actions"><button disabled={busy} className="primary" type="submit">Bestätigung abschließen</button>
+            <button type="button" onClick={()=>{setStepUpPhase("password");setStepUpCode("");}}>Abbrechen</button></div>
+        </form>}
+        {stepUpPhase === "confirmed" && <div>
+          <p role="status">Erneute Bestätigung erfolgreich. Diese Freigabe kann einmalig verwendet werden.</p>
+          <button className="primary" disabled={busy} onClick={()=>void revokeOthers()}>Andere Administratorsitzungen beenden</button>
+          <div className="divider" />
+          <h3>Mein Adminpasswort ändern</h3>
+          <p>Nach der Änderung werden alle Sitzungen abgemeldet. Der neue Zugang erfordert wieder Passwort und E-Mail-Code.</p>
+          <form className="admin-form" onSubmit={(event)=>void changePassword(event)}>
+            <label>Neues Passwort (mindestens 12 Zeichen)<input type="password" minLength={12} maxLength={1024} required
+              autoComplete="new-password" value={newPassword} onChange={(e)=>setNewPassword(e.target.value)} /></label>
+            <label>Neues Passwort bestätigen<input type="password" minLength={12} maxLength={1024} required
+              autoComplete="new-password" value={repeatPassword} onChange={(e)=>setRepeatPassword(e.target.value)} /></label>
+            <button className="primary" disabled={busy} type="submit">Passwort ändern und alle Sitzungen beenden</button>
+          </form>
+          <div className="divider" />
+          <h3>Meine Admin-E-Mail ändern</h3>
+          <p>Aktuell: {profileEmail || "Wird geladen"}. Die neue Mailbox muss bestätigt werden. Anschließend werden alle Administratorsitzungen beendet.</p>
+          {emailChangePhase === "idle" && <form className="admin-form" onSubmit={(event)=>void requestAdminEmailChange(event)}>
+            <label>Neue E-Mail-Adresse<input type="email" required maxLength={254}
+              value={newAdminEmail} onChange={e=>setNewAdminEmail(e.target.value)} /></label>
+            <button type="submit" className="primary" disabled={busy}>Bestätigung an neue Mailbox senden</button>
+          </form>}
+        </div>}
+        {emailChangePhase === "code" && <form className="admin-form" onSubmit={(event)=>void confirmAdminEmailChange(event)}>
+          <h3>Neue Mailbox bestätigen</h3>
+          <p>Die Änderung wird erst nach Eingabe des achtstelligen Codes aus der neuen Mailbox wirksam. Der Code gilt zehn Minuten.</p>
+          <label>Code an neue E-Mail<input type="text" inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9]{8}" minLength={8} maxLength={8} required
+            value={emailChangeCode} onChange={e=>setEmailChangeCode(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>E-Mail ändern und alle Sitzungen beenden</button>
+        </form>}
+        {sessionNotice && <p role="status">{sessionNotice}</p>}
+      </div>}
+      {profileRole==="admin" && active==="backups" && <div>
+        <h3>Private SQL-Datensicherungen</h3>
+        <p>Diese Übersicht zeigt nur Dateimetadaten aus einem vom Betreiber festgelegten privaten Verzeichnis außerhalb des Webroots. SQL-Inhalte, Passwörter und absolute Serverpfade werden nicht ausgegeben.</p>
+        {backupError && <p role="alert" className="error">{backupError}</p>}
+        {!backupCatalog ? <p>Backupübersicht wird geladen.</p>
+          : backupCatalog.status==="nicht_konfiguriert"
+          ? <p>Kein privates Backup-Verzeichnis konfiguriert. Ein Administrator muss ANALYZER_BACKUP_DIR und ANALYZER_PUBLIC_ROOT ausschließlich serverseitig setzen.</p>
+          : backupCatalog.backups.length===0 ? <p>Keine zulässigen, privaten SQL-Dateien gefunden.</p>
+          : <div className="table-wrap"><table>
+            <thead><tr><th>Datei</th><th>Erstellt laut Manifest</th><th>Größe</th><th>Schema-Version laut Manifest</th><th>Format / Integrität</th><th>Gesicherter Download</th></tr></thead>
+            <tbody>{backupCatalog.backups.map(f=><tr key={f.name}>
+              <td><code>{f.name}</code></td>
+              <td>{f.created_at?new Date(f.created_at).toLocaleString("de-DE"):"Nicht belegt (Datei geändert: "+new Date(f.modified).toLocaleString("de-DE")+")"}</td>
+              <td>{f.bytes.toLocaleString("de-DE")} Bytes</td>
+              <td>{f.schema_version ?? "Nicht belegt"}</td>
+              <td>{f.format} · {checksumResults[f.name] ?? f.integrity}
+                <div><button type="button" disabled={busy||!f.created_at||f.bytes>128*1024*1024}
+                  onClick={()=>void verifyPrivateBackup(f)}>SHA256-Integrität prüfen</button></div>
+              </td>
+              <td>{stepUpPhase==="confirmed"
+                ? <button type="button" disabled={busy || !f.created_at || f.schema_version==null || f.bytes>64*1024*1024}
+                  onClick={()=>void downloadPrivateBackup(f)}>
+                  {!f.created_at || f.schema_version==null ? "Gültiges Manifest erforderlich" :
+                    f.bytes>64*1024*1024?"Nur Betreiber-CLI":"Nach Bestätigung herunterladen"}</button>
+                : <span className="caption">Neue Sicherheitsbestätigung erforderlich</span>}</td>
+            </tr>)}</tbody>
+          </table></div>}
+        {stepUpPhase==="password" && <form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}>
+          <label>Mein Adminpasswort erneut eingeben<input type="password" autoComplete="current-password" required
+            value={stepUpPassword} onChange={e=>setStepUpPassword(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>Code für einen sicheren Download anfordern</button>
+        </form>}
+        {stepUpPhase==="code" && <form className="admin-form" onSubmit={(event)=>void verifyStepUp(event)}>
+          <label>Achtstelliger E-Mail-Code<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}"
+            minLength={8} maxLength={8} required value={stepUpCode} onChange={e=>setStepUpCode(e.target.value)} /></label>
+          <button type="submit" className="primary" disabled={busy}>Sicherheitsbestätigung abschließen</button>
+        </form>}
+        {stepUpPhase==="confirmed" && <p role="status">Einmalige Sicherheitsfreigabe vorhanden. Wähle genau eine Sicherung.</p>}
+        {backupNotice && <p role="status">{backupNotice}</p>}
+        <p className="caption">Die Änderungszeit ist nicht zwingend der Erstellungszeitpunkt. Ein Manifest und passende SHA256-Prüfsumme belegen keine SQL-Syntax, Authentizität gegenüber einem kompromittierten Server oder erfolgreiche Wiederherstellbarkeit. Kein Web-Restore wird angeboten.</p>
+        <button type="button" onClick={()=>void refreshBackupCatalog()}>Übersicht aktualisieren</button>
+      </div>}
+      {profileRole==="admin" && active === "smtp" && <div>
+        <h3>SMTP- und Einmalcodeprüfung</h3>
+        {config ? <dl>
+          <dt>SMTP-Konfiguration</dt><dd>{config.smtp_configured ? "Konfiguriert, Versand noch zu prüfen" : "Unvollständig"}</dd>
+          <dt>SMTP-TLS-Modus</dt><dd>{config.smtp_tls_mode || "STARTTLS (Standard)"}</dd>
+          <dt>OTP-Geheimnis</dt><dd>{config.otp_enabled ? "Hinterlegt" : "Fehlt"}</dd>
+        </dl> : <p>Konfiguration wird geladen.</p>}
+        <button disabled={busy || !config?.smtp_configured} onClick={() => void smtpTest()}>Test-E-Mail an mein Adminkonto senden</button>
+        {smtpStatus && <p role="status">{smtpStatus}</p>}
+        <p className="caption">Maximal drei SMTP-Tests je 15 Minuten. Der Testcode kann keine Anmeldung freischalten.</p>
+      </div>}
+      {active === "security" && <div>
+        <h3>Automatische Sicherheitsalarme</h3>
+         <p>Nach einer Rate-Limit-Sperre beim Adminlogin wird höchstens ein Alarm pro Stunde an ein durch eine vollständige Anmeldung bestätigtes Adminkonto versendet. Die tatsächliche Mailzustellung muss beim SMTP-Anbieter geprüft werden.</p>
+         {securityAlerts.length ? <div className="table-wrap"><table><thead><tr><th>Zeit</th><th>Alarmversand</th></tr></thead><tbody>
+           {securityAlerts.map((alert, i) => <tr key={i}>
+             <td>{new Date(alert.at).toLocaleString("de-DE")}</td>
+             <td>{alert.status === "sent" ? "An SMTP übergeben" : alert.status === "failed" ? "Versand fehlgeschlagen" : alert.status === "no_recipient" ? "Kein bestätigter Empfänger" : "In Bearbeitung"}</td>
+           </tr>)}
+         </tbody></table></div> : <p>Bisher keine Rate-Limit-Sicherheitsalarme protokolliert.</p>}
+         <h3>Letzte Sicherheitsereignisse</h3>
+        {audit.length === 0 ? <p>Keine Ereignisse verfügbar.</p> : <div className="table-wrap"><table>
+          <thead><tr><th>Zeit</th><th>Ereignis</th></tr></thead>
+          <tbody>{audit.map((e,i) => <tr key={i}><td>{new Date(e.at).toLocaleString("de-DE")}</td><td>{e.type}</td></tr>)}</tbody>
+        </table></div>}
+      </div>}
+    </> : phase === "activation" ? <>
+      <h2>Admin-Einladung annehmen</h2>
+      <p>Gib die Einladungskennung und den achtstelligen Code aus der E-Mail ein. Die Einladung läuft nach zehn Minuten ab. Es wird kein Passwort per E-Mail versendet.</p>
+      <form className="admin-form" onSubmit={(event)=>void activateInvitation(event)}>
+        <label>Einladungskennung<input required minLength={64} maxLength={64} pattern="[a-fA-F0-9]{64}"
+          autoComplete="off" value={activationId} onChange={(e)=>setActivationId(e.target.value)}/></label>
+        <label>Einmalcode der Einladung<input required inputMode="numeric" pattern="[0-9]{8}" minLength={8} maxLength={8}
+          autoComplete="one-time-code" value={activationCode} onChange={(e)=>setActivationCode(e.target.value)}/></label>
+        <label>Eigenes Passwort (mindestens 12 Zeichen)<input required type="password" minLength={12} maxLength={1024}
+          autoComplete="new-password" value={activationPassword} onChange={(e)=>setActivationPassword(e.target.value)}/></label>
+        <label>Passwort wiederholen<input required type="password" minLength={12} maxLength={1024}
+          autoComplete="new-password" value={activationRepeat} onChange={(e)=>setActivationRepeat(e.target.value)}/></label>
+        <div className="actions">
+          <button disabled={busy} className="primary" type="submit">Einladung aktivieren</button>
+          <button type="button" onClick={()=>{setPhase("login");setError("");}}>Zur Anmeldung</button>
+        </div>
+      </form>
+    </> : <>
+      <h2>Administrationszugang</h2>
+      <p>{phase === "login"
+        ? "Melde dich mit deinem persönlichen Administratorkonto an. Danach wird ein einmaliger Code per E-Mail angefordert."
+        : "Gib den achtstelligen Code aus deiner Admin-E-Mail ein. Er ist maximal fünf Minuten gültig."}</p>
+      <form onSubmit={(event) => void submit(event)} className="admin-form">
+        {phase === "login" ? <>
+          <label>E-Mail-Adresse<input type="email" autoComplete="username" required maxLength={254} value={email} onChange={(e)=>setEmail(e.target.value)} /></label>
+          <label>Passwort<input type="password" autoComplete="current-password" required value={password} onChange={(e)=>setPassword(e.target.value)} /></label>
+        </> : <label>Einmalcode<input inputMode="numeric" autoComplete="one-time-code" minLength={8} maxLength={8} pattern="[0-9]{8}" required value={code} onChange={(e)=>setCode(e.target.value)} /></label>}
+        <div className="actions">
+          <button className="primary" type="submit" disabled={busy}>{busy ? "Prüfe …" : phase === "login" ? "Code anfordern" : "Anmeldung abschließen"}</button>
+          {phase === "code" && <button type="button" onClick={()=>{setPhase("login");setCode("");setChallenge("");}}>Zurück</button>}
+        </div>
+      </form>
+      {phase === "login" && <button type="button" onClick={()=>{setPhase("activation");setError("");}}>Ich habe eine Einladung erhalten</button>}
+      <p className="caption">E-Mail-Einmalcodes sind eine zusätzliche Überprüfung, aber kein phishing-resistenter zweiter Authentifizierungsfaktor.</p>
+    </>}
+    {accountNotice && <p role="status">{accountNotice}</p>}
+    {error && <p role="alert" className="error">{error}</p>}
+  </section>;
+}

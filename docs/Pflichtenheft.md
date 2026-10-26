@@ -6,11 +6,11 @@
 
 ## MeshCore Hessen – Analyzer & Hop-Tester
 
-**Version:** 1.1 (Entwicklungsfreigabe R1 ergänzt; ursprünglicher Anforderungskatalog vollständig erhalten) · **Stand:** 19. Oktober 2026  
+**Version:** 1.2 (Originalauftrag/Quellprojektabgleich ergänzt; ursprünglicher Anforderungskatalog erhalten) · **Stand:** 25. Oktober 2026  
 **Status:** Umsetzungsgrundlage / fachliche Arbeitsfassung  
 **Projektart:** Öffentlich zugängliche, selbst hostbare Open-Source-Webanwendung
 
-**Verbindlicher Hosting-Nachtrag R1:** Bereits produktiv genutzter **Apache-Server unter KeyHelp**. Die KeyHelp-spezifischen Vorgaben (separate Subdomain, Schutz bestehender Websites/SSL/ACME, Reverse-Proxy nur nach Bestandsaufnahme, kein Dockerzwang) und die festgelegte Architektur React/TypeScript/Vite + Go + SQLite + REST/WebSocket stehen in [`docs/DEPLOYMENT_KEYHELP.md`](DEPLOYMENT_KEYHELP.md) und gehen früheren offenen Technologie-Vorschlägen vor.  
+**Verbindlicher Hosting-Nachtrag R1:** Bereits produktiv genutzter **Apache-Server unter KeyHelp**. Die KeyHelp-spezifischen Vorgaben (separate Subdomain, Schutz bestehender Websites/SSL/ACME, Reverse-Proxy nur nach Bestandsaufnahme, kein Dockerzwang) und die festgelegte Architektur React/TypeScript/Vite + Go + **MariaDB/MySQL** + REST/WebSocket stehen in [`docs/DEPLOYMENT_KEYHELP.md`](DEPLOYMENT_KEYHELP.md) und gehen früheren offenen Technologie-Vorschlägen vor.  
 **Auftraggeber / Projekt:** MeshCore Hessen
 
 > **Projektziel:** Ein gemeinsames Werkzeug für die Analyse beobachtbarer MeshCore-Funkverbindungen und für aktive Hop-Tests über den eigenen Node des Benutzers – ohne die vorhandene Netz- und Reichweitenplanung von MeshCore Hessen erneut zu entwickeln.
@@ -42,7 +42,8 @@
 - **Raspberry Pi:** Ein vorhandener Pi betreibt bereits den **Hessen-Testbot** und verfügt über einen angeschlossenen MeshCore-Node. Die laufende Bot-Funktion muss erhalten bleiben.
 - **MeshCore-Hessen-Webseite:** Funktionen zur Netz- und Reichweitenplanung sind bereits vorhanden. Sie werden **nicht** als eigenes neues Analyzer-Modul nachprogrammiert.
 - **MeshCore-Funknetz:** Die überregional ausbleibende Weiterleitung von Testnachrichten ist ein bereits bestehendes praktisches Diagnoseproblem; das Pflichtenheft behauptet keine bekannte Ursache.
-- **Referenzprodukte:** Das bisher besprochene Webangebot `analyzer.hessenmesh.de` und die Hop-Test-Funktionen von **HopRadar** dienen als Funktionsreferenzen. Die konkrete HessenMesh-Seite war bei der Recherche nicht direkt abrufbar; eine vollständige Eins-zu-eins-Funktionsinventur dieser Seite ist daher nicht bestätigt.
+- **Quellprojektstrategie:** **CoreScope** als erste technische Pilotbasis und **liteScope** als Vergleichsbasis; **MeshCore Beacon** für zentrale Server-/Observerarchitektur und **Mesh Health Check** für beobachtergestützte Empfangsdiagnose als weitere Kandidaten. **HopRadar** liefert das Funktionsvorbild für den integrierten lokalen Hop-Tester, jedoch keinen bestätigten offenen Quellcode. Details und Quell-/Lizenzgrenzen: [Originalauftrag und Integration](QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+- **Weiteres Referenzprodukt:** `analyzer.hessenmesh.de` war bei der ursprünglichen Recherche nicht vollständig abrufbar; ein vollständiger Funktions- oder Codevergleich ist nicht belegt.
 
 ## 1.2 Verbindliche Entscheidungen
 
@@ -62,6 +63,16 @@
 - Unkontrollierte öffentliche Fernsteuerung des am Pi angeschlossenen Nodes.
 - Übernahme fremder geschlossener Software oder fremder Observer-Daten ohne Rechteklärung.
 - Automatische Änderungen von Funkparametern, Repeater-Einstellungen oder Firmware ohne ausdrückliche Autorisierung.
+
+## 1.4 Verbindlicher Umgang mit vorhandenen Open-Source-Projekten (Korrektur 25.10.2026)
+
+- **Keine Eigenentwicklung auf Verdacht:** Vor Entwicklung einer bereits bekannten Analyzer-, Decoder-, RX-, Karten-, Hop- oder Diagnosefunktion sind bestehende geprüfte Quellen und vorhandener Analyzer-Code auf Wiederverwendung zu vergleichen.
+- **CoreScope ist Pilotkandidat, liteScope Vergleichskandidat**, nicht automatisch eine verbindliche vollständige Codefusion. MeshCore Beacon und Mesh Health Check sind weitere relevante Quellprojekt-Kandidaten. Die eigentliche Entscheidung nach O-07 inklusive Lizenzen und Architektur fehlt noch.
+- **HopRadar soll als integrierter Funktionsbereich nachgebildet werden, nicht bloß verlinkt**; mangels belegter Open-Source-Lizenz keine ungeprüfte Quellcodeübernahme.
+- **Langfristige zentrale Live-Netzanalyse/Observer-Vergleiche bleiben Bestandteil des Projektziels.** In der aktuellen **R1-Phase** bleiben aktive Observer/MQTT-/Pi-Funktionen gemäß späterer ausdrücklicher Freigabe deaktiviert und unsichtbar; dies ist keine Streichung der R2-Ziele.
+- Die bestehende **Reichweiten-/Funkstrecken-/Geländeplanung** auf der MeshCore-Hessen-Website wird nicht neu programmiert.
+- Verbindliche Herkunfts-, Feature- und Lizenzvergleichsmatrix: [Originalauftrag und Quellprojekte](QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+- Die GitHub-CI-Blockade vor dem ersten Arbeitsschritt ist kein Beweis für nicht implementierte Funktionen; Test- und Implementierungsstand getrennt dokumentieren.
 
 # 2. Zielgruppen, Rollen und Anwendungsszenarien
 
@@ -241,7 +252,7 @@ Ein empfangenes Funkpaket offenbart nicht zuverlässig die vollständige Regions
 | Lokaler MeshCore-Adapter | Offizielle `meshcore.js`-Bibliothek, soweit mit der eingesetzten Firmware kompatibel; BLE und Web Serial. |
 | Web-Einstieg | **Produktiver Apache unter KeyHelp**; statisches Frontend auf eigener KeyHelp-Subdomain, HTTPS, domainspezifischer Reverse Proxy nur nach Serverprüfung. |
 | Analyzer-Backend | **Go** als verbindliche R1-Umsetzung, eigenständiger abgesicherter REST-/WebSocket-Dienst, getrennt von KeyHelp/Apache; dauerhaft laufender Dienst nur bei geklärter Berechtigung. |
-| Datenbank | **SQLite** als verbindliche R1-Datenbank (Migrationen/Backup außerhalb des Webroots), PostgreSQL erst später als Skalierungsoption. |
+| Datenbank | **MariaDB/MySQL** als verbindliche R1-Datenbank (Migrationen/Backup außerhalb des Webroots); frühere SQLite-Aussage überholt. |
 | Observer-Eingang | MQTT und/oder abgesicherte HTTPS-Ingest-API; konkretes Nachrichtenschema dokumentieren und versionieren. |
 | Pi-Integration | Separater, lokal laufender Adapter am bestehenden Bot-Prozess oder kontrollierter gemeinsamer Gerätezugriff. |
 | Netzkarte | Kartenbibliothek wie Leaflet/MapLibre; geeignet lizenzierter Karten-/Tile-Dienst. |
@@ -339,7 +350,10 @@ Der Browser kann persönliche Funkdaten auch dann lokal auswerten, wenn keine ze
 - Apache-Umgebung und Rechte dokumentieren; klären, ob API/WebSocket-Dienste dauerhaft betrieben werden können.
 - Pi-Betrieb, Hessen-Testbot, genutzte Bibliotheken, seriellen Gerätepfad und Companion-Firmware **lesen, nicht verändern**.
 - Kompatibilität der offiziellen MeshCore-Bibliotheken und Browser prüfen.
-- CoreScope/liteScope hinsichtlich Funktionen, Änderungsaufwand, Sicherheit und Lizenzen prototypisch vergleichen.
+- **CoreScope als zuerst zu prüfende Pilotbasis** mit **liteScope** anhand tatsächlicher Funktionsabläufe, konkreter Upstream-Commits, Architektur, Import-/Anpassungsaufwand, Datenschutz und Lizenzen vergleichen; vorhandenen Code vor eigener Neuentwicklung berücksichtigen.
+- **MeshCore Beacon** und **Mesh Health Check** als zusätzliche vorhandene Referenzen für zentrale Datenverarbeitung/Observer-Empfangsdiagnose inventarisieren. Aktive Observer/MQTT-/Pi-Integration bleibt nach R1-Freigabe für R2 gesperrt.
+- **HopRadar-Funktionsabgleich** für lokalen Node, Kontakte, RX-Monitor, Karten-Trace, Hop-/SNR-Darstellung, Timeout, Historie und Vergleiche dokumentieren; nichts ohne belegte Quelllizenz kopieren. Bereits vorhandene MeshCore-Hessen-Funkplanung nicht duplizieren.
+- Jedes vorgeschlagene neue Modul zuerst mit den vorhandenen Originalprojekten und den bereits implementierten Analyzer-Dateien vergleichen (Quelle/Commit, Feature, Lizenz, Wiederverwendungsentscheid und reproduzierbarer Test).
 - Repräsentative echte Testdaten, Mock-Frames und Abnahmeszenarien bestimmen.
 
 **Liefergegenstand:** Architekturentscheidung, verbindliche Kompatibilitätsmatrix und abgesicherter Integrationsplan.
@@ -379,7 +393,7 @@ Der Browser kann persönliche Funkdaten auch dann lokal auswerten, wenn keine ze
 
 # 10. Open Source, Quellcode und Lieferumfang
 
-**Lizenzentscheidung vor Entwicklungsstart:** Ein Fork von **CoreScope** ist unter dessen **GPL-3.0-or-later**-Bedingungen zu behandeln; **liteScope** ist MIT-lizenziert. Die offiziellen Bibliotheken **meshcore.js** und **meshcore_py** sind als MIT-lizenzierte Komponenten beschrieben. Ein neues eigenständiges Projekt könnte beispielsweise AGPL-3.0-or-later verwenden; eine Lizenzkombination ist vor Codeübernahme im Einzelfall zu prüfen.
+**Quellcode- und Lizenzentscheidung O-07 (noch nicht abgeschlossen):** CoreScope ist GPL-3.0-lizenziert (geltende Lizenz-/Copyrightdateien vor Import prüfen), liteScope nennt MIT, **MeshCore Beacon** ist AGPL-3.0; für **Mesh Health Check** ist die Übernahmeberechtigung anhand konkreter Lizenzdateien noch festzustellen. Die offiziellen Bibliotheken **meshcore.js** und **meshcore_py** sind vor Übernahme nach Version und Lizenz zu prüfen. **HopRadar** ist ausschließlich eine Funktionsreferenz, solange kein nutzbarer Quellcode mit geeigneter Lizenz nachgewiesen ist. Ein Fork, eine Codeübernahme und eine Kombination benötigen jeweils einen dokumentierten Quell-/Lizenz-/Kompatibilitätsentscheid; die Idee allein erlaubt keine unkontrollierte Quellcodefusion.
 
 Das öffentliche Projekt muss liefern:
 
@@ -418,10 +432,12 @@ Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden 
 3. Offizielle JavaScript-Bibliothek für BLE/Web Serial: https://github.com/meshcore-dev/meshcore.js
 4. Offizielle Python-Bibliothek mit `send_trace()`: https://github.com/meshcore-dev/meshcore_py
 5. HopRadar – öffentlich dokumentierter Funktionsumfang: https://hopradar.net/
-6. CoreScope – Funktions- und Lizenzreferenz: https://github.com/Kpa-clawbot/CoreScope
-7. liteScope – Funktions- und Lizenzreferenz: https://github.com/RikoDEV/litescope
-8. Apache HTTP Server 2.4 – WebSocket-Proxy: https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html
-9. MDN – Web Bluetooth / Web Serial: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API und https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API
-10. Bundesnetzagentur: https://www.bundesnetzagentur.de/
+6. CoreScope – zuerst zu prüfende Open-Source-Pilotbasis: https://github.com/Kpa-clawbot/CoreScope
+7. liteScope – alternative Open-Source-Codebasis: https://github.com/RikoDEV/litescope
+8. MeshCore Beacon – alternative Observer-/Serverarchitektur: https://github.com/MeshCore-Beacon/beacon-server und https://github.com/MeshCore-Beacon/beacon-web
+9. Mesh Health Check – bestehende Empfangstestlogik: https://github.com/yellowcooln/meshcore-health-check
+10. Apache HTTP Server 2.4 – WebSocket-Proxy: https://httpd.apache.org/docs/2.4/mod/mod_proxy_wstunnel.html
+11. MDN – Web Bluetooth / Web Serial: https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API und https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API
+12. Bundesnetzagentur: https://www.bundesnetzagentur.de/
 
 **Prüfhinweis:** Dieses Pflichtenheft legt Anforderungen und Prüfbedingungen fest. Es bestätigt weder die unbekannte aktuelle Firmware des Pi-Nodes noch das tatsächliche Verhalten des vorhandenen Bot-Codes oder des nicht direkt abrufbaren HessenMesh-Analyzers. Diese Nachweise sind ausdrücklich Gegenstand von Etappe 0.

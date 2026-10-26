@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS admin_invitations (
+ id CHAR(64) NOT NULL PRIMARY KEY,
+ email VARCHAR(254) NOT NULL UNIQUE,
+ code_mac CHAR(64) NOT NULL,
+ invited_by BIGINT UNSIGNED NOT NULL,
+ expires_at DATETIME(6) NOT NULL,
+ attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+ created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+ CONSTRAINT fk_admin_invite_creator FOREIGN KEY (invited_by) REFERENCES admin_accounts(id) ON DELETE CASCADE,
+ INDEX idx_admin_invite_expiry(expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

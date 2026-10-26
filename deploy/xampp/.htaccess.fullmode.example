@@ -1,0 +1,8 @@
+# NUR Muster für den Analyzer-Ordner in XAMPP mit freigegebenem Full-Mode.
+# Nicht global in htdocs platzieren. NICHT automatisch aktiv.
+# Vor Einsatz die Verfügbarkeit von mod_rewrite, mod_proxy, mod_proxy_http,
+# mod_proxy_wstunnel (bzw. WS-Upgrade via mod_proxy_http) und AllowOverride prüfen.
+# Port 8081 muss ausschließlich auf Loopback erreichbar sein.
+RewriteEngine On
+RewriteRule ^api/(.*)$ http://127.0.0.1:8081/api/$1 [P,L]
+RewriteRule ^ws/(.*)$ ws://127.0.0.1:8081/ws/$1 [P,L]

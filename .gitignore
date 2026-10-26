@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.research/
+.tools/
+*.db*
+.env
+playwright-report/
+test-results/
+backend/analyzer*
+*.tsbuildinfo
+
+# Private Compose-CA, Zertifikate und Schlüssel niemals versionieren.
+.local-compose-tls/
+release-assets/

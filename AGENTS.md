@@ -5,17 +5,17 @@
 # AGENTS.md — Verbindliche Codex-Projektregeln
 
 ## Verbindliche Hosting-Ergänzung (Release R1)
-Der Hosting-Server ist **Apache mit KeyHelp und vorhandenen produktiven Webseiten**. Die Vorschriften in `docs/DEPLOYMENT_KEYHELP.md` sind verbindlich: separate KeyHelp-Subdomain, keine Änderung bestehender Seiten/Zertifikate/Ports, Go+SQLite+REST/WebSocket, Docker Compose nur als Entwicklungs-/Testoption. Observer ist intern deaktiviert.
+Der Hosting-Server ist **Apache mit KeyHelp und vorhandenen produktiven Webseiten**. Die Vorschriften in `docs/DEPLOYMENT_KEYHELP.md` sind verbindlich: separate KeyHelp-Subdomain, keine Änderung bestehender Seiten/Zertifikate/Ports, Go+MariaDB/MySQL+REST/WebSocket, Docker Compose nur als Entwicklungs-/Testoption. Observer ist intern deaktiviert.
 
 ## Auftrag und Reihenfolge
 Lies **vor jeder Implementierung** `docs/CODEX_MASTER_AUFTRAG.md`, `docs/UMSETZUNGSFREIGABE.md`, `docs/Pflichtenheft.md` und `docs/Observer.md`. Prüfe den tatsächlichen Repository-Stand. Verwirkliche alle für die aktuelle Freigabe vorgesehenen Funktionen, nicht nur ein Mockup, Proof-of-Concept oder einen Umsetzungsplan. Dokumentiere nachvollziehbare Ergebnisse und begrenzte Blocker.
 
-**Bei Konflikten gilt:** (1) diese Arbeitsregeln und `docs/UMSETZUNGSFREIGABE.md`, (2) `docs/CODEX_MASTER_AUFTRAG.md`, (3) Pflichtenheft v1.0 als vollständiger Funktionskatalog, (4) README.
+**Bei Konflikten gilt:** (1) diese Arbeitsregeln und `docs/UMSETZUNGSFREIGABE.md`, (2) `docs/CODEX_MASTER_AUFTRAG.md`, (3) Pflichtenheft v1.2 einschließlich Originalauftrag/Quellprojektvergleich als vollständiger Funktionskatalog, (4) README.
 
 ## Fixe Produktentscheidungen
 - MeshCore Hessen: deutschsprachig, responsiv, quelloffen, selbst hostbar, eigenständige Web-App neben WordPress.
 - Persönlicher Hop-/Trace-Test erfolgt **über den Companion-Node des Besuchers**, durch den Browser via unterstütztem BLE oder USB/Web Serial. Keine Pflicht-Registrierung.
-- **Observer: vorerst nur interne, deaktivierte Schnittstellen-Platzhalter.** Keine Observer-Verbindung, MQTT-Broker-Abhängigkeit, Observer-UI, öffentlichen Observer-Endpunkte, Onboarding-Option, Observer-Menüpunkte, Nutzerhinweise oder simulierte Echtzeitdaten. Ein manuell aktivierbares Feature-Flag muss standardmäßig aus sein; ohne neue ausdrückliche Projektfreigabe nicht aktivieren. Verwaltungsinterne Modell-/Adapter-Interfaces dürfen testbar vorbereitet sein.
+- **Observer: vorerst nur interne, deaktivierte Schnittstellen-Platzhalter.** Keine Observer-Verbindung, MQTT-Broker-Abhängigkeit, öffentlichen Observer-Endpunkte, Onboarding-Option, öffentliche Observer-Menüpunkte/-hinweise oder simulierte Echtzeitdaten. Die vollständig authentifizierte Admin-GUI darf ausschließlich den nicht-sensiblen Vorbereitungsstatus zeigen; Konfiguration erfolgt serverseitig per SSH, ohne Browser-Schalter. Feature-Flags bleiben aus und dürfen ohne neue ausdrückliche Projektfreigabe nicht aktiviert werden. Verwaltungsinterne Modell-/Adapter-Interfaces dürfen testbar vorbereitet sein.
 - Der vorhandene Raspberry Pi 4 B (1 GB RAM) mit Hessen-Testbot und USB-Companion, Uptime Kuma und Docker bleibt unangetastet. Weder Agent noch Setup ändern das System, den Bot, die Firmware oder den seriellen Gerätezugriff. Pi-Integration nur als unabhängiger, deaktivierter Adapterentwurf.
 - Apache ist HTTPS-Einstiegspunkt/Reverse Proxy. Kein SSH-Zugang, kein VPS-OS, kein Domain-Setup oder Administrationsrecht voraussetzen. Reproduzierbare Entwicklungs-/Deploymentbeispiele liefern, produktive Installation erst bei echten Zugangsdaten.
 - Bereits vorhandene Netzplanung der MeshCore-Hessen-Webseite **nicht** nachbauen. Karten für tatsächlich bekannte/bestätigte Node- und Trace-Daten dürfen entstehen; keine neue Gelände-/Fresnel-/Reichweitensimulation.
@@ -26,6 +26,7 @@ Lies **vor jeder Implementierung** `docs/CODEX_MASTER_AUFTRAG.md`, `docs/UMSETZU
 
 ## Technische Umsetzung und Qualität
 - Zunächst verfügbare, aktuell dokumentierte MeshCore-JavaScript-Bibliothek, Firmware-Kompatibilitäten und Trace-Unterstützung inklusive multibyte path hashes prüfen. Offizielle Primärquellen verwenden: docs.meshcore.io, github.com/meshcore-dev/meshcore.js, github.com/meshcore-dev/meshcore_py und tatsächliche Paket-Spezifikation. **Fehlende SDK-Funktionalität nicht erfinden**; stattdessen getesteten isolierten Adapter implementieren und begründen.
+- **Vor Eigenimplementierung** den konkret vorhandenen Code und die bereits funktionierenden externen Lösungen abgleichen: CoreScope zuerst als Pilotbasis, liteScope als Alternative; MeshCore Beacon/Mesh Health Check als zusätzliche, für R1 teils gesperrte Quellen. [Originalauftrag/Integration](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) ist verbindlich. Reale Upstream-Commits, Funktionsmatrix, Lizenz/Urheberhinweise und Entscheidung dokumentieren. Weder fremden Code ungeprüft importieren noch bereits vorhandene Funktionen neu schreiben. HopRadar ist Funktionsvorbild ohne bestätigte Quellcode-Freigabe.
 - Bibliotheken nach Lizenz, Aktualität und Wartbarkeit auswählen; keine unlizenzierte Übernahme fremder Analyzer-/HopRadar-Codes.
 - UI und Backend modular trennen; Typen und validierte Schemas; keine Hardcoded Secrets; Dependencies pinnen; keine ungeprüften Shellskripte.
 - Erstelle tatsächlich funktionierende Browser-Feature-Erkennung (BLE/Serial/HTTPS), Disconnect/Reconnect, begrenzte Requests und Fehlermeldungen.

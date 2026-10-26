@@ -1,0 +1,15 @@
+# NUR optional für C:\xampp\htdocs\meshcore-analyzer\.htaccess.
+# NICHT in htdocs/.htaccess, nicht in globale Apache-Konfiguration kopieren.
+# Voraussetzung: AllowOverride FileInfo für ausschließlich dieses Verzeichnis,
+# mod_rewrite, mod_proxy, mod_proxy_http, WebSocket-Upgrade-Unterstützung.
+# Apache-Version und Module vor Aktivierung lesen und Konfiguration testen.
+RewriteEngine On
+
+# WebSocket-Upgrade nur für den lokalen Analyzer-Statuspfad.
+RewriteCond %{HTTP:Upgrade} websocket [NC]
+RewriteCond %{HTTP:Connection} upgrade [NC]
+RewriteRule ^ws/status$ ws://127.0.0.1:8081/ws/status [P,L]
+
+# REST nur innerhalb des Analyzer-Unterverzeichnisses zum lokalen Backend.
+# Fest kodiertes Ziel verhindert frei wählbare Proxy-Hosts.
+RewriteRule ^api/(.*)$ http://127.0.0.1:8081/api/$1 [P,L]

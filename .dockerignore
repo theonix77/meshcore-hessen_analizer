@@ -1,0 +1,16 @@
+# Exclude secrets and private local CA from the Docker build context.
+.git/
+.local-compose-tls/
+**/.env
+**/.env.*
+!**/.env.example
+**/*.key
+**/private.pem
+**/id_rsa
+**/id_ed25519
+node_modules/
+dist/
+playwright-report/
+test-results/
+.research/
+.tools/

@@ -1,0 +1,102 @@
+name: R1-Vorabpakete zum Herunterladen
+on:
+  push:
+    branches:
+      - dev/modernisierung-mariadb-admin-20261019
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packages:
+    name: XAMPP, KeyHelp und Go-Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: integration_only
+          MARIADB_DATABASE: analyzer_test
+        ports:
+          - 3306:3306
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: analyzer_test
+      DB_USER: root
+      DB_PASSWORD: integration_only
+      DB_TLS_MODE: disabled
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.9'
+          cache-dependency-path: backend/go.sum
+      - name: Frontend-Tests und Build
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npm audit --audit-level=high
+      - name: Chromium fuer die gemeinsame Weboberflaeche bereitstellen
+        run: npx playwright install --with-deps chromium
+      - name: Vollstaendige vorhandene Browser-Integrationstests
+        run: npm run test:e2e
+      - name: Browser-Testprotokolle bei Fehlern sichern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyzer-package-browser-failures
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: MariaDB fuer Backendtests abwarten
+        run: |
+          for attempt in $(seq 1 40); do
+            if docker exec "${{ job.services.mariadb.id }}" healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MariaDB nicht bereit" >&2
+          exit 1
+      - name: Backend-Tests und Sicherheitspruefung
+        working-directory: backend
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go test -race ./...
+          go vet ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - name: Fuenf getrennte Installationspakete erstellen
+        shell: pwsh
+        run: ./deploy/downloads/build-packages.ps1 -SourceCommit '${{ github.sha }}'
+      - name: Archive und Pruefsummen verifizieren
+        run: |
+          cd release-assets
+          sha256sum -c SHA256SUMS.txt
+          unzip -l MeshCore-Analyzer-XAMPP-Standard.zip | grep 'meshcore-analyzer/index.html'
+          unzip -l MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep 'MeshCore Hessen Analizer/index.html'
+          # Both XAMPP archives must include the opt-in proxy template and setup
+          # notes; the template must NOT be activated as .htaccess automatically.
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/XAMPP-HINWEISE.txt'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/XAMPP-HINWEISE.txt'
+          unzip -l MeshCore-Analyzer-KeyHelp-Frontend.zip | grep 'index.html'
+          unzip -l MeshCore-Analyzer-Backend-Linux-amd64.zip | grep 'analyzer'
+          unzip -l MeshCore-Analyzer-Backend-Windows-amd64.zip | grep 'analyzer.exe'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeshCore-Analyzer-R1-Vorabpakete
+          path: |
+            release-assets/*.zip
+            release-assets/*.txt
+          if-no-files-found: error
+          retention-days: 14
