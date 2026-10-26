@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import {getLocalRoutesRaw,normalizeSavedRoutes,storeLocalRoutes,type SavedRoute} from "./localSettings";
 function load(): SavedRoute[] {
   try {return normalizeSavedRoutes(JSON.parse(getLocalRoutesRaw()||"[]"));}
@@ -14,6 +14,12 @@ export function RouteBookmarks({
   const [routes, setRoutes] = useState(load),
     [name, setName] = useState(""),
     [error, setError] = useState("");
+  useEffect(()=>{
+    // Settings imported elsewhere in the same browser become visible immediately.
+    const refresh=()=>setRoutes(load());
+    window.addEventListener("meshcore-local-routes-updated",refresh);
+    return()=>window.removeEventListener("meshcore-local-routes-updated",refresh);
+  },[]);
   function save(next: SavedRoute[]) {
     try {
       const normalized=normalizeSavedRoutes(next);
