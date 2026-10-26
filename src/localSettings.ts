@@ -49,6 +49,7 @@ export function parseLocalSettings(text:string):{favoriteStations:string[];route
 }
 export function storeLocalRoutes(routes:SavedRoute[]):void{
  localStorage.setItem(ROUTE_KEY,JSON.stringify(normalizeSavedRoutes(routes)));
+ if(typeof window!=="undefined")window.dispatchEvent(new Event("meshcore-local-routes-updated"));
 }
 export function getLocalRoutesRaw():string|null{
  try{return localStorage.getItem(ROUTE_KEY);}catch{return null;}
