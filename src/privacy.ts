@@ -6,7 +6,7 @@ import type { LocalEvent } from "./node";
  * message plaintext, payload bytes, identity keys or other sensitive fields.
  */
 const safeEventType = (v: string) =>
-  ["Empfang","Advert","Trace","Verbindung","Bestätigung","Nachricht","Import","Protokollfehler"].includes(v) ? v : "Unbekannt";
+  ["Empfang","Advert","Trace","Verbindung","Bestätigung","Nachricht","Import","Protokollfehler","Steuerdaten"].includes(v) ? v : "Unbekannt";
 const safeEventSource = (v: string) =>
   v==="Lokaler Companion" || v==="Lokale Aufzeichnung (nicht live verifiziert)" ||
   /^[a-f0-9]{64}$/i.test(v) ? v : "Herkunft nicht verifiziert";
