@@ -805,3 +805,13 @@ test("Lokale Analyzer-Einstellungen lassen sich ohne Backend importieren und unz
   });
   await expect(page.getByRole("status").filter({hasText:"Ungültige Kennung"})).toBeVisible();
 });
+
+test("Hop-Test integriert eine durchsuchbare Repeaterauswahl und lokale Trace-Vorprüfung", async ({ page }) => {
+  await page.goto("/#Hop-Test");
+  const search = page.getByRole("textbox", { name: "Hop-Test Repeater suchen" });
+  await expect(search).toBeVisible();
+  await search.fill("DE-HE-GI");
+  await expect(page.getByRole("combobox", { name: "Repeater auswählen" })).toBeVisible();
+  await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("Wähle mindestens einen Ziel-Repeater");
+  await expect(page.getByRole("button", { name: "Einzeltest senden" })).toBeDisabled();
+});
