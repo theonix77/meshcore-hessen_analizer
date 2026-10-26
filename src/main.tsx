@@ -144,6 +144,7 @@ function App() {
   const filteredRoutingObservations = filterRoutingRepeaterCandidates(
     filterRoutingRecords(routingObservations,routingScope,routingHash),routingRepeater
   );
+  const filteredRoutingEvents = filteredRoutingObservations.map(({event})=>event);
   // NodeClient mutates a Test when the radio reply arrives. A stable key
   // preserves Leaflet map instances through unrelated RX/UI updates, while
   // still refreshing the map after trace status/reply transitions.
@@ -727,59 +728,6 @@ function App() {
             </article>
             <article className="panel">
               <h2>Routing- und Hashübersicht – abgeleitete Auswertung</h2>
-              <p className="caption">Datenbasis: {routingObservations.filter(({event})=>eventProvenance(event)==="local").length} lokale Empfangslogs,
-                {" "}{routingObservations.filter(({event})=>eventProvenance(event)==="imported").length} importierte Aufzeichnungen,
-                {" "}{routingObservations.filter(({event})=>!["local","imported"].includes(eventProvenance(event))).length} Ereignisse unbekannter Herkunft.
-                Die Hashzuordnung wird aus vorhandenen Kennungen abgeleitet und ist kein bestätigter Funkweg.</p>
-              <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Routingart</th><th>Pakete gesamt</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
-                  <tbody>
-                    {packetTypeCounts(events).map((r) => <tr key={r.route}><td>{r.route}</td><td>{r.count}</td><td>{r.local}</td><td>{r.imported}</td><td>{r.unknown}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
-              {!packetTypeCounts(events).length && <p className="empty">Noch keine Funkpakete für eine Routingauswertung verfügbar.</p>}
-
-              <h3>Dokumentierte Pakettypen aus empfangenen Headern (ROUTE-01)</h3>
-              <p className="caption">Pakettypen sind nur für Payload-Version 1 verifiziert. Reservierte Typen und künftige Versionen bleiben ausdrücklich unbestätigt. Es werden keine Nachrichteninhalte entschlüsselt.</p>
-              {summarizePacketTypes(events).length ? <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Pakettyp</th><th>Payload-Version</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
-                  <tbody>{summarizePacketTypes(events).map(p=><tr key={`${p.version}:${p.type}`}>
-                    <td>{p.label}{!p.documented && <strong> · nicht verifiziert</strong>}</td>
-                    <td>{p.version}</td><td>{p.local}</td><td>{p.imported}</td><td>{p.unknown}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div> : <p className="empty">Keine Pakettypen aus Empfangsrahmen verfügbar.</p>}
-              <h3>Transport- und Scope-Codes (ROUTE-02)</h3>
-              <p className="caption">Nur Pakete mit Transport-Flood oder Transport-Direct enthalten zwei Transportcodes: Code 1 wird aus einem Region-Scope abgeleitet; Code 2 ist laut Format reserviert. Aus den Zahlencodes lassen sich weder Regionsnamen noch erfolgreiche Weiterleitungen beweisen.</p>
-              {summarizeTransportScopes(events).length ? <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Scope-Code (numerisch)</th><th>Reservierter Code 2</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
-                  <tbody>{summarizeTransportScopes(events).map(s=><tr key={`${s.scopeCode}:${s.reservedCode}`}>
-                    <td>{s.scopeCode}</td><td>{s.reservedCode}</td>
-                    <td>{s.local}</td><td>{s.imported}</td><td>{s.unknown}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div> : <p className="empty">Keine gültigen Transportcodes aus passenden Paketheadern verfügbar.</p>}
-              <h3>Beobachtete Pfad-Hashes</h3>
-              {analyzeHashes(events, node.stations).length ? <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Hash</th><th>Pakete</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th><th>Lokale Zuordnung</th></tr></thead>
-                  <tbody>{analyzeHashes(events,node.stations).map((h) => <tr key={h.hash}>
-                    <td><code>{h.hash}</code></td>
-                    <td>{h.packets}</td><td>{h.local}</td><td>{h.imported}</td><td>{h.unknown}</td>
-                    <td>{h.confidence === "unbekannt" ? "Keine bekannte Station" : h.confidence === "mehrdeutig" ? "Mehrdeutig: " + h.candidateNames.join(", ") : "Kennung passt lokal: " + h.candidateNames.join(", ")}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
-              <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
-            </article>
-            <article className="panel">
-              <h2>Beobachtete Pfade</h2>
-              {tools}
               <div className="filters">
                 <label>Scope-Code
                   <select aria-label="Routing-Scope filtern" value={routingScope} onChange={e=>setRoutingScope(e.target.value)}>
@@ -803,6 +751,60 @@ function App() {
                 </label>
                 <button type="button" onClick={()=>{setRoutingScope("");setRoutingHash("");setRoutingRepeater("");}}>Routingfilter zurücksetzen</button>
               </div>
+              
+              <p className="caption">Datenbasis: {filteredRoutingObservations.filter(({event})=>eventProvenance(event)==="local").length} lokale Empfangslogs,
+                {" "}{filteredRoutingObservations.filter(({event})=>eventProvenance(event)==="imported").length} importierte Aufzeichnungen,
+                {" "}{filteredRoutingObservations.filter(({event})=>!["local","imported"].includes(eventProvenance(event))).length} Ereignisse unbekannter Herkunft.
+                Die Hashzuordnung wird aus vorhandenen Kennungen abgeleitet und ist kein bestätigter Funkweg.</p>
+              <p>Nur tatsächlich lokal empfangene oder manuell importierte Paketmetadaten. Eine Hashübereinstimmung ist <strong>kein Beleg einer Weiterleitung</strong>.</p>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Routingart</th><th>Pakete gesamt</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
+                  <tbody>
+                    {packetTypeCounts(filteredRoutingEvents).map((r) => <tr key={r.route}><td>{r.route}</td><td>{r.count}</td><td>{r.local}</td><td>{r.imported}</td><td>{r.unknown}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+              {!packetTypeCounts(filteredRoutingEvents).length && <p className="empty">Noch keine Funkpakete für eine Routingauswertung verfügbar.</p>}
+
+              <h3>Dokumentierte Pakettypen aus empfangenen Headern (ROUTE-01)</h3>
+              <p className="caption">Pakettypen sind nur für Payload-Version 1 verifiziert. Reservierte Typen und künftige Versionen bleiben ausdrücklich unbestätigt. Es werden keine Nachrichteninhalte entschlüsselt.</p>
+              {summarizePacketTypes(filteredRoutingEvents).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Pakettyp</th><th>Payload-Version</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
+                  <tbody>{summarizePacketTypes(filteredRoutingEvents).map(p=><tr key={`${p.version}:${p.type}`}>
+                    <td>{p.label}{!p.documented && <strong> · nicht verifiziert</strong>}</td>
+                    <td>{p.version}</td><td>{p.local}</td><td>{p.imported}</td><td>{p.unknown}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine Pakettypen aus Empfangsrahmen verfügbar.</p>}
+              <h3>Transport- und Scope-Codes (ROUTE-02)</h3>
+              <p className="caption">Nur Pakete mit Transport-Flood oder Transport-Direct enthalten zwei Transportcodes: Code 1 wird aus einem Region-Scope abgeleitet; Code 2 ist laut Format reserviert. Aus den Zahlencodes lassen sich weder Regionsnamen noch erfolgreiche Weiterleitungen beweisen.</p>
+              {summarizeTransportScopes(filteredRoutingEvents).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Scope-Code (numerisch)</th><th>Reservierter Code 2</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th></tr></thead>
+                  <tbody>{summarizeTransportScopes(filteredRoutingEvents).map(s=><tr key={`${s.scopeCode}:${s.reservedCode}`}>
+                    <td>{s.scopeCode}</td><td>{s.reservedCode}</td>
+                    <td>{s.local}</td><td>{s.imported}</td><td>{s.unknown}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine gültigen Transportcodes aus passenden Paketheadern verfügbar.</p>}
+              <h3>Beobachtete Pfad-Hashes</h3>
+              {analyzeHashes(filteredRoutingEvents, node.stations).length ? <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Hash</th><th>Pakete</th><th>Lokal</th><th>Import</th><th>Unklare Herkunft</th><th>Lokale Zuordnung</th></tr></thead>
+                  <tbody>{analyzeHashes(filteredRoutingEvents,node.stations).map((h) => <tr key={h.hash}>
+                    <td><code>{h.hash}</code></td>
+                    <td>{h.packets}</td><td>{h.local}</td><td>{h.imported}</td><td>{h.unknown}</td>
+                    <td>{h.confidence === "unbekannt" ? "Keine bekannte Station" : h.confidence === "mehrdeutig" ? "Mehrdeutig: " + h.candidateNames.join(", ") : "Kennung passt lokal: " + h.candidateNames.join(", ")}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
+              <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
+            </article>
+            <article className="panel">
+              <h2>Beobachtete Pfade</h2>
+              {tools}
               <p role="status">{filteredRoutingObservations.length} von {routingObservations.length} beobachteten Paketen passend. Repeaterzuordnung ist nur ein Hash-Präfix-Kandidatenabgleich; Hashkollisionen und Funkweiterleitung sind nicht nachgewiesen.</p>
               {filteredRoutingObservations.map(({event:e,packet:p})=>(
                   <details key={e.id}>
