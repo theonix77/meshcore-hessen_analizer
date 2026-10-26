@@ -63,6 +63,7 @@ function App() {
     ),
     [error, setError] = useState(""),
     [route, setRoute] = useState<string[]>([]),
+    [routeSearch,setRouteSearch] = useState(""),
     [favoriteStations,setFavoriteStations] = useState<string[]>(loadFavoriteStations),
     [localSettingsNotice,setLocalSettingsNotice] = useState(""),
     [filter, setFilter] = useState(""),
@@ -538,6 +539,11 @@ function App() {
                 werden auf bekannte Kollisionen geprüft. Größere Hashes können
                 die zulässige Pfadlänge reduzieren.
               </p>
+              <label>Repeater nach Name oder Kennung suchen
+                <input aria-label="Hop-Test Repeater suchen" value={routeSearch}
+                  maxLength={120} onChange={event=>setRouteSearch(event.target.value)}
+                  placeholder="Name oder öffentliche Kennung"/>
+              </label>
               <select
                 aria-label="Repeater auswählen"
                 value=""
@@ -545,7 +551,7 @@ function App() {
               >
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations
-                  .filter((s) => s.type === 2 && !route.includes(s.key))
+                  .filter((s) => s.type === 2 && !route.includes(s.key) && (s.name+" "+s.key).toLocaleLowerCase("de-DE").includes(routeSearch.trim().toLocaleLowerCase("de-DE"))).slice(0,200)
                   .map((s) => (
                     <option key={s.key} value={s.key}>
                       {s.name} · {s.key.slice(0, 6)}
