@@ -804,7 +804,7 @@ function App() {
             </article>
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
-              {tools}
+              <p className="caption">Es gelten dieselben Scope-, Hash- und Repeaterfilter wie für die oben angezeigten Statistiken.</p>
               <p role="status">{filteredRoutingObservations.length} von {routingObservations.length} beobachteten Paketen passend. Repeaterzuordnung ist nur ein Hash-Präfix-Kandidatenabgleich; Hashkollisionen und Funkweiterleitung sind nicht nachgewiesen.</p>
               {filteredRoutingObservations.map(({event:e,packet:p})=>(
                   <details key={e.id}>
