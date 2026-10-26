@@ -33,7 +33,7 @@ import { hopEvidence } from "./hopEvidence";
 import { activityStats,traceCounts } from "./activityStats";
 import { diagnoseLocalTrace } from "./traceDiagnosis";
 import { loadFavoriteStations,saveFavoriteStations,toggleFavoriteStation } from "./stationFavorites";
-import { exportLocalSettings,getLocalRoutesRaw,parseLocalSettings,storeLocalRoutes } from "./localSettings";
+import { applyLocalSettings,exportLocalSettings,getLocalRoutesRaw,parseLocalSettings } from "./localSettings";
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
@@ -474,8 +474,7 @@ function App() {
                       try{
                         if(file.size>100_000)throw Error("Einstellungsdatei zu groß (maximal 100 KB).");
                         const settings=parseLocalSettings(await file.text());
-                        storeLocalRoutes(settings.routes);
-                        saveFavoriteStations(settings.favoriteStations);
+                        applyLocalSettings(settings);
                         setFavoriteStations(settings.favoriteStations);
                         setLocalSettingsNotice("Einstellungen lokal importiert. Gespeicherte Routen stehen im Hop-Test bereit.");
                       }catch(e){
