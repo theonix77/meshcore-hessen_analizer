@@ -5,6 +5,47 @@
 
 **Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
 
+## Oberfläche in Bildern
+
+Die folgenden unveränderten Full-Page-Aufnahmen stammen aus der automatisierten Chromium-Testumgebung. Sie enthalten keine echten Nutzer-, Funk- oder Zugangsdaten. Gefüllte Ansichten sind ausdrücklich synthetische Test-Fixtures. Ein Klick öffnet das jeweilige Bild in voller Auflösung.
+
+[![Dashboard des MeshCore Hessen Analyzer](docs/images/readme/dashboard-desktop.png)](docs/images/readme/dashboard-desktop.png)
+
+<details>
+<summary>Mobile Dashboardansicht</summary>
+
+[![Mobile Dashboardansicht](docs/images/readme/dashboard-mobile.png)](docs/images/readme/dashboard-mobile.png)
+
+</details>
+
+<details>
+<summary>Hop-Test mit Routenvorprüfung und Karte</summary>
+
+[![Hop-Test mit Routenvorprüfung](docs/images/readme/hop-test-desktop.png)](docs/images/readme/hop-test-desktop.png)
+
+</details>
+
+<details>
+<summary>Paketmonitor mit lokalen Filtern und Export</summary>
+
+[![Paketmonitor mit synthetischen Importereignissen](docs/images/readme/paketmonitor-desktop.png)](docs/images/readme/paketmonitor-desktop.png)
+
+</details>
+
+<details>
+<summary>Trace-Vergleich mit synthetischen Messungen</summary>
+
+[![Trace-Vergleich mit synthetischen Messungen](docs/images/readme/trace-vergleich-desktop.png)](docs/images/readme/trace-vergleich-desktop.png)
+
+</details>
+
+<details>
+<summary>Geschützte Administration und vorbereitete Dienste</summary>
+
+[![Geschützte Administration mit synthetischem Backend](docs/images/readme/administration-desktop.png)](docs/images/readme/administration-desktop.png)
+
+</details>
+
 Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. Der zentrale Observer-/MQTT-Datenweg ist für R1 deaktiviert, bleibt aber langfristiges Produktziel.
 
 ## Originalauftrag und Fremdcode-Wiederverwendung (Korrektur 25.10.2026)
