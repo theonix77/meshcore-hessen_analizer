@@ -1,9 +1,10 @@
 import { defineConfig } from "@playwright/test";
+const nodeExecutable = JSON.stringify(process.execPath);
 export default defineConfig({
   testDir: "./tests",
   use: { baseURL: "http://127.0.0.1:5173", headless: true },
   webServer: {
-    command: "node node_modules/vite/bin/vite.js --host 127.0.0.1",
+    command: `${nodeExecutable} node_modules/vite/bin/vite.js --host 127.0.0.1`,
     url: "http://127.0.0.1:5173",
     reuseExistingServer: true,
   },

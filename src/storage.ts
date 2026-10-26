@@ -40,11 +40,13 @@ function safeFirmware(v: string): string {
   return typeof v==="string" &&
     /^v?\d+\.\d+\.\d+(?:[+.-][0-9A-Za-z.-]+)?$/.test(v) ? v : "Unbekannt";
 }
+const safeArchiveId = (v: unknown) =>
+  typeof v === "string" && /^[a-z0-9_-]{1,80}$/.test(v);
 export function exportTests(tests: Test[]) {
   return {
     version: 1,
     tests: tests.map((t, i) => ({
-      id: typeof t.id==="string" && /^[A-Za-z0-9_-]{1,80}$/.test(t.id)
+      id: safeArchiveId(t.id)
         ? t.id : "export-" + (i+1),
       at: typeof t.at==="string" && Number.isFinite(Date.parse(t.at))
         ? new Date(t.at).toISOString() : "1970-01-01T00:00:00.000Z",
@@ -132,7 +134,7 @@ export function importTests(input: string): Test[] {
         throw Error("Ungültige Trace-Messwerte.");
     }
     return {
-      id: /^[A-Za-z0-9_-]{1,80}$/.test(t.id) ? t.id : "import-" + (index+1),
+      id: safeArchiveId(t.id) ? t.id : "import-" + (index+1),
       at: new Date(t.at).toISOString(),
       route: [...t.route],
       status: ["Vorbereitet","An Gerät übergeben","Antwort empfangen",
@@ -149,7 +151,7 @@ export function importTests(input: string): Test[] {
       source: "Lokaler Import (nicht live verifiziert)",
       provenance: "imported",
       ...(t.protocolVersion!==undefined?{protocolVersion:t.protocolVersion}:{}),
-      ...(t.replyAt!==undefined?{replyAt:t.replyAt}:{}),
+      ...(t.replyAt!==undefined?{replyAt:new Date(t.replyAt).toISOString()}:{}),
       timeBasis: t.timeBasis==="browser-send"?"browser-send":"recorded",
       uncertainty: t.timeBasis==="browser-send"
         ? "Historischer Browser-Sendezeitpunkt, keine aktuelle Funkbestätigung."

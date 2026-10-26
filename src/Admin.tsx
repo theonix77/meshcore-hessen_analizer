@@ -8,7 +8,17 @@ type Account = { email: string; role: string; active: boolean };
 type Invitation = { email: string; expires: string };
 type BackupFile = { name:string; bytes:number; modified:string; format:string; integrity:string; created_at?:string; schema_version?:number };
 type BackupCatalog = { status:string; backups:BackupFile[] };
-type Config = { smtp_configured: boolean; smtp_tls_mode: string; otp_enabled: boolean };
+type Config = {
+  smtp_configured: boolean;
+  smtp_tls_mode: string;
+  otp_enabled: boolean;
+  mqtt_enabled: boolean;
+  mqtt_broker_configured: boolean;
+  mqtt_tls_configured: boolean;
+  observer_enabled: boolean;
+  observer_identity_configured: boolean;
+  managed_via: "ssh_environment";
+};
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
@@ -371,6 +381,18 @@ export function AdminPanel() {
           <dt>Ausstehende Anmeldecodes</dt><dd>{metrics?.pending_login_codes ?? "Noch nicht verfügbar"}</dd>
           <dt>Sicherheitsereignisse</dt><dd>{metrics?.audit_events ?? "Noch nicht verfügbar"}</dd>
         </dl> : <p>Systeminformationen werden geladen.</p>}
+        {profileRole==="admin" && <>
+          <h3>Vorbereitete Datendienste</h3>
+          {config ? <dl>
+            <dt>MQTT</dt><dd>{config.mqtt_enabled ? "Aktiv" : "Deaktiviert"}</dd>
+            <dt>MQTT-Brokerziel</dt><dd>{config.mqtt_broker_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
+            <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>Verwaltung</dt><dd>{config.managed_via === "ssh_environment" ? "Ausschließlich serverseitig über SSH" : "Nicht verfügbar"}</dd>
+          </dl> : <p>Dienststatus wird geladen.</p>}
+          <p className="caption">Diese Ansicht zeigt nur, ob die Vorbereitung vorhanden ist. Brokeradresse, Zertifikatspfade und Kennungen werden nicht an den Browser ausgegeben. MQTT und Observer können in dieser Releasefassung nicht über die Weboberfläche aktiviert werden.</p>
+        </>}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>

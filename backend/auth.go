@@ -366,11 +366,18 @@ func (s *server) adminRoutes(mux *http.ServeMux){
   writeJSON(w,map[string]any{"accounts":accounts})
  },false))
  mux.HandleFunc("GET /api/admin/config",s.protected(func(w http.ResponseWriter,r *http.Request,_ adminSession){
+  services:=preparedServicesFromEnv(os.Getenv)
   writeJSON(w,map[string]any{
    "smtp_configured":os.Getenv("SMTP_HOST")!="" && os.Getenv("SMTP_USER")!="" && os.Getenv("SMTP_PASSWORD")!="" && os.Getenv("SMTP_FROM")!="",
    "smtp_tls_mode":os.Getenv("SMTP_TLS_MODE"),
    "database":"MariaDB/MySQL",
    "otp_enabled":len(os.Getenv("ADMIN_OTP_SECRET"))>=32,
+   "mqtt_enabled":services.MQTTEnabled,
+   "mqtt_broker_configured":services.MQTTBrokerConfigured,
+   "mqtt_tls_configured":services.MQTTTLSConfigured,
+   "observer_enabled":services.ObserverEnabled,
+   "observer_identity_configured":services.ObserverIdentityConfigured,
+   "managed_via":services.ManagedVia,
   })
  },false))
  mux.HandleFunc("POST /api/admin/smtp-test",s.protected(func(w http.ResponseWriter,r *http.Request,sess adminSession){

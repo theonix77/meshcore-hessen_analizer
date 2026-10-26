@@ -40,8 +40,8 @@ export function publicEventMetadata(e: LocalEvent) {
     type: safeEventType(e.type),
     source: safeEventSource(e.source),
     provenance: e.type === "Import" || e.source === "Lokale Aufzeichnung (nicht live verifiziert)" ? "imported" :
-      ["local","imported","derived","unknown"].includes(e.provenance??"") ? e.provenance : "unknown",
-    timeBasis: ["browser-receipt","recorded","unknown"].includes(e.timeBasis??"") ? e.timeBasis : "unknown",
+      ["local","imported","derived","unknown"].includes(e.provenance??"") ? (e.provenance ?? "unknown") : "unknown",
+    timeBasis: ["browser-receipt","recorded","unknown"].includes(e.timeBasis??"") ? (e.timeBasis ?? "unknown") : "unknown",
     ...(firmware !== undefined ? { firmware } : {}),
     ...(Number.isInteger(e.protocolVersion) && (e.protocolVersion??0)>=1 && (e.protocolVersion??0)<=255 ? { protocolVersion: e.protocolVersion } : {}),
     ...(typeof e.snr === "number" && Number.isFinite(e.snr) && e.snr>=-32 && e.snr<=31.75 && Number.isInteger(e.snr*4) ? { snr: e.snr } : {}),

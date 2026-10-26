@@ -565,11 +565,11 @@ function App() {
                   onChange={(e) => setWidth(Number(e.target.value))}
                 >
                   <option value="1" disabled={!node.traceCapabilities().widths.includes(1)}>1 Byte</option>
-                  {[2, 4, 8].map((w) => (
+                  {([2, 4] as const).map((w) => (
                     <option
                       key={w}
                       value={w}
-                      disabled={!node.traceCapabilities().widths.includes(w as 2 | 4 | 8)}
+                      disabled={!node.traceCapabilities().widths.includes(w)}
                     >
                       {w} Bytes (nur unterstützte Companion-Trace-Anfrage)
                     </option>
@@ -656,7 +656,7 @@ function App() {
                     !confirm ||
                     !node.connected ||
                     node.busy ||
-                    !node.traceCapabilities().widths.includes(width as 1 | 2 | 4 | 8) ||
+                    !node.traceCapabilities().widths.includes(width as 1 | 2 | 4) ||
                     !tracePreview.valid
                   }
                   onClick={() => {

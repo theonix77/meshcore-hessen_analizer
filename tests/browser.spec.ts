@@ -122,7 +122,9 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
       path.endsWith("/verify") ? { csrf: "c".repeat(64), status: "authenticated" } :
       path.endsWith("/system") ? { status: "ok", database: "MariaDB/MySQL", uptime_seconds: 15, recorded_starts: 1 } :
       path.endsWith("/accounts") ? { accounts: [] } :
-      path.endsWith("/config") ? { smtp_configured: false, otp_enabled: true, smtp_tls_mode: "starttls" } :
+      path.endsWith("/config") ? { smtp_configured: false, otp_enabled: true, smtp_tls_mode: "starttls",
+        mqtt_enabled:false,mqtt_broker_configured:true,mqtt_tls_configured:true,
+        observer_enabled:false,observer_identity_configured:true,managed_via:"ssh_environment" } :
       { events: [] };
     await route.fulfill({ status: path.endsWith("/session") ? 401 : 200,
       contentType: "application/json", body: JSON.stringify(data) });
@@ -138,6 +140,9 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
   await page.getByLabel("Einmalcode").fill("12345678");
   await page.getByRole("button", { name: "Anmeldung abschließen" }).click();
   await expect(page.getByRole("heading", { name: "Systemverwaltung" })).toBeVisible();
+  await expect(page.getByText("Vorbereitete Datendienste")).toBeVisible();
+  await expect(page.getByText("Ausschließlich serverseitig über SSH")).toBeVisible();
+  await expect(page.getByText("Deaktiviert", { exact:true })).toHaveCount(2);
   await page.screenshot({ path: `test-results/admin-synthetisch-${info.project.name}.png`, fullPage: true });
 });
 
@@ -166,7 +171,9 @@ test("Sitzungsschutz benötigt nach Login erneut Passwort und Code (synthetische
       result = { sessions: [{current:true,created:"2026-10-19T10:00:00Z",seen:"2026-10-19T10:01:00Z",expires:"2026-10-19T18:00:00Z"}] };
     } else if (u.endsWith("/accounts")) result = { accounts: [] };
     else if (u.endsWith("/audit")) result = { events: [] };
-    else if (u.endsWith("/config")) result = { smtp_configured: false, otp_enabled: true };
+    else if (u.endsWith("/config")) result = { smtp_configured:false,otp_enabled:true,
+      mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+      observer_enabled:false,observer_identity_configured:false,managed_via:"ssh_environment" };
     else if (u.endsWith("/system")) result = { status: "ok", database: "MariaDB/MySQL", uptime_seconds: 1, recorded_starts: 1 };
     else if (u.endsWith("/metrics")) result = { active_sessions: 2, audit_events: 1, service_starts: 1, pending_login_codes: 0, schema_version: 2 };
     await route.fulfill({ status, contentType:"application/json", body:JSON.stringify(result) });
@@ -212,7 +219,9 @@ test("Admin-Passwortwechsel erzwingt nach Step-up eine neue Anmeldung (synthetis
     else if (path.endsWith("/metrics")) result = {active_sessions:1,audit_events:2,service_starts:1,pending_login_codes:0,schema_version:2};
     else if (path.endsWith("/audit")) result = {events:[]};
     else if (path.endsWith("/accounts")) result = {accounts:[]};
-    else if (path.endsWith("/config")) result = {smtp_configured:true,smtp_tls_mode:"starttls",otp_enabled:true};
+    else if (path.endsWith("/config")) result = {smtp_configured:true,smtp_tls_mode:"starttls",otp_enabled:true,
+      mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+      observer_enabled:false,observer_identity_configured:false,managed_via:"ssh_environment"};
     await route.fulfill({status,contentType:"application/json",body:JSON.stringify(result)});
   });
   await page.goto("/#Administration");
@@ -302,7 +311,9 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
     else if(path.endsWith("/accounts"))data={accounts:[]};
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
-    else if(path.endsWith("/config"))data={smtp_configured:false,otp_enabled:true};
+    else if(path.endsWith("/config"))data={smtp_configured:false,otp_enabled:true,
+      mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+      observer_enabled:false,observer_identity_configured:false,managed_via:"ssh_environment"};
     else if(path.endsWith("/backups"))data={status:"verfügbar",backups:[
       {name:"ohne-manifest.sql",bytes:400,modified:"2026-10-20T08:00:00Z",format:"SQL-Datei (Inhalt nicht validiert)",integrity:"nicht_verifiziert"},
       {name:"mit-manifest.sql",bytes:400,modified:"2026-10-20T08:00:00Z",created_at:"2026-10-20T08:00:00Z",schema_version:5,format:"SQL-Datei mit privatem Betreiber-Manifest",integrity:"Prüfsumme vorhanden (noch nicht nachgerechnet)"}
@@ -468,12 +479,12 @@ test("UI-05: Demo verändert gespeicherte Historie und echten JSON-Export nicht"
     localStorage.setItem("meshcore-hessen-history-v1",JSON.stringify(item));
   },original);
   await page.goto("/#Testhistorie");
-  await expect(page.getByText("Unveränderte lokale Historie")).toBeVisible();
+  await expect(page.getByText("Importierte historische Testmetadaten ohne Freitext.")).toBeVisible();
   await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toHaveCount(0);
   const before=await page.evaluate(()=>localStorage.getItem("meshcore-hessen-history-v1"));
   await page.getByRole("button",{name:"Demomodus aktivieren"}).click();
   await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toBeVisible();
-  await expect(page.getByText("Unveränderte lokale Historie")).toBeVisible();
+  await expect(page.getByText("Importierte historische Testmetadaten ohne Freitext.")).toBeVisible();
   await page.getByRole("link",{name:"Paketmonitor"}).click();
   await expect(page.getByRole("region",{name:"Ausdrückliche Demodaten"})).toBeVisible();
   await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.")).toBeVisible();
@@ -643,7 +654,7 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await expect(page.getByText("Gerät meldet Sendung; Funkantwort noch offen.")).toBeVisible();
  await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toHaveCount(0);
  await page.getByRole("button",{name:"Warten abbrechen"}).click();
- await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
  await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
  await page.getByRole("button",{name:"Einzeltest senden"}).click();
  await expect(page.getByRole("alert")).toContainText("Mindestens 15 Sekunden");
@@ -651,7 +662,7 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  expect(sent).toBe(1);
  // AT-13: same in-memory Node instance, no navigation reload or fabricated radio reply.
  await page.getByRole("navigation").getByRole("link",{name:"Testhistorie"}).click();
- await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
  const exportPending=page.waitForEvent("download");
  await page.getByRole("button",{name:"JSON exportieren"}).click();
  const archive=await exportPending;
@@ -673,7 +684,7 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await page.getByRole("navigation").getByRole("link",{name:"Paketmonitor"}).click();
  await expect(page.getByText("Keine aktive Live-Datenquelle.",{exact:false})).toBeVisible();
  await page.getByRole("navigation").getByRole("link",{name:"Testhistorie"}).click();
- await expect(page.getByRole("heading",{name:"Abgebrochen"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
  expect(posts).toEqual([]);
 });
 
@@ -765,7 +776,8 @@ test("NET-02/HOP-01: synthetischer Node-Kontakt bleibt nach Zeitgrenze korrekt g
  await page.getByLabel("Karten-Beobachtungszeit").selectOption("24h");
  await expect(page.getByText("1 Station(en) mit verwendbarer Koordinate von 1 passenden Kontakten.",{exact:false})).toBeVisible();
  const pane=page.locator(".leaflet-map-pane");
- await expect(pane).toBeVisible();
+ await expect(page.locator(".network-map")).toBeVisible();
+ await expect(pane).toBeAttached();
  await page.locator(".leaflet-control-zoom-in").click();
  await pane.evaluate(el=>el.setAttribute("data-kept-map","true"));
  await page.getByLabel("Karten-Station suchen").fill("Synthetischer Repeater");

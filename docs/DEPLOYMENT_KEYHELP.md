@@ -21,7 +21,7 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 | Alternative Datenbank | PostgreSQL in R1 **nicht** erforderlich | Bestehende produktive KeyHelp-/MariaDB-Instanzen nicht ohne gesonderte Freigabe verändern |
 | API | REST, Auth-/Validierungs-/Rate-Limit-Konzept | Ausschließlich freigegebene Routen via HTTPS Reverse Proxy unter eigenem Namespace (z. B. `/api/`) |
 | Echtzeitkanal | WebSocket-Unterstützung für echte freigegebene Ereignisse/Backendstatus | Proxy mit getesteten Upgrade-Headern; **keine simulierten Funk-Live-Daten** |
-| MQTT/Observer | Nur interne, standardmäßig **deaktivierte** Interfaces und Feature-Flag | In R1 **kein** Mosquitto, MQTT-Listener, Observer-Service/Port oder sichtbare UI |
+| MQTT/Observer | Vorbereitete, standardmäßig **deaktivierte** Interfaces und serverseitige Konfigurationsprüfung | Kein öffentlicher MQTT-/Observer-Bereich. Die geschützte Admin-GUI zeigt nur Status und Konfigurationsvollständigkeit; Aktivierung bleibt gesperrt. |
 | Deployment | Native Build-/Service-Anleitung **und** Docker Compose für Entwicklungs-/Testumgebung | Docker auf Produktivserver **optional und erst nach Kapazitäts-/Rechteprüfung**; **nicht voraussetzen** |
 
 **Datenschutz:** Lokale Node-Verbindung und persönliche Hop-Tests erfolgen browserseitig. Persönliche Kontakte/Logs/Schlüssel werden nicht automatisch an das Go-Backend gesendet. Die MariaDB-Anbindung verarbeitet keine solchen Inhalte ohne separates Opt-in.
@@ -47,6 +47,16 @@ Nicht bekannt und daher **nicht zu erraten**: OS/Distribution und Version des Se
 - MariaDB-Backups müssen einen konsistenten Datenbank-Snapshot, Manifest/Prüfsumme und einen geprüften Restore in **separater isolierter Testdatenbank** verwenden. Keine produktiven Dumps im Webroot und kein unautorisierter produktiver Restore. Maßgeblich: `DATENBANK_MARIADB_R1.md` und `SICHERHEIT_ADMIN_R1.md`.
 - Sollten Root-Zugriff oder dauerhafte Go-Prozesse auf dem KeyHelp-Server nicht möglich sein, **nicht** stillschweigend Funktionsfähigkeit behaupten: Frontend dort hosten, Backend optional auf einem getrennten freigegebenen Host bereitstellen oder beim vorhandenen Browser-lokalen Modus bleiben. Entscheidung und Grenzen dokumentieren.
 - Der **produktive Raspberry Pi 4 B mit 1 GB RAM, Hessen-Testbot und Uptime Kuma** ist **nicht** das vorgeschriebene Analyzer-Backend und bleibt in R1 unberührt.
+
+## Deaktivierte MQTT-/Observer-Vorbereitung
+
+Ein berechtigter Administrator sieht im geschützten Systemstatus, ob ein MQTT-Brokerziel, eine TLS-CA-Datei und eine Observer-Kennung serverseitig vorbereitet wurden. Die Werte selbst und sämtliche Zugangsdaten werden nicht an den Browser übertragen. Änderungen erfolgen ausschließlich über SSH in der privaten Prozess-/Serviceumgebung und erfordern einen kontrollierten Neustart des Go-Dienstes.
+
+- `ANALYZER_MQTT_BROKER`: vorbereitetes Brokerziel; für späteren Betrieb ist `mqtts://` mit freigegebenem Host vorgesehen.
+- `ANALYZER_MQTT_CA_FILE`: private CA-/Vertrauenskette außerhalb des Webroots.
+- `ANALYZER_OBSERVER_ID`: eindeutige, serverseitig verwaltete Observer-Kennung.
+
+Diese Variablen stellen **keine Aktivierung** dar. Der aktuelle Build hält MQTT und Observer fest deaktiviert, startet keinen Subscriber und öffnet keinen zusätzlichen Port. Eine spätere Aktivierung benötigt die gesonderte technische Freigabe, Implementierung und Sicherheitsabnahme.
 
 ## Verbindlicher Abnahmetest: KeyHelp-Koexistenz
 

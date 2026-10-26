@@ -33,7 +33,7 @@ it("erhält DATA-03 Geräteversion, Zeitbasis und Unsicherheit bei lokalem Expor
  expect(data.tests[0].protocolVersion).toBe(3);
  const restored=importTests(JSON.stringify(data));
  expect(restored[0]).toMatchObject({provenance:"imported",protocolVersion:3,
-  firmware:"v1.14.2",replyAt:"2026-10-20T12:00:10Z",timeBasis:"browser-send"});
+  firmware:"v1.14.2",replyAt:"2026-10-20T12:00:10.000Z",timeBasis:"browser-send"});
  expect(restored[0].uncertainty).toContain("Browser");
  const legacy=importTests(JSON.stringify({version:1,tests:[{
   id:"old",at:"2026-10-20T12:00:00Z",route:[],status:"Zeitüberschreitung",

@@ -2,6 +2,7 @@
 package future
 
 const ObserverEnabled = false
+const MQTTEnabled = false
 const PiGatewayEnabled = false
 
 type Observation struct {
