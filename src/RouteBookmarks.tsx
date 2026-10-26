@@ -20,15 +20,17 @@ export function RouteBookmarks({
     window.addEventListener("meshcore-local-routes-updated",refresh);
     return()=>window.removeEventListener("meshcore-local-routes-updated",refresh);
   },[]);
-  function save(next: SavedRoute[]) {
+  function save(next: SavedRoute[]): boolean {
     try {
       const normalized=normalizeSavedRoutes(next);
       if(normalized.length!==next.length)throw Error("Ungültige oder doppelte Route.");
       storeLocalRoutes(normalized);
       setRoutes(normalized);
       setError("");
+      return true;
     } catch {
       setError("Routen konnten nicht lokal gespeichert werden.");
+      return false;
     }
   }
   return (
@@ -55,8 +57,8 @@ export function RouteBookmarks({
           new Set(route).size !== route.length
         }
         onClick={() => {
-          save([...routes, { name: name.trim(), keys: [...route] }]);
-          setName("");
+          if(save([...routes, { name: name.trim(), keys: [...route] }]))
+            setName("");
         }}
       >
         Route als Favorit speichern
