@@ -59,7 +59,7 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 
 **Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
 
-**Neue tatsächliche Codeübernahme im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) für lokal bekannte Repeater-Hashpräfixe in „Regionen & Routing“, mit direkter Übergabe eines Repeaters an den manuellen Hop-Test. Sie benötigt kein MQTT. Die neuen Unit-/Browser-Tests sind angelegt, aber noch nicht ausgeführt; sie sind **nicht** Teil des historischen R1-Releasekandidaten.
+**Neue tatsächliche Open-Source-Integrationen im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) in „Regionen & Routing“ mit Übergabe an den manuellen Hop-Test; liteScope-RF-Statistik im Paketmonitor; offizielle MIT-Module aus `meshcore.js` für Packet-Path, ADVERT-Flags sowie BLE-/USB-/Trace-Konstanten. [Herkunft, Änderungen, Lizenz und Abnahmegrenzen](docs/OPEN_SOURCE_WEITERE_INTEGRATIONEN_2026-10-27.md). Die neuen Unit-/Browser-Tests sind angelegt, aber noch nicht vollständig ausgeführt; diese Änderungen gehören **nicht** zum historischen R1-Releasekandidaten.
 
 ## Aktueller Integrations- und Abnahmestand (27.10.2026)
 
