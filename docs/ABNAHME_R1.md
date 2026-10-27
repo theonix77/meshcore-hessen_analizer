@@ -1,4 +1,16 @@
-# R1 – aktueller Abnahmestand (Entwicklungsbranch)
+# R1 – aktueller Abnahmestand
+
+## 27.10.2026 – technische R1-Abschlussabnahme in isolierter Umgebung
+
+Ausgangs-`main` war `8a4fb6a696a5282ed41a100178b011e636416b73`; PR #4 (`82ddb308e378911428830b5ad96f33c07760893f`) ist gemergt. Der historische Pre-Release `r1-rc-20261026-bdf33f9` basiert auf dem in `main` enthaltenen Commit `bdf33f9d54b8351b623980f74634cb0da38c3963` und bleibt unverändert. Wegen technischer Korrekturen an Release-Gate, wiederholbaren DB-Tests, systemd-Schreibrechten und Apache-CSP wird ein neuer Pre-Release `r1-rc-20261027-r1-audit` aus dem Korrekturstand erzeugt.
+
+**Technisch bestanden:** Node-24-Installation, drei Vite-/TypeScript-Zielbuilds, 210/210 Vitest-Tests, 68/68 serielle Chromium-E2E-Tests, npm-Audit ohne Befund, Go 1.26.9 `mod verify`, zwei aufeinanderfolgende vollständige MariaDB-Go-Läufe, Go Vet, echter Race Detector mit GCC/CGO, Windows-/Linux-amd64-Builds sowie echter Offline-Dump/Manifest/Restore in eine zweite eingeschränkt berechtigte Testdatenbank. Die vollständigen Befehle, Versionen, Exitcodes und Skip-Grenzen stehen am Anfang von [TESTS.md](TESTS.md).
+
+**Release-Assetprüfung:** Die sieben alten GitHub-Assets wurden unabhängig geprüft. Alle fünf ZIP-SHA-256 stimmen mit Manifest und GitHub überein; Pfade, Struktur, Produktionsassets, XAMPP-Basispfade und Binärmetadaten sind korrekt. Das Windows-Binary wurde tatsächlich gestartet. Das Linux-Binary wurde als ELF64/Go-1.26.9 geprüft, aber mangels separater Linux-Laufzeit nicht nativ gestartet. Der Widerspruch des alten Paketbaus ist real: Das unveränderte Skript hätte ohne Race-Erfolg keine Backend-ZIPs veröffentlicht; die exakte abweichende Befehlsfolge ist nicht mehr beweisbar und wird nicht erfunden.
+
+**Behobene Fehler:** vier MariaDB-Integrationstests verwenden keine kollidierenden festen Konten mehr; der Paketbauer protokolliert Befehle/Exitcodes und verlangt normale Tests plus Race/GCC; der gehärtete systemd-Dienst erlaubt ausschließlich das konfigurierte Backupverzeichnis als Schreibpfad; die Apache-CSP erlaubt die opt-in geladenen OSM-Kartenkacheln; Binary und `/opt` bleiben root-eigen. MQTT, Observer und Pi bleiben unverändert und deaktiviert.
+
+**Freigabegrenze:** Die Software- und Paketprüfung ist technisch releasefähig, aber keine Produktivfreigabe für den KeyHelp-Server. Reale USB-/BLE-/Funkhardware, echter Hop-Trace, echte SMTP-Zustellung, nativer Linuxstart sowie produktive HTTPS-/Apache-/WebSocket-/MariaDB-Installation bleiben Betreiberabnahmen. GitHub Actions bleibt vor Schritt 1 blockiert. Alle folgenden datierten Abschnitte sind historische Entwicklungs- und Teilabnahmen; damalige Aussagen wie „PR #4 Draft“ oder „main unverändert“ gelten nur für ihren damaligen Stand.
 
 ## 25.10.2026 – R1 Open-Source-Integration, Teilabnahme
 

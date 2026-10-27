@@ -10,8 +10,11 @@ $stage = Join-Path $out "_stage"
 # Fresh archives stay separate from the last published set until build succeeds.
 $workOut = Join-Path $stage "_publish"
 function Run([string]$exe, [string[]]$arguments) {
+  Write-Host (">>> " + $exe + " " + ($arguments -join " "))
   & $exe @arguments
-  if ($LASTEXITCODE -ne 0) { throw "$exe fehlgeschlagen mit Code $LASTEXITCODE" }
+  $exitCode = $LASTEXITCODE
+  Write-Host "<<< Exitcode $exitCode"
+  if ($exitCode -ne 0) { throw "$exe fehlgeschlagen mit Code $exitCode" }
 }
 function Build-Xampp([string]$folder, [string]$zipName) {
   $env:ANALYZER_XAMPP_FOLDER = $folder
@@ -105,7 +108,9 @@ try {
   # Local archive builds must not bypass the original unit and browser gates.
   # Playwright Chromium must already be installed; never silently skip E2E.
   Run $npm @("test")
-  Run $npm @("run", "test:e2e")
+  # Der Release-Gate läuft absichtlich seriell: parallele Browserstarts waren
+  # auf dem kleinsten unterstützten Build-Host sporadisch im Kaltstart-Timeout.
+  Run $npm @("run", "test:e2e", "--", "--workers=1")
   Run $npm @("audit", "--audit-level=high")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
   Build-Xampp "MeshCore Hessen Analizer" "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip"
@@ -118,11 +123,29 @@ try {
   Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $workOut "MeshCore-Analyzer-KeyHelp-Frontend.zip") -CompressionLevel Optimal -Force
   if (!$FrontendOnly) {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
+    $goVersion = (& go version)
+    if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch "go1\.26\.9(?:\s|$)") {
+      throw "Go 1.26.9 ist fuer reproduzierbare Backendpakete erforderlich (gefunden: $goVersion)"
+    }
+    if (!$env:DB_NAME -or $env:DB_NAME -notmatch "_test$") {
+      throw "DB_NAME muss fuer den Release-Gate auf eine isolierte *_test-Datenbank zeigen."
+    }
+    if (!$env:DB_USER -or !$env:DB_PASSWORD) {
+      throw "DB_USER und DB_PASSWORD muessen fuer den MariaDB-Release-Gate gesetzt sein."
+    }
+    if ($env:DB_HOST -and $env:DB_HOST -notin @("127.0.0.1", "localhost")) {
+      throw "Der Paketbau akzeptiert fuer Tests ausschliesslich eine lokale MariaDB."
+    }
     Push-Location (Join-Path $root "backend")
     try {
       Run "go" @("mod", "verify")
-      Run "go" @("test", "-race", "./...")
+      Run "go" @("test", "-count=1", "./...")
       Run "go" @("vet", "./...")
+      if (!(Get-Command gcc -ErrorAction SilentlyContinue)) {
+        throw "GCC fehlt; der verpflichtende Go-Race-Detector darf nicht uebersprungen werden."
+      }
+      $env:CGO_ENABLED = "1"
+      Run "go" @("test", "-race", "-count=1", "./...")
     }
     finally { Pop-Location }
     Build-Backend "linux" "MeshCore-Analyzer-Backend-Linux-amd64.zip" "analyzer"
