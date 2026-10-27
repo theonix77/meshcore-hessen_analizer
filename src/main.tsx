@@ -20,6 +20,7 @@ import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
+import { LiteScopeHashMatrix } from "./LiteScopeHashMatrix";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
 import { payloadTypeMeaning } from "./protocol";
@@ -808,6 +809,7 @@ function App() {
               </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
               <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
+            <LiteScopeHashMatrix stations={node.stations} />
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               <p className="caption">Es gelten dieselben Scope-, Hash- und Repeaterfilter wie für die oben angezeigten Statistiken.</p>
