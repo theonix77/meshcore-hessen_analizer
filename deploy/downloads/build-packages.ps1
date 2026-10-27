@@ -108,9 +108,16 @@ try {
   # Local archive builds must not bypass the original unit and browser gates.
   # Playwright Chromium must already be installed; never silently skip E2E.
   Run $npm @("test")
-  # Der Release-Gate laeuft absichtlich seriell: parallele Browserstarts waren
-  # auf dem kleinsten unterstuetzten Build-Host sporadisch im Kaltstart-Timeout.
-  Run $npm @("run", "test:e2e", "--", "--workers=1")
+  # Test the static production output, not Vite's cold on-demand transform.
+  # This is also the exact root build later packed for KeyHelp.
+  Run $npm @("run", "build")
+  $nodePath = (Get-Command node).Source
+  $env:PLAYWRIGHT_WEB_COMMAND = '"' + $nodePath + '" node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5173 --strictPort'
+  try {
+    # The release gate is intentionally serial for small supported build hosts.
+    Run $npm @("run", "test:e2e", "--", "--workers=1")
+  }
+  finally { Remove-Item Env:PLAYWRIGHT_WEB_COMMAND -ErrorAction SilentlyContinue }
   Run $npm @("audit", "--audit-level=high")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
   Build-Xampp "MeshCore Hessen Analizer" "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip"
@@ -201,5 +208,6 @@ finally {
   Remove-Item Env:GOOS -ErrorAction SilentlyContinue
   Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
   Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
+  Remove-Item Env:PLAYWRIGHT_WEB_COMMAND -ErrorAction SilentlyContinue
   Pop-Location
 }
