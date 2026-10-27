@@ -22,7 +22,7 @@ var windowsAbsolutePath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 // as part of this URL. Authentication must be stored separately and encrypted.
 func BrokerEndpoint(raw string) (string, error) {
 	if raw == "" || len(raw) > 512 || strings.TrimSpace(raw) != raw ||
-		strings.ContainsAny(raw, "\r\n\x00") {
+		strings.ContainsAny(raw, "\r\n\x00#") {
 		return "", errors.New("MQTT-Brokeradresse ungültig")
 	}
 	u, err := url.Parse(raw)
