@@ -21,6 +21,7 @@ Die Upstream-Komponente verwendet React/MUI, React Router, i18next und serversei
 - Unterscheidung zwischen belegten ersten-Byte-Bereichen und tatsächlicher **Präfixmehrdeutigkeit** unter lokal bekannten Repeater-Public-Keys, inklusive gruppierter Namen. Gleicher erster Bytebereich bei zwei Byte bedeutet ausdrücklich **keine** 2-Byte-Kollision.
 - Deduplizierung von vollständig identischen 32-Byte-Public-Keys, Ausschluss ungültiger Keys, Begrenzung der Anzeige auf 256 Zellen, keine potenziell Milliarden Zellen bei 4 Byte.
 - Responsives HTML/CSS, Tastaturbedienbarkeit durch Buttons, Hell-/Dunkelmodus der bereits vorhandenen Anwendung.
+- Ein Repeater in der Detailansicht kann über **„Zum Hop-Test hinzufügen“** an den bereits vorhandenen manuellen Hop-Test übergeben werden. Das wählt lediglich den lokalen Kontakt als Route; ein Trace wird dadurch nicht gesendet.
 - Keine automatische Funkübertragung, kein Websocket, keine Observer-/MQTT-Verbindung, kein neues Adminrecht, kein Speichern oder Hochladen dieser Daten.
 
 ## Sicherheits- und Dateninterpretation
