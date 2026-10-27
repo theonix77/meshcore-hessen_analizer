@@ -4,6 +4,8 @@
 
 **Geprüfte Stände:** Ausgangs-`main` `8a4fb6a696a5282ed41a100178b011e636416b73`; historischer Releasequellstand `bdf33f9d54b8351b623980f74634cb0da38c3963`; Korrekturbranch `codex/r1-release-abnahme-20261027`. PR #4 ist seit 26.10.2026 gemergt. Alle nachfolgenden Prüfungen liefen unter Windows 11 in isolierten Arbeits- und Datenbankverzeichnissen; keine produktive Datenbank, kein Pi und kein Observer/MQTT-Dienst wurde verwendet.
 
+**Finaler Paketlauf:** Commit `17904bc53ab6654e48bae26a47c38595b19416ea`, 27.10.2026 ab 17:09 Uhr Europe/Berlin. Sämtliche vom Paketbauer ausgegebenen Gate-Exitcodes waren 0. Die fünf finalen ZIP-SHA-256 sind `d8edf78a…382d` (Linux), `875df6ca…f60f` (Windows), `c75a5b21…ee41` (KeyHelp), `0b21f697…0fea` (XAMPP Bestandsordner) und `785268ea…e77b` (XAMPP Standard); die vollständigen Werte stehen im veröffentlichten `SHA256SUMS.txt`. Die erneute ZIP-Sicherheitsprüfung fand keine absoluten/traversierenden Pfade und keine leeren Produktionsdateien. Das Windows-Binary startete mit `-h` (Exit 0); beide Binärdateien enthalten `vcs.revision=17904bc…`, `vcs.modified=false`, Go 1.26.9 und das richtige GOOS/GOARCH.
+
 | Gruppe | Tatsächlicher Befehl / Umfang | Ergebnis |
 | --- | --- | --- |
 | Installation | Node 24.22.1, npm 8.19.4: `npm ci --include=optional --ignore-scripts` | Exit 0, 58 Pakete, 0 Schwachstellen |

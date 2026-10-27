@@ -2,7 +2,7 @@
 
 ## 27.10.2026 – technische R1-Abschlussabnahme in isolierter Umgebung
 
-Ausgangs-`main` war `8a4fb6a696a5282ed41a100178b011e636416b73`; PR #4 (`82ddb308e378911428830b5ad96f33c07760893f`) ist gemergt. Der historische Pre-Release `r1-rc-20261026-bdf33f9` basiert auf dem in `main` enthaltenen Commit `bdf33f9d54b8351b623980f74634cb0da38c3963` und bleibt unverändert. Wegen technischer Korrekturen an Release-Gate, wiederholbaren DB-Tests, systemd-Schreibrechten und Apache-CSP wird ein neuer Pre-Release `r1-rc-20261027-r1-audit` aus dem Korrekturstand erzeugt.
+Ausgangs-`main` war `8a4fb6a696a5282ed41a100178b011e636416b73`; PR #4 (`82ddb308e378911428830b5ad96f33c07760893f`) ist gemergt. Der historische Pre-Release `r1-rc-20261026-bdf33f9` basiert auf dem in `main` enthaltenen Commit `bdf33f9d54b8351b623980f74634cb0da38c3963` und bleibt unverändert. Wegen technischer Korrekturen an Release-Gate, wiederholbaren DB-Tests, systemd-Schreibrechten und Apache-CSP wurde der neue Pre-Release `r1-rc-20261027-r1-audit` aus dem vollständig grünen Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` erzeugt.
 
 **Technisch bestanden:** Node-24-Installation, drei Vite-/TypeScript-Zielbuilds, 210/210 Vitest-Tests, 68/68 serielle Chromium-E2E-Tests, npm-Audit ohne Befund, Go 1.26.9 `mod verify`, zwei aufeinanderfolgende vollständige MariaDB-Go-Läufe, Go Vet, echter Race Detector mit GCC/CGO, Windows-/Linux-amd64-Builds sowie echter Offline-Dump/Manifest/Restore in eine zweite eingeschränkt berechtigte Testdatenbank. Die vollständigen Befehle, Versionen, Exitcodes und Skip-Grenzen stehen am Anfang von [TESTS.md](TESTS.md).
 

@@ -9,7 +9,7 @@
 3. Die SHA-256-Prüfsumme vor dem Entpacken kontrollieren.
 4. Genau die passende XAMPP- oder KeyHelp-Variante installieren; die Varianten nicht miteinander vermischen.
 
-Der korrigierte Pre-Release zeigt auf den in der Releaseansicht ausgewiesenen Korrekturcommit und enthält ausschließlich daraus neu gebaute Pakete. Der ältere Satz stammt aus `bdf33f9d54b8351b623980f74634cb0da38c3963`; seine fünf ZIPs wurden am 27.10.2026 unabhängig gegen Manifest und GitHub-Digests bestätigt. Die GitHub-Actions-Jobs scheitern weiterhin vor ihren ersten eigentlichen Schritten; maßgeblich ist deshalb das reproduzierbare lokale Gate. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
+Der korrigierte Pre-Release zeigt auf Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` und enthält ausschließlich daraus neu gebaute Pakete. Der ältere Satz stammt aus `bdf33f9d54b8351b623980f74634cb0da38c3963`; seine fünf ZIPs wurden am 27.10.2026 unabhängig gegen Manifest und GitHub-Digests bestätigt. Die GitHub-Actions-Jobs scheitern weiterhin vor ihren ersten eigentlichen Schritten; maßgeblich ist deshalb das reproduzierbare lokale Gate. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
 
 ## Eine Anwendung – zielabhängige Installationsvarianten
 
