@@ -159,7 +159,7 @@ try {
     Build-Backend "windows" "MeshCore-Analyzer-Backend-Windows-amd64.zip" "analyzer.exe"
   }
   @(
-    "MeshCore Hessen Analyzer R1 - NICHT ABGENOMMENE ENTWICKLUNGSPAKETE",
+    "MeshCore Hessen Analyzer R1 - TECHNISCHER RELEASEKANDIDAT",
     "Quellcommit: $SourceCommit",
     "XAMPP Standard: ZIP nach C:\xampp\htdocs entpacken, URL http://localhost/meshcore-analyzer/",
     "XAMPP bisheriger Ordner: ZIP nach C:\xampp\htdocs entpacken, URL http://localhost/MeshCore%20Hessen%20Analizer/",
@@ -167,7 +167,7 @@ try {
     "Backend: niemals in htdocs/Webroot entpacken; benoetigt getrennte DB, sichere Konfiguration und Proxy.",
     "Ohne Go-Backend funktionieren nur browserlokale Funktionen.",
     "Anleitung: docs/DOWNLOADS_R1.md im GitHub-Repository",
-    "Keine R1-Freigabe ohne Gesamt- und Hardwareabnahme."
+    "Technischer Build geprueft; reale Hardware-, SMTP- und Zielsystemabnahme bleiben offen."
   ) | Set-Content -LiteralPath (Join-Path $workOut "BITTE-LESEN.txt") -Encoding UTF8
   $checks = @(Get-ChildItem -LiteralPath $workOut -Filter "*.zip" -File | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
