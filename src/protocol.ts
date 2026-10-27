@@ -1,6 +1,7 @@
 import { packetSections, type PacketSection } from "./litescopePacketSections";
 import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
 import { parseMeshCoreAdvertPublicFlags, type AdvertPublicFlags } from "./meshcoreAdvertPublic";
+import { meshCorePathFromBytes } from "./officialMeshCorePath";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -85,10 +86,10 @@ export function packet(b: Uint8Array): Packet {
   const layout = parseMeshCorePacketLayout(b);
   const scopes: number[] = layout.transportBytes
     ? [view(b).getUint16(1,true),view(b).getUint16(3,true)] : [];
-  const hashes = Array.from({ length: layout.hashCount }, (_, n) =>
-    hex(b.slice(layout.pathOffset+n*layout.hashSize,
-      layout.pathOffset+(n+1)*layout.hashSize)),
-  );
+  const hashes = meshCorePathFromBytes(
+    b.subarray(layout.pathOffset, layout.payloadOffset),
+    b[layout.pathOffset - 1]!,
+  ).hashes;
   return {
     route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][layout.routeType],
     type: layout.payloadType,
