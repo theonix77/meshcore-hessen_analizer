@@ -22,8 +22,9 @@ function statusText(cell: Cell, bytes: MatrixWidth) {
 }
 
 /** Source: locally known contact public keys only. Never claims live coverage. */
-export function LiteScopeHashMatrix({ stations }: {
+export function LiteScopeHashMatrix({ stations, onChooseRepeater }: {
   stations: Pick<Station, "key" | "name" | "type">[];
+  onChooseRepeater?: (key: string) => void;
 }) {
   const [bytes, setBytes] = useState<MatrixWidth>(1);
   const [selected, setSelected] = useState<string | null>(null);
@@ -93,6 +94,12 @@ export function LiteScopeHashMatrix({ stations }: {
               {group.nodes.map(n => <li key={n.pubKey}>
                 <span>{n.name || "Unbenannter Kontakt"}</span>
                 <small>{n.role === "repeater" ? "Repeater" : "Anderer Kontakt"} · {n.pubKey.slice(0, 12)}…</small>
+                {n.role === "repeater" && onChooseRepeater && <button type="button"
+                  className="hash-matrix-trace-link"
+                  onClick={() => onChooseRepeater(n.pubKey)}
+                  aria-label={`${n.name || "Repeater"} zum Hop-Test hinzufügen`}>
+                  Zum Hop-Test hinzufügen
+                </button>}
               </li>)}
             </ul>
           </div>)}
