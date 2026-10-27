@@ -41,11 +41,11 @@ function Build-Xampp([string]$folder, [string]$zipName) {
   }
   Copy-Item -LiteralPath $proxyExample -Destination (Join-Path $target "htaccess.fullmode.example")
   @(
-    "MeshCore Hessen Analyzer R1 – XAMPP-Vorabpaket (NICHT PRODUKTIV ABGENOMMEN)",
+    "MeshCore Hessen Analyzer R1 - XAMPP-Vorabpaket (NICHT PRODUKTIV ABGENOMMEN)",
     "Installationsordner: C:\\xampp\\htdocs\\$folder",
     "Browser: http://localhost/$([uri]::EscapeDataString($folder))/",
     "Der Analyzer funktioniert ohne Backend nur mit browserlokalen Funktionen.",
-    "Optionaler Backend-/Adminbetrieb: Die Datei htaccess.fullmode.example nach Prüfung",
+    "Optionaler Backend-/Adminbetrieb: Die Datei htaccess.fullmode.example nach Pruefung",
     "von mod_rewrite, mod_proxy, WebSocket-Upgrade und AllowOverride FileInfo",
     "ausschliesslich innerhalb DIESES Analyzerordners in .htaccess umbenennen.",
     "Die Proxyvorlage ist absichtlich nicht automatisch aktiv.",
@@ -108,8 +108,8 @@ try {
   # Local archive builds must not bypass the original unit and browser gates.
   # Playwright Chromium must already be installed; never silently skip E2E.
   Run $npm @("test")
-  # Der Release-Gate läuft absichtlich seriell: parallele Browserstarts waren
-  # auf dem kleinsten unterstützten Build-Host sporadisch im Kaltstart-Timeout.
+  # Der Release-Gate laeuft absichtlich seriell: parallele Browserstarts waren
+  # auf dem kleinsten unterstuetzten Build-Host sporadisch im Kaltstart-Timeout.
   Run $npm @("run", "test:e2e", "--", "--workers=1")
   Run $npm @("audit", "--audit-level=high")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
