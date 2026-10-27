@@ -1,5 +1,8 @@
 # Einziger Codex-Hauptauftrag — MeshCore Hessen Analyzer
 
+> **NEUE VERBINDLICHE BETREIBERENTSCHEIDUNG (27.10.2026):** [Verbindliche Betreiber- und Integrationsvorgaben](VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md) gehen früheren SSH-only- und pauschalen Admin-Aktivierungsverboten vor: MQTT-/Observer-Einstellungen, ausdrücklich beantragte Aktivierung und Deaktivierung ausschließlich über Admin nach Passwort + E-Mail-OTP, bei Mutationen zusätzliche frische Einmal-Step-up-Freigabe. Verschlüsselte Secrets, MariaDB, TLS, Audit, RBAC und Rate-Limits sind Pflicht. Bis zur bewussten Aktivierung deaktiviert und öffentlich unsichtbar. Kein Pi-/Produktivzugriff; nur lizenzierter Open-Source-Fremdcode. Alle übrigen Sicherheitsvorgaben dieses Dokuments bleiben bestehen.
+
+
 > **NEUE VERBINDLICHE ÄNDERUNG (19.10.2026):** Die primäre R1-Datenbank ist **MariaDB/MySQL** (KeyHelp und XAMPP), **nicht SQLite**. Siehe [`docs/DATENBANK_MARIADB_R1.md`](DATENBANK_MARIADB_R1.md). Die Codebasis aus Draft-PR #2 ist umzubauen, nicht zu ersetzen. Admin-GUI/Passwort+E-Mail-Code nach `docs/SICHERHEIT_ADMIN_R1.md`. XAMPP-Unterverzeichnis muss funktionieren. Ältere gegenteilige Angaben in dieser Datei sind durch diese Änderung übersteuert.
 
 **SICHERHEITSPRÄZISIERUNG R1 (verbindlich):** Ein voll funktionsfähiger Adminbereich ist **MUSS**. Admin-Login benötigt Passwort plus E-Mail-Einmalcode, Brute-Force-/Rate-Limit-Schutz, sichere Sessions und Sicherheitsabnahmetests. Die neuere [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) bzw. [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md) hat Vorrang vor älteren optionalen Admin-Formulierungen. Kein Account/SMTP-Zugang wird erfunden; Observer bleibt verborgen. Sicherheitsgrenzen des E-Mail-Codes gemäß NIST dokumentieren.
