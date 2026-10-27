@@ -12,7 +12,7 @@ const make = (id:string, provenance:"local"|"imported"|"unknown", snr?:number, r
 describe("liteScope signal histogram MIT integration", () => {
   it("creates equal-width bins and clamps to the edges", () => {
     const result=bucketizeLiteScope([-10,0,5,10,100],0,10,2);
-    expect(result.map(x=>x.count)).toEqual([1,4]);
+    expect(result.map(x=>x.count)).toEqual([2,3]);
     expect(result[0]).toMatchObject({lower:0,upper:5});
     expect(result[1]).toMatchObject({lower:5,upper:10});
   });
