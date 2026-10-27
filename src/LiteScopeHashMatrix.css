@@ -28,3 +28,4 @@
 .hash-matrix-legend-dot.hash-matrix-taken{background:var(--sidebar-active)}
 .hash-matrix-legend-dot.hash-matrix-collision{background:#b45309}
 .hash-matrix-legend-dot.hash-matrix-empty{background:var(--card)}
+.hash-matrix-trace-link{margin-top:7px;min-height:34px;padding:5px 9px;font-size:12px}
