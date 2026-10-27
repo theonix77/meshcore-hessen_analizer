@@ -1,4 +1,5 @@
 import { SerialDecoder } from "./protocol";
+import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 export interface Transport {
   send(b: Uint8Array): Promise<void>;
   close(): Promise<void>;
@@ -11,7 +12,6 @@ export function capabilities() {
     serial: isSecureContext && "serial" in navigator,
   };
 }
-const uuid = (n: string) => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`;
 
 /** Browser- und GATT-Fehler verständlich melden, ohne eine Hardwareursache zu erfinden. */
 export function bleError(error: unknown): Error {
@@ -43,7 +43,7 @@ export async function openBLE(
   let device: BluetoothDevice;
   try {
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [uuid("1")] }],
+      filters: [{ services: [Official.Ble.ServiceUuid] }],
     });
   } catch (error) {
     throw bleError(error);
@@ -68,9 +68,9 @@ export async function openBLE(
   device.addEventListener("gattserverdisconnected", onDisconnected);
   try {
     const server = await gatt.connect();
-    const service = await server.getPrimaryService(uuid("1"));
-    const tx = await service.getCharacteristic(uuid("2"));
-    rx = await service.getCharacteristic(uuid("3"));
+    const service = await server.getPrimaryService(Official.Ble.ServiceUuid);
+    const tx = await service.getCharacteristic(Official.Ble.CharacteristicUuidRx);
+    rx = await service.getCharacteristic(Official.Ble.CharacteristicUuidTx);
     rx.addEventListener("characteristicvaluechanged", onValue);
     await rx.startNotifications();
     return {
@@ -163,7 +163,7 @@ export async function openSerial(
       const writer = port.writable!.getWriter();
       try {
         await writer.write(
-          new Uint8Array([60, b.length & 255, b.length >> 8, ...b]),
+          new Uint8Array([Official.SerialFrameTypes.Outgoing, b.length & 255, b.length >> 8, ...b]),
         );
       } finally {
         writer.releaseLock();
