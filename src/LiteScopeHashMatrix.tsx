@@ -10,6 +10,7 @@
 import { useState } from "react";
 import type { Station } from "./protocol";
 import { buildLiteScopeHashMatrix, type MatrixWidth, type Cell } from "./litescopeHashMatrix";
+import { liteScopeHashColor } from "./litescopeHashColor";
 import "./LiteScopeHashMatrix.css";
 
 const HEX = "0123456789ABCDEF".split("");
@@ -87,7 +88,8 @@ export function LiteScopeHashMatrix({ stations, onChooseRepeater }: {
           <h3>Bytegruppe 0x{active.hex}</h3>
           <p className="caption">{statusText(active, bytes)}.
             Gleiche Präfixe sind lediglich Kandidaten für Hashkollisionen, keine nachgewiesenen Funkkonflikte.</p>
-          {active.groups.map(group => <div className="hash-matrix-subgroup" key={group.prefix}>
+          {active.groups.map(group => <div className="hash-matrix-subgroup" key={group.prefix}
+            style={{borderLeft:`4px solid ${liteScopeHashColor(group.prefix)}`}}>
             <strong>0x{group.prefix}</strong>
             <small>{group.routingCount} Repeater · {group.nodes.length} Kontakte</small>
             <ul>
