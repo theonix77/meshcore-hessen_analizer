@@ -34,6 +34,7 @@ func TestBrokerEndpointRejectsNonTLSUserInfoAndURLComponents(t *testing.T) {
 		"mqtts://broker.example.org:8883/",
 		"mqtts://broker.example.org:8883?password=SECRET",
 		"mqtts://broker.example.org:8883#fragment",
+		"mqtts://broker.example.org:8883#",
 		"mqtts://broker.example.org:0",
 		"mqtts://broker.example.org:65536",
 		"mqtts://broker.example.org:",
