@@ -33,8 +33,8 @@ export function LiteScopeHashMatrix({ stations }: {
     <h2>Hash-Matrix der bekannten Nodes</h2>
     <p>
       Interaktive 16 × 16-Matrix nach dem MIT-lizenzierten liteScope-Modul.
-      Es werden nur lokal bekannte Kontakte dargestellt – kein Live-Observer,
-      keine automatischen Abfragen und kein Nachweis einer Funkverbindung.
+      Es werden nur lokal bekannte Kontakte dargestellt – keine automatischen Abfragen,
+      keine Funksendungen und kein Nachweis einer Funkverbindung.
     </p>
     <div className="hash-matrix-widths" role="group" aria-label="Hashlänge">
       {([1, 2, 4] as const).map(width =>
