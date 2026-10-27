@@ -1,5 +1,6 @@
 import { packetSections, type PacketSection } from "./litescopePacketSections";
 import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
+import { parseMeshCoreAdvertPublicFlags, type AdvertPublicFlags } from "./meshcoreAdvertPublic";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -77,6 +78,8 @@ export interface Packet {
   tracePathSnrs?: number[];
   /** Public byte offsets only; raw messages remain private. */
   sections?: PacketSection[];
+  /** Public role/feature flags only, from the official MeshCore SDK; no payload. */
+  advert?: AdvertPublicFlags;
 }
 export function packet(b: Uint8Array): Packet {
   const layout = parseMeshCorePacketLayout(b);
@@ -95,6 +98,8 @@ export function packet(b: Uint8Array): Packet {
     scopes,
     payloadBytes: b.length-layout.payloadOffset,
     sections: packetSections(b),
+    ...(layout.payloadVersion === 1 && layout.payloadType === 4
+      ? {advert: parseMeshCoreAdvertPublicFlags(b) ?? undefined} : {}),
   };
 }
 
