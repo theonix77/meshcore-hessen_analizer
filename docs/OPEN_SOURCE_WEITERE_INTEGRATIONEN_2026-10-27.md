@@ -14,6 +14,7 @@
 | liteScope RF-Anzeige | selbes Commit – `frontend/src/pages/Analytics.tsx`, MIT | `src/LiteScopeSignalAnalytics.tsx` und CSS | Auf bestehende Browser-Empfangslogs reduzierte Balkengrafik, ohne die Observer-/MQTT-Backend-Abhängigkeit |
 | Offizielles MeshCore SDK ADVERT | `meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61` – `src/advert.js`, MIT, Liam Cottle | `src/meshcoreAdvertPublic.ts`, `src/protocol.ts::packet` | Öffentliche Typ-/Funktionsflags, sichtbar im manuellen Paket-JSON bei ADVERT |
 | Offizielles MeshCore SDK MeshCorePath | selbes Upstream-Commit – `src/meshcore_path.js`, MIT | `src/officialMeshCorePath.ts`, `src/protocol.ts::packet` | Pfadkennungen werden für Paketmonitor und Routing zentral durch SDK-adaptierten Parser erzeugt |
+| Offizielles MeshCore SDK Konstanten | `meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61` – `src/constants.js`, MIT, Liam Cottle | `src/officialMeshCoreConstants.ts`, `src/transport.ts`, `src/node.ts`, `src/protocol.ts` | BLE-UUIDs, serielles Framing und ausgewählte Companion-/Trace-Befehle verwenden offizielle statt duplizierter Konstanten |
 | Vorherige Übernahmen | liteScope `parseHexSections`, meshcore.js `src/packet.js`, MIT | `src/litescopePacketSections.ts`, `src/meshcorePacketLayout.ts` | Weiterhin in Paket-Details und Parser aktiv |
 
 Der unveränderte originale Lizenztext der Entwickler liegt unter
@@ -41,6 +42,7 @@ wurden nicht eingeführt.
 ## Nachweise und Pflichtprüfungen
 
 Neue Unit-Dateien:
+`src/officialMeshCoreConstants.test.ts`,
 `src/litescopeHashMatrix.test.ts`,
 `src/litescopeStats.test.ts`,
 `src/meshcoreAdvertPublic.test.ts`,
