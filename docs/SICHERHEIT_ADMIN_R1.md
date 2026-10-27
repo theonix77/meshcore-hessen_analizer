@@ -1,5 +1,8 @@
 # Verbindliche Sicherheits- und Adminfreigabe R1
 
+> **NEUE VERBINDLICHE BETREIBERENTSCHEIDUNG (27.10.2026):** [Verbindliche Betreiber- und Integrationsvorgaben](VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md) gehen früheren SSH-only- und pauschalen Admin-Aktivierungsverboten vor: MQTT-/Observer-Einstellungen, ausdrücklich beantragte Aktivierung und Deaktivierung ausschließlich über Admin nach Passwort + E-Mail-OTP, bei Mutationen zusätzliche frische Einmal-Step-up-Freigabe. Verschlüsselte Secrets, MariaDB, TLS, Audit, RBAC und Rate-Limits sind Pflicht. Bis zur bewussten Aktivierung deaktiviert und öffentlich unsichtbar. Kein Pi-/Produktivzugriff; nur lizenzierter Open-Source-Fremdcode. Alle übrigen Sicherheitsvorgaben dieses Dokuments bleiben bestehen.
+
+
 ## R1 Offline-Restore und Admin-Session-Sicherheit – 22.10.2026
 
 **Ausgangspunkt:** Entwicklungs-HEAD `4c30d1fb24780507cc140e8b753c2bcbe0d86873`. **Codecommits:** [`8ae7f934`](https://github.com/theonix77/meshcore-hessen_analizer/commit/8ae7f934c0cd95b4b88a74c2f3a1a9907d8996dd), [`e5470f19`](https://github.com/theonix77/meshcore-hessen_analizer/commit/e5470f1986afdbc638f5130d97f24833c6a2d2e4), [`661ab7c9`](https://github.com/theonix77/meshcore-hessen_analizer/commit/661ab7c91c4b1f39102c02dab5e024caf6dbddff).
