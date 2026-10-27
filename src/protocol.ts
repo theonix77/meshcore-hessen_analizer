@@ -2,6 +2,7 @@ import { packetSections, type PacketSection } from "./litescopePacketSections";
 import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
 import { parseMeshCoreAdvertPublicFlags, type AdvertPublicFlags } from "./meshcoreAdvertPublic";
 import { meshCorePathFromBytes } from "./officialMeshCorePath";
+import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -192,7 +193,7 @@ export function traceCommand(tag: number, hashes: string[], width = 1) {
   )
     throw Error("Ungültige Trace-Route oder zu viele Pfadbytes.");
   const b = new Uint8Array(10 + hashes.length * width);
-  b[0] = 36;
+  b[0] = Official.CommandCodes.SendTracePath;
   view(b).setUint32(1, tag, true);
   b[9] = Math.log2(width);
   b.set(unhex(hashes.join("")), 10);
@@ -213,7 +214,7 @@ export class SerialDecoder {
       let cursor = 0;
       while (this.buffer.length - cursor >= 3) {
         const length = this.buffer[cursor + 1] + 256 * this.buffer[cursor + 2];
-        if (this.buffer[cursor] !== 62 || length < 1 || length > 512) {
+        if (this.buffer[cursor] !== Official.SerialFrameTypes.Incoming || length < 1 || length > 512) {
           cursor++;
           continue;
         }
