@@ -12,6 +12,7 @@
 | liteScope HashMatrix | `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9` – `frontend/src/components/HashMatrix.tsx`, MIT, riko.dev | `src/litescopeHashMatrix.ts`, `src/LiteScopeHashMatrix.tsx`, `src/main.tsx` | „Regionen & Routing“, interaktive 1/2/4-Byte-Präfixgruppen, Hop-Test-Auswahl |
 | liteScope Stats.bucketize | selbes Upstream-Commit – `frontend/src/utils/stats.ts`, MIT | `src/litescopeStats.ts`, `src/LiteScopeSignalAnalytics.tsx`, `src/main.tsx` | „Paketmonitor“, SNR/RSSI-Verteilung lokaler bzw. importierter Werte |
 | liteScope RF-Anzeige | selbes Commit – `frontend/src/pages/Analytics.tsx`, MIT | `src/LiteScopeSignalAnalytics.tsx` und CSS | Auf bestehende Browser-Empfangslogs reduzierte Balkengrafik, ohne die Observer-/MQTT-Backend-Abhängigkeit |
+| liteScope Hash-Farben | `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9` – `frontend/src/utils/colors.ts::hashColor`, MIT | `src/litescopeHashColor.ts`, `src/LiteScopeHashMatrix.tsx` | Gleiche Präfixe erhalten stabile Markierungsfarben, ohne daraus Mess- oder Routingbeweise abzuleiten |
 | Offizielles MeshCore SDK ADVERT | `meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61` – `src/advert.js`, MIT, Liam Cottle | `src/meshcoreAdvertPublic.ts`, `src/protocol.ts::packet` | Öffentliche Typ-/Funktionsflags, sichtbar im manuellen Paket-JSON bei ADVERT |
 | Offizielles MeshCore SDK MeshCorePath | selbes Upstream-Commit – `src/meshcore_path.js`, MIT | `src/officialMeshCorePath.ts`, `src/protocol.ts::packet` | Pfadkennungen werden für Paketmonitor und Routing zentral durch SDK-adaptierten Parser erzeugt |
 | Offizielles MeshCore SDK Konstanten | `meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61` – `src/constants.js`, MIT, Liam Cottle | `src/officialMeshCoreConstants.ts`, `src/transport.ts`, `src/node.ts`, `src/protocol.ts` | BLE-UUIDs, serielles Framing und ausgewählte Companion-/Trace-Befehle verwenden offizielle statt duplizierter Konstanten |
@@ -42,6 +43,7 @@ wurden nicht eingeführt.
 ## Nachweise und Pflichtprüfungen
 
 Neue Unit-Dateien:
+`src/litescopeHashColor.test.ts`,
 `src/officialMeshCoreConstants.test.ts`,
 `src/litescopeHashMatrix.test.ts`,
 `src/litescopeStats.test.ts`,
