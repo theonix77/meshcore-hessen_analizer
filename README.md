@@ -1,5 +1,8 @@
 # MeshCore Hessen Analyzer – technischer R1-Releasekandidat
 
+> **Neue verbindliche Betreiberentscheidung 27.10.2026:** [Schutz- und Integrationsvorgaben](docs/VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md). Die frühere „nur SSH/keine Aktivierung“-Regel gilt für MQTT-/Observer-**Adminverwaltung** nicht mehr. Im Entwicklungsstand sind Konfiguration und bewusste Freischaltung ausschließlich nach Passwort, E-Mail-OTP und einmaligem Step-up vorgesehen; die veröffentlichten R1-Downloads enthalten diese neuen Funktionen noch nicht. Produktive Dienste bleiben ausgeschaltet, bis die neue Integration vollständig geprüft und freigegeben ist.
+
+
 **Installationsdownloads für XAMPP und KeyHelp:** [korrigierter GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Der vorherige Pre-Release `r1-rc-20261026-bdf33f9` bleibt unverändert als historischer technischer Kandidat erhalten. Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
 
 
@@ -55,6 +58,8 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 **Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
 
 **Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+
+**Neue tatsächliche Codeübernahme im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) für lokal bekannte Repeater-Hashpräfixe in „Regionen & Routing“, mit direkter Übergabe eines Repeaters an den manuellen Hop-Test. Sie benötigt kein MQTT. Die neuen Unit-/Browser-Tests sind angelegt, aber noch nicht ausgeführt; sie sind **nicht** Teil des historischen R1-Releasekandidaten.
 
 ## Aktueller Integrations- und Abnahmestand (27.10.2026)
 
