@@ -56,7 +56,7 @@ export function LiteScopeHashMatrix({ stations }: {
           {HEX.map(v => <span className="hash-matrix-axis" key={`header-${v}`}>{v}</span>)}
           {HEX.map((row, ri) => <div className="hash-matrix-row" key={row}>
             <span className="hash-matrix-axis" aria-hidden="true">{row}</span>
-            {HEX.map((col, ci) => {
+            {HEX.map((_, ci) => {
               const cell = matrix.cells[ri * 16 + ci]!;
               const highlight = active?.hex === cell.hex;
               return <button
