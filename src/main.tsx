@@ -809,7 +809,10 @@ function App() {
               </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
               <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
-            <LiteScopeHashMatrix stations={node.stations} />
+            <LiteScopeHashMatrix stations={node.stations} onChooseRepeater={key => {
+              const station=node.stations.find(station => station.key.toLowerCase() === key);
+              if (station) choose(station);
+            }} />
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               <p className="caption">Es gelten dieselben Scope-, Hash- und Repeaterfilter wie für die oben angezeigten Statistiken.</p>
