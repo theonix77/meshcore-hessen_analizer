@@ -21,6 +21,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { LiteScopeHashMatrix } from "./LiteScopeHashMatrix";
+import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
 import { payloadTypeMeaning } from "./protocol";
@@ -692,7 +693,7 @@ function App() {
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
             render(n=>n+1);
-          }}/></>
+          }}/><LiteScopeSignalAnalytics events={node.events} /></>
         )}
         {page === "Regionen & Routing" && (
           <>
