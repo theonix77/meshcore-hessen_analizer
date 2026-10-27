@@ -3,7 +3,7 @@
 .hash-matrix-widths,.hash-matrix-legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
 .hash-matrix-widths button[aria-pressed="true"]{background:#50d926;color:#071005;border-color:#50d926;font-weight:700}
 .hash-matrix-layout{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin:18px 0}
-.hash-matrix-scroller{max-width:100%;overflow-x:auto;padding:2px}
+.hash-matrix-scroller{max-width:100%;min-width:0;overflow-x:auto;padding:2px}
 .hash-matrix-grid{display:grid;grid-template-columns:22px repeat(16,32px);gap:2px;width:max-content}
 .hash-matrix-row{display:contents}
 .hash-matrix-axis{text-align:center;font-family:monospace;font-size:11px;line-height:32px;color:var(--subtle)}
