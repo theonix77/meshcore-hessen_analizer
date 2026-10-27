@@ -1,5 +1,35 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## 27.10.2026 – unabhängige R1-Abschlussprüfung und Korrekturlauf
+
+**Geprüfte Stände:** Ausgangs-`main` `8a4fb6a696a5282ed41a100178b011e636416b73`; historischer Releasequellstand `bdf33f9d54b8351b623980f74634cb0da38c3963`; Korrekturbranch `codex/r1-release-abnahme-20261027`. PR #4 ist seit 26.10.2026 gemergt. Alle nachfolgenden Prüfungen liefen unter Windows 11 in isolierten Arbeits- und Datenbankverzeichnissen; keine produktive Datenbank, kein Pi und kein Observer/MQTT-Dienst wurde verwendet.
+
+**Finaler Paketlauf:** Commit `17904bc53ab6654e48bae26a47c38595b19416ea`, 27.10.2026 ab 17:09 Uhr Europe/Berlin. Sämtliche vom Paketbauer ausgegebenen Gate-Exitcodes waren 0. Die fünf finalen ZIP-SHA-256 sind `d8edf78a…382d` (Linux), `875df6ca…f60f` (Windows), `c75a5b21…ee41` (KeyHelp), `0b21f697…0fea` (XAMPP Bestandsordner) und `785268ea…e77b` (XAMPP Standard); die vollständigen Werte stehen im veröffentlichten `SHA256SUMS.txt`. Die erneute ZIP-Sicherheitsprüfung fand keine absoluten/traversierenden Pfade und keine leeren Produktionsdateien. Das Windows-Binary startete mit `-h` (Exit 0); beide Binärdateien enthalten `vcs.revision=17904bc…`, `vcs.modified=false`, Go 1.26.9 und das richtige GOOS/GOARCH.
+
+| Gruppe | Tatsächlicher Befehl / Umfang | Ergebnis |
+| --- | --- | --- |
+| Installation | Node 24.22.1, npm 8.19.4: `npm ci --include=optional --ignore-scripts` | Exit 0, 58 Pakete, 0 Schwachstellen |
+| Frontend | `npm run build`; XAMPP-Build für `meshcore-analyzer` und `MeshCore Hessen Analizer` | alle Exit 0; erwartete Root-, Unterordner- und `%20`-Assetpfade |
+| Vitest | Node 24: `vitest run` | Exit 0, 28 Dateien, **210 bestanden**, 0 fehlgeschlagen |
+| Browser | `playwright test --workers=1` mit Chromium | Exit 0, **68 bestanden**, 0 fehlgeschlagen; Desktop- und Mobilansichten enthalten |
+| npm-Sicherheit | `npm audit --audit-level=high` | Exit 0, 0 Schwachstellen |
+| Go | Go 1.26.9: `go mod verify`, `go test -count=1 ./...`, Wiederholung desselben Laufs, `go vet ./...` | alle Exit 0; beide vollständigen MariaDB-Läufe bestanden |
+| Race Detector | GCC 15.2.0, `CGO_ENABLED=1 go test -race -count=1 ./...` | Exit 0; 145 Test-/Untertest-Passereignisse, 0 Fail; `TestComposeDatabaseTLSLive` und `TestComposeApplicationCRUD` bewusst übersprungen, Paket `internal/future` ohne Tests |
+| Backendbuild | `CGO_ENABLED=0` für Windows amd64 und Linux amd64 | beide Exit 0; Windows PE und Linux ELF64; Go-Buildinfo mit korrektem Commit/GOOS/GOARCH |
+| Backup/Restore | Backend-CLI `-backup-db`, danach `-restore-db ... -confirm-test-restore` gegen getrennte, eingeschränkt berechtigte MariaDB-Testdatenbank | Exit 0; 48.026-Byte-Dump, SHA-256-Manifest, Restore mit Schema-Version 5 und drei verifizierten Kerntabellen |
+
+**MariaDB:** native XAMPP-MariaDB 10.4.32 auf ausschließlich lokalem Testport, eigene Datenbanken mit `_test`/`_restore`, synthetische SMTP-Zustellung. Die Gesamtsuite deckt Migrationen 001–005, CRUD, Passwort/OTP, Sessions, Rate-Limits, Logout, Rollen, Step-up, DB-Ausfall und TLS-Negativfälle ab. Die vier zuvor fest kodierten Testkonten wurden mit kryptographisch zufälligen Testsuffixen versehen; danach bestanden zwei normale Läufe und der Race-Lauf nacheinander auf derselben Datenbank.
+
+**Browser-Anlauf:** Ein erster paralleler Playwright-Lauf hatte beim Kaltstart 10 `page.goto`-Timeouts und 58 Erfolge. Der unveränderte vollständige Lauf mit einem Worker bestand 68/68. Der Release-Gate verwendet deshalb für reproduzierbare kleine Buildhosts ausdrücklich `--workers=1`; Tests wurden nicht entfernt oder abgeschwächt.
+
+**Release-Gate-Anlauf:** Der erste Lauf des korrigierten Skripts unter Windows PowerShell 5 endete mit Exit 1 noch vor den Tests, weil die bestehende UTF-8-Datei ohne BOM nicht-ASCII-Zeichen enthielt und dadurch falsch geparst wurde. Das Skript ist nun vollständig ASCII-kompatibel; dieser Fehllauf wird nicht als Testfehler oder Erfolg umetikettiert.
+
+Ein anschließender sauberer Gate-Lauf bestand 210/210 Vitest-Prüfungen, brach jedoch mit **65/68** Playwright-Prüfungen ab: Drei erste Desktop-Navigationen warteten beim frisch installierten Vite-Entwicklungskaltstart jeweils exakt 30 Sekunden; dieselben Mobilfälle und alle folgenden Fälle bestanden. Der Release-Gate baut nun zuerst die Produktionsdateien und lässt Playwright seriell gegen `vite preview` laufen. Dadurch wird der tatsächlich auszuliefernde statische Build geprüft und kein Timeout erhöht, kein Test entfernt und kein Fehler ignoriert.
+
+**Alter Pre-Release:** Alle sieben offiziellen Assets von `r1-rc-20261026-bdf33f9` wurden erneut heruntergeladen. Die fünf ZIP-Hashes stimmen jeweils dreifach überein (lokale Berechnung, `SHA256SUMS.txt`, GitHub-Digest); das Manifest enthält genau fünf eindeutige ZIPs. Keine ZIP-Slip-/Absolutpfade, leeren Produktionsdateien oder eingebetteten Geheimnisse gefunden. Windows-Binary: PE64, `-h` Exit 0, fehlende DB-Konfiguration Exit 1 mit sachlicher Meldung. Linux-Binary: ELF64 und korrekte Go-Buildmetadaten; mangels unabhängiger Linux-Laufzeit nicht nativ gestartet. Der damalige genaue Paketbaubefehl ist nicht rekonstruierbar: Das zugehörige unveränderte Skript verlangte Race, während der Bericht Race als nicht ausführbar ausweist. Daher ist nur ein abweichender/manueller Buildpfad belegbar, nicht dessen genaue Befehlsfolge.
+
+**Nicht ausgeführt / externe Abnahme:** Docker-/Compose-Live-TLS (für den No-Docker-Release nicht erforderlich), reales USB/BLE, echter Funk-/Hop-Trace, echte SMTP-Mailbox, produktives KeyHelp/Apache/HTTPS/WebSocket/MariaDB und nativer Start des Linux-Releasebinarys. GitHub Actions startet weiterhin keine eigentlichen Jobschritte und ist deshalb kein positiver oder negativer Anwendungsnachweis. Die folgenden Abschnitte sind ausdrücklich **historische Teilprotokolle** und nicht der aktuelle Projektstatus.
+
 ## 25.10.2026 – Echte Open-Source-Integration liteScope (Paketbyteabschnitte)
 
 **Upstream:** `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, `frontend/src/components/PacketDetailPanel.tsx::parseHexSections`; Copyright (c) 2026 riko.dev, MIT. Lizenztext: `third_party/litescope/LICENSE.md`, Attribution: `THIRD_PARTY_NOTICES.md`.

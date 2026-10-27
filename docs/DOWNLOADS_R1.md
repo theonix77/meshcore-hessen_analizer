@@ -4,12 +4,12 @@
 
 ## Fertige Pakete von GitHub laden
 
-1. [GitHub-Pre-Release `r1-rc-20261026-bdf33f9`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261026-bdf33f9) öffnen.
+1. [GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) öffnen. Der ältere Kandidat `r1-rc-20261026-bdf33f9` bleibt unverändert und dient nur der historischen Nachvollziehbarkeit.
 2. Unter **Assets** das zur Plattform passende Frontend- und gegebenenfalls Backend-ZIP sowie `SHA256SUMS.txt` und `BITTE-LESEN.txt` herunterladen.
 3. Die SHA-256-Prüfsumme vor dem Entpacken kontrollieren.
 4. Genau die passende XAMPP- oder KeyHelp-Variante installieren; die Varianten nicht miteinander vermischen.
 
-Die veröffentlichten Dateien stammen aus Commit `bdf33f9d54b8351b623980f74634cb0da38c3963`, der in `main` enthalten ist. Die GitHub-Actions-Jobs scheiterten vor ihren ersten eigentlichen Schritten; die Assets wurden deshalb nach dem dokumentierten erfolgreichen lokalen Test-, Build-, Archiv- und Prüfsummenlauf als Pre-Release hochgeladen. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
+Der korrigierte Pre-Release zeigt auf Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` und enthält ausschließlich daraus neu gebaute Pakete. Der ältere Satz stammt aus `bdf33f9d54b8351b623980f74634cb0da38c3963`; seine fünf ZIPs wurden am 27.10.2026 unabhängig gegen Manifest und GitHub-Digests bestätigt. Die GitHub-Actions-Jobs scheitern weiterhin vor ihren ersten eigentlichen Schritten; maßgeblich ist deshalb das reproduzierbare lokale Gate. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
 
 ## Eine Anwendung – zielabhängige Installationsvarianten
 
@@ -20,7 +20,7 @@ Die veröffentlichten Dateien stammen aus Commit `bdf33f9d54b8351b623980f74634cb
 - **Go-Backend:** Nur bei benötigter Backend-/Adminfunktion zusätzlich **ein** zur Serverplattform passendes Go-Binary außerhalb des Webroots einsetzen. Das Backend ist ein technischer Dienst derselben Anwendung, keine zweite Website.
 - **MariaDB/MySQL:** Eigene Datenbank für die Backend-/Adminfunktionen; niemals die KeyHelp-interne Datenbank oder einen öffentlichen Webroot dafür benutzen.
 
-Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine Zahl gleichzeitig benötigter Installationen. Der veröffentlichte Satz enthält fünf geprüfte Archive desselben Quellstands. Der Go-Race-Test konnte auf dem Windows-Buildrechner ohne GCC/CGO nicht ausgeführt werden und wird ausdrücklich nicht als bestanden bezeichnet.
+Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine Zahl gleichzeitig benötigter Installationen. Der veröffentlichte Satz enthält fünf geprüfte Archive desselben Quellstands. Für den korrigierten Kandidaten ist der Go-Race-Test unter Windows mit GCC 15.2.0 und CGO tatsächlich bestanden; das Release-Gate verweigert Backendpakete, wenn GCC oder der Race-Test fehlt.
 
 ## Paketübersicht
 
@@ -76,7 +76,7 @@ $env:DB_TLS_MODE = 'disabled'
 powershell -ExecutionPolicy Bypass -File .\deploy\downloads\build-packages.ps1
 ```
 
-Die Platzhalter werden durch **eigene** Testzugangsdaten ersetzt; keine Geheimnisse in Git, Logs oder Tickets speichern. Der bestehende Paketbauer verlangt nun vor dem Archivieren `npm ci`, alle Vitest- und Playwright-Tests, `npm audit --audit-level=high`, Vite/TypeScript-Build sowie bei den Backendvarianten `go mod verify`, `go test -race ./...` und `go vet ./...`. Die Tests benötigen die im Repository vorgesehene Testdatenbank. Ein fehlerhafter Lauf erzeugt keinen **neuen** vollständigen Paketsatz.
+Die Platzhalter werden durch **eigene** Testzugangsdaten ersetzt; keine Geheimnisse in Git, Logs oder Tickets speichern. Zusätzlich muss `gcc` für CGO im `PATH` liegen. Der Paketbauer verlangt vor dem Archivieren `npm ci`, alle Vitest-Tests, 68 serielle Playwright-Prüfungen, `npm audit --audit-level=high`, Vite/TypeScript-Build sowie bei den Backendvarianten Go 1.26.9, `go mod verify`, `go test -count=1 ./...`, `go vet ./...` und separat `go test -race -count=1 ./...`. `DB_NAME` muss auf `_test` enden und der Host Loopback sein. Jeder Befehl und Exitcode wird ausgegeben; ein fehlerhafter oder nicht ausführbarer Pflichtlauf erzeugt keinen neuen vollständigen Paketsatz.
 
 **Isoliertes Linux mit PowerShell 7**, im gleichen Checkout nach Installation der Toolchains und des Playwright-Browsers:
 
@@ -90,4 +90,4 @@ bash deploy/downloads/build-local-linux.sh
 
 `build-local-linux.sh` verweigert falsche Node-/Go-Version, unsauberen oder falschen Git-Branch, fehlende Testdatenbank-Einstellungen und ruft **denselben vorhandenen Paketbauer** auf. Anschliessend prueft es `SHA256SUMS.txt` mit `sha256sum -c`. Auf beiden Systemen ist jede generierte ZIP ein alternatives Installationsziel desselben Analyzers, keine zweite Anwendung.
 
-**Nachweise statt Behauptungen:** Fuer Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` sind Frontendtests, Browsertests, Produktionsbuilds, npm-Audit, native MariaDB-Go-Tests, Go-Vet, beide Backendbuilds, Archive und SHA-256-Pruefsummen lokal nachgewiesen. Der Go-Race-Test sowie Browser-Hardware-, echte SMTP- und KeyHelp-Abnahmen bleiben offen und werden nicht als erfolgreich dargestellt.
+**Nachweise statt Behauptungen:** Der Korrekturstand wurde mit Frontendtests, Browsertests, Produktionsbuilds, npm-Audit, wiederholten nativen MariaDB-Go-Tests, Go-Vet, echtem Go-Race-Detector, beiden Backendbuilds, realem Dump/Restore, Archiven und SHA-256-Pruefsummen lokal geprüft. Browser-Hardware-, echte Funk-/SMTP-, nativer Linuxstart und KeyHelp-Zielsystemabnahme bleiben offen und werden nicht als erfolgreich dargestellt.

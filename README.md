@@ -1,6 +1,6 @@
 # MeshCore Hessen Analyzer – technischer R1-Releasekandidat
 
-**Installationsdownloads für XAMPP und KeyHelp:** [GitHub-Pre-Release `r1-rc-20261026-bdf33f9`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261026-bdf33f9) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite. Der Pre-Release enthält drei Frontendvarianten, Linux-/Windows-Backend, `SHA256SUMS.txt` und `BITTE-LESEN.txt`; Paketquellstand ist `bdf33f9d54b8351b623980f74634cb0da38c3963`.
+**Installationsdownloads für XAMPP und KeyHelp:** [korrigierter GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Der vorherige Pre-Release `r1-rc-20261026-bdf33f9` bleibt unverändert als historischer technischer Kandidat erhalten. Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
 
 
 **Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
@@ -56,9 +56,11 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 
 **Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
 
-## Aktueller Integrations- und Abnahmestand (26.10.2026)
+## Aktueller Integrations- und Abnahmestand (27.10.2026)
 
-Der geprüfte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde über [PR #4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) in `main` integriert. Lokal bestanden 210 Vitest-Tests, 68 Playwright-Prüfungen für Desktop/Mobil, alle Vite-/TypeScript-Zielbuilds, `npm audit` ohne Befund, `go mod verify`, die vollständige Go-Suite gegen eine getrennte native MariaDB und `go vet`. Fünf Installations-ZIPs, Binärmetadaten und SHA-256-Prüfsummen wurden kontrolliert und als Pre-Release veröffentlicht. **Nicht als bestanden behauptet:** Go-Race ohne verfügbare GCC/CGO-Toolchain sowie reale USB-/BLE-/Funk-, SMTP- und produktive KeyHelp-Abnahmen. Die GitHub-Actions-Läufe scheiterten erneut vor ihren eigentlichen Testschritten; maßgeblich sind daher die konkret protokollierten lokalen Prüfungen. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
+PR [#4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) ist gemergt; Ausgangs-`main` der Abschlussprüfung war `8a4fb6a696a5282ed41a100178b011e636416b73`. Der alte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde unabhängig heruntergeladen: alle fünf ZIP-Hashes stimmen mit `SHA256SUMS.txt` und den GitHub-Digests überein, die Archive sind strukturell sicher und die Windows-Binärdatei startet. Der damalige genaue Buildbefehl ist jedoch nicht beweisbar, weil das unveränderte Skript ohne Race-Toolchain nicht bis zu den Backendpaketen gelangen konnte.
+
+Der korrigierte Paketbauer protokolliert jeden Gate-Befehl und Exitcode, verlangt Node 24, Go 1.26.9, eine lokale `*_test`-MariaDB sowie GCC/CGO und führt normale Go-Tests **und** `go test -race` getrennt aus. Der finale Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` bestand 210 Vitest-Tests, 68 serielle Playwright-Prüfungen für Desktop/Mobil, alle Vite-/TypeScript-Zielbuilds, `npm audit` ohne Befund, `go mod verify`, die vollständige Go-Suite gegen MariaDB 10.4.32, `go vet`, Windows-/Linux-Crossbuild und den Race Detector. Ein echter Offline-Dump mit Manifest und Restore in eine zweite eingeschränkte Testdatenbank wurde ebenfalls erfolgreich ausgeführt. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
 
 ## Tatsächlicher Code in diesem Branch
 
@@ -71,7 +73,7 @@ Der geprüfte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde �
 
 ## Aktuelle Einschränkungen
 
-Der Adminbereich ist **noch nicht vollständig nach den SEC- und DB-Anforderungen abgenommen**. In früheren Berichten als fehlend bezeichnete Rollen-/Konto-/Step-up-/E-Mail-/Recovery-/Backupfunktionen wurden später teilweise implementiert; der Stand ist ausschließlich anhand des **aktuellen Codes** und geeigneter Tests zu bewerten. Nicht ausgeführte Tests sind kein Nachweis für fehlende Implementierung. Echte SMTP-, MariaDB-, Browser-, KeyHelp- und Sicherheitsabnahmen bleiben erforderlich.
+Der Adminbereich einschließlich Passwort plus synthetisch zugestelltem E-Mail-Einmalcode, Rollen, Step-up, Sessions, Rate-Limits und Backup/Restore ist in der isolierten Entwicklungsumgebung automatisiert geprüft. Offen bleiben echte SMTP-Zustellung, reale USB-/BLE-/Funkhardware sowie Installation und Sicherheitsabnahme auf dem produktiven KeyHelp-Zielsystem. Diese externen Prüfungen sind keine Freigabe zur Änderung des Servers oder Raspberry Pi.
 
 **Build-/Testergebnisse:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) für Commit **232e32b7** ist erfolgreich: Frontend, XAMPP-Assetpfade einschließlich des tatsächlichen Ordners mit Leerzeichen, Node-Mocktests, Admin-Browserprüfungen, MariaDB-Go-Tests und isolierter Restore. Die reale PC-Node-Verbindung und Hosting sind noch nicht abgenommen.
 
@@ -90,7 +92,7 @@ Im Backend (nach Einrichtung einer **eigenen** Datenbank und serverseitiger Umge
 
 ```sh
 cd backend
-go mod tidy
+go mod verify
 go test ./...
 go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
 ```
@@ -107,10 +109,10 @@ Das Frontend-ZIP wird nur in den Webroot der **eigenen Analyzer-Subdomain** entp
 
 ```sh
 sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin meshcore-analyzer
-sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0750 /opt/meshcore-analyzer
+sudo install -d -o root -g meshcore-analyzer -m 0750 /opt/meshcore-analyzer
 sudo install -d -o root -g meshcore-analyzer -m 0750 /etc/meshcore-analyzer
 sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0700 /var/lib/meshcore-analyzer/backups
-sudo install -o meshcore-analyzer -g meshcore-analyzer -m 0750 analyzer /opt/meshcore-analyzer/analyzer
+sudo install -o root -g meshcore-analyzer -m 0750 analyzer /opt/meshcore-analyzer/analyzer
 ```
 
 Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schritte nicht erzwingen. Dann muss der Betreiber einen unterstützten Dienstweg oder einen getrennten freigegebenen Backend-Host bereitstellen; das statische Frontend bleibt unabhängig nutzbar.

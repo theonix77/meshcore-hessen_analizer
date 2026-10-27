@@ -15,7 +15,7 @@
 
 1. Eigene Analyzer-Subdomain und HTTPS-Zertifikat über die vorhandene KeyHelp-Verwaltung konfigurieren. Bereits vorhandene ACME-Challenges/VHosts/SSL-Einstellungen bleiben unverändert.
 2. Statischen Frontendbuild mit `npm run build` erzeugen und **nur dist/** in den Subdomain-Webroot deployen.
-3. Falls eigene Hintergrunddienste erlaubt sind, Go-Binärdatei außerhalb des Webroots betreiben. Credentials nur in privater Environment-Datei (Berechtigung 0600, Eigentümer Dienstkonto), Anwendungsdatenbank getrennt von KeyHelp-Interna.
+3. Falls eigene Hintergrunddienste erlaubt sind, Go-Binärdatei außerhalb des Webroots betreiben. Credentials nur in privater Environment-Datei (Berechtigung `0640`, Eigentümer `root`, Gruppe des Dienstkontos), Anwendungsdatenbank getrennt von KeyHelp-Interna. Das Dienstkonto erhält keinen Schreibzugriff auf diese Datei.
 4. Erreichbarkeit des Go-Dienstes auf Loopback prüfen; das mitgelieferte Apache-Direktivenfragment nur auf der **eigenen Subdomain** nach KeyHelp-kompatibler Bestandsaufnahme und Apache-Konfigurationstest verwenden. `/api/` und `/ws/` müssen korrekt zum Go-Dienst weitergeleitet werden.
 5. SMTP mit vom Betreiber eingerichteter TLS-Mailbox konfigurieren. `SMTP_TLS_MODE=starttls` verlangt STARTTLS, `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierenden SMTP-Versand kann keine Administratoranmeldung abgeschlossen werden.
 6. Passwort-Hashes verwenden Argon2id (19 MiB, 2 Durchläufe, Parallelität 1). E-Mail-Codes gelten fünf Minuten und können nur einmal verwendet werden. Sie sind **nicht phishing-resistente MFA**.

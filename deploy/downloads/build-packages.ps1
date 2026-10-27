@@ -10,8 +10,11 @@ $stage = Join-Path $out "_stage"
 # Fresh archives stay separate from the last published set until build succeeds.
 $workOut = Join-Path $stage "_publish"
 function Run([string]$exe, [string[]]$arguments) {
+  Write-Host (">>> " + $exe + " " + ($arguments -join " "))
   & $exe @arguments
-  if ($LASTEXITCODE -ne 0) { throw "$exe fehlgeschlagen mit Code $LASTEXITCODE" }
+  $exitCode = $LASTEXITCODE
+  Write-Host "<<< Exitcode $exitCode"
+  if ($exitCode -ne 0) { throw "$exe fehlgeschlagen mit Code $exitCode" }
 }
 function Build-Xampp([string]$folder, [string]$zipName) {
   $env:ANALYZER_XAMPP_FOLDER = $folder
@@ -38,11 +41,11 @@ function Build-Xampp([string]$folder, [string]$zipName) {
   }
   Copy-Item -LiteralPath $proxyExample -Destination (Join-Path $target "htaccess.fullmode.example")
   @(
-    "MeshCore Hessen Analyzer R1 – XAMPP-Vorabpaket (NICHT PRODUKTIV ABGENOMMEN)",
+    "MeshCore Hessen Analyzer R1 - XAMPP-Vorabpaket (NICHT PRODUKTIV ABGENOMMEN)",
     "Installationsordner: C:\\xampp\\htdocs\\$folder",
     "Browser: http://localhost/$([uri]::EscapeDataString($folder))/",
     "Der Analyzer funktioniert ohne Backend nur mit browserlokalen Funktionen.",
-    "Optionaler Backend-/Adminbetrieb: Die Datei htaccess.fullmode.example nach Prüfung",
+    "Optionaler Backend-/Adminbetrieb: Die Datei htaccess.fullmode.example nach Pruefung",
     "von mod_rewrite, mod_proxy, WebSocket-Upgrade und AllowOverride FileInfo",
     "ausschliesslich innerhalb DIESES Analyzerordners in .htaccess umbenennen.",
     "Die Proxyvorlage ist absichtlich nicht automatisch aktiv.",
@@ -105,7 +108,16 @@ try {
   # Local archive builds must not bypass the original unit and browser gates.
   # Playwright Chromium must already be installed; never silently skip E2E.
   Run $npm @("test")
-  Run $npm @("run", "test:e2e")
+  # Test the static production output, not Vite's cold on-demand transform.
+  # This is also the exact root build later packed for KeyHelp.
+  Run $npm @("run", "build")
+  $nodePath = (Get-Command node).Source
+  $env:PLAYWRIGHT_WEB_COMMAND = '"' + $nodePath + '" node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5173 --strictPort'
+  try {
+    # The release gate is intentionally serial for small supported build hosts.
+    Run $npm @("run", "test:e2e", "--", "--workers=1")
+  }
+  finally { Remove-Item Env:PLAYWRIGHT_WEB_COMMAND -ErrorAction SilentlyContinue }
   Run $npm @("audit", "--audit-level=high")
   Build-Xampp "meshcore-analyzer" "MeshCore-Analyzer-XAMPP-Standard.zip"
   Build-Xampp "MeshCore Hessen Analizer" "MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip"
@@ -118,18 +130,36 @@ try {
   Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $workOut "MeshCore-Analyzer-KeyHelp-Frontend.zip") -CompressionLevel Optimal -Force
   if (!$FrontendOnly) {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
+    $goVersion = (& go version)
+    if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch "go1\.26\.9(?:\s|$)") {
+      throw "Go 1.26.9 ist fuer reproduzierbare Backendpakete erforderlich (gefunden: $goVersion)"
+    }
+    if (!$env:DB_NAME -or $env:DB_NAME -notmatch "_test$") {
+      throw "DB_NAME muss fuer den Release-Gate auf eine isolierte *_test-Datenbank zeigen."
+    }
+    if (!$env:DB_USER -or !$env:DB_PASSWORD) {
+      throw "DB_USER und DB_PASSWORD muessen fuer den MariaDB-Release-Gate gesetzt sein."
+    }
+    if ($env:DB_HOST -and $env:DB_HOST -notin @("127.0.0.1", "localhost")) {
+      throw "Der Paketbau akzeptiert fuer Tests ausschliesslich eine lokale MariaDB."
+    }
     Push-Location (Join-Path $root "backend")
     try {
       Run "go" @("mod", "verify")
-      Run "go" @("test", "-race", "./...")
+      Run "go" @("test", "-count=1", "./...")
       Run "go" @("vet", "./...")
+      if (!(Get-Command gcc -ErrorAction SilentlyContinue)) {
+        throw "GCC fehlt; der verpflichtende Go-Race-Detector darf nicht uebersprungen werden."
+      }
+      $env:CGO_ENABLED = "1"
+      Run "go" @("test", "-race", "-count=1", "./...")
     }
     finally { Pop-Location }
     Build-Backend "linux" "MeshCore-Analyzer-Backend-Linux-amd64.zip" "analyzer"
     Build-Backend "windows" "MeshCore-Analyzer-Backend-Windows-amd64.zip" "analyzer.exe"
   }
   @(
-    "MeshCore Hessen Analyzer R1 - NICHT ABGENOMMENE ENTWICKLUNGSPAKETE",
+    "MeshCore Hessen Analyzer R1 - TECHNISCHER RELEASEKANDIDAT",
     "Quellcommit: $SourceCommit",
     "XAMPP Standard: ZIP nach C:\xampp\htdocs entpacken, URL http://localhost/meshcore-analyzer/",
     "XAMPP bisheriger Ordner: ZIP nach C:\xampp\htdocs entpacken, URL http://localhost/MeshCore%20Hessen%20Analizer/",
@@ -137,7 +167,7 @@ try {
     "Backend: niemals in htdocs/Webroot entpacken; benoetigt getrennte DB, sichere Konfiguration und Proxy.",
     "Ohne Go-Backend funktionieren nur browserlokale Funktionen.",
     "Anleitung: docs/DOWNLOADS_R1.md im GitHub-Repository",
-    "Keine R1-Freigabe ohne Gesamt- und Hardwareabnahme."
+    "Technischer Build geprueft; reale Hardware-, SMTP- und Zielsystemabnahme bleiben offen."
   ) | Set-Content -LiteralPath (Join-Path $workOut "BITTE-LESEN.txt") -Encoding UTF8
   $checks = @(Get-ChildItem -LiteralPath $workOut -Filter "*.zip" -File | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
@@ -178,5 +208,6 @@ finally {
   Remove-Item Env:GOOS -ErrorAction SilentlyContinue
   Remove-Item Env:GOARCH -ErrorAction SilentlyContinue
   Remove-Item Env:CGO_ENABLED -ErrorAction SilentlyContinue
+  Remove-Item Env:PLAYWRIGHT_WEB_COMMAND -ErrorAction SilentlyContinue
   Pop-Location
 }
