@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { endAdminSession } from "./adminApi";
+
+export type ObserverLiveMessage = {
+  kind: "connected" | "observation";
+  id?: number;
+  observer_id?: string;
+  region?: string;
+  received_at?: string;
+  packet_fingerprint?: string;
+  packet_type?: number;
+  route_type?: number;
+  rssi?: number;
+  snr?: number;
+  raw_bytes?: number;
+};
+
+function streamUrl(): string {
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${location.host}${import.meta.env.BASE_URL}api/admin/observer/stream`;
+}
+
+/**
+ * This component is ONLY mounted inside the authorized administration page.
+ * The server independently verifies session, role, exact Origin, idle expiry
+ * and revocation; UI visibility is never treated as authentication.
+ */
+export function ObserverLiveStream({
+  onObservation,
+}: {
+  onObservation: (item: ObserverLiveMessage) => void;
+}) {
+  const [status, setStatus] = useState("Echtzeitkanal wird verbunden.");
+  const [received, setReceived] = useState(0);
+  useEffect(() => {
+    let stopped = false;
+    let socket: WebSocket | null = null;
+    let retry: number | undefined;
+    let attempts = 0;
+    const connect = () => {
+      if (stopped) return;
+      if (typeof WebSocket === "undefined") {
+        setStatus("WebSocket wird von diesem Browser nicht unterstützt. Historie über REST.");
+        return;
+      }
+      socket = new WebSocket(streamUrl());
+      socket.onopen = () => {
+        attempts = 0;
+        if (!stopped) setStatus("Geschützter Observer-Livekanal verbunden.");
+      };
+      socket.onmessage = event => {
+        if (stopped || typeof event.data !== "string" || event.data.length > 2048) return;
+        try {
+          const item: ObserverLiveMessage = JSON.parse(event.data);
+          if (item.kind !== "observation") return;
+          if (!Number.isSafeInteger(item.id) || !item.id ||
+              typeof item.observer_id !== "string" ||
+              typeof item.received_at !== "string" ||
+              typeof item.packet_fingerprint !== "string") return;
+          onObservation(item);
+          setReceived(n => n + 1);
+        } catch {
+          // Malformed events cannot update privileged UI state.
+        }
+      };
+      socket.onerror = () => {
+        if (!stopped) setStatus("Echtzeitverbindung unterbrochen; Wiederverbindung wird versucht.");
+      };
+      socket.onclose = event => {
+        if (stopped) return;
+        if (event.code === 1008) {
+          setStatus("Admin-Sitzung beendet.");
+          endAdminSession("expired");
+          return;
+        }
+        attempts = Math.min(attempts + 1, 5);
+        retry = window.setTimeout(connect, Math.min(30_000, 1000 * (2 ** attempts)));
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      if (retry !== undefined) window.clearTimeout(retry);
+      if (socket) {
+        socket.onclose = null;
+        socket.onmessage = null;
+        socket.close();
+      }
+    };
+  }, [onObservation]);
+  return <section aria-label="Observer-Echtzeitstatus">
+    <p role="status">{status} {received > 0 ? `· ${received} neue Beobachtungen in dieser Sitzung` : ""}</p>
+    <p className="caption">
+      Der geschützte WebSocket liefert ausschließlich neu gespeicherte Empfangsmetadaten.
+      Fehlende Pakete, erfolgreiche Weiterleitung und Zustellung lassen sich daraus nicht beweisen.
+      Bei Verbindungsunterbrechung bleibt die separat geladene Historie verfügbar.
+    </p>
+  </section>;
+}
