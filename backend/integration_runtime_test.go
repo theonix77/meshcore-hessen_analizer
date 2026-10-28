@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"net"
 	"testing"
+	"sync"
 	"time"
 )
 
@@ -160,4 +161,27 @@ func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("MQTT-Nachricht nicht verarbeitet: %+v", manager.snapshot())
+}
+
+func TestIntegrationManagerConcurrentDisabledReloadAndStop(t *testing.T) {
+	db, _ := fixture(t)
+	_, err := db.db.Exec("UPDATE integration_settings SET mqtt_enabled=FALSE,observer_enabled=FALSE WHERE id=1")
+	if err != nil { t.Fatal(err) }
+	manager := newIntegrationManager(db.db)
+	var wg sync.WaitGroup
+	errs := make(chan error, 12)
+	for i:=0;i<12;i++ {
+		wg.Add(1)
+		go func(){
+			defer wg.Done()
+			if err:=manager.reload(context.Background());err!=nil{errs<-err}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { t.Fatalf("concurrent reload: %v",err) }
+	manager.stop()
+	if state:=manager.snapshot();state.Connected || state.State!="deaktiviert" {
+		t.Fatalf("disabled MQTT unexpectedly active: %+v",state)
+	}
 }
