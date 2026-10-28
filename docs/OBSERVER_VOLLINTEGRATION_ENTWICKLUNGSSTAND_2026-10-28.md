@@ -108,7 +108,7 @@ Neue/erweiterte Dateien:
   verweigerter anonymer API-Zugriff.
 - `backend/integration_runtime_test.go`: gleichzeitig angeforderte\n  Dienst-Reloads und Stop für deaktivierte Konfiguration.\n- `backend/observer_ingest_errors_test.go`: permanent ungültige
   Payloads vs. nicht zu quittierende transiente SQL-Fehler.
-- `backend/admin_integrations_test.go`: erwartetes
+- `tests/observer-summary.spec.ts`: synthetischer Admin-Login,\n  geschützte Statistikanzeige, Regions-/Observer-/Zeitraumfilter\n  und sichere Behandlung unvollständiger Backendantworten;\n  keine Verwendung echter Broker- oder Personendaten.\n- `backend/admin_integrations_test.go`: erwartetes
   Audit-Ereignis beim erfolgreichen Konfigurationswechsel.
 
 **Wichtig – reproduzierbare Testgrenze:** Diese Tests sind im Branch
