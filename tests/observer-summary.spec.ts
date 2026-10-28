@@ -1,0 +1,77 @@
+import { expect, test } from "@playwright/test";
+
+async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=false) {
+  await page.route("**/api/admin/**",async route=>{
+    const url=new URL(route.request().url());
+    const path=url.pathname;
+    let status=200;
+    let data:Record<string,unknown>={};
+    if(path.endsWith("/session")) status=401;
+    else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
+    else if(path.endsWith("/verify"))data={csrf:"c".repeat(64),role:"admin"};
+    else if(path.endsWith("/profile"))data={email:"owner@example.invalid",role:"admin"};
+    else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:1,recorded_starts:1};
+    else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:7};
+    else if(path.endsWith("/audit"))data={events:[]};
+    else if(path.endsWith("/accounts"))data={accounts:[]};
+    else if(path.endsWith("/invitations"))data={invitations:[]};
+    else if(path.endsWith("/security-alerts"))data={alerts:[]};
+    else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
+    else if(path.endsWith("/observer/observations"))data={observations:[],retention_days:30};
+    else if(path.endsWith("/observer/summary"))data=invalid?{}:{
+      source:"admin_observer_metadata",window_hours:Number(url.searchParams.get("hours")||24),
+      measured_until:"2026-10-28T12:00:00Z",
+      total_observations:3,unique_observers:2,
+      observers:[
+        {observer_id:"HE-A",region:"HE",count:2,last_seen:"2026-10-28T11:30:00Z",avg_rssi:-101,avg_snr:4},
+        {observer_id:"RP-B",region:"RP",count:1,last_seen:"2026-10-28T11:31:00Z",avg_rssi:-90,avg_snr:8},
+      ],
+      hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
+      packet_types:[{packet_type:2,route_type:1,count:3}],
+      shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
+    };
+    else if(path.endsWith("/config"))data={
+      smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
+      mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+      observer_enabled:false,observer_identity_configured:false,
+      broker_url:"",client_id:"",observer_id:"",topic_filter:"",
+      username_configured:false,password_configured:false,managed_via:"admin_gui_2fa",
+      runtime:{state:"deaktiviert",connected:false,received:0,updated_at:"2026-10-28T12:00:00Z"},
+    };
+    await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
+  });
+}
+async function loginAsSyntheticAdmin(page:import("@playwright/test").Page) {
+  await page.goto("/#Administration");
+  await page.getByLabel("E-Mail-Adresse").fill("owner@example.invalid");
+  await page.getByLabel("Passwort",{exact:true}).fill("synthetisches-passwort");
+  await page.getByRole("button",{name:"Code anfordern"}).click();
+  await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
+  await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
+  await page.getByRole("button",{name:"MQTT & Observer"}).click();
+}
+
+test("Observer-Netzanalyse bleibt vor Anmeldung unsichtbar und ist danach filterbar",async({page})=>{
+  await mockObserverAdmin(page);
+  await page.goto("/#Administration");
+  await expect(page.getByRole("heading",{name:"Observer-Netzwerkanalyse"})).toHaveCount(0);
+  await loginAsSyntheticAdmin(page);
+  await expect(page.getByRole("heading",{name:"Observer-Netzwerkanalyse"})).toBeVisible();
+  await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
+  await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("RP-B");
+  await expect(page.getByRole("table",{name:"Mehrbeobachter-Empfangsvergleich"})).toContainText("cafebabe11223344");
+  await page.getByLabel("Observer-Statistik-Region").selectOption("HE");
+  await expect(page.getByRole("table",{name:"Observer-Statistik"})).not.toContainText("RP-B");
+  await page.getByLabel("Observer-Statistik-Suche").fill("he-a");
+  await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
+  await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
+  await expect(page.getByText("Geschützte, aggregierte Empfangsbeobachtungen",{exact:false})).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("PRIVATE_PACKET");
+});
+
+test("Ungültige Observer-Antwort führt zu Hinweis statt weißer Admin-Seite",async({page})=>{
+  await mockObserverAdmin(page,true);
+  await loginAsSyntheticAdmin(page);
+  await expect(page.getByText("Unvollständige Observer-Statistik vom Backend.",{exact:false})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
+});
