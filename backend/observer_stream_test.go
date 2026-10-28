@@ -2,14 +2,12 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/coder/websocket"
 )
@@ -147,8 +145,7 @@ func TestObserverStreamBatchIsBoundedAndContainsNoRawPacket(t *testing.T) {
 	}
 	// The missing session must deny access independently of the database state.
 	ok, err := observerStreamSessionLive(t.Context(), db.db, "invalid")
-	if ok || err != nil && err != sql.ErrNoRows {
+	if ok || err != nil {
 		t.Fatalf("unknown session authorized: %v %v", ok, err)
 	}
-	_ = time.Second
 }
