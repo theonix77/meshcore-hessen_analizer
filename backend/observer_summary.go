@@ -1,0 +1,188 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Observer analytics contains SQL aggregates over already authorized and
+// persisted metadata; it never decodes or returns raw MeshCore payloads.
+// The design compares the Open Source reference projects' analytics concepts
+// without copying CoreScope GPL or Beacon AGPL implementation code.
+type observerSummary struct {
+	Source          string                   `json:"source"`
+	WindowHours     int                      `json:"window_hours"`
+	MeasuredUntil   string                   `json:"measured_until"`
+	Total           int64                    `json:"total_observations"`
+	UniqueObservers int64                    `json:"unique_observers"`
+	Observers       []observerSummaryNode    `json:"observers"`
+	Hourly          []observerSummaryHour    `json:"hourly"`
+	PacketTypes     []observerSummaryPacket  `json:"packet_types"`
+	Shared          []observerSharedEvidence `json:"shared_observations"`
+}
+type observerSummaryNode struct {
+	ObserverID string   `json:"observer_id"`
+	Region     string   `json:"region"`
+	Count      int64    `json:"count"`
+	LastSeen   string   `json:"last_seen"`
+	AvgRSSI    *float64 `json:"avg_rssi,omitempty"`
+	AvgSNR     *float64 `json:"avg_snr,omitempty"`
+}
+type observerSummaryHour struct {
+	Hour     string   `json:"hour"`
+	Count    int64    `json:"count"`
+	AvgRSSI  *float64 `json:"avg_rssi,omitempty"`
+	AvgSNR   *float64 `json:"avg_snr,omitempty"`
+}
+type observerSummaryPacket struct {
+	PacketType *uint8 `json:"packet_type,omitempty"`
+	RouteType  *uint8 `json:"route_type,omitempty"`
+	Count      int64  `json:"count"`
+}
+type observerSharedEvidence struct {
+	Fingerprint string `json:"packet_fingerprint"`
+	TimeBucket  string `json:"time_bucket"`
+	Observers   int64  `json:"observers"`
+	Receipts    int64  `json:"receipts"`
+}
+
+func observerSummaryHours(raw string) (int, error) {
+	if raw == "" { return 24, nil }
+	n, err := strconv.Atoi(raw)
+	if err != nil { return 0, errors.New("Ungültiger Zeitbereich") }
+	switch n {
+	case 1, 6, 24, 168:
+		return n, nil
+	default:
+		return 0, errors.New("Zeitbereich muss 1, 6, 24 oder 168 Stunden betragen")
+	}
+}
+
+func sqlFloatOrNil(v sql.NullFloat64) *float64 {
+	if !v.Valid { return nil }
+	val := v.Float64
+	return &val
+}
+func sqlByteOrNil(v sql.NullInt64) *uint8 {
+	if !v.Valid || v.Int64 < 0 || v.Int64 > 255 { return nil }
+	result := uint8(v.Int64)
+	return &result
+}
+
+func (s *server) registerObserverSummary(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/admin/observer/summary", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
+		if sess.role != "admin" {
+			http.Error(w, "Nicht berechtigt", http.StatusForbidden)
+			return
+		}
+		hours, err := observerSummaryHours(r.URL.Query().Get("hours"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		defer cancel()
+		summary, err := loadObserverSummary(ctx, s.adminDB(), hours)
+		if err != nil {
+			http.Error(w, "Observer-Statistik nicht verfügbar", http.StatusServiceUnavailable)
+			return
+		}
+		writeJSON(w, summary)
+	}, false))
+}
+
+// Bounded, aggregate-only reads; 30 s buckets are a conservative
+// heuristic for near-simultaneous observation, never a path/delivery proof.
+func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSummary, error) {
+	res := observerSummary{
+		Source:"admin_observer_metadata", WindowHours:hours,
+		MeasuredUntil:time.Now().UTC().Format(time.RFC3339Nano),
+		Observers:[]observerSummaryNode{}, Hourly:[]observerSummaryHour{},
+		PacketTypes:[]observerSummaryPacket{}, Shared:[]observerSharedEvidence{},
+	}
+	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
+		return res, err
+	}
+	since := time.Now().UTC().Add(-time.Duration(hours)*time.Hour)
+	if err := db.QueryRowContext(ctx,`SELECT COUNT(*),COUNT(DISTINCT observer_id)
+		FROM observer_observations WHERE received_at>=?`,since).
+		Scan(&res.Total,&res.UniqueObservers); err != nil {return res,err}
+	rows, err := db.QueryContext(ctx,`SELECT observer_id,region_code,COUNT(*),MAX(received_at),
+		AVG(rssi),AVG(snr) FROM observer_observations
+		WHERE received_at>=? GROUP BY observer_id,region_code
+		ORDER BY COUNT(*) DESC,observer_id LIMIT 100`,since)
+	if err != nil {return res,err}
+	for rows.Next() {
+		var v observerSummaryNode
+		var last time.Time
+		var rssi,snr sql.NullFloat64
+		if err=rows.Scan(&v.ObserverID,&v.Region,&v.Count,&last,&rssi,&snr);err!=nil{break}
+		v.LastSeen=last.UTC().Format(time.RFC3339Nano)
+		v.AvgRSSI=sqlFloatOrNil(rssi)
+		v.AvgSNR=sqlFloatOrNil(snr)
+		res.Observers=append(res.Observers,v)
+	}
+	scanErr:=rows.Err()
+	rows.Close()
+	if err!=nil{return res,err}
+	if scanErr!=nil{return res,scanErr}
+
+	rows,err=db.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),
+		COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations
+		WHERE received_at>=? GROUP BY DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z')
+		ORDER BY MIN(received_at) ASC LIMIT 169`,since)
+	if err!=nil{return res,err}
+	for rows.Next(){
+		var v observerSummaryHour
+		var rssi,snr sql.NullFloat64
+		if err=rows.Scan(&v.Hour,&v.Count,&rssi,&snr);err!=nil{break}
+		v.AvgRSSI=sqlFloatOrNil(rssi);v.AvgSNR=sqlFloatOrNil(snr)
+		res.Hourly=append(res.Hourly,v)
+	}
+	scanErr=rows.Err();rows.Close()
+	if err!=nil{return res,err}
+	if scanErr!=nil{return res,scanErr}
+
+	rows,err=db.QueryContext(ctx,`SELECT packet_type,route_type,COUNT(*)
+		FROM observer_observations WHERE received_at>=?
+		GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 64`,since)
+	if err!=nil{return res,err}
+	for rows.Next(){
+		var v observerSummaryPacket
+		var packetType,routeType sql.NullInt64
+		if err=rows.Scan(&packetType,&routeType,&v.Count);err!=nil{break}
+		v.PacketType=sqlByteOrNil(packetType);v.RouteType=sqlByteOrNil(routeType)
+		res.PacketTypes=append(res.PacketTypes,v)
+	}
+	scanErr=rows.Err();rows.Close()
+	if err!=nil{return res,err}
+	if scanErr!=nil{return res,scanErr}
+
+	// Same full SHA-256 fingerprint in one 30-second time bucket means
+	// multiple observers claim receipt, NOT that any station forwarded it.
+	rows,err=db.QueryContext(ctx,`SELECT LEFT(HEX(packet_fingerprint),16),
+		FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(received_at)/30)*30),
+		COUNT(DISTINCT observer_id),COUNT(*)
+		FROM observer_observations WHERE received_at>=?
+		GROUP BY packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
+		HAVING COUNT(DISTINCT observer_id)>1
+		ORDER BY MAX(received_at) DESC LIMIT 50`,since)
+	if err!=nil{return res,err}
+	for rows.Next(){
+		var v observerSharedEvidence
+		var t time.Time
+		if err=rows.Scan(&v.Fingerprint,&t,&v.Observers,&v.Receipts);err!=nil{break}
+		v.Fingerprint=strings.ToLower(v.Fingerprint)
+		v.TimeBucket=t.UTC().Format(time.RFC3339)
+		res.Shared=append(res.Shared,v)
+	}
+	scanErr=rows.Err();rows.Close()
+	if err!=nil{return res,err}
+	if scanErr!=nil{return res,scanErr}
+	return res,nil
+}
