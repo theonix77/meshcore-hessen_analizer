@@ -62,6 +62,15 @@ test("Observer-Netzanalyse bleibt vor Anmeldung unsichtbar und ist danach filter
   await expect(page.getByRole("table",{name:"Mehrbeobachter-Empfangsvergleich"})).toContainText("cafebabe11223344");
   await page.getByLabel("Observer-Statistik-Region").selectOption("HE");
   await expect(page.getByRole("table",{name:"Observer-Statistik"})).not.toContainText("RP-B");
+  const pending=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Gefilterte Observer-Statistik lokal als CSV exportieren"}).click();
+  const archive=await pending;
+  const reader=await archive.createReadStream();
+  let exported="";
+  for await(const item of reader) exported+=item.toString();
+  expect(exported).toContain("HE-A");
+  expect(exported).not.toContain("RP-B");
+  expect(exported).not.toContain("raw_packet");
   await page.getByLabel("Observer-Statistik-Suche").fill("he-a");
   await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
   await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
