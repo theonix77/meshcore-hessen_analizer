@@ -42,6 +42,7 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	s.adminRoutes(mux)
 	s.registerObserverStream(mux)
+	s.registerObserverSummary(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.Ping(r.Context()); err != nil {
 			http.Error(w, "Dienst nicht bereit", 503)
