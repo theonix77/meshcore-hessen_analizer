@@ -12,6 +12,7 @@ import {
   type Packet,
 } from "./protocol";
 import { openBLE, openSerial, type Transport } from "./transport";
+import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
 export interface LocalEvent {
@@ -136,19 +137,19 @@ export class NodeClient {
       // Official Companion protocol: APP_START must be the first command.
       // Await its self-info response before querying the firmware version.
       const start = new Uint8Array([
-        1, 0, 0, 0, 0, 0, 0, 0,
+        Official.CommandCodes.AppStart, 0, 0, 0, 0, 0, 0, 0,
         ...new TextEncoder().encode("Hessen Analyzer"),
       ]);
-      this.info = selfInfo(await this.request(start, (b) => b[0] === 5));
+      this.info = selfInfo(await this.request(start, (b) => b[0] === Official.ResponseCodes.SelfInfo));
       const device = await this.request(
-        new Uint8Array([22, 3]),
-        (b) => b[0] === 13,
+        new Uint8Array([Official.CommandCodes.DeviceQuery, 3]),
+        (b) => b[0] === Official.ResponseCodes.DeviceInfo,
       );
       this.deviceInfo = parseDeviceInfo(device);
       // DeviceInfo byte 1 is a response FORMAT revision, not firmware semver.
       this.protocol = this.deviceInfo.formatVersion; // legacy persisted label
       this.firmware = this.deviceInfo.firmwareVersion || "Unbekannt";
-      await this.request(new Uint8Array([4]), (b) => b[0] === 4, 20000);
+      await this.request(new Uint8Array([Official.CommandCodes.GetContacts]), (b) => b[0] === Official.ResponseCodes.EndOfContacts, 20000);
       // A USB/BLE disconnect may arrive in the same task as the final reply.
       // Never claim a live connection whose transport has already been revoked.
       if (generation !== this.connectionGeneration || this.transport !== opened)

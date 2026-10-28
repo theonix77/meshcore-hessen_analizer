@@ -1,122 +1,183 @@
 package main
 
 import (
- "context"
- "database/sql"
- "errors"
- "fmt"
- "net"
- "os"
- "strings"
- "time"
- _ "embed"
+	"context"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
 
- mysql "github.com/go-sql-driver/mysql"
+	mysql "github.com/go-sql-driver/mysql"
 )
 
 //go:embed migrations/001.sql
 var migration string
+
 //go:embed migrations/002.sql
 var migration2 string
+
 //go:embed migrations/003.sql
 var migration3 string
+
 //go:embed migrations/004.sql
 var migration4 string
+
 //go:embed migrations/005.sql
 var migration5 string
 
+//go:embed migrations/006.sql
+var migration6 string
+
+//go:embed migrations/007.sql
+var migration7 string
+
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
- Ping(context.Context) error
- Starts(context.Context) (int,error)
+	Ping(context.Context) error
+	Starts(context.Context) (int, error)
 }
-type MariaDB struct { db *sql.DB }
+type MariaDB struct{ db *sql.DB }
 
-func mysqlConfig() (*mysql.Config,error) {
- name,user := os.Getenv("DB_NAME"), os.Getenv("DB_USER")
- if name=="" || user=="" { return nil,errors.New("DB_NAME und DB_USER müssen gesetzt sein") }
- host:=os.Getenv("DB_HOST");if host=="" {host="127.0.0.1"}
- port:=os.Getenv("DB_PORT");if port=="" {port="3306"}
- mode:=os.Getenv("DB_TLS_MODE");if mode=="" {mode="required"}
- if mode!="required" && mode!="disabled" {return nil,errors.New("DB_TLS_MODE muss required oder disabled sein")}
- if mode=="disabled" && !unencryptedDatabaseHostAllowed(host) {
-  return nil,errors.New("unverschlüsselte DB-Verbindung nur über lokalen Host zugelassen")
- }
- cfg:=mysql.NewConfig()
- cfg.User=user
- cfg.Passwd=os.Getenv("DB_PASSWORD")
- cfg.DBName=name
- cfg.Net="tcp"
- cfg.Addr=net.JoinHostPort(host,port)
- cfg.ParseTime=true
- cfg.Loc=time.UTC
- cfg.Timeout=5*time.Second
- cfg.ReadTimeout=10*time.Second
- cfg.WriteTimeout=10*time.Second
- cfg.TLSConfig="true"
- if mode=="disabled" {
-  if os.Getenv("DB_TLS_CA_FILE")!="" {return nil,errors.New("DB_TLS_CA_FILE erfordert DB_TLS_MODE=required")}
-  cfg.TLSConfig="false"
- } else if caFile:=os.Getenv("DB_TLS_CA_FILE");caFile!="" {
-  verified,err:=verifiedMariaDBTLS(host,caFile)
-  if err!=nil{return nil,err}
-  cfg.TLS=verified
- }
- return cfg,nil
+func mysqlConfig() (*mysql.Config, error) {
+	name, user := os.Getenv("DB_NAME"), os.Getenv("DB_USER")
+	if name == "" || user == "" {
+		return nil, errors.New("DB_NAME und DB_USER müssen gesetzt sein")
+	}
+	host := os.Getenv("DB_HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	port := os.Getenv("DB_PORT")
+	if port == "" {
+		port = "3306"
+	}
+	mode := os.Getenv("DB_TLS_MODE")
+	if mode == "" {
+		mode = "required"
+	}
+	if mode != "required" && mode != "disabled" {
+		return nil, errors.New("DB_TLS_MODE muss required oder disabled sein")
+	}
+	if mode == "disabled" && !unencryptedDatabaseHostAllowed(host) {
+		return nil, errors.New("unverschlüsselte DB-Verbindung nur über lokalen Host zugelassen")
+	}
+	cfg := mysql.NewConfig()
+	cfg.User = user
+	cfg.Passwd = os.Getenv("DB_PASSWORD")
+	cfg.DBName = name
+	cfg.Net = "tcp"
+	cfg.Addr = net.JoinHostPort(host, port)
+	cfg.ParseTime = true
+	cfg.Loc = time.UTC
+	cfg.Timeout = 5 * time.Second
+	cfg.ReadTimeout = 10 * time.Second
+	cfg.WriteTimeout = 10 * time.Second
+	cfg.TLSConfig = "true"
+	if mode == "disabled" {
+		if os.Getenv("DB_TLS_CA_FILE") != "" {
+			return nil, errors.New("DB_TLS_CA_FILE erfordert DB_TLS_MODE=required")
+		}
+		cfg.TLSConfig = "false"
+	} else if caFile := os.Getenv("DB_TLS_CA_FILE"); caFile != "" {
+		verified, err := verifiedMariaDBTLS(host, caFile)
+		if err != nil {
+			return nil, err
+		}
+		cfg.TLS = verified
+	}
+	return cfg, nil
 }
-func openStore() (*MariaDB,error) {
- cfg,err:=mysqlConfig();if err!=nil{return nil,err}
- connector,err:=mysql.NewConnector(cfg);if err!=nil{return nil,err}
- db:=sql.OpenDB(connector)
- db.SetMaxOpenConns(8);db.SetMaxIdleConns(4);db.SetConnMaxLifetime(3*time.Minute)
- fail:=func(e error)(*MariaDB,error){db.Close();return nil,e}
- ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
- if err=db.PingContext(ctx);err!=nil{return fail(fmt.Errorf("MariaDB-Verbindung: %w",err))}
- if err=migrate(ctx,db);err!=nil{return fail(err)}
- return &MariaDB{db:db},nil
+func openStore() (*MariaDB, error) {
+	cfg, err := mysqlConfig()
+	if err != nil {
+		return nil, err
+	}
+	connector, err := mysql.NewConnector(cfg)
+	if err != nil {
+		return nil, err
+	}
+	db := sql.OpenDB(connector)
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(4)
+	db.SetConnMaxLifetime(3 * time.Minute)
+	fail := func(e error) (*MariaDB, error) { db.Close(); return nil, e }
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err = db.PingContext(ctx); err != nil {
+		return fail(fmt.Errorf("MariaDB-Verbindung: %w", err))
+	}
+	if err = migrate(ctx, db); err != nil {
+		return fail(err)
+	}
+	return &MariaDB{db: db}, nil
 }
+
 // MySQL DDL implicitly commits. CREATE IF NOT EXISTS is idempotent; the version
 // marker is stored only after every DDL statement succeeded.
-func migrate(ctx context.Context,db *sql.DB) error {
- if _,err:=db.ExecContext(ctx,"CREATE TABLE IF NOT EXISTS schema_version (version INT NOT NULL PRIMARY KEY, installed_at DATETIME(6) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");err!=nil{return err}
- var current int
- err:=db.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
- if err!=nil{return err}
- for _,step:=range []struct{version int; sql string}{{1,migration},{2,migration2},{3,migration3},{4,migration4},{5,migration5}} {
-  if current>=step.version {continue}
-  for _,query:=range strings.Split(step.sql,";"){
-   query=strings.TrimSpace(query)
-   if query==""{continue}
-   if _,err:=db.ExecContext(ctx,query);err!=nil{return fmt.Errorf("MariaDB-Migration %03d: %w",step.version,err)}
-  }
-  if _,err:=db.ExecContext(ctx,"INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))",step.version);err!=nil{return err}
- }
- return nil
+func migrate(ctx context.Context, db *sql.DB) error {
+	if _, err := db.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS schema_version (version INT NOT NULL PRIMARY KEY, installed_at DATETIME(6) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); err != nil {
+		return err
+	}
+	var current int
+	err := db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
+	if err != nil {
+		return err
+	}
+	for _, step := range []struct {
+		version int
+		sql     string
+	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}} {
+		if current >= step.version {
+			continue
+		}
+		for _, query := range strings.Split(step.sql, ";") {
+			query = strings.TrimSpace(query)
+			if query == "" {
+				continue
+			}
+			if _, err := db.ExecContext(ctx, query); err != nil {
+				return fmt.Errorf("MariaDB-Migration %03d: %w", step.version, err)
+			}
+		}
+		if _, err := db.ExecContext(ctx, "INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))", step.version); err != nil {
+			return err
+		}
+	}
+	return nil
 }
-func (s *MariaDB) Ping(ctx context.Context) error {return s.db.PingContext(ctx)}
-func (s *MariaDB) Starts(ctx context.Context)(int,error){
- var n int
- err:=s.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM service_events").Scan(&n)
- return n,err
+func (s *MariaDB) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
+func (s *MariaDB) Starts(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM service_events").Scan(&n)
+	return n, err
 }
-func (s *MariaDB) start()error{
- if _,err:=s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (UTC_TIMESTAMP(6),?)","started");err!=nil{return err}
- // Limit server-side metadata retention; private node content is not stored.
- ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second)
- defer cancel()
- for _,stmt:=range []string{
-  "DELETE FROM admin_sessions WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM otp_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM admin_stepup_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM admin_stepup_grants WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM admin_invitations WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM admin_email_changes WHERE expires_at<UTC_TIMESTAMP(6)",
-  "DELETE FROM login_limits WHERE reset_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY)",
-  "DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
-  "DELETE FROM security_alert_delivery WHERE created_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY)",
-  "DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
- }{
-  if _,err:=s.db.ExecContext(ctx,stmt);err!=nil{return fmt.Errorf("metadata maintenance: %w",err)}
- }
- return nil
+func (s *MariaDB) start() error {
+	if _, err := s.db.Exec("INSERT INTO service_events(occurred_at,kind) VALUES (UTC_TIMESTAMP(6),?)", "started"); err != nil {
+		return err
+	}
+	// Limit server-side metadata retention; private node content is not stored.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, stmt := range []string{
+		"DELETE FROM admin_sessions WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM otp_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM admin_stepup_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM admin_stepup_grants WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM admin_invitations WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM admin_email_changes WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM login_limits WHERE reset_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY)",
+		"DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
+		"DELETE FROM security_alert_delivery WHERE created_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY)",
+		"DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
+		"DELETE FROM observer_observations WHERE received_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 DAY)",
+	} {
+		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("metadata maintenance: %w", err)
+		}
+	}
+	return nil
 }

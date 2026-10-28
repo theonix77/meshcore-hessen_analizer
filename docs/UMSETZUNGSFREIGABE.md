@@ -1,3 +1,5 @@
+**VERBINDLICHE NEUE BETREIBERENTSCHEIDUNG 27.10.2026 – VORRANG VOR ÄLTEREN OBSERVER-/SSH-REGELN:** [Verbindliche Betreiberentscheidungen](VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md). MQTT-/Observer-Konfiguration und ausdrückliche Aktivierung/Deaktivierung gehören ausschließlich in die serverseitig durch Passwort + E-Mail-OTP geschützte Admin-GUI. Jede Änderung braucht zusätzliche frische, einmalige Passwort-plus-E-Mail-OTP-Step-up-Bestätigung; MariaDB-Migration, authentifizierte Verschlüsselung von Geheimnissen, TLS-Zertifikatsprüfung, RBAC, CSRF, Audit und Rate-Limits sind Pflicht. Ohne ausdrücklichen Admin-Schritt bleiben die Dienste deaktiviert und öffentlich unsichtbar. Kein produktiver Start, kein Pi-/Bot-/Portzugriff; nur nachweislich Open-Source-lizenzierter und kompatibler Fremdcode. Ältere „nur SSH“, „kein Admin-Schalter“ und pauschale R2-Sperren gelten **für diesen ausdrücklich neu freigegebenen geschützten Admin-Verwaltungsumfang nicht mehr**. Alle sonstigen Sicherheits- und Hardwaregrenzen bleiben unverändert.
+
 # Verbindliche Entwicklungsfreigabe — Stand 19.10.2026
 
 > **R1-DATENBANK ENTSCHEIDUNG:** MariaDB/MySQL als primäre Pflichtdatenbank. `docs/DATENBANK_MARIADB_R1.md` übersteuert alle SQLite-Hauptstack-Aussagen. Admin/2FA/Brute-Force auf dieser DB. XAMPP/KeyHelp inklusive korrektem Asset-Basispfad unterstützen.
@@ -7,7 +9,7 @@
 
 **Freigabe R1: Alle nicht-observerabhängigen Analyzer- und Hop-Test-Funktionen zuerst vollständig entwickeln.**
 
-**Betreiberpräzisierung vom 26.10.2026:** MariaDB bleibt verpflichtend. MQTT und Observer gehören als vorbereitete, standardmäßig deaktivierte Module zum Zielsystem. In der vollständig authentifizierten Admin-GUI darf ihr nicht-sensibler Vorbereitungsstatus angezeigt werden. Brokerziele, TLS-Dateipfade, Kennungen und spätere Aktivierung werden ausschließlich serverseitig über SSH verwaltet; es gibt keinen Browser-Schalter, keinen öffentlichen Hinweis und noch keinen laufenden Subscriber/Observer.
+**Betreiberpräzisierung vom 27.10.2026 (übersteuert SSH-only):** MariaDB bleibt verpflichtend. MQTT und Observer sind standardmäßig deaktiviert und öffentlich unsichtbar. Ein vollständig angemeldeter Administrator darf Broker, TLS-Vertrauen, Kennungen und Aktivierung in der Admin-GUI verwalten; jede Änderung benötigt eine frische Step-up-Prüfung aus Passwort und E-Mail-Einmalcode. Zugangsdaten sind verschlüsselt zu speichern, nie zurückzugeben oder zu protokollieren.
 
 **Betriebsumgebung ist ein bereits produktiv genutzter Apache-/KeyHelp-Server.** Die ergänzende verbindliche Hosting-Spezifikation steht in [`docs/DEPLOYMENT_KEYHELP.md`](DEPLOYMENT_KEYHELP.md). Keine Änderungen an vorhandenen Domains, Mail-, TLS- oder Apache-Einstellungen ohne Freigabe.
 

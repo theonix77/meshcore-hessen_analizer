@@ -1,5 +1,8 @@
 # MeshCore Hessen Analyzer – technischer R1-Releasekandidat
 
+> **Neue verbindliche Betreiberentscheidung 27.10.2026:** [Schutz- und Integrationsvorgaben](docs/VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md). Die frühere „nur SSH/keine Aktivierung“-Regel gilt für MQTT-/Observer-**Adminverwaltung** nicht mehr. Im Entwicklungsstand sind Konfiguration und bewusste Freischaltung ausschließlich nach Passwort, E-Mail-OTP und einmaligem Step-up vorgesehen. Die veröffentlichten historischen R1-Downloads enthalten diese Funktionen noch nicht; der zusammengeführte und getestete Stand liegt in [Draft-PR #6](https://github.com/theonix77/meshcore-hessen_analizer/pull/6). Produktive Dienste bleiben bis zur bewussten Betreiberaktivierung ausgeschaltet.
+
+
 **Installationsdownloads für XAMPP und KeyHelp:** [korrigierter GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Der vorherige Pre-Release `r1-rc-20261026-bdf33f9` bleibt unverändert als historischer technischer Kandidat erhalten. Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
 
 
@@ -46,15 +49,23 @@ Die folgenden unveränderten Full-Page-Aufnahmen stammen aus der automatisierten
 
 </details>
 
-Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. Der zentrale Observer-/MQTT-Datenweg ist für R1 deaktiviert, bleibt aber langfristiges Produktziel.
+Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. MQTT/Observer sind nach Neuinstallation deaktiviert und öffentlich unsichtbar. Ein Administrator kann den TLS-geschützten Subscriber erst nach vollständiger Anmeldung und zusätzlichem Step-up bewusst konfigurieren und aktivieren.
 
 ## Originalauftrag und Fremdcode-Wiederverwendung (Korrektur 25.10.2026)
 
 Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
 
-**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
+**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. MQTT/Observer sind initial aus und öffentlich unsichtbar; ihre Konfiguration und Freischaltung erfolgt ausschließlich im 2FA- und Step-up-geschützten Adminbereich. Eine gespeicherte Einstellung allein gilt nicht als laufender Dienst; Raspberry Pi und Hessen-TestBot bleiben unangetastet.
 
-**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+### MQTT und Observer im Adminbereich
+
+Nach Anmeldung mit Passwort und E-Mail-Einmalcode erscheint für Administratoren der Bereich **MQTT & Observer**. Vor dem Speichern ist eine erneute Bestätigung mit Passwort und E-Mail-Code erforderlich. Zulässig sind ausschließlich TLS-geschützte Brokeradressen (`mqtts://`), ein TLS-CA-Zertifikat, Client-/Observer-Kennung und Topic-Filter. Benutzername und Passwort werden mit AES-256-GCM verschlüsselt in MariaDB abgelegt und nie an den Browser zurückgegeben. Der Masterkey `ANALYZER_CONFIG_KEY` ist ein Base64-kodierter zufälliger 32-Byte-Wert und muss außerhalb des Webroots und des Repositories gesichert werden. Ohne diesen Key lassen sich neue Zugangsdaten nicht speichern oder verwenden.
+
+Die öffentliche Oberfläche zeigt weder Konfiguration noch Aktivierung oder Zugangsdaten. Jede Änderung wird als `integration_config_changed` auditiert. Die erstmalige Einstellung ist deaktiviert; eine Aktivierung ist nur bewusst durch einen Administrator möglich.
+
+**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) · [vollständiger neuer Quellprojektabgleich vom 28.10.2026](docs/QUELLPROJEKTE_VOLLABGLEICH_2026-10-28.md). Der neue Abgleich benennt ausdrücklich die noch fehlenden Zentralanalysefunktionen; grüne Tests einzelner Stände werden nicht länger als Vollständigkeitsnachweis verwendet.
+
+**Neue tatsächliche Open-Source-Integrationen im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) in „Regionen & Routing“ mit Übergabe an den manuellen Hop-Test; liteScope-RF-Statistik im Paketmonitor; offizielle MIT-Module aus `meshcore.js` für Packet-Path, ADVERT-Flags sowie BLE-/USB-/Trace-Konstanten. [Herkunft, Änderungen, Lizenz und Abnahmegrenzen](docs/OPEN_SOURCE_WEITERE_INTEGRATIONEN_2026-10-27.md). Am 28.10.2026 bestanden 236 Vitest-Prüfungen, 76 Playwright-Prüfungen für Desktop/Mobil, der Produktionsbuild und die vollständige Go-/MariaDB-Suite einschließlich eines lokalen echten TLS-MQTT-CONNECT/SUBSCRIBE/PUBLISH-Laufs. Diese Änderungen gehören noch nicht zum historischen R1-Releasekandidaten.
 
 ## Aktueller Integrations- und Abnahmestand (27.10.2026)
 
@@ -69,7 +80,7 @@ Der korrigierte Paketbauer protokolliert jeden Gate-Befehl und Exitcode, verlang
 - Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
 - Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
 - Umfangreiche **Admin-Implementierung**: Bootstrap, Passwort/OTP, Sessions, CSRF, Rollen/Step-up, Audit, Konten- und Backupfunktionen. Implementierung ist nicht gleich vollständige Sicherheits- und Datenbankabnahme.
-- Raspberry-Pi-/Observer-Datenaufnahme bleibt vollständig deaktiviert.
+- Raspberry Pi und Hessen-TestBot bleiben unangetastet. MQTT/Observer starten standardmäßig nicht; der getrennte Serveradapter ist ausschließlich nach geschützter Admin-Aktivierung nutzbar.
 
 ## Aktuelle Einschränkungen
 
@@ -99,7 +110,7 @@ go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
 
 XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
 
-## Livebetrieb per SSH auf dem KeyHelp-/Apache-Server
+## Einmalige Serverinstallation; laufende Verwaltung in der Admin-GUI
 
 Die folgenden Schritte werden ausschließlich in einer autorisierten SSH-Sitzung ausgeführt. Sie verändern keine vorhandene Webseite, keine KeyHelp-Systemdatenbank und keinen globalen Apache-Port. Vorher müssen die tatsächliche Linux-Distribution, verfügbare `systemd`-/Dienstrechte, der KeyHelp-Webroot der eigenen Analyzer-Subdomain und der von KeyHelp unterstützte Weg für domainspezifische Apache-Direktiven geprüft werden.
 
@@ -119,7 +130,7 @@ Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schrit
 
 ### 2. Eigene MariaDB-Datenbank
 
-In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–005 werden beim ersten Backendstart ausgeführt.
+In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–007 werden beim ersten Backendstart ausgeführt.
 
 Bei einer Datenbank auf einem anderen Host ist verifiziertes TLS Pflicht. Das private CA-Zertifikat wird außerhalb des Webroots abgelegt; `DB_HOST` muss exakt zum DNS-Namen im Datenbankzertifikat passen. Nur bei MariaDB auf demselben Loopback-Host darf ausdrücklich `DB_TLS_MODE=disabled` verwendet werden.
 
@@ -137,6 +148,8 @@ DB_TLS_MODE=required
 DB_TLS_CA_FILE=/etc/meshcore-analyzer/mariadb-ca.pem
 
 ADMIN_OTP_SECRET=MINDESTENS_32_ZUFAELLIGE_BYTES
+# Genau 32 zufällige Byte, Base64-kodiert; schützt MQTT-Zugangsdaten in MariaDB.
+ANALYZER_CONFIG_KEY=BASE64_KODIERTER_32_BYTE_SCHLUESSEL
 SMTP_HOST=mail.example.invalid
 SMTP_PORT=587
 SMTP_USER=analyzer@example.invalid
@@ -149,12 +162,6 @@ TRUSTED_PROXY_IPS=127.0.0.1,::1
 
 ANALYZER_BACKUP_DIR=/var/lib/meshcore-analyzer/backups
 ANALYZER_PUBLIC_ROOT=/PFAD/ZUM/KEYHELP-WEBROOT-DER-ANALYZER-SUBDOMAIN
-
-# Vorbereitete Module: Die Werte werden nur serverseitig geprüft.
-# MQTT und Observer bleiben im aktuellen Build trotzdem deaktiviert.
-ANALYZER_MQTT_BROKER=mqtts://broker.example.internal:8883
-ANALYZER_MQTT_CA_FILE=/etc/meshcore-analyzer/mqtt-ca.pem
-ANALYZER_OBSERVER_ID=hessen-observer-01
 ```
 
 Zufallswerte lokal auf dem Server erzeugen, beispielsweise `openssl rand -hex 32` für `ADMIN_OTP_SECRET`. Die Environment-Datei anschließend prüfen, ohne ihren Inhalt in Logs auszugeben:
@@ -165,7 +172,7 @@ sudo chmod 0640 /etc/meshcore-analyzer/environment
 sudo test "$(stat -c %a /etc/meshcore-analyzer/environment)" = 640
 ```
 
-`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. MQTT-/Observer-Ziel, CA und Kennung erscheinen in der Admin-GUI nur als „serverseitig hinterlegt“; konkrete Werte oder Passwörter werden nicht an den Browser übertragen. Es gibt keinen Web-Schalter zur Aktivierung.
+`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. Brokeradresse, Client-/Observer-Kennung und Topic-Filter werden in der geschützten Admin-GUI bearbeitet. TLS-CA und Zugangsdaten werden nach dem Speichern nicht zurückgegeben. Aktivierung und jede Änderung verlangen eine frische Passwort-plus-E-Mail-Code-Bestätigung; öffentlich existiert weder Anzeige noch Schalter.
 
 ### 4. Backend als Loopback-Dienst
 

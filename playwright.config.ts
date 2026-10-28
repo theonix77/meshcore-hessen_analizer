@@ -4,6 +4,9 @@ const webCommand = process.env.PLAYWRIGHT_WEB_COMMAND
   ?? `${nodeExecutable} node_modules/vite/bin/vite.js --host 127.0.0.1`;
 export default defineConfig({
   testDir: "./tests",
+  // Windows/XAMPP and small CI runners can stall when Playwright launches one
+  // browser worker per CPU. Two workers keep desktop/mobile coverage stable.
+  workers: 2,
   use: { baseURL: "http://127.0.0.1:5173", headless: true },
   webServer: {
     command: webCommand,

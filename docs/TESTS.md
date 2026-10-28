@@ -1,5 +1,19 @@
 # R1 – aktuelle Test- und Abnahmeprotokolle
 
+## 28.10.2026 – zusammengeführte Open-Source- und Adminintegration
+
+Geprüft wurde der Arbeitsbranch `codex/r1-open-source-integration` nach Zusammenführung von Draft-PR #6 mit der MariaDB-Adminverwaltung. Der lokale Test verwendete ausschließlich das isolierte XAMPP-Schema `analyzer_codex_test`; Produktivdaten, Raspberry Pi und Hessen-TestBot wurden nicht berührt.
+
+| Gruppe | Ergebnis |
+| --- | --- |
+| TypeScript/Vite | Produktionsbuild erfolgreich, 77 Module transformiert |
+| Vitest | **34 Dateien, 236/236 Tests bestanden** |
+| Playwright | **76/76 Tests bestanden**, Chromium Desktop und Mobil, stabil begrenzt auf 2 Worker |
+| Go/MariaDB | vollständige Suite gegen MariaDB/MySQL bestanden |
+| MQTT-Laufzeit | echter lokaler TLS-Broker: CONNECT, SUBSCRIBE/SUBACK und PUBLISH über den produktiven Paho-v1.5.1-Adapter bestanden |
+
+Der Browsertest speichert MQTT-/Observer-Konfiguration erst nach Adminlogin und frischem Passwort-plus-E-Mail-Code-Step-up und prüft, dass das Geheimnisformular danach verschwindet. Der Backendtest prüft zusätzlich TLS-Zertifikatsvertrauen und tatsächlichen Nachrichteneingang. Nicht dadurch ersetzt werden die externen Betreiberabnahmen mit echtem SMTP-Konto, echtem Broker, KeyHelp/Apache und MeshCore-Funkhardware. Alle folgenden Abschnitte dokumentieren frühere Stände und bleiben als Historie erhalten.
+
 ## 27.10.2026 – unabhängige R1-Abschlussprüfung und Korrekturlauf
 
 **Geprüfte Stände:** Ausgangs-`main` `8a4fb6a696a5282ed41a100178b011e636416b73`; historischer Releasequellstand `bdf33f9d54b8351b623980f74634cb0da38c3963`; Korrekturbranch `codex/r1-release-abnahme-20261027`. PR #4 ist seit 26.10.2026 gemergt. Alle nachfolgenden Prüfungen liefen unter Windows 11 in isolierten Arbeits- und Datenbankverzeichnissen; keine produktive Datenbank, kein Pi und kein Observer/MQTT-Dienst wurde verwendet.

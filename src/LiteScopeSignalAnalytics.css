@@ -1,0 +1,9 @@
+/* Adapted liteScope MIT signal distribution – scoped, responsive, light/dark aware. */
+.litescope-signal-controls{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+.litescope-signal-controls label{flex:1 1 180px;max-width:380px}
+.litescope-signal-chart{display:grid;grid-template-columns:repeat(12,minmax(22px,1fr));align-items:end;gap:7px;width:100%;overflow-x:auto;padding:10px 0}
+.litescope-signal-bar{display:flex;flex-direction:column;align-items:center;min-width:22px;gap:3px}
+.litescope-signal-count,.litescope-signal-bar small{font-size:11px;color:var(--subtle)}
+.litescope-signal-track{position:relative;width:min(100%,45px);height:140px;background:var(--button);border:1px solid var(--outline);border-radius:3px;display:flex;align-items:end;overflow:hidden}
+.litescope-signal-track>span{width:100%;background:var(--accent-ink);display:block;min-height:0}
+@media(max-width:640px){.litescope-signal-chart{gap:4px}.litescope-signal-track{height:100px}}

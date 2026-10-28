@@ -1,14 +1,21 @@
 package main
 
 import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"io"
 	"strings"
 
-	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/future"
+	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/servicepolicy"
 )
 
-// preparedServiceConfig exposes only presence/status information. Connection
-// targets, credentials and file paths stay in the server environment and are
-// never returned to the browser.
+// preparedServiceConfig exposes editable non-secret connection metadata and
+// presence flags. CA material and credentials are never returned.
 type preparedServiceConfig struct {
 	MQTTEnabled                bool   `json:"mqtt_enabled"`
 	MQTTBrokerConfigured       bool   `json:"mqtt_broker_configured"`
@@ -16,16 +23,138 @@ type preparedServiceConfig struct {
 	ObserverEnabled            bool   `json:"observer_enabled"`
 	ObserverIdentityConfigured bool   `json:"observer_identity_configured"`
 	ManagedVia                 string `json:"managed_via"`
+	BrokerURL                  string `json:"broker_url"`
+	ClientID                   string `json:"client_id"`
+	ObserverID                 string `json:"observer_id"`
+	TopicFilter                string `json:"topic_filter"`
+	UsernameConfigured         bool   `json:"username_configured"`
+	PasswordConfigured         bool   `json:"password_configured"`
 }
 
-func preparedServicesFromEnv(getenv func(string) string) preparedServiceConfig {
-	present := func(name string) bool { return strings.TrimSpace(getenv(name)) != "" }
-	return preparedServiceConfig{
-		MQTTEnabled:                future.MQTTEnabled,
-		MQTTBrokerConfigured:       present("ANALYZER_MQTT_BROKER"),
-		MQTTTLSConfigured:          present("ANALYZER_MQTT_CA_FILE"),
-		ObserverEnabled:            future.ObserverEnabled,
-		ObserverIdentityConfigured: present("ANALYZER_OBSERVER_ID"),
-		ManagedVia:                 "ssh_environment",
+type serviceConfigInput struct {
+	MQTTEnabled      bool   `json:"mqtt_enabled"`
+	ObserverEnabled  bool   `json:"observer_enabled"`
+	BrokerURL        string `json:"broker_url"`
+	ClientID         string `json:"client_id"`
+	ObserverID       string `json:"observer_id"`
+	TopicFilter      string `json:"topic_filter"`
+	TLScaPEM         string `json:"tls_ca_pem"`
+	KeepTLSCA        bool   `json:"keep_tls_ca"`
+	Username         string `json:"username"`
+	Password         string `json:"password"`
+	ClearCredentials bool   `json:"clear_credentials"`
+}
+
+func validateServiceConfig(v serviceConfigInput) error {
+	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 128 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
+		return errors.New("Konfigurationswert ist zu lang")
 	}
+	if strings.ContainsAny(v.ClientID, "\r\n\x00") {
+		return errors.New("Kennung enthält unzulässige Zeichen")
+	}
+	if err := servicepolicy.Credentials(v.Username, v.Password); err != nil {
+		return err
+	}
+	if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, strings.TrimSpace(v.BrokerURL), strings.TrimSpace(v.ObserverID)); err != nil {
+		return err
+	}
+	if v.MQTTEnabled || v.ObserverEnabled {
+		if strings.TrimSpace(v.ClientID) == "" || strings.TrimSpace(v.TopicFilter) == "" {
+			return errors.New("Aktivierung erfordert Client-ID und Topic-Filter")
+		}
+		if strings.TrimSpace(v.TLScaPEM) == "" && !v.KeepTLSCA {
+			return errors.New("Aktivierung erfordert ein TLS-CA-Zertifikat")
+		}
+	}
+	return nil
+}
+
+func configAEAD(encoded string) (cipher.AEAD, error) {
+	key, e := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	if e != nil || len(key) != 32 {
+		return nil, errors.New("ANALYZER_CONFIG_KEY muss Base64 für genau 32 Byte enthalten")
+	}
+	block, e := aes.NewCipher(key)
+	if e != nil {
+		return nil, e
+	}
+	return cipher.NewGCM(block)
+}
+func sealConfig(aead cipher.AEAD, plain string) (string, error) {
+	if plain == "" {
+		return "", nil
+	}
+	nonce := make([]byte, aead.NonceSize())
+	if _, e := io.ReadFull(rand.Reader, nonce); e != nil {
+		return "", e
+	}
+	return base64.StdEncoding.EncodeToString(aead.Seal(nonce, nonce, []byte(plain), []byte("meshcore-integration-v1"))), nil
+}
+
+func openConfig(aead cipher.AEAD, encoded string) (string, error) {
+	if encoded == "" {
+		return "", nil
+	}
+	raw, e := base64.StdEncoding.DecodeString(encoded)
+	if e != nil || len(raw) < aead.NonceSize() {
+		return "", errors.New("verschlüsselte Konfiguration ist ungültig")
+	}
+	nonce, body := raw[:aead.NonceSize()], raw[aead.NonceSize():]
+	plain, e := aead.Open(nil, nonce, body, []byte("meshcore-integration-v1"))
+	if e != nil {
+		return "", errors.New("verschlüsselte Konfiguration konnte nicht geöffnet werden")
+	}
+	return string(plain), nil
+}
+
+type runtimeServiceConfig struct {
+	serviceConfigInput
+	Username string
+	Password string
+}
+
+func readRuntimeServiceConfig(ctx context.Context, db *sql.DB, key string) (runtimeServiceConfig, error) {
+	var v runtimeServiceConfig
+	var userCipher, passCipher string
+	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &v.TLScaPEM, &userCipher, &passCipher)
+	if errors.Is(e, sql.ErrNoRows) {
+		return v, nil
+	}
+	if e != nil {
+		return v, e
+	}
+	if !v.MQTTEnabled && !v.ObserverEnabled {
+		return v, nil
+	}
+	aead, e := configAEAD(key)
+	if e != nil {
+		return v, e
+	}
+	if v.Username, e = openConfig(aead, userCipher); e != nil {
+		return v, e
+	}
+	if v.Password, e = openConfig(aead, passCipher); e != nil {
+		return v, e
+	}
+	return v, nil
+}
+
+func readPreparedServices(ctx context.Context, db *sql.DB) (preparedServiceConfig, error) {
+	var v preparedServiceConfig
+	var ca, user, pass string
+	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &ca, &user, &pass)
+	if errors.Is(e, sql.ErrNoRows) {
+		v.ManagedVia = "admin_gui_2fa"
+		return v, nil
+	}
+	if e != nil {
+		return v, e
+	}
+	v.MQTTBrokerConfigured = v.BrokerURL != ""
+	v.MQTTTLSConfigured = ca != ""
+	v.ObserverIdentityConfigured = v.ObserverID != ""
+	v.UsernameConfigured = user != ""
+	v.PasswordConfigured = pass != ""
+	v.ManagedVia = "admin_gui_2fa"
+	return v, nil
 }

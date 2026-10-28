@@ -124,7 +124,8 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
       path.endsWith("/accounts") ? { accounts: [] } :
       path.endsWith("/config") ? { smtp_configured: false, otp_enabled: true, smtp_tls_mode: "starttls",
         mqtt_enabled:false,mqtt_broker_configured:true,mqtt_tls_configured:true,
-        observer_enabled:false,observer_identity_configured:true,managed_via:"ssh_environment" } :
+        observer_enabled:false,observer_identity_configured:true,managed_via:"admin_gui_2fa",
+        runtime:{state:"deaktiviert",connected:false,received:0,updated_at:"2026-10-28T00:00:00Z"} } :
       { events: [] };
     await route.fulfill({ status: path.endsWith("/session") ? 401 : 200,
       contentType: "application/json", body: JSON.stringify(data) });
@@ -141,7 +142,7 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
   await page.getByRole("button", { name: "Anmeldung abschließen" }).click();
   await expect(page.getByRole("heading", { name: "Systemverwaltung" })).toBeVisible();
   await expect(page.getByText("Vorbereitete Datendienste")).toBeVisible();
-  await expect(page.getByText("Ausschließlich serverseitig über SSH")).toBeVisible();
+  await expect(page.getByText("Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung")).toBeVisible();
   await expect(page.getByText("Deaktiviert", { exact:true })).toHaveCount(2);
   await page.screenshot({ path: `test-results/admin-synthetisch-${info.project.name}.png`, fullPage: true });
 });
@@ -336,6 +337,68 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
   await expect(page.getByRole("button",{name:"Gültiges Manifest erforderlich"})).toBeDisabled();
   await expect(page.getByRole("button",{name:"Nach Bestätigung herunterladen"})).toBeEnabled();
   await page.screenshot({path:`test-results/backup-manifest-${info.project.name}.png`,fullPage:true});
+});
+
+test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page})=>{
+  let saved: Record<string,unknown>|undefined;
+  const integrationConfig={smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
+    mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+    observer_enabled:false,observer_identity_configured:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"meshcore/+/packets",
+    username_configured:false,password_configured:false,managed_via:"admin_gui_2fa",
+    runtime:{state:"deaktiviert",connected:false,received:0,updated_at:"2026-10-28T12:00:00Z"}};
+  await page.route("**/api/admin/**",async route=>{
+    const request=route.request(); const path=new URL(request.url()).pathname;
+    let status=200; let data:Record<string,unknown>={};
+    if(path.endsWith("/session"))status=401;
+    else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
+    else if(path.endsWith("/verify")&&!path.includes("/step-up/"))data={csrf:"c".repeat(64),role:"admin"};
+    else if(path.endsWith("/step-up/request"))data={challenge:"b".repeat(64)};
+    else if(path.endsWith("/step-up/verify"))data={status:"confirmed"};
+    else if(path.endsWith("/profile"))data={email:"owner@example.invalid",role:"admin"};
+    else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:3,recorded_starts:1};
+    else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:6};
+    else if(path.endsWith("/audit"))data={events:[]};
+    else if(path.endsWith("/accounts"))data={accounts:[]};
+    else if(path.endsWith("/invitations"))data={invitations:[]};
+    else if(path.endsWith("/security-alerts"))data={alerts:[]};
+    else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
+    else if(path.endsWith("/observer/observations"))data={observations:[{id:1,observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],retention_days:30};
+    else if(path.endsWith("/config/integrations")){
+      if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
+        mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
+        username_configured:true,password_configured:true,runtime:{...integrationConfig.runtime,state:"verbinde"}};}
+      else data=integrationConfig;
+    } else if(path.endsWith("/config"))data=integrationConfig;
+    await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
+  });
+  await page.goto("/#Administration");
+  await page.getByLabel("E-Mail-Adresse").fill("owner@example.invalid");
+  await page.getByLabel("Passwort",{exact:true}).fill("synthetisches-passwort");
+  await page.getByRole("button",{name:"Code anfordern"}).click();
+  await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
+  await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
+  await page.getByRole("button",{name:"MQTT & Observer"}).click();
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).toContainText("observer-hessen");
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("mqtt-secret");
+  await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
+  await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
+  await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
+  await page.getByRole("button",{name:"Bestätigen"}).click();
+  await page.getByLabel("MQTT aktivieren").check();
+  await page.getByLabel("Observer aktivieren").check();
+  await page.getByLabel("Broker (nur mqtts://)").fill("mqtts://broker.example.invalid:8883");
+  await page.getByLabel("Client-ID").fill("meshcore-hessen-r1");
+  await page.getByLabel("Observer-Kennung").fill("observer-hessen");
+  await page.getByLabel("Topic-Filter").fill("meshcore/hessen/packets");
+  await page.getByLabel("TLS-CA-Zertifikat").fill("-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----");
+  await page.getByLabel("MQTT-Benutzer").fill("mqtt-user");
+  await page.getByLabel("MQTT-Passwort").fill("mqtt-secret");
+  await page.getByRole("button",{name:"Sicher speichern"}).click();
+  await expect(page.getByText("Konfiguration wurde verschlüsselt gespeichert",{exact:false})).toBeVisible();
+  expect(saved).toMatchObject({mqtt_enabled:true,observer_enabled:true,broker_url:"mqtts://broker.example.invalid:8883",
+    username:"mqtt-user",password:"mqtt-secret"});
+  await expect(page.getByLabel("MQTT-Passwort")).toHaveCount(0);
+  await expect(page.getByText("Bestätige zuerst deine Identität.")).toBeVisible();
 });
 
 test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrücklich aus",async ({page})=>{

@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS integration_settings (
+ id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+ mqtt_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+ observer_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+ broker_url VARCHAR(512) NOT NULL DEFAULT '',
+ client_id VARCHAR(128) NOT NULL DEFAULT '',
+ observer_id VARCHAR(128) NOT NULL DEFAULT '',
+ topic_filter VARCHAR(512) NOT NULL DEFAULT '',
+ tls_ca_pem MEDIUMTEXT NOT NULL,
+ username_cipher MEDIUMTEXT NOT NULL,
+ password_cipher MEDIUMTEXT NOT NULL,
+ updated_at DATETIME(6) NOT NULL,
+ updated_by BIGINT UNSIGNED NULL,
+ CONSTRAINT fk_integration_settings_admin FOREIGN KEY(updated_by) REFERENCES admin_accounts(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
