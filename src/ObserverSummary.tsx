@@ -41,6 +41,13 @@ export function ObserverSummary() {
     const refresh=()=>{
       void adminApi<Summary>(`observer/summary?hours=${hours}`).then(next=>{
         if(disposed) return;
+        if (!next || next.source!=="admin_observer_metadata" ||
+            !Array.isArray(next.observers) || !Array.isArray(next.hourly) ||
+            !Array.isArray(next.packet_types) || !Array.isArray(next.shared_observations) ||
+            typeof next.total_observations!=="number" ||
+            typeof next.unique_observers!=="number") {
+          throw new Error("Unvollständige Observer-Statistik vom Backend.");
+        }
         setSummary(next);
         setState(`Stand: ${safeTime(next.measured_until)} · nur gespeicherte Beobachtungen`);
       }).catch(err=>{
