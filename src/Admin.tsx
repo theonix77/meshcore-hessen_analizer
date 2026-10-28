@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
   endAdminSession, isStaleAdminRequest } from "./adminApi";
 
@@ -47,6 +48,20 @@ export function AdminPanel() {
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerNotice,setObserverNotice] = useState("");
+  const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
+    if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
+        !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
+    const record:ObserverObservation = {
+      id:event.id, observer_id:event.observer_id, region:event.region||"",
+      received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
+      packet_type:event.packet_type, route_type:event.route_type,
+      rssi:event.rssi, snr:event.snr, raw_bytes:event.raw_bytes??0, seen_by:1,
+    };
+    setObserverObservations(items => {
+      if(items.some(existing => existing.id===record.id)) return items;
+      return [record,...items].sort((a,b)=>b.id-a.id).slice(0,200);
+    });
+  }, []);
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
   const [backupNotice,setBackupNotice] = useState("");
@@ -441,6 +456,7 @@ export function AdminPanel() {
           <button className="primary" disabled={busy}>Sicher speichern</button>
         </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
         <h3>Interne Empfangsauswertung</h3>
+        <ObserverLiveStream onObservation={onStreamObservation} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
