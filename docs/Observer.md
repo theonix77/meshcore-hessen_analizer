@@ -1,5 +1,8 @@
 # Observer – Zweck, Nutzen und Grenzen
 
+> **NEUE VERBINDLICHE BETREIBERENTSCHEIDUNG (27.10.2026):** [Verbindliche Betreiber- und Integrationsvorgaben](VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md) gehen früheren SSH-only- und pauschalen Admin-Aktivierungsverboten vor: MQTT-/Observer-Einstellungen, ausdrücklich beantragte Aktivierung und Deaktivierung ausschließlich über Admin nach Passwort + E-Mail-OTP, bei Mutationen zusätzliche frische Einmal-Step-up-Freigabe. Verschlüsselte Secrets, MariaDB, TLS, Audit, RBAC und Rate-Limits sind Pflicht. Bis zur bewussten Aktivierung deaktiviert und öffentlich unsichtbar. Kein Pi-/Produktivzugriff; nur lizenzierter Open-Source-Fremdcode. Alle übrigen Sicherheitsvorgaben dieses Dokuments bleiben bestehen.
+
+
 **Stand:** 19. Oktober 2026. Diese Notiz ergänzt das [Pflichtenheft](Pflichtenheft.md).
 
 ## Was ist ein Observer?

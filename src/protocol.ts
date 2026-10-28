@@ -1,5 +1,8 @@
 import { packetSections, type PacketSection } from "./litescopePacketSections";
 import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
+import { parseMeshCoreAdvertPublicFlags, type AdvertPublicFlags } from "./meshcoreAdvertPublic";
+import { meshCorePathFromBytes } from "./officialMeshCorePath";
+import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 export const hex = (b: Uint8Array) =>
   Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export function unhex(s: string): Uint8Array {
@@ -77,15 +80,17 @@ export interface Packet {
   tracePathSnrs?: number[];
   /** Public byte offsets only; raw messages remain private. */
   sections?: PacketSection[];
+  /** Public role/feature flags only, from the official MeshCore SDK; no payload. */
+  advert?: AdvertPublicFlags;
 }
 export function packet(b: Uint8Array): Packet {
   const layout = parseMeshCorePacketLayout(b);
   const scopes: number[] = layout.transportBytes
     ? [view(b).getUint16(1,true),view(b).getUint16(3,true)] : [];
-  const hashes = Array.from({ length: layout.hashCount }, (_, n) =>
-    hex(b.slice(layout.pathOffset+n*layout.hashSize,
-      layout.pathOffset+(n+1)*layout.hashSize)),
-  );
+  const hashes = meshCorePathFromBytes(
+    b.subarray(layout.pathOffset, layout.payloadOffset),
+    b[layout.pathOffset - 1]!,
+  ).hashes;
   return {
     route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][layout.routeType],
     type: layout.payloadType,
@@ -95,6 +100,8 @@ export function packet(b: Uint8Array): Packet {
     scopes,
     payloadBytes: b.length-layout.payloadOffset,
     sections: packetSections(b),
+    ...(layout.payloadVersion === 1 && layout.payloadType === 4
+      ? {advert: parseMeshCoreAdvertPublicFlags(b) ?? undefined} : {}),
   };
 }
 
@@ -186,7 +193,7 @@ export function traceCommand(tag: number, hashes: string[], width = 1) {
   )
     throw Error("Ungültige Trace-Route oder zu viele Pfadbytes.");
   const b = new Uint8Array(10 + hashes.length * width);
-  b[0] = 36;
+  b[0] = Official.CommandCodes.SendTracePath;
   view(b).setUint32(1, tag, true);
   b[9] = Math.log2(width);
   b.set(unhex(hashes.join("")), 10);
@@ -207,7 +214,7 @@ export class SerialDecoder {
       let cursor = 0;
       while (this.buffer.length - cursor >= 3) {
         const length = this.buffer[cursor + 1] + 256 * this.buffer[cursor + 2];
-        if (this.buffer[cursor] !== 62 || length < 1 || length > 512) {
+        if (this.buffer[cursor] !== Official.SerialFrameTypes.Incoming || length < 1 || length > 512) {
           cursor++;
           continue;
         }

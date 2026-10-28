@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/servicepolicy"
 )
 
 func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Request, sess adminSession) {
@@ -25,6 +27,9 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	if e := validateServiceConfig(input); e != nil {
 		http.Error(w, e.Error(), 400)
 		return
+	}
+	if input.BrokerURL != "" {
+		input.BrokerURL, _ = servicepolicy.BrokerEndpoint(input.BrokerURL)
 	}
 	cookie, e := r.Cookie(adminCookie)
 	if e != nil {

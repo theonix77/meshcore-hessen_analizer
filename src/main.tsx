@@ -20,6 +20,8 @@ import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
+import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
+import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
 import { payloadTypeMeaning } from "./protocol";
@@ -691,7 +693,7 @@ function App() {
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
             render(n=>n+1);
-          }}/></>
+          }}/><LiteScopeSignalAnalytics events={node.events} /></>
         )}
         {page === "Regionen & Routing" && (
           <>
@@ -808,6 +810,10 @@ function App() {
               </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
               <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
+            <LiteScopeHashMatrix stations={node.stations} onChooseRepeater={key => {
+              const station=node.stations.find(station => station.key.toLowerCase() === key);
+              if (station) choose(station);
+            }} />
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               <p className="caption">Es gelten dieselben Scope-, Hash- und Repeaterfilter wie für die oben angezeigten Statistiken.</p>

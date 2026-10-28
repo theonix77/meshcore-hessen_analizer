@@ -9,8 +9,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
-	"net/url"
 	"strings"
+
+	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/servicepolicy"
 )
 
 // preparedServiceConfig exposes only presence/status information. Connection
@@ -48,19 +49,18 @@ func validateServiceConfig(v serviceConfigInput) error {
 	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 128 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
 		return errors.New("Konfigurationswert ist zu lang")
 	}
-	if strings.ContainsAny(v.ClientID+v.ObserverID, "\r\n\x00") {
+	if strings.ContainsAny(v.ClientID, "\r\n\x00") {
 		return errors.New("Kennung enthält unzulässige Zeichen")
 	}
+	if err := servicepolicy.Credentials(v.Username, v.Password); err != nil {
+		return err
+	}
+	if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, strings.TrimSpace(v.BrokerURL), strings.TrimSpace(v.ObserverID)); err != nil {
+		return err
+	}
 	if v.MQTTEnabled || v.ObserverEnabled {
-		u, e := url.Parse(strings.TrimSpace(v.BrokerURL))
-		if e != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Hostname() == "" || (u.Scheme != "mqtts" && u.Scheme != "wss") {
-			return errors.New("Aktivierung erfordert eine mqtts://- oder wss://-Brokeradresse ohne Zugangsdaten")
-		}
 		if strings.TrimSpace(v.ClientID) == "" || strings.TrimSpace(v.TopicFilter) == "" {
 			return errors.New("Aktivierung erfordert Client-ID und Topic-Filter")
-		}
-		if v.ObserverEnabled && strings.TrimSpace(v.ObserverID) == "" {
-			return errors.New("Observer-Aktivierung erfordert eine Observer-Kennung")
 		}
 		if strings.TrimSpace(v.TLScaPEM) == "" {
 			return errors.New("Aktivierung erfordert ein TLS-CA-Zertifikat")

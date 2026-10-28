@@ -20,6 +20,7 @@ type Config = {
   broker_url: string; client_id: string; observer_id: string; topic_filter: string;
   username_configured: boolean; password_configured: boolean;
   managed_via: "admin_gui_2fa";
+  runtime: { state:string; connected:boolean; last_error?:string; received:number; updated_at:string };
 };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
@@ -399,6 +400,8 @@ export function AdminPanel() {
             <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
             <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
             <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
+            <dt>Laufzeitstatus</dt><dd>{config.runtime?.state || "Deaktiviert"}{config.runtime?.connected ? " · verbunden" : ""}</dd>
+            <dt>Empfangene MQTT-Nachrichten</dt><dd>{config.runtime?.received ?? 0}</dd>
             <dt>Verwaltung</dt><dd>{config.managed_via === "admin_gui_2fa" ? "Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung" : "Nicht verfügbar"}</dd>
           </dl> : <p>Dienststatus wird geladen.</p>}
           <p className="caption">Zugangsdaten werden niemals zurück an den Browser übertragen. Änderungen und Aktivierung erfolgen im geschützten Bereich „MQTT &amp; Observer“.</p>
@@ -412,7 +415,7 @@ export function AdminPanel() {
         </>:<form className="admin-form" onSubmit={(e)=>void saveIntegrations(e)}>
           <label><input type="checkbox" checked={integrationDraft.mqtt_enabled} onChange={e=>setIntegrationDraft(v=>({...v,mqtt_enabled:e.target.checked}))}/> MQTT aktivieren</label>
           <label><input type="checkbox" checked={integrationDraft.observer_enabled} onChange={e=>setIntegrationDraft(v=>({...v,observer_enabled:e.target.checked}))}/> Observer aktivieren</label>
-          <label>Broker (nur mqtts:// oder wss://)<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.broker_url} onChange={e=>setIntegrationDraft(v=>({...v,broker_url:e.target.value}))}/></label>
+          <label>Broker (nur mqtts://)<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.broker_url} onChange={e=>setIntegrationDraft(v=>({...v,broker_url:e.target.value}))}/></label>
           <label>Client-ID<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.client_id} onChange={e=>setIntegrationDraft(v=>({...v,client_id:e.target.value}))}/></label>
           <label>Observer-Kennung<input required={integrationDraft.observer_enabled} value={integrationDraft.observer_id} onChange={e=>setIntegrationDraft(v=>({...v,observer_id:e.target.value}))}/></label>
           <label>Topic-Filter<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.topic_filter} onChange={e=>setIntegrationDraft(v=>({...v,topic_filter:e.target.value}))}/></label>

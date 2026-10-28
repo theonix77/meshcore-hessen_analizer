@@ -124,7 +124,8 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
       path.endsWith("/accounts") ? { accounts: [] } :
       path.endsWith("/config") ? { smtp_configured: false, otp_enabled: true, smtp_tls_mode: "starttls",
         mqtt_enabled:false,mqtt_broker_configured:true,mqtt_tls_configured:true,
-        observer_enabled:false,observer_identity_configured:true,managed_via:"ssh_environment" } :
+        observer_enabled:false,observer_identity_configured:true,managed_via:"admin_gui_2fa",
+        runtime:{state:"deaktiviert",connected:false,received:0,updated_at:"2026-10-28T00:00:00Z"} } :
       { events: [] };
     await route.fulfill({ status: path.endsWith("/session") ? 401 : 200,
       contentType: "application/json", body: JSON.stringify(data) });
@@ -141,7 +142,7 @@ test("Administration verlangt Code – Browser-Test mit eindeutig simuliertem Ba
   await page.getByRole("button", { name: "Anmeldung abschließen" }).click();
   await expect(page.getByRole("heading", { name: "Systemverwaltung" })).toBeVisible();
   await expect(page.getByText("Vorbereitete Datendienste")).toBeVisible();
-  await expect(page.getByText("Ausschließlich serverseitig über SSH")).toBeVisible();
+  await expect(page.getByText("Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung")).toBeVisible();
   await expect(page.getByText("Deaktiviert", { exact:true })).toHaveCount(2);
   await page.screenshot({ path: `test-results/admin-synthetisch-${info.project.name}.png`, fullPage: true });
 });
