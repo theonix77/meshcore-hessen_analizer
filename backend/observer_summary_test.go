@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -46,10 +45,7 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	if !foundA||!foundB {t.Fatalf("missing real observer aggregates: %v",out.Observers)}
 	shared:=false
 	for _, row:=range out.Shared {
-		if row.Fingerprint == strings.ToLower(strings.TrimSpace(
-			strings.ToUpper(strings.TrimSpace(
-				// The first 8 bytes are disclosed only as a grouping prefix.
-				fmtHexPrefix(fp[:8])))) ) {
+		if row.Fingerprint == fmtHexPrefix(fp[:8]) {
 			shared = row.Observers >= 2 && row.Receipts >= 2
 		}
 	}
