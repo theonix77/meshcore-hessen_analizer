@@ -19,14 +19,15 @@ import (
 )
 
 type server struct {
-	smtpSender func(string,string) error
-	store    Store
-	origin   string
-	started  time.Time
-	slots    chan struct{}
-	mu       sync.Mutex
-	requests int
-	window   time.Time
+	smtpSender   func(string, string) error
+	store        Store
+	integrations *integrationManager
+	origin       string
+	started      time.Time
+	slots        chan struct{}
+	mu           sync.Mutex
+	requests     int
+	window       time.Time
 }
 
 func (s *server) status(ctx context.Context) (map[string]any, error) {
@@ -98,8 +99,8 @@ func (s *server) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
-        w.Header().Set("Referrer-Policy", "no-referrer")
-        w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		if o := r.Header.Get("Origin"); o != "" && o != s.origin {
 			http.Error(w, "Origin nicht erlaubt", 403)
@@ -122,25 +123,33 @@ func (s *server) handler() http.Handler {
 	})
 }
 func validOrigin(value string) bool {
- u,err:=url.Parse(value)
- if err!=nil || u.User!=nil || u.RawQuery!="" || u.Fragment!="" || u.Path!="" || u.Opaque!="" || u.Host=="" {return false}
- if u.Scheme=="https" {return u.Hostname()!=""}
- if u.Scheme!="http" {return false}
- if u.Hostname()=="localhost" {return true}
- ip:=net.ParseIP(u.Hostname())
- return ip!=nil && ip.IsLoopback()
+	u, err := url.Parse(value)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || u.Opaque != "" || u.Host == "" {
+		return false
+	}
+	if u.Scheme == "https" {
+		return u.Hostname() != ""
+	}
+	if u.Scheme != "http" {
+		return false
+	}
+	if u.Hostname() == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return ip != nil && ip.IsLoopback()
 }
 
 func main() {
-	
+
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
 	origin := flag.String("origin", "http://localhost:5173", "Exakte öffentliche Origin")
 	bootstrapEmail := flag.String("bootstrap-admin", "", "Admin per CLI anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
- backupFile := flag.String("backup-db", "", "MariaDB-SQL-Backup in eine neue private Datei schreiben")
- restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
- confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
- recoverEmail := flag.String("recover-admin", "", "Nur offline: bestehendes Adminpasswort zuruecksetzen")
- confirmRecovery := flag.Bool("confirm-admin-recovery", false, "Offline-Wiederherstellung ausdruecklich bestaetigen")
+	backupFile := flag.String("backup-db", "", "MariaDB-SQL-Backup in eine neue private Datei schreiben")
+	restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
+	confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
+	recoverEmail := flag.String("recover-admin", "", "Nur offline: bestehendes Adminpasswort zuruecksetzen")
+	confirmRecovery := flag.Bool("confirm-admin-recovery", false, "Offline-Wiederherstellung ausdruecklich bestaetigen")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
 	if e != nil || net.ParseIP(host) == nil || (!net.ParseIP(host).IsLoopback() && !(os.Getenv("ANALYZER_CONTAINER_BIND") == "1" && host == "0.0.0.0")) {
@@ -149,44 +158,61 @@ func main() {
 	if !validOrigin(*origin) {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
 	}
-	if *backupFile!="" && *restoreFile!=""{log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")}
- if *confirmRecovery && *recoverEmail=="" {log.Fatal("Bestaetigung ohne -recover-admin ist ungueltig")}
- if *recoverEmail!="" && (*bootstrapEmail!="" || *backupFile!="" || *restoreFile!="" || *confirmTestRestore) {
-  log.Fatal("Offline-Recovery nicht mit anderen Verwaltungsaktionen kombinieren")
- }
- if *backupFile!="" || *restoreFile!="" {
-  action,path:="backup",*backupFile
-  if *restoreFile!="" {action,path="restore",*restoreFile}
-  if e=databaseTool(action,path,*confirmTestRestore);e!=nil{log.Fatal(e)}
-  log.Printf("MariaDB %s abgeschlossen.",action)
-  return
- }
- store, e := openStore()
+	if *backupFile != "" && *restoreFile != "" {
+		log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")
+	}
+	if *confirmRecovery && *recoverEmail == "" {
+		log.Fatal("Bestaetigung ohne -recover-admin ist ungueltig")
+	}
+	if *recoverEmail != "" && (*bootstrapEmail != "" || *backupFile != "" || *restoreFile != "" || *confirmTestRestore) {
+		log.Fatal("Offline-Recovery nicht mit anderen Verwaltungsaktionen kombinieren")
+	}
+	if *backupFile != "" || *restoreFile != "" {
+		action, path := "backup", *backupFile
+		if *restoreFile != "" {
+			action, path = "restore", *restoreFile
+		}
+		if e = databaseTool(action, path, *confirmTestRestore); e != nil {
+			log.Fatal(e)
+		}
+		log.Printf("MariaDB %s abgeschlossen.", action)
+		return
+	}
+	store, e := openStore()
 	if e != nil {
 		log.Fatal(e)
 	}
 	defer store.db.Close()
- if *bootstrapEmail!="" {
-  if e=bootstrapAdmin(store.db,*bootstrapEmail,os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"));e!=nil{log.Fatal(e)}
-  log.Println("Admin-Konto angelegt; Passwort wurde nicht ausgegeben.")
-  return
- }
- if *recoverEmail!="" {
-  ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second)
-  defer cancel()
-  if e=recoverAdminAccount(ctx,store.db,*recoverEmail,os.Getenv("ADMIN_RECOVERY_NEW_PASSWORD"),*confirmRecovery);e!=nil{log.Fatal(e)}
-  log.Println("Offline-Recovery abgeschlossen; bisherige Sitzungen und Einmalcodes sind widerrufen. E-Mail-Code bleibt fuer die Anmeldung erforderlich.")
-  return
- }
+	if *bootstrapEmail != "" {
+		if e = bootstrapAdmin(store.db, *bootstrapEmail, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD")); e != nil {
+			log.Fatal(e)
+		}
+		log.Println("Admin-Konto angelegt; Passwort wurde nicht ausgegeben.")
+		return
+	}
+	if *recoverEmail != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if e = recoverAdminAccount(ctx, store.db, *recoverEmail, os.Getenv("ADMIN_RECOVERY_NEW_PASSWORD"), *confirmRecovery); e != nil {
+			log.Fatal(e)
+		}
+		log.Println("Offline-Recovery abgeschlossen; bisherige Sitzungen und Einmalcodes sind widerrufen. E-Mail-Code bleibt fuer die Anmeldung erforderlich.")
+		return
+	}
 	if e = store.start(); e != nil {
 		log.Fatal(e)
 	}
-	s := &server{store: store, origin: *origin, started: time.Now(), slots: make(chan struct{}, 32)}
+	integrations := newIntegrationManager(store.db)
+	s := &server{store: store, integrations: integrations, origin: *origin, started: time.Now(), slots: make(chan struct{}, 32)}
+	if e = integrations.reload(context.Background()); e != nil {
+		log.Printf("MQTT/Observer bleibt nicht verbunden: %s", safeIntegrationError(e))
+	}
 	httpServer := &http.Server{Addr: *addr, Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
 		<-ctx.Done()
+		integrations.stop()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		httpServer.Shutdown(shutdown)

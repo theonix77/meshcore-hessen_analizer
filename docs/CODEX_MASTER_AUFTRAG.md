@@ -2,6 +2,8 @@
 
 > **NEUE VERBINDLICHE ÄNDERUNG (19.10.2026):** Die primäre R1-Datenbank ist **MariaDB/MySQL** (KeyHelp und XAMPP), **nicht SQLite**. Siehe [`docs/DATENBANK_MARIADB_R1.md`](DATENBANK_MARIADB_R1.md). Die Codebasis aus Draft-PR #2 ist umzubauen, nicht zu ersetzen. Admin-GUI/Passwort+E-Mail-Code nach `docs/SICHERHEIT_ADMIN_R1.md`. XAMPP-Unterverzeichnis muss funktionieren. Ältere gegenteilige Angaben in dieser Datei sind durch diese Änderung übersteuert.
 
+> **BETREIBERÄNDERUNG 27.10.2026:** Die frühere SSH-only-/reine Platzhalterregel für MQTT und Observer ist übersteuert. Beide bleiben standardmäßig aus und öffentlich unsichtbar, müssen aber über den vollständig authentifizierten Adminbereich konfigurier- und aktivierbar sein. Jede Änderung verlangt eine frische Passwort-plus-E-Mail-Code-Step-up-Prüfung; Geheimnisse werden verschlüsselt in MariaDB gespeichert und nie an den Browser zurückgegeben.
+
 **SICHERHEITSPRÄZISIERUNG R1 (verbindlich):** Ein voll funktionsfähiger Adminbereich ist **MUSS**. Admin-Login benötigt Passwort plus E-Mail-Einmalcode, Brute-Force-/Rate-Limit-Schutz, sichere Sessions und Sicherheitsabnahmetests. Die neuere [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) bzw. [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md) hat Vorrang vor älteren optionalen Admin-Formulierungen. Kein Account/SMTP-Zugang wird erfunden; Observer bleibt verborgen. Sicherheitsgrenzen des E-Mail-Codes gemäß NIST dokumentieren.
 
 

@@ -28,7 +28,9 @@
 
 **Abnahme:** Echtzeit-Zugriffe, transaktionale MariaDB-/OTP-/Restore-Wiederherstellungs- und vollständige UI-/Backendmatrix offen. Keine Produktivänderung, kein Merge, keine MQTT-/Observer-/Pi-Aktivierung. **R1 nicht freigegeben**.
 
-**Stand: 19. Oktober 2026. Priorität: MUSS vor öffentlichem Produktivbetrieb.**
+**Betreiberänderung 27.10.2026:** MQTT-/Observer-Konfiguration und Aktivierung gehören in die Admin-GUI. Diese Änderung übersteuert die ältere Sperre für Administratoren, nicht aber die öffentliche Unsichtbarkeit. Änderungen benötigen CSRF-Schutz, Adminrolle und eine einmalig verbrauchte Step-up-Freigabe aus Passwort plus E-Mail-Code. MQTT-Zugangsdaten werden AES-256-GCM-verschlüsselt in MariaDB gespeichert und weder ausgelesen noch protokolliert.
+
+**Stand: 27. Oktober 2026. Priorität: MUSS vor öffentlichem Produktivbetrieb.**
 
 ## Warum dieses Dokument neu ist
 
@@ -38,7 +40,7 @@ Die bisherigen Angaben zu Rate-Limits, Rollenprüfung und TLS reichen für einen
 
 - Eigenständige deutschsprachige, mobil nutzbare Admin-GUI mit gesondertem Login auf nachvollziehbarer Route (z. B. `/admin`); eine geheime URL ist kein Schutz.
 - Nur berechtigte Administratoren können System-/API-Zustand, Konfiguration, sichere Diagnose- und Audit-Logs, lokale Datenhaltung, Backup-/Restorestatus, Import-/Exportregeln und sicherheitsrelevante Ereignisse sehen und verwalten.
-- Vorhandene Observer- und Pi-Integrationen bleiben **deaktiviert und unsichtbar**, auch für normale Benutzer; Admin darf sie in R1 **nicht** versehentlich aktivieren können. Keine öffentliche Funkfernsteuerung.
+- Observer/MQTT bleiben initial **deaktiviert und für normale Benutzer unsichtbar**. Nur Administratoren dürfen sie nach einer frischen Passwort-plus-E-Mail-Code-Bestätigung konfigurieren oder aktivieren. Keine öffentliche Funkfernsteuerung.
 - Ausschließlich die zwingend benötigten Admin-Funktionen implementieren; keine ungesicherte öffentliche Kontoerstellung. Normale Besucher können den lokalen Hop-Tester weiterhin **ohne Login** verwenden.
 - Kein fest einprogrammiertes Admin-Passwort und kein produktives Beispielkonto. Einmalige sichere Einrichtung/Bootstrap per CLI oder im geschützten Deploymentkontext, ohne öffentliche Setup-Route; danach schließen.
 - Backend prüft **jede** geschützte REST-/WebSocket-Aktion unabhängig von Navigation oder Frontend. Rollen-/Berechtigungsmatrix, standardmäßig verweigern (deny by default). Keine privilegierten Informationen im öffentlichen Bundle oder in API-Fehlerantworten.

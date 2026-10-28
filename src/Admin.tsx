@@ -17,7 +17,9 @@ type Config = {
   mqtt_tls_configured: boolean;
   observer_enabled: boolean;
   observer_identity_configured: boolean;
-  managed_via: "ssh_environment";
+  broker_url: string; client_id: string; observer_id: string; topic_filter: string;
+  username_configured: boolean; password_configured: boolean;
+  managed_via: "admin_gui_2fa";
 };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
@@ -38,6 +40,8 @@ export function AdminPanel() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
+  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",tls_ca_pem:"",username:"",password:"",clear_credentials:false});
+  const [integrationNotice,setIntegrationNotice] = useState("");
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
   const [backupNotice,setBackupNotice] = useState("");
@@ -64,7 +68,7 @@ export function AdminPanel() {
   const [activationCode, setActivationCode] = useState("");
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
-  const [active, setActive] = useState<"status" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  const [active, setActive] = useState<"status" | "integrations" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
   useEffect(() => {
     const expired = (event:Event) => {
       setPhase("login");
@@ -115,7 +119,7 @@ export function AdminPanel() {
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
     // The backend validates roles for every request; this is only a UI filter.
 
-    void api<Config>("config").then(setConfig).catch(reportError);
+    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||""}));}).catch(reportError);
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
@@ -185,6 +189,11 @@ export function AdminPanel() {
     } catch (error) {
       reportError(error);
     } finally { setBusy(false); }
+  }
+  async function saveIntegrations(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");setIntegrationNotice("");
+    try{const next=await api<Config>("config/integrations",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(integrationDraft)});setConfig(next);setIntegrationDraft(v=>({...v,username:"",password:"",tls_ca_pem:"",clear_credentials:false}));setStepUpPhase("password");setIntegrationNotice("Konfiguration wurde verschlüsselt gespeichert und protokolliert. Aktivierte Dienste starten nur mit gültiger TLS-Konfiguration.");}
+    catch(e){reportError(e);}finally{setBusy(false);}
   }
   async function refreshSessions() {
     setError("");
@@ -365,6 +374,7 @@ export function AdminPanel() {
         <button aria-pressed={active === "status"} onClick={() => setActive("status")}>Systemstatus</button>
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
         {profileRole==="admin" && <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "integrations"} onClick={() => setActive("integrations")}>MQTT &amp; Observer</button>}
         {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
         {profileRole==="admin" && <button aria-pressed={active === "backups"} onClick={() => {setActive("backups");void refreshBackupCatalog();}}>Datensicherungen</button>}
         {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
@@ -389,10 +399,29 @@ export function AdminPanel() {
             <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
             <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
             <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
-            <dt>Verwaltung</dt><dd>{config.managed_via === "ssh_environment" ? "Ausschließlich serverseitig über SSH" : "Nicht verfügbar"}</dd>
+            <dt>Verwaltung</dt><dd>{config.managed_via === "admin_gui_2fa" ? "Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung" : "Nicht verfügbar"}</dd>
           </dl> : <p>Dienststatus wird geladen.</p>}
-          <p className="caption">Diese Ansicht zeigt nur, ob die Vorbereitung vorhanden ist. Brokeradresse, Zertifikatspfade und Kennungen werden nicht an den Browser ausgegeben. MQTT und Observer können in dieser Releasefassung nicht über die Weboberfläche aktiviert werden.</p>
+          <p className="caption">Zugangsdaten werden niemals zurück an den Browser übertragen. Änderungen und Aktivierung erfolgen im geschützten Bereich „MQTT &amp; Observer“.</p>
         </>}
+      </div>}
+      {profileRole==="admin" && active==="integrations" && <div>
+        <h3>MQTT und Observer</h3><p>Diese Einstellungen sind nur für Administratoren nach vollständiger Anmeldung sichtbar. Jede Änderung benötigt zusätzlich eine frische Passwort- und E-Mail-Code-Bestätigung.</p>
+        {stepUpPhase!=="confirmed" ? <><p className="caption">Bestätige zuerst deine Identität. Die Bestätigung gilt fünf Minuten und wird beim Speichern verbraucht.</p>
+          {stepUpPhase==="password"&&<form className="admin-form" onSubmit={(e)=>void requestStepUp(e)}><label>Mein Passwort<input type="password" autoComplete="current-password" required value={stepUpPassword} onChange={e=>setStepUpPassword(e.target.value)}/></label><button className="primary" disabled={busy}>E-Mail-Code anfordern</button></form>}
+          {stepUpPhase==="code"&&<form className="admin-form" onSubmit={(e)=>void verifyStepUp(e)}><label>E-Mail-Einmalcode<input inputMode="numeric" autoComplete="one-time-code" required value={stepUpCode} onChange={e=>setStepUpCode(e.target.value)}/></label><button className="primary" disabled={busy}>Bestätigen</button></form>}
+        </>:<form className="admin-form" onSubmit={(e)=>void saveIntegrations(e)}>
+          <label><input type="checkbox" checked={integrationDraft.mqtt_enabled} onChange={e=>setIntegrationDraft(v=>({...v,mqtt_enabled:e.target.checked}))}/> MQTT aktivieren</label>
+          <label><input type="checkbox" checked={integrationDraft.observer_enabled} onChange={e=>setIntegrationDraft(v=>({...v,observer_enabled:e.target.checked}))}/> Observer aktivieren</label>
+          <label>Broker (nur mqtts:// oder wss://)<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.broker_url} onChange={e=>setIntegrationDraft(v=>({...v,broker_url:e.target.value}))}/></label>
+          <label>Client-ID<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.client_id} onChange={e=>setIntegrationDraft(v=>({...v,client_id:e.target.value}))}/></label>
+          <label>Observer-Kennung<input required={integrationDraft.observer_enabled} value={integrationDraft.observer_id} onChange={e=>setIntegrationDraft(v=>({...v,observer_id:e.target.value}))}/></label>
+          <label>Topic-Filter<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.topic_filter} onChange={e=>setIntegrationDraft(v=>({...v,topic_filter:e.target.value}))}/></label>
+          <label>TLS-CA-Zertifikat (PEM; beim Speichern ersetzen)<textarea value={integrationDraft.tls_ca_pem} onChange={e=>setIntegrationDraft(v=>({...v,tls_ca_pem:e.target.value}))}/></label>
+          <label>MQTT-Benutzer (leer = vorhandenen behalten)<input autoComplete="off" value={integrationDraft.username} onChange={e=>setIntegrationDraft(v=>({...v,username:e.target.value}))}/></label>
+          <label>MQTT-Passwort (leer = vorhandenes behalten)<input type="password" autoComplete="new-password" value={integrationDraft.password} onChange={e=>setIntegrationDraft(v=>({...v,password:e.target.value}))}/></label>
+          <label><input type="checkbox" checked={integrationDraft.clear_credentials} onChange={e=>setIntegrationDraft(v=>({...v,clear_credentials:e.target.checked}))}/> Gespeicherte Zugangsdaten löschen</label>
+          <button className="primary" disabled={busy}>Sicher speichern</button>
+        </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>

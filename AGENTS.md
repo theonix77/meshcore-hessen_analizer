@@ -2,6 +2,8 @@
 
 **SICHERHEITSPRÄZISIERUNG R1 (verbindlich):** Ein voll funktionsfähiger Adminbereich ist **MUSS**. Admin-Login benötigt Passwort plus E-Mail-Einmalcode, Brute-Force-/Rate-Limit-Schutz, sichere Sessions und Sicherheitsabnahmetests. Die neuere [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) bzw. [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md) hat Vorrang vor älteren optionalen Admin-Formulierungen. Kein Account/SMTP-Zugang wird erfunden; Observer bleibt verborgen. Sicherheitsgrenzen des E-Mail-Codes gemäß NIST dokumentieren.
 
+**BETREIBERENTSCHEIDUNG 27.10.2026:** Die frühere SSH-only-Festlegung für MQTT/Observer ist aufgehoben. Konfiguration, Aktivierung und Deaktivierung erfolgen in der vollständig authentifizierten Admin-GUI und verlangen zusätzlich eine frische Passwort-plus-E-Mail-Code-Bestätigung. Zugangsdaten werden verschlüsselt in MariaDB gespeichert, nie zurückgegeben oder protokolliert. Öffentlich bleiben diese Funktionen unsichtbar.
+
 # AGENTS.md — Verbindliche Codex-Projektregeln
 
 ## Verbindliche Hosting-Ergänzung (Release R1)
@@ -15,7 +17,7 @@ Lies **vor jeder Implementierung** `docs/CODEX_MASTER_AUFTRAG.md`, `docs/UMSETZU
 ## Fixe Produktentscheidungen
 - MeshCore Hessen: deutschsprachig, responsiv, quelloffen, selbst hostbar, eigenständige Web-App neben WordPress.
 - Persönlicher Hop-/Trace-Test erfolgt **über den Companion-Node des Besuchers**, durch den Browser via unterstütztem BLE oder USB/Web Serial. Keine Pflicht-Registrierung.
-- **Observer: vorerst nur interne, deaktivierte Schnittstellen-Platzhalter.** Keine Observer-Verbindung, MQTT-Broker-Abhängigkeit, öffentlichen Observer-Endpunkte, Onboarding-Option, öffentliche Observer-Menüpunkte/-hinweise oder simulierte Echtzeitdaten. Die vollständig authentifizierte Admin-GUI darf ausschließlich den nicht-sensiblen Vorbereitungsstatus zeigen; Konfiguration erfolgt serverseitig per SSH, ohne Browser-Schalter. Feature-Flags bleiben aus und dürfen ohne neue ausdrückliche Projektfreigabe nicht aktiviert werden. Verwaltungsinterne Modell-/Adapter-Interfaces dürfen testbar vorbereitet sein.
+- **Observer/MQTT: standardmäßig deaktiviert und öffentlich unsichtbar.** Nur vollständig authentifizierte Administratoren dürfen Konfiguration und Aktivierung nach erneuter Passwort-plus-E-Mail-Code-Bestätigung ändern. Keine öffentlichen Observer-Endpunkte, Onboarding-Optionen, Menüpunkte oder simulierten Echtzeitdaten; keine Geheimnisse im Browser-Response oder Auditlog.
 - Der vorhandene Raspberry Pi 4 B (1 GB RAM) mit Hessen-Testbot und USB-Companion, Uptime Kuma und Docker bleibt unangetastet. Weder Agent noch Setup ändern das System, den Bot, die Firmware oder den seriellen Gerätezugriff. Pi-Integration nur als unabhängiger, deaktivierter Adapterentwurf.
 - Apache ist HTTPS-Einstiegspunkt/Reverse Proxy. Kein SSH-Zugang, kein VPS-OS, kein Domain-Setup oder Administrationsrecht voraussetzen. Reproduzierbare Entwicklungs-/Deploymentbeispiele liefern, produktive Installation erst bei echten Zugangsdaten.
 - Bereits vorhandene Netzplanung der MeshCore-Hessen-Webseite **nicht** nachbauen. Karten für tatsächlich bekannte/bestätigte Node- und Trace-Daten dürfen entstehen; keine neue Gelände-/Fresnel-/Reichweitensimulation.
