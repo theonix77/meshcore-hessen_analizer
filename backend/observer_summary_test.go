@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestObserverSummaryHoursAcceptsOnlyBoundedWindows(t *testing.T) {
@@ -25,11 +26,12 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	first := "cmp-a-"+suffix
 	second := "cmp-b-"+suffix
 	fp := sha256.Sum256([]byte("unique synthetic packet "+suffix))
+	fixed := time.Now().UTC().Add(-2*time.Minute).Truncate(30*time.Second).Add(5*time.Second)
 	for _, observer := range []string{first,second} {
 		_,err:=db.db.Exec(`INSERT INTO observer_observations
 		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes)
-		VALUES(?, 'HE', ?, UTC_TIMESTAMP(6), ?, 2, 1, -99.5, 6.5, 12)`,
-			observer, "meshcore/HE/"+observer+"/packets", fp[:])
+		VALUES(?, 'HE', ?, ?, ?, 2, 1, -99.5, 6.5, 12)`,
+			observer, "meshcore/HE/"+observer+"/packets", fixed, fp[:])
 		if err!=nil {t.Fatal(err)}
 	}
 	out,err:=loadObserverSummary(t.Context(),db.db,1)
