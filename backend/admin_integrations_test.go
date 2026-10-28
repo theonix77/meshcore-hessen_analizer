@@ -46,6 +46,10 @@ func TestIntegrationAdminRequiresSessionCSRFAndOneTimeEmailStepUp(t *testing.T) 
 	if strings.Contains(saved.Body.String(), input.Username) || strings.Contains(saved.Body.String(), input.Password) {
 		t.Fatal("configuration response leaked credentials")
 	}
+	var auditCount int
+	if err := db.db.QueryRow("SELECT COUNT(*) FROM security_audit WHERE admin_id=? AND event_type='integration_config_changed'", id).Scan(&auditCount); err != nil || auditCount != 1 {
+		t.Fatalf("configuration update missing atomic audit record: %d %v", auditCount, err)
+	}
 	var userCipher, passCipher string
 	if e := db.db.QueryRow("SELECT username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&userCipher, &passCipher); e != nil {
 		t.Fatal(e)
