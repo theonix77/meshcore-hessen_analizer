@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
+import { observerCsv } from "./observerCsv";
 import "./ObserverSummary.css";
 
 type ObserverNode = {
@@ -66,6 +67,17 @@ export function ObserverSummary() {
     (!filter || node.observer_id.toLocaleLowerCase("de-DE").includes(filter.toLocaleLowerCase("de-DE")))
   ),[summary,region,filter]);
   const maxCount=Math.max(1,...(summary?.hourly??[]).map(row=>row.count));
+  const downloadCsv = () => {
+    if (!summary) return;
+    const csv = observerCsv(shown);
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "observer-aggregate-" + hours + "h.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  };
   return <section className="observer-summary panel" aria-label="Observer-Netzwerkanalyse">
     <h3>Observer-Netzwerkanalyse</h3>
     <p className="caption">
@@ -112,6 +124,12 @@ export function ObserverSummary() {
         </div>):<p className="empty">Keine Empfangsdaten in diesem Zeitraum.</p>}
       </div>
       <h4>Observer- und Signalübersicht</h4>
+      <button type="button" onClick={downloadCsv}
+        aria-label="Gefilterte Observer-Statistik lokal als CSV exportieren">
+        Gefilterte Statistik als CSV speichern
+      </button>
+      <p className="caption">Export ausschließlich nach deiner Aktion und nur mit den aktuell gefilterten
+        aggregierten Messwerten. Keine Rohpakete, MQTT-Topics, privaten Texte oder Schlüssel.</p>
       <div className="table-wrap"><table aria-label="Observer-Statistik">
         <thead><tr><th>Observer</th><th>Region</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Zuletzt erfasst</th></tr></thead>
         <tbody>{shown.map(row=><tr key={row.observer_id+":"+row.region}>
