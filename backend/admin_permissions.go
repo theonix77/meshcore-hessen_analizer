@@ -12,6 +12,7 @@ var auditorReadOnly = map[string]bool{
  "GET /api/admin/security-alerts":true,
  "GET /api/admin/config":true,
  "GET /api/admin/sessions":true,
+ "GET /api/admin/observer/observations":true,
  "POST /api/admin/logout":true,
 }
 func roleMayAccess(role,method,path string) bool {

@@ -63,7 +63,7 @@ Nach Anmeldung mit Passwort und E-Mail-Einmalcode erscheint für Administratoren
 
 Die öffentliche Oberfläche zeigt weder Konfiguration noch Aktivierung oder Zugangsdaten. Jede Änderung wird als `integration_config_changed` auditiert. Die erstmalige Einstellung ist deaktiviert; eine Aktivierung ist nur bewusst durch einen Administrator möglich.
 
-**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) · [vollständiger neuer Quellprojektabgleich vom 28.10.2026](docs/QUELLPROJEKTE_VOLLABGLEICH_2026-10-28.md). Der neue Abgleich benennt ausdrücklich die noch fehlenden Zentralanalysefunktionen; grüne Tests einzelner Stände werden nicht länger als Vollständigkeitsnachweis verwendet.
 
 **Neue tatsächliche Open-Source-Integrationen im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) in „Regionen & Routing“ mit Übergabe an den manuellen Hop-Test; liteScope-RF-Statistik im Paketmonitor; offizielle MIT-Module aus `meshcore.js` für Packet-Path, ADVERT-Flags sowie BLE-/USB-/Trace-Konstanten. [Herkunft, Änderungen, Lizenz und Abnahmegrenzen](docs/OPEN_SOURCE_WEITERE_INTEGRATIONEN_2026-10-27.md). Am 28.10.2026 bestanden 236 Vitest-Prüfungen, 76 Playwright-Prüfungen für Desktop/Mobil, der Produktionsbuild und die vollständige Go-/MariaDB-Suite einschließlich eines lokalen echten TLS-MQTT-CONNECT/SUBSCRIBE/PUBLISH-Laufs. Diese Änderungen gehören noch nicht zum historischen R1-Releasekandidaten.
 
@@ -130,7 +130,7 @@ Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schrit
 
 ### 2. Eigene MariaDB-Datenbank
 
-In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–006 werden beim ersten Backendstart ausgeführt.
+In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–007 werden beim ersten Backendstart ausgeführt.
 
 Bei einer Datenbank auf einem anderen Host ist verifiziertes TLS Pflicht. Das private CA-Zertifikat wird außerhalb des Webroots abgelegt; `DB_HOST` muss exakt zum DNS-Namen im Datenbankzertifikat passen. Nur bei MariaDB auf demselben Loopback-Host darf ausdrücklich `DB_TLS_MODE=disabled` verwendet werden.
 

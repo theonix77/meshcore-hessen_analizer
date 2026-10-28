@@ -25,6 +25,8 @@ type Config = {
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
+type ObserverObservation = { id:number; observer_id:string; region:string; received_at:string; reported_at?:string;
+  packet_fingerprint:string; packet_type?:number; route_type?:number; rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 export function AdminPanel() {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
@@ -41,8 +43,10 @@ export function AdminPanel() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
-  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",tls_ca_pem:"",username:"",password:"",clear_credentials:false});
+  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
   const [integrationNotice,setIntegrationNotice] = useState("");
+  const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
+  const [observerNotice,setObserverNotice] = useState("");
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
   const [backupNotice,setBackupNotice] = useState("");
@@ -88,6 +92,7 @@ export function AdminPanel() {
       setStepUpPhase("password");
       setSystem(undefined); setMetrics(undefined); setAudit([]);
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
+      setObserverObservations([]); setObserverNotice("");
       setSessions([]); setBackupCatalog(undefined);
       setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
         ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." : "");
@@ -120,13 +125,23 @@ export function AdminPanel() {
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
     // The backend validates roles for every request; this is only a UI filter.
 
-    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||""}));}).catch(reportError);
+    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||"",keep_tls_ca:x.mqtt_tls_configured}));}).catch(reportError);
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
     void api<{accounts:Account[]}>("accounts").then(x=>setAccounts(x.accounts)).catch(reportError);
     void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(reportError);
   },[phase,profileRole]);
+  useEffect(()=>{
+    if(phase!=="session" || active!=="integrations" || profileRole!=="admin") return;
+    let cancelled=false;
+    const load=()=>void api<{observations:ObserverObservation[];retention_days:number}>("observer/observations")
+      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · maximal 200 neueste Beobachtungen · automatisch aktualisiert`);}})
+      .catch(reportError);
+    load();
+    const interval=window.setInterval(load,10_000);
+    return()=>{cancelled=true;window.clearInterval(interval);};
+  },[phase,active,profileRole]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
@@ -193,7 +208,7 @@ export function AdminPanel() {
   }
   async function saveIntegrations(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");setIntegrationNotice("");
-    try{const next=await api<Config>("config/integrations",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(integrationDraft)});setConfig(next);setIntegrationDraft(v=>({...v,username:"",password:"",tls_ca_pem:"",clear_credentials:false}));setStepUpPhase("password");setIntegrationNotice("Konfiguration wurde verschlüsselt gespeichert und protokolliert. Aktivierte Dienste starten nur mit gültiger TLS-Konfiguration.");}
+    try{const next=await api<Config>("config/integrations",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(integrationDraft)});setConfig(next);setIntegrationDraft(v=>({...v,username:"",password:"",tls_ca_pem:"",keep_tls_ca:next.mqtt_tls_configured,clear_credentials:false}));setStepUpPhase("password");setIntegrationNotice("Konfiguration wurde verschlüsselt gespeichert und protokolliert. Aktivierte Dienste starten nur mit gültiger TLS-Konfiguration.");}
     catch(e){reportError(e);}finally{setBusy(false);}
   }
   async function refreshSessions() {
@@ -425,6 +440,16 @@ export function AdminPanel() {
           <label><input type="checkbox" checked={integrationDraft.clear_credentials} onChange={e=>setIntegrationDraft(v=>({...v,clear_credentials:e.target.checked}))}/> Gespeicherte Zugangsdaten löschen</label>
           <button className="primary" disabled={busy}>Sicher speichern</button>
         </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
+        <h3>Interne Empfangsauswertung</h3>
+        <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
+        <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
+        {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
+          <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th></tr></thead>
+          <tbody>{observerObservations.map(item=><tr key={item.id}>
+            <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
+            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
+            <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
+          </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>

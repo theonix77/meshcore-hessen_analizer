@@ -362,6 +362,7 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
+    else if(path.endsWith("/observer/observations"))data={observations:[{id:1,observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],retention_days:30};
     else if(path.endsWith("/config/integrations")){
       if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
         mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
@@ -377,6 +378,8 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
   await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
   await page.getByRole("button",{name:"MQTT & Observer"}).click();
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).toContainText("observer-hessen");
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("mqtt-secret");
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
@@ -391,7 +394,7 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByLabel("MQTT-Benutzer").fill("mqtt-user");
   await page.getByLabel("MQTT-Passwort").fill("mqtt-secret");
   await page.getByRole("button",{name:"Sicher speichern"}).click();
-  await expect(page.getByRole("status")).toContainText("verschlüsselt gespeichert");
+  await expect(page.getByText("Konfiguration wurde verschlüsselt gespeichert",{exact:false})).toBeVisible();
   expect(saved).toMatchObject({mqtt_enabled:true,observer_enabled:true,broker_url:"mqtts://broker.example.invalid:8883",
     username:"mqtt-user",password:"mqtt-secret"});
   await expect(page.getByLabel("MQTT-Passwort")).toHaveCount(0);

@@ -607,7 +607,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 		writeJSON(w, info)
 	}, false))
 	mux.HandleFunc("GET /api/admin/accounts", s.protected(func(w http.ResponseWriter, r *http.Request, _ adminSession) {
-		rows, e := s.adminDB().QueryContext(r.Context(), "SELECT email,role,active FROM admin_accounts ORDER BY id ASC LIMIT 100")
+		rows, e := s.adminDB().QueryContext(r.Context(), "SELECT email,role,active FROM admin_accounts ORDER BY id DESC LIMIT 100")
 		if e != nil {
 			http.Error(w, "Konten nicht verfügbar", 503)
 			return
@@ -636,11 +636,18 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 			"mqtt_tls_configured":          services.MQTTTLSConfigured,
 			"observer_enabled":             services.ObserverEnabled,
 			"observer_identity_configured": services.ObserverIdentityConfigured,
+			"broker_url":                   services.BrokerURL,
+			"client_id":                    services.ClientID,
+			"observer_id":                  services.ObserverID,
+			"topic_filter":                 services.TopicFilter,
+			"username_configured":          services.UsernameConfigured,
+			"password_configured":          services.PasswordConfigured,
 			"managed_via":                  services.ManagedVia,
 			"runtime":                      s.integrationStatus(),
 		})
 	}, false))
 	mux.HandleFunc("PUT /api/admin/config/integrations", s.protected(s.updateIntegrationSettings, true))
+	mux.HandleFunc("GET /api/admin/observer/observations", s.protected(s.observerAnalytics, false))
 	mux.HandleFunc("POST /api/admin/smtp-test", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		allowed, e := s.limit(r.Context(), fmt.Sprintf("smtp-test:%d", sess.id), 3, true)
 		if adminRateLimitRejected(w, e, allowed, "SMTP-Testlimit erreicht") {

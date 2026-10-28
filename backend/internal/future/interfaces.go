@@ -1,9 +1,9 @@
-// Package future contains no listeners, device access or public endpoints.
+// Package future contains only the still-disabled Raspberry-Pi adapter types.
 package future
 
-const ObserverEnabled = false
-const MQTTEnabled = false
-const PiGatewayEnabled = false
+const ObserverEnabledByDefault = false
+const MQTTEnabledByDefault = false
+const PiGatewayEnabledByDefault = false
 
 type Observation struct {
 	Source     string

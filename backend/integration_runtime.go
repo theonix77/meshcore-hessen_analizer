@@ -96,8 +96,15 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			if len(msg.Payload()) > 262144 {
 				return
 			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			err := m.ingestObservation(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID)
+			cancel()
 			m.mu.Lock()
-			m.status.Received++
+			if err == nil {
+				m.status.Received++
+			} else {
+				m.status.LastError = "MQTT-Nachricht verworfen: ungültiges oder nicht freigegebenes Beobachtungsformat"
+			}
 			m.status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 			m.mu.Unlock()
 			msg.Ack()

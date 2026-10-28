@@ -86,6 +86,9 @@ func mqttPublish(topic string, payload []byte) []byte {
 
 func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 	db, _ := fixture(t)
+	if _, e := db.db.Exec("DELETE FROM observer_observations WHERE observer_id='observer-test'"); e != nil {
+		t.Fatal(e)
+	}
 	caPEM, cert := mqttTestCertificate(t)
 	listener, e := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
 	if e != nil {
@@ -121,7 +124,7 @@ func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 			brokerDone <- e
 			return
 		}
-		_, e = conn.Write(mqttPublish("meshcore/test/packets", []byte(`{"type":"test"}`)))
+		_, e = conn.Write(mqttPublish("meshcore/test/packets", []byte(`{"raw":"0200","RSSI":-108,"SNR":"4.5"}`)))
 		if e == nil {
 			<-releaseBroker
 		}
@@ -144,6 +147,10 @@ func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 	for time.Now().Before(deadline) {
 		status := manager.snapshot()
 		if status.Connected && status.Received == 1 {
+			var stored int
+			if e = db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE observer_id='observer-test' AND raw_bytes=2").Scan(&stored); e != nil || stored != 1 {
+				t.Fatalf("Observer-Empfang nicht datensparsam gespeichert: count=%d err=%v", stored, e)
+			}
 			close(releaseBroker)
 			if e = <-brokerDone; e != nil {
 				t.Fatal(e)

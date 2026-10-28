@@ -52,13 +52,21 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 		}
 		return
 	}
-	var oldUser, oldPass string
-	e = tx.QueryRowContext(r.Context(), "SELECT username_cipher,password_cipher FROM integration_settings WHERE id=1 FOR UPDATE").Scan(&oldUser, &oldPass)
+	var oldCA, oldUser, oldPass string
+	e = tx.QueryRowContext(r.Context(), "SELECT tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1 FOR UPDATE").Scan(&oldCA, &oldUser, &oldPass)
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		http.Error(w, "Dienst nicht verfügbar", 503)
 		return
 	}
 	userCipher, passCipher := oldUser, oldPass
+	caPEM := input.TLScaPEM
+	if input.KeepTLSCA && strings.TrimSpace(caPEM) == "" {
+		caPEM = oldCA
+	}
+	if (input.MQTTEnabled || input.ObserverEnabled) && strings.TrimSpace(caPEM) == "" {
+		http.Error(w, "Aktivierung erfordert ein TLS-CA-Zertifikat", 400)
+		return
+	}
 	if input.ClearCredentials {
 		userCipher = ""
 		passCipher = ""
@@ -85,7 +93,7 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	_, e = tx.ExecContext(r.Context(), `INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at,updated_by)
- VALUES(1,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, input.TLScaPEM, userCipher, passCipher, sess.id)
+ VALUES(1,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, caPEM, userCipher, passCipher, sess.id)
 	if e != nil {
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return

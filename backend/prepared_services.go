@@ -14,9 +14,8 @@ import (
 	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/servicepolicy"
 )
 
-// preparedServiceConfig exposes only presence/status information. Connection
-// targets, credentials and file paths stay in the server environment and are
-// never returned to the browser.
+// preparedServiceConfig exposes editable non-secret connection metadata and
+// presence flags. CA material and credentials are never returned.
 type preparedServiceConfig struct {
 	MQTTEnabled                bool   `json:"mqtt_enabled"`
 	MQTTBrokerConfigured       bool   `json:"mqtt_broker_configured"`
@@ -40,6 +39,7 @@ type serviceConfigInput struct {
 	ObserverID       string `json:"observer_id"`
 	TopicFilter      string `json:"topic_filter"`
 	TLScaPEM         string `json:"tls_ca_pem"`
+	KeepTLSCA        bool   `json:"keep_tls_ca"`
 	Username         string `json:"username"`
 	Password         string `json:"password"`
 	ClearCredentials bool   `json:"clear_credentials"`
@@ -62,7 +62,7 @@ func validateServiceConfig(v serviceConfigInput) error {
 		if strings.TrimSpace(v.ClientID) == "" || strings.TrimSpace(v.TopicFilter) == "" {
 			return errors.New("Aktivierung erfordert Client-ID und Topic-Filter")
 		}
-		if strings.TrimSpace(v.TLScaPEM) == "" {
+		if strings.TrimSpace(v.TLScaPEM) == "" && !v.KeepTLSCA {
 			return errors.New("Aktivierung erfordert ein TLS-CA-Zertifikat")
 		}
 	}
