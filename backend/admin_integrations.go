@@ -102,11 +102,17 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Dienst nicht verfügbar", 503)
 		return
 	}
+	// Audit is part of the same transaction as the settings and one-time
+	// step-up consumption. Failure must roll back the entire mutation.
+	if _, e = tx.ExecContext(r.Context(),
+		"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'integration_config_changed',UTC_TIMESTAMP(6))", sess.id); e != nil {
+		http.Error(w, "Sicherheitsprotokoll derzeit nicht verfügbar", 503)
+		return
+	}
 	if e = tx.Commit(); e != nil {
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return
 	}
-	s.audit(r.Context(), sess.id, "integration_config_changed")
 	if s.integrations != nil {
 		go func() { _ = s.integrations.reload(context.Background()) }()
 	}
