@@ -166,7 +166,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	// Same full SHA-256 fingerprint in one 30-second time bucket means
 	// multiple observers claim receipt, NOT that any station forwarded it.
 	rows,err=db.QueryContext(ctx,`SELECT LEFT(HEX(packet_fingerprint),16),
-		FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(received_at)/30)*30),
+		DATE_FORMAT(MIN(received_at),'%Y-%m-%dT%H:%i:%sZ'),
 		COUNT(DISTINCT observer_id),COUNT(*)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
@@ -175,10 +175,8 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if err!=nil{return res,err}
 	for rows.Next(){
 		var v observerSharedEvidence
-		var t time.Time
-		if err=rows.Scan(&v.Fingerprint,&t,&v.Observers,&v.Receipts);err!=nil{break}
+		if err=rows.Scan(&v.Fingerprint,&v.TimeBucket,&v.Observers,&v.Receipts);err!=nil{break}
 		v.Fingerprint=strings.ToLower(v.Fingerprint)
-		v.TimeBucket=t.UTC().Format(time.RFC3339)
 		res.Shared=append(res.Shared,v)
 	}
 	scanErr=rows.Err();rows.Close()
