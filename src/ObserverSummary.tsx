@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useState } from "react";
+import { adminApi } from "./adminApi";
+import "./ObserverSummary.css";
+
+type ObserverNode = {
+  observer_id:string;region:string;count:number;last_seen:string;
+  avg_rssi?:number;avg_snr?:number;
+};
+type ObserverHour = {
+  hour:string;count:number;avg_rssi?:number;avg_snr?:number;
+};
+type PacketGroup = {packet_type?:number;route_type?:number;count:number};
+type SharedObservation = {
+  packet_fingerprint:string;time_bucket:string;observers:number;receipts:number;
+};
+type Summary = {
+  source:"admin_observer_metadata";window_hours:number;measured_until:string;
+  total_observations:number;unique_observers:number;
+  observers:ObserverNode[];hourly:ObserverHour[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];
+};
+const hoursOptions = [1,6,24,168] as const;
+function safeTime(utc:string):string {
+  const date=new Date(utc);
+  return Number.isNaN(date.getTime()) ? "Unbekannt" : date.toLocaleString("de-DE");
+}
+function signal(value?:number,unit=""):string {
+  return typeof value==="number" && Number.isFinite(value) ?
+    `${value.toFixed(1)} ${unit}`:"—";
+}
+
+/** Authorized MariaDB-only aggregate UI; no observer/public data upload. */
+export function ObserverSummary() {
+  const [hours,setHours]=useState<number>(24);
+  const [summary,setSummary]=useState<Summary>();
+  const [state,setState]=useState("Auswertung wird geladen.");
+  const [filter,setFilter]=useState("");
+  const [region,setRegion]=useState("");
+  useEffect(()=>{
+    let disposed=false;
+    const refresh=()=>{
+      void adminApi<Summary>(`observer/summary?hours=${hours}`).then(next=>{
+        if(disposed) return;
+        setSummary(next);
+        setState(`Stand: ${safeTime(next.measured_until)} · nur gespeicherte Beobachtungen`);
+      }).catch(err=>{
+        if(!disposed) setState(`Auswertung nicht verfügbar: ${err instanceof Error?err.message:"Verbindung gestört"}`);
+      });
+    };
+    refresh();
+    const id=window.setInterval(refresh,30_000);
+    return ()=>{disposed=true;window.clearInterval(id);};
+  },[hours]);
+
+  const knownRegions=useMemo(()=>[...new Set((summary?.observers??[])
+    .map(node=>node.region).filter(Boolean))].sort(),[summary]);
+  const shown=useMemo(()=> (summary?.observers??[]).filter(node=>
+    (!region || node.region===region) &&
+    (!filter || node.observer_id.toLocaleLowerCase("de-DE").includes(filter.toLocaleLowerCase("de-DE")))
+  ),[summary,region,filter]);
+  const maxCount=Math.max(1,...(summary?.hourly??[]).map(row=>row.count));
+  return <section className="observer-summary panel" aria-label="Observer-Netzwerkanalyse">
+    <h3>Observer-Netzwerkanalyse</h3>
+    <p className="caption">
+      Geschützte, aggregierte Empfangsbeobachtungen aus MariaDB. Die Statistik
+      beweist weder Funkreichweite noch Weiterleitung noch Zustellung.
+      Ein einzelner Observer kann nur Pakete aus seiner tatsächlichen Empfangslage melden.
+    </p>
+    <div className="observer-summary-controls">
+      <label>Zeitraum
+        <select aria-label="Observer-Statistik-Zeitraum"
+          value={hours} onChange={event=>setHours(Number(event.target.value))}>
+          {hoursOptions.map(h=><option key={h} value={h}>{h===1?"1 Stunde":`${h} Stunden`}</option>)}
+        </select>
+      </label>
+      <label>Observer suchen
+        <input aria-label="Observer-Statistik-Suche" value={filter}
+          onChange={event=>setFilter(event.target.value)} placeholder="Kennung"/>
+      </label>
+      <label>Region
+        <select aria-label="Observer-Statistik-Region" value={region}
+          onChange={event=>setRegion(event.target.value)}>
+          <option value="">Alle Regionen</option>
+          {knownRegions.map(item=><option key={item} value={item}>{item}</option>)}
+        </select>
+      </label>
+    </div>
+    <p role="status">{state}</p>
+    {summary && <>
+      <div className="observer-summary-kpis">
+        <div><small>Empfangsbeobachtungen</small><strong>{summary.total_observations.toLocaleString("de-DE")}</strong></div>
+        <div><small>Unterschiedliche Observer</small><strong>{summary.unique_observers}</strong></div>
+        <div><small>Mehrfach beobachtete Zeitgruppen</small><strong>{summary.shared_observations.length}</strong></div>
+      </div>
+      <h4>Aktivität nach Stunde</h4>
+      <div className="observer-summary-chart" role="img"
+        aria-label={`Observer-Empfangsaktivität: ${summary.hourly.map(v=>v.hour+" "+v.count).join(", ")}`}>
+        {summary.hourly.length ? summary.hourly.map(point=><div key={point.hour}
+          className="observer-summary-bar" title={`${point.hour} – ${point.count} Beobachtungen, RSSI ${signal(point.avg_rssi,"dBm")}, SNR ${signal(point.avg_snr,"dB")}`}>
+          <strong>{point.count}</strong>
+          <div className="observer-summary-track" aria-hidden="true">
+            <span style={{height:`${Math.max(2,100*point.count/maxCount)}%`}}/>
+          </div>
+          <small>{point.hour.slice(11,16)}</small>
+        </div>):<p className="empty">Keine Empfangsdaten in diesem Zeitraum.</p>}
+      </div>
+      <h4>Observer- und Signalübersicht</h4>
+      <div className="table-wrap"><table aria-label="Observer-Statistik">
+        <thead><tr><th>Observer</th><th>Region</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Zuletzt erfasst</th></tr></thead>
+        <tbody>{shown.map(row=><tr key={row.observer_id+":"+row.region}>
+          <td>{row.observer_id}</td><td>{row.region||"—"}</td>
+          <td>{row.count}</td><td>{signal(row.avg_rssi,"dBm")}</td>
+          <td>{signal(row.avg_snr,"dB")}</td><td>{safeTime(row.last_seen)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      {!shown.length && <p className="empty">Keine Observer für den gewählten Filter.</p>}
+      <h4>Beobachtete Paket- und Routingtypen</h4>
+      <div className="table-wrap"><table aria-label="Beobachtete Pakettypen">
+        <thead><tr><th>Pakettyp-Code</th><th>Routingtyp-Code</th><th>Empfänge</th></tr></thead>
+        <tbody>{summary.packet_types.map((row,i)=><tr key={i}>
+          <td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <h4>Mehrbeobachter-Vergleiche</h4>
+      <p className="caption">Nur übereinstimmende vollständige Paketfingerabdrücke im selben
+        konservativen 30-Sekunden-Zeitfenster werden zusammengefasst.
+        Dies belegt keine Zustellung, keinen Weiterleitungspfad und keine direkte Verbindung.</p>
+      <div className="table-wrap"><table aria-label="Mehrbeobachter-Empfangsvergleich">
+        <thead><tr><th>Zeitfenster</th><th>Fingerabdruck (gekürzt)</th><th>Observer</th><th>Beobachtungen</th></tr></thead>
+        <tbody>{summary.shared_observations.map((row,i)=><tr key={row.packet_fingerprint+row.time_bucket+i}>
+          <td>{safeTime(row.time_bucket)}</td><td><code>{row.packet_fingerprint}</code></td>
+          <td>{row.observers}</td><td>{row.receipts}</td>
+        </tr>)}</tbody>
+      </table></div>
+      {!summary.shared_observations.length && <p className="empty">
+        Keine im selben 30-Sekunden-Zeitfenster mehrfach beobachteten Pakete vorhanden.
+      </p>}
+    </>}
+  </section>;
+}
