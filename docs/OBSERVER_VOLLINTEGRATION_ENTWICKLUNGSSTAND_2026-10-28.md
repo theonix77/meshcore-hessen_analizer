@@ -86,6 +86,17 @@ Open-Source-Vergleich:
    Eine garantierte Wiederzustellung ist bei QoS 0/ohne Brokerpersistenz
    ausdrücklich nicht nachgewiesen; für QoS 1 ist Brokerzustand relevant.
 
+7. **MQTT-Lifecycle und Fail-Closed:** `backend/integration_runtime.go`
+   serialisiert `reload`/Shutdown über ein separates Mutex und
+   beendet den vorigen Subscriber **vor** dem Lesen neuer Konfiguration.
+   Ein DB-/Schlüsselfehler lässt daher nicht den vorherigen MQTT-Client
+   stillschweigend aktiv. Die Initialverbindung verwendet keinen
+   unbegrenzten Hintergrund-`ConnectRetry`, während ein nach
+   erfolgreicher Verbindung verlorener Link weiterhin Paho-
+   `AutoReconnect` nutzen kann. Alte MQTT-Callback-Generationen
+   dürfen neue Dienststatuswerte nicht überschreiben. Ein neuer
+   Parallel-Restart-Regressionstest ist ergänzt.
+
 ## Tests, und was diese Tests tatsächlich abdecken
 
 Neue/erweiterte Dateien:
@@ -95,7 +106,7 @@ Neue/erweiterte Dateien:
 - `backend/observer_summary_test.go`: zulässige Zeitfenster,
   echte SQL-Aggregate auf zwei Observern, Mehrfachfingerabdruck und
   verweigerter anonymer API-Zugriff.
-- `backend/observer_ingest_errors_test.go`: permanent ungültige
+- `backend/integration_runtime_test.go`: gleichzeitig angeforderte\n  Dienst-Reloads und Stop für deaktivierte Konfiguration.\n- `backend/observer_ingest_errors_test.go`: permanent ungültige
   Payloads vs. nicht zu quittierende transiente SQL-Fehler.
 - `backend/admin_integrations_test.go`: erwartetes
   Audit-Ereignis beim erfolgreichen Konfigurationswechsel.
