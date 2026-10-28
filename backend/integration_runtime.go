@@ -82,7 +82,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		return e
 	}
 	u, _ := url.Parse(cfg.BrokerURL)
-	options := mqtt.NewClientOptions().AddBroker(cfg.BrokerURL).SetClientID(cfg.ClientID).SetAutoReconnect(true).SetConnectRetry(true).SetConnectRetryInterval(10 * time.Second).SetKeepAlive(30 * time.Second).SetPingTimeout(10 * time.Second).SetOrderMatters(false)
+	options := mqtt.NewClientOptions().AddBroker(cfg.BrokerURL).SetClientID(cfg.ClientID).SetAutoReconnect(true).SetConnectRetry(true).SetConnectRetryInterval(10 * time.Second).SetKeepAlive(30 * time.Second).SetPingTimeout(10 * time.Second).SetOrderMatters(false).SetAutoAckDisabled(true)
 	options.SetTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots, ServerName: u.Hostname()})
 	if cfg.Username != "" {
 		options.SetUsername(cfg.Username)
@@ -94,6 +94,8 @@ func (m *integrationManager) reload(ctx context.Context) error {
 	options.SetOnConnectHandler(func(client mqtt.Client) {
 		token := client.Subscribe(cfg.TopicFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
 			if len(msg.Payload()) > 262144 {
+				// Permanently invalid payload: acknowledge to avoid a poison loop.
+				msg.Ack()
 				return
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -102,12 +104,19 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			m.mu.Lock()
 			if err == nil {
 				m.status.Received++
-			} else {
+			} else if permanentObserverPayloadError(err) {
 				m.status.LastError = "MQTT-Nachricht verworfen: ungültiges oder nicht freigegebenes Beobachtungsformat"
+			} else {
+				m.status.LastError = "MQTT-Empfang konnte nicht in MariaDB gespeichert werden"
 			}
 			m.status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 			m.mu.Unlock()
-			msg.Ack()
+			// A QoS 1 packet is acknowledged only after durable DB insert,
+			// or when its content was permanently rejected by validation.
+			// Transient DB failures must not silently count as processed.
+			if err == nil || permanentObserverPayloadError(err) {
+				msg.Ack()
+			}
 		})
 		if !token.WaitTimeout(10*time.Second) || token.Error() != nil {
 			m.set("fehler", "MQTT-Abonnement fehlgeschlagen", false)
