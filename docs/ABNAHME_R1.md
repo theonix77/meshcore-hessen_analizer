@@ -1,5 +1,13 @@
 # R1 – aktueller Abnahmestand
 
+## 28.10.2026 – aktueller Entwicklungsstand in Draft-PR #6
+
+Die liteScope-/meshcore.js-Integrationen und die MariaDB-basierte MQTT-/Observer-Adminverwaltung sind zusammengeführt. Der Dienst ist nach Neuinstallation deaktiviert und öffentlich unsichtbar. Konfiguration oder Aktivierung verlangen Adminpasswort, E-Mail-Einmalcode und einen frischen, beim Speichern verbrauchten Step-up. MQTT-Benutzer und -Passwort werden AES-256-GCM-verschlüsselt gespeichert und weder an Browser noch Auditlog zurückgegeben.
+
+**Automatisierte Abnahme bestanden:** TypeScript/Vite-Produktionsbuild, 236/236 Vitest-Tests, 76/76 Chromium-E2E-Prüfungen für Desktop/Mobil und vollständige Go-/MariaDB-Suite. Ein echter lokaler TLS-MQTT-Testbroker bestätigte CONNECT, SUBSCRIBE/SUBACK und PUBLISH über den produktiven Laufzeitadapter.
+
+**Noch nicht als real bestanden behauptet:** physische USB-/BLE-/Funkhardware, externe SMTP-Zustellung, externer MQTT-Broker sowie Installation auf KeyHelp/Apache. Raspberry Pi und Hessen-TestBot wurden absichtlich nicht verändert. Alle folgenden älteren Abschnitte sind historische Momentaufnahmen; ihre damaligen Aussagen zu Drafts, Testlücken oder deaktivierten Implementierungen beschreiben nicht den aktuellen Branch.
+
 ## 27.10.2026 – technische R1-Abschlussabnahme in isolierter Umgebung
 
 Ausgangs-`main` war `8a4fb6a696a5282ed41a100178b011e636416b73`; PR #4 (`82ddb308e378911428830b5ad96f33c07760893f`) ist gemergt. Der historische Pre-Release `r1-rc-20261026-bdf33f9` basiert auf dem in `main` enthaltenen Commit `bdf33f9d54b8351b623980f74634cb0da38c3963` und bleibt unverändert. Wegen technischer Korrekturen an Release-Gate, wiederholbaren DB-Tests, systemd-Schreibrechten und Apache-CSP wurde der neue Pre-Release `r1-rc-20261027-r1-audit` aus dem vollständig grünen Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` erzeugt.

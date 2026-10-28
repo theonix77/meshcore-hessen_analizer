@@ -2,14 +2,14 @@
 
 > Branch `assist/mqtt-observer-policy-20261027`, Draft-PR #6.
 > Diese Arbeiten sind **nicht** im veröffentlichten R1-Download enthalten.
-> Alle neuen Tests sind als Quelltext vorhanden, aber noch nicht vollständig
-> mit Node 24 / Go 1.26.9 / MariaDB / Playwright ausgeführt.
+> Der zusammengeführte Stand wurde am 28.10.2026 lokal vollständig mit
+> TypeScript/Vite, Vitest, Playwright und Go/MariaDB geprüft.
 
 ## Zusammenführung und MQTT-Laufzeit – 28.10.2026
 
 Der Stand aus Draft-PR #6 wurde mit der geschützten Adminverwaltung zusammengeführt. Der Backend-Laufzeitadapter verwendet `github.com/eclipse/paho.mqtt.golang` **v1.5.1** (EPL-2.0/EDL-1.0), erzwingt `mqtts://`, TLS-Zertifikatsprüfung, begrenzte Payloads und automatischen Reconnect. Konfiguration und Aktivierung sind ausschließlich nach Admin-Login plus verbrauchbarer Passwort-/E-Mail-Code-Step-up-Freigabe möglich. Benutzername und Passwort liegen AES-256-GCM-verschlüsselt in MariaDB; Browserantworten und Auditlog enthalten sie nicht.
 
-Tatsächlich geprüft: TypeScript/Vite-Produktionsbuild, 236 Vitest-Tests und vollständige Go-/MariaDB-Suite gegen ein isoliertes XAMPP-Schema. Der erste parallele Playwright-Lauf erreichte 56 von 74 Tests; 16 frühe Navigationen liefen auf der Testmaschine in das 30-Sekunden-Limit, zwei alte SSH-only-Erwartungen wurden durch die neue Betreiberentscheidung überholt. Die SSH-only-Erwartung ist korrigiert. Ein serieller Wiederholungslauf zeigte weiterhin zwei kalte Navigationstimeouts, während der Backend-Status-Test anschließend bestand. Das ist keine vollständig grüne Browserabnahme; reale MQTT-Broker-, SMTP-, KeyHelp- und Funkhardwaretests bleiben offen.
+Tatsächlich geprüft: TypeScript/Vite-Produktionsbuild, **236/236 Vitest-Tests**, **76/76 Playwright-Tests** in Desktop- und Mobilansicht mit zwei stabilen Workern sowie die vollständige Go-/MariaDB-Suite gegen ein isoliertes XAMPP-Schema. Ein zusätzlicher Backend-Integrationstest startet einen echten lokalen TLS-MQTT-Testbroker, prüft CONNECT, SUBSCRIBE/SUBACK und verarbeitet eine veröffentlichte Nachricht über den produktiven Paho-Adapter. Reale externe Broker-, SMTP-, KeyHelp- und Funkhardwaretests bleiben Betreiberabnahmen.
 
 ## Open-Source-Herkunft und genauer Integrationsgrad
 
@@ -39,10 +39,10 @@ wurden nicht eingeführt.
 - Keine automatische Verbindung oder Funkübertragung und kein erzwungener Admin-Login für lokale Analysen.
 - Raspberry Pi und der laufende Hessen-TestBot bleiben unangetastet.
 
-## Was damit ausdrücklich noch NICHT integriert ist
+## Bewusste Integrationsgrenzen
 
-- Die vollständigen Observer-, MQTT-, Netzwerk-Datenbank- und Mehrbeobachter-Module von CoreScope, liteScope und Beacon. Das aktuelle R1-Frontend hat hierfür keine freigegebene aktive Datenquelle.
-- Die vollständig geschützte MQTT-/Observer-Adminverwaltung aus den **16 bisher ungepushten Codex-Dateien** (Migration `006.sql`, API, Verschlüsselung und UI). Diese Dateien wurden vom Betreiber als 272-MB-ZIP bereitgestellt, aber die lokale Dateiausführung war während der Versuche nicht zugänglich; daher kein sicherer Abgleich.
+- Fremde Komplettserver aus CoreScope, liteScope und Beacon wurden wegen unterschiedlicher Lizenzen, Datenmodelle und Vertrauensgrenzen nicht ungeprüft zusammenkopiert. Der eigene Subscriber übernimmt nur die freigegebene TLS-MQTT-Laufzeit; öffentlich bleibt er unsichtbar.
+- Die geschützte MQTT-/Observer-Adminverwaltung ist jetzt zusammengeführt: Migration `006.sql`, API, AES-256-GCM-Verschlüsselung, Step-up, Audit, Admin-UI und Laufzeitadapter sind Bestandteil von Draft-PR #6.
 - HopRadar-Originalcode (Open-Source-Lizenz nicht nachgewiesen) und Mesh Health Check (Lizenz fehlt). Nur frei lizenzierter Code darf übernommen werden.
 - GPL-/AGPL-Code aus CoreScope oder Beacon, bevor die Lizenzpflichten und die gemeinsame Anwendung vereinbar dokumentiert und eingehalten sind.
 

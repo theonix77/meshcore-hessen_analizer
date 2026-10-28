@@ -1,0 +1,156 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/pem"
+	"io"
+	"math/big"
+	"net"
+	"testing"
+	"time"
+)
+
+func mqttTestCertificate(t *testing.T) (string, tls.Certificate) {
+	t.Helper()
+	now := time.Now()
+	caKey, e := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if e != nil {
+		t.Fatal(e)
+	}
+	caTpl := &x509.Certificate{SerialNumber: big.NewInt(91), Subject: pkix.Name{CommonName: "MQTT test CA"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	caDER, e := x509.CreateCertificate(rand.Reader, caTpl, caTpl, &caKey.PublicKey, caKey)
+	if e != nil {
+		t.Fatal(e)
+	}
+	caCert, e := x509.ParseCertificate(caDER)
+	if e != nil {
+		t.Fatal(e)
+	}
+	key, e := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if e != nil {
+		t.Fatal(e)
+	}
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(92), Subject: pkix.Name{CommonName: "127.0.0.1"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, e := x509.CreateCertificate(rand.Reader, tpl, caCert, &key.PublicKey, caKey)
+	if e != nil {
+		t.Fatal(e)
+	}
+	keyDER, e := x509.MarshalPKCS8PrivateKey(key)
+	if e != nil {
+		t.Fatal(e)
+	}
+	cert, e := tls.X509KeyPair(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+	if e != nil {
+		t.Fatal(e)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})), cert
+}
+
+func readMQTTPacket(r *bufio.Reader) (byte, []byte, error) {
+	first, e := r.ReadByte()
+	if e != nil {
+		return 0, nil, e
+	}
+	mult, total := 1, 0
+	for i := 0; i < 4; i++ {
+		b, e := r.ReadByte()
+		if e != nil {
+			return 0, nil, e
+		}
+		total += int(b&127) * mult
+		if b&128 == 0 {
+			body := make([]byte, total)
+			_, e = io.ReadFull(r, body)
+			return first, body, e
+		}
+		mult *= 128
+	}
+	return 0, nil, io.ErrUnexpectedEOF
+}
+func mqttPublish(topic string, payload []byte) []byte {
+	body := make([]byte, 2+len(topic)+len(payload))
+	binary.BigEndian.PutUint16(body, uint16(len(topic)))
+	copy(body[2:], topic)
+	copy(body[2+len(topic):], payload)
+	return append([]byte{0x30, byte(len(body))}, body...)
+}
+
+func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
+	db, _ := fixture(t)
+	caPEM, cert := mqttTestCertificate(t)
+	listener, e := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer listener.Close()
+	brokerDone := make(chan error, 1)
+	releaseBroker := make(chan struct{})
+	go func() {
+		conn, e := listener.Accept()
+		if e != nil {
+			brokerDone <- e
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		r := bufio.NewReader(conn)
+		kind, _, e := readMQTTPacket(r)
+		if e != nil || kind != 0x10 {
+			brokerDone <- io.ErrUnexpectedEOF
+			return
+		}
+		if _, e = conn.Write([]byte{0x20, 0x02, 0x00, 0x00}); e != nil {
+			brokerDone <- e
+			return
+		}
+		kind, body, e := readMQTTPacket(r)
+		if e != nil || kind != 0x82 || len(body) < 2 {
+			brokerDone <- io.ErrUnexpectedEOF
+			return
+		}
+		if _, e = conn.Write([]byte{0x90, 0x03, body[0], body[1], 0x01}); e != nil {
+			brokerDone <- e
+			return
+		}
+		_, e = conn.Write(mqttPublish("meshcore/test/packets", []byte(`{"type":"test"}`)))
+		if e == nil {
+			<-releaseBroker
+		}
+		brokerDone <- e
+	}()
+	key := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	t.Setenv("ANALYZER_CONFIG_KEY", key)
+	_, e = db.db.Exec(`INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at) VALUES(1,TRUE,TRUE,?,?,?,?,?,'','',UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE mqtt_enabled=TRUE,observer_enabled=TRUE,broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher='',password_cipher=''`, "mqtts://"+listener.Addr().String(), "runtime-test", "observer-test", "meshcore/+/packets", caPEM)
+	if e != nil {
+		t.Fatal(e)
+	}
+	manager := newIntegrationManager(db.db)
+	defer manager.stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	if e = manager.reload(ctx); e != nil {
+		t.Fatal(e)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		status := manager.snapshot()
+		if status.Connected && status.Received == 1 {
+			close(releaseBroker)
+			if e = <-brokerDone; e != nil {
+				t.Fatal(e)
+			}
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("MQTT-Nachricht nicht verarbeitet: %+v", manager.snapshot())
+}
