@@ -1,0 +1,191 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// The stream deliberately exposes only persisted, public routing/receiver
+// metadata, never MQTT topic, raw packet, keys, coordinates or message text.
+// It is separate from the publicly accessible /ws/status endpoint.
+type observerStreamMessage struct {
+	Kind        string   `json:"kind"`
+	ID          uint64   `json:"id,omitempty"`
+	ObserverID  string   `json:"observer_id,omitempty"`
+	Region      string   `json:"region,omitempty"`
+	ReceivedAt  string   `json:"received_at,omitempty"`
+	Fingerprint string   `json:"packet_fingerprint,omitempty"`
+	PacketType  *uint8   `json:"packet_type,omitempty"`
+	RouteType   *uint8   `json:"route_type,omitempty"`
+	RSSI        *float64 `json:"rssi,omitempty"`
+	SNR         *float64 `json:"snr,omitempty"`
+	RawBytes    int      `json:"raw_bytes,omitempty"`
+}
+
+func (s *server) registerObserverStream(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/admin/observer/stream", s.observerStream)
+}
+
+// observerStream is an admin-only, session-bound WebSocket over persisted
+// observations. It never subscribes to MQTT or publishes any radio commands.
+// Revalidation does not refresh idle sessions and immediately detects role
+// downgrades, revocation, account deactivation and database unavailability.
+func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Origin") != s.origin {
+		http.Error(w, "Origin nicht erlaubt", http.StatusForbidden)
+		return
+	}
+	sess, ok, err := s.session(r)
+	if err != nil {
+		http.Error(w, "Admin-Datenbank nicht verfügbar", http.StatusServiceUnavailable)
+		return
+	}
+	if !ok {
+		http.Error(w, "Nicht angemeldet", http.StatusUnauthorized)
+		return
+	}
+	if sess.role != "admin" {
+		http.Error(w, "Nicht berechtigt", http.StatusForbidden)
+		return
+	}
+	cookie, err := r.Cookie(adminCookie)
+	if err != nil {
+		http.Error(w, "Nicht angemeldet", http.StatusUnauthorized)
+		return
+	}
+	tokenHash := digest(cookie.Value)
+	db := s.adminDB()
+	var cursor uint64
+	if err := db.QueryRowContext(r.Context(),
+		"SELECT COALESCE(MAX(id),0) FROM observer_observations").Scan(&cursor); err != nil {
+		http.Error(w, "Observer-Dienst nicht verfügbar", http.StatusServiceUnavailable)
+		return
+	}
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		http.Error(w, "Zu viele Verbindungen", http.StatusTooManyRequests)
+		return
+	}
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		// The exact application Origin was already checked above.
+		InsecureSkipVerify: true,
+	})
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(1024)
+	ctx := c.CloseRead(r.Context())
+	if err := observerStreamWrite(ctx, c, observerStreamMessage{Kind: "connected"}); err != nil {
+		return
+	}
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		live, err := observerStreamSessionLive(ctx, db, tokenHash)
+		if err != nil || !live {
+			_ = c.Close(websocket.StatusPolicyViolation, "Admin-Sitzung nicht mehr gültig")
+			return
+		}
+		messages, err := readObserverStreamBatch(ctx, db, cursor, 48)
+		if err != nil {
+			_ = c.Close(websocket.StatusInternalError, "Observer-Daten derzeit nicht verfügbar")
+			return
+		}
+		for _, msg := range messages {
+			if err := observerStreamWrite(ctx, c, msg); err != nil {
+				return
+			}
+			cursor = msg.ID
+		}
+	}
+}
+
+func observerStreamSessionLive(ctx context.Context, db *sql.DB, tokenHash string) (bool, error) {
+	var role string
+	err := db.QueryRowContext(ctx, `SELECT a.role FROM admin_sessions s
+		JOIN admin_accounts a ON a.id=s.admin_id
+		WHERE s.token_hash=? AND a.active=TRUE AND a.role='admin'
+		AND s.expires_at>UTC_TIMESTAMP(6)
+		AND s.seen_at>DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 30 MINUTE)`,
+		tokenHash).Scan(&role)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	return err == nil && role == "admin", err
+}
+
+func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limit int) ([]observerStreamMessage, error) {
+	if limit < 1 || limit > 48 {
+		limit = 48
+	}
+	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
+		HEX(packet_fingerprint),packet_type,route_type,rssi,snr,raw_bytes
+		FROM observer_observations WHERE id>? ORDER BY id ASC LIMIT ?`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]observerStreamMessage, 0, limit)
+	for rows.Next() {
+		var msg observerStreamMessage
+		var at time.Time
+		var fingerprint string
+		var packetType, routeType sql.NullInt64
+		var rssi, snr sql.NullFloat64
+		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.Region,
+			&at, &fingerprint, &packetType, &routeType, &rssi, &snr, &msg.RawBytes); err != nil {
+			return nil, err
+		}
+		msg.Kind = "observation"
+		msg.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
+		// Short fingerprint permits grouping, not reverse reconstruction.
+		if len(fingerprint) >= 16 {
+			msg.Fingerprint = strings.ToLower(fingerprint[:16])
+		}
+		if packetType.Valid && packetType.Int64 >= 0 && packetType.Int64 <= 255 {
+			v := uint8(packetType.Int64)
+			msg.PacketType = &v
+		}
+		if routeType.Valid && routeType.Int64 >= 0 && routeType.Int64 <= 255 {
+			v := uint8(routeType.Int64)
+			msg.RouteType = &v
+		}
+		if rssi.Valid {
+			v := rssi.Float64
+			msg.RSSI = &v
+		}
+		if snr.Valid {
+			v := snr.Float64
+			msg.SNR = &v
+		}
+		result = append(result, msg)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func observerStreamWrite(ctx context.Context, c *websocket.Conn, msg observerStreamMessage) error {
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return err
+	}
+	deadline, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return c.Write(deadline, websocket.MessageText, payload)
+}
