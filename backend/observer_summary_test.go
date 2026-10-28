@@ -1,0 +1,83 @@
+package main
+
+import (
+	"crypto/sha256"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestObserverSummaryHoursAcceptsOnlyBoundedWindows(t *testing.T) {
+	for _, input := range []struct{ raw string; expected int }{
+		{"",24},{"1",1},{"6",6},{"24",24},{"168",168},
+	} {
+		got, err := observerSummaryHours(input.raw)
+		if err != nil || got != input.expected {t.Fatalf("%q: %d %v",input.raw,got,err)}
+	}
+	for _, input := range []string{"-1","0","2","99999999","foo","1;DELETE FROM x"} {
+		if _, err:=observerSummaryHours(input); err==nil {t.Fatalf("unsafe window %q accepted",input)}
+	}
+}
+
+func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
+	db, _ := fixture(t)
+	suffix,_ := randomHex(6)
+	first := "cmp-a-"+suffix
+	second := "cmp-b-"+suffix
+	fp := sha256.Sum256([]byte("unique synthetic packet "+suffix))
+	for _, observer := range []string{first,second} {
+		_,err:=db.db.Exec(`INSERT INTO observer_observations
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes)
+		VALUES(?, 'HE', ?, UTC_TIMESTAMP(6), ?, 2, 1, -99.5, 6.5, 12)`,
+			observer, "meshcore/HE/"+observer+"/packets", fp[:])
+		if err!=nil {t.Fatal(err)}
+	}
+	out,err:=loadObserverSummary(t.Context(),db.db,1)
+	if err!=nil {t.Fatal(err)}
+	if out.Source!="admin_observer_metadata" || out.WindowHours!=1 {
+		t.Fatalf("untrusted summary source: %+v",out)
+	}
+	foundA,foundB:=false,false
+	for _, row:=range out.Observers {
+		if row.ObserverID==first {foundA=row.Count>0 && row.Region=="HE"}
+		if row.ObserverID==second {foundB=row.Count>0 && row.Region=="HE"}
+	}
+	if !foundA||!foundB {t.Fatalf("missing real observer aggregates: %v",out.Observers)}
+	shared:=false
+	for _, row:=range out.Shared {
+		if row.Fingerprint == strings.ToLower(strings.TrimSpace(
+			strings.ToUpper(strings.TrimSpace(
+				// The first 8 bytes are disclosed only as a grouping prefix.
+				fmtHexPrefix(fp[:8])))) ) {
+			shared = row.Observers >= 2 && row.Receipts >= 2
+		}
+	}
+	if !shared {t.Fatalf("missing multiple-receiver evidence: %+v",out.Shared)}
+	if len(out.Hourly)==0 || len(out.PacketTypes)==0 {
+		t.Fatal("timeline or packet-type aggregates missing")
+	}
+}
+
+// Lower-case shortened SHA-256 is not an original packet or a sender identity.
+func fmtHexPrefix(raw []byte) string {
+	const digits="0123456789abcdef"
+	buf:=make([]byte,len(raw)*2)
+	for i,value:=range raw {buf[2*i]=digits[value>>4];buf[2*i+1]=digits[value&15]}
+	return string(buf)
+}
+
+func TestObserverSummaryRejectsAnonymousAndUntrustedWindows(t *testing.T) {
+	_,s:=fixture(t)
+	for _, path:=range []string{
+		"/api/admin/observer/summary",
+		"/api/admin/observer/summary?hours=999",
+	} {
+		req:=httptest.NewRequest(http.MethodGet,path,nil)
+		w:=httptest.NewRecorder()
+		s.handler().ServeHTTP(w,req)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s: anonymous query was not denied: %d",path,w.Code)
+		}
+	}
+}
