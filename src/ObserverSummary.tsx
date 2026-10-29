@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
 import { observerCsv } from "./observerCsv";
+import { ObserverDetail } from "./ObserverDetail";
 import "./ObserverSummary.css";
 
 type ObserverNode = {
@@ -42,6 +43,7 @@ export function ObserverSummary() {
   const [state,setState]=useState("Auswertung wird geladen.");
   const [filter,setFilter]=useState("");
   const [region,setRegion]=useState("");
+  const [selected,setSelected]=useState<{id:string;region:string}>();
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{
@@ -153,14 +155,15 @@ export function ObserverSummary() {
       <p className="caption">Export ausschließlich nach deiner Aktion und nur mit den aktuell gefilterten
         aggregierten Messwerten. Keine Rohpakete, MQTT-Topics, privaten Texte oder Schlüssel.</p>
       <div className="table-wrap"><table aria-label="Observer-Statistik">
-        <thead><tr><th>Observer</th><th>Region</th><th>Empfangsstatus</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Uhrenabweichung</th><th>Zuletzt erfasst</th></tr></thead>
+        <thead><tr><th>Observer</th><th>Region</th><th>Empfangsstatus</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Uhrenabweichung</th><th>Zuletzt erfasst</th><th>Details</th></tr></thead>
         <tbody>{shown.map(row=><tr key={row.observer_id+":"+row.region}>
           <td>{row.observer_id}</td><td>{row.region||"—"}</td><td>{row.reception_state==="empfang_aktuell"?"Empfang aktuell":row.reception_state==="empfang_veraltet"?"Empfang veraltet":"Keine jüngere Beobachtung"}</td>
           <td>{row.count}</td><td>{signal(row.avg_rssi,"dBm")}</td>
-          <td>{signal(row.avg_snr,"dB")}</td><td>{row.clock_samples?signal(row.average_clock_offset_ms,"ms"):`— (${row.clock_samples})`}</td><td>{safeTime(row.last_seen)}</td>
+          <td>{signal(row.avg_snr,"dB")}</td><td>{row.clock_samples?signal(row.average_clock_offset_ms,"ms"):`— (${row.clock_samples})`}</td><td>{safeTime(row.last_seen)}</td><td><button type="button" onClick={()=>setSelected({id:row.observer_id,region:row.region})}>Öffnen</button></td>
         </tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="empty">Keine Observer für den gewählten Filter.</p>}
+      {selected&&<ObserverDetail observerId={selected.id} region={selected.region} hours={hours} onClose={()=>setSelected(undefined)}/>}
       <h4>Paketprofile der gefilterten Observer</h4><div className="table-wrap"><table aria-label="Pakettypen je Observer"><thead><tr><th>Observer</th><th>Region</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.observer_packet_profiles.filter(row=>shown.some(node=>node.observer_id===row.observer_id&&node.region===row.region)).map((row,i)=><tr key={`${row.observer_id}-${row.region}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.observer_id}</td><td>{row.region||"—"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
       <h4>Beobachtete Paket- und Routingtypen</h4>
       <div className="table-wrap"><table aria-label="Beobachtete Pakettypen">

@@ -1,0 +1,191 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+)
+
+var observerDetailIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+var observerDetailRegionPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{0,32}$`)
+
+type observerDetailSource struct {
+	SourceID string `json:"source_id"`
+	Count    int64  `json:"count"`
+	LastSeen string `json:"last_seen"`
+}
+
+type observerDetailNode struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name,omitempty"`
+	Role        uint8    `json:"role"`
+	Count       int64    `json:"count"`
+	LastSeen    string   `json:"last_seen"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR  *float64 `json:"average_snr,omitempty"`
+}
+
+type observerDetail struct {
+	Source         string                  `json:"source"`
+	ObserverID     string                  `json:"observer_id"`
+	Region         string                  `json:"region"`
+	WindowHours    int                     `json:"window_hours"`
+	FirstSeen      string                  `json:"first_seen"`
+	LastSeen       string                  `json:"last_seen"`
+	Count          int64                   `json:"count"`
+	UniquePackets  int64                   `json:"unique_packets"`
+	AverageRSSI    *float64                `json:"average_rssi,omitempty"`
+	AverageSNR     *float64                `json:"average_snr,omitempty"`
+	ClockSamples   int64                   `json:"clock_samples"`
+	ClockOffsetMS  *float64                `json:"average_clock_offset_ms,omitempty"`
+	Hourly         []observerSummaryHour   `json:"hourly"`
+	PacketProfiles []observerPacketProfile `json:"packet_profiles"`
+	Sources        []observerDetailSource  `json:"broker_sources"`
+	VerifiedNodes  []observerDetailNode    `json:"verified_nodes"`
+	Evidence       string                  `json:"evidence"`
+}
+
+func (s *server) observerDetail(w http.ResponseWriter, r *http.Request, sess adminSession) {
+	if sess.role != "admin" {
+		http.Error(w, "Nicht berechtigt", http.StatusForbidden)
+		return
+	}
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
+	region := strings.TrimSpace(r.URL.Query().Get("region"))
+	if !observerDetailIDPattern.MatchString(id) || !observerDetailRegionPattern.MatchString(region) {
+		http.Error(w, "Ungültige Observer-Auswahl", http.StatusBadRequest)
+		return
+	}
+	hours, err := observerSummaryHours(r.URL.Query().Get("hours"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	result, err := loadObserverDetail(ctx, s.adminDB(), id, region, hours)
+	if err == sql.ErrNoRows {
+		http.Error(w, "Observer im gewählten Zeitraum nicht gefunden", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Observer-Detail nicht verfügbar", http.StatusServiceUnavailable)
+		return
+	}
+	writeJSON(w, result)
+}
+
+func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hours int) (observerDetail, error) {
+	out := observerDetail{Source: "admin_observer_metadata", ObserverID: id, Region: region, WindowHours: hours, Hourly: []observerSummaryHour{}, PacketProfiles: []observerPacketProfile{}, Sources: []observerDetailSource{}, VerifiedNodes: []observerDetailNode{}, Evidence: "Tatsächlich persistierte Empfangsmetadaten dieses autorisierten Observers; kein Reichweiten-, Weiterleitungs-, Online- oder Zustellbeleg."}
+	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
+	where := "received_at>=? AND observer_id=?"
+	args := []any{since, id}
+	if region != "" {
+		where += " AND region_code=?"
+		args = append(args, region)
+	}
+	var first, last sql.NullTime
+	var rssi, snr, clock sql.NullFloat64
+	if err := db.QueryRowContext(ctx, `SELECT MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT packet_fingerprint),AVG(rssi),AVG(snr),SUM(reported_at IS NOT NULL),AVG(TIMESTAMPDIFF(MICROSECOND,reported_at,received_at)/1000.0) FROM observer_observations WHERE `+where, args...).Scan(&first, &last, &out.Count, &out.UniquePackets, &rssi, &snr, &out.ClockSamples, &clock); err != nil {
+		return out, err
+	}
+	if out.Count == 0 {
+		return out, sql.ErrNoRows
+	}
+	if !first.Valid || !last.Valid {
+		return out, sql.ErrNoRows
+	}
+	out.FirstSeen, out.LastSeen = first.Time.UTC().Format(time.RFC3339Nano), last.Time.UTC().Format(time.RFC3339Nano)
+	out.AverageRSSI, out.AverageSNR, out.ClockOffsetMS = sqlFloatOrNil(rssi), sqlFloatOrNil(snr), sqlFloatOrNil(clock)
+	rows, err := db.QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1 LIMIT 169`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerSummaryHour
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.Hour, &x.Count, &ar, &as); err != nil {
+			break
+		}
+		x.AvgRSSI = sqlFloatOrNil(ar)
+		x.AvgSNR = sqlFloatOrNil(as)
+		out.Hourly = append(out.Hourly, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	rows, err = db.QueryContext(ctx, `SELECT packet_type,route_type,COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 64`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerPacketProfile
+		var pt, rt sql.NullInt64
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&pt, &rt, &x.Count, &ar, &as); err != nil {
+			break
+		}
+		x.ObserverID = id
+		x.Region = region
+		x.PacketType = sqlByteOrNil(pt)
+		x.RouteType = sqlByteOrNil(rt)
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		out.PacketProfiles = append(out.PacketProfiles, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	rows, err = db.QueryContext(ctx, `SELECT COALESCE(source_id,''),COUNT(*),MAX(received_at) FROM observer_observations WHERE `+where+` GROUP BY source_id ORDER BY COUNT(*) DESC LIMIT 16`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerDetailSource
+		var at time.Time
+		if err = rows.Scan(&x.SourceID, &x.Count, &at); err != nil {
+			break
+		}
+		x.LastSeen = at.UTC().Format(time.RFC3339Nano)
+		out.Sources = append(out.Sources, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	rows, err = db.QueryContext(ctx, `SELECT LOWER(HEX(advert_node_hash)),COALESCE(MAX(advert_name),''),advert_role,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND advert_node_hash IS NOT NULL GROUP BY advert_node_hash,advert_role ORDER BY COUNT(*) DESC LIMIT 100`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerDetailNode
+		var at time.Time
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ID, &x.Name, &x.Role, &x.Count, &at, &ar, &as); err != nil {
+			break
+		}
+		x.LastSeen = at.UTC().Format(time.RFC3339Nano)
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		out.VerifiedNodes = append(out.VerifiedNodes, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	return out, err
+}
