@@ -18,11 +18,12 @@ type SharedObservation = {
 };
 type Diagnostic={code:string;severity:"info"|"warning";count:number;message:string;evidence:string};
 type ScopeProfile={scope_state:string;transport_code1?:string;route_type:number;count:number;observers:number;average_rssi?:number;average_snr?:number};
+type ObserverPacketProfile={observer_id:string;region:string;packet_type?:number;route_type?:number;count:number;average_rssi?:number;average_snr?:number};
 type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -160,6 +161,7 @@ export function ObserverSummary() {
         </tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="empty">Keine Observer für den gewählten Filter.</p>}
+      <h4>Paketprofile der gefilterten Observer</h4><div className="table-wrap"><table aria-label="Pakettypen je Observer"><thead><tr><th>Observer</th><th>Region</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.observer_packet_profiles.filter(row=>shown.some(node=>node.observer_id===row.observer_id&&node.region===row.region)).map((row,i)=><tr key={`${row.observer_id}-${row.region}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.observer_id}</td><td>{row.region||"—"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
       <h4>Beobachtete Paket- und Routingtypen</h4>
       <div className="table-wrap"><table aria-label="Beobachtete Pakettypen">
         <thead><tr><th>Pakettyp-Code</th><th>Routingtyp-Code</th><th>Empfänge</th></tr></thead>

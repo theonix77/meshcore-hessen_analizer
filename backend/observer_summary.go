@@ -26,6 +26,16 @@ type observerSummary struct {
 	Shared          []observerSharedEvidence `json:"shared_observations"`
 	Diagnostics     []observerDiagnostic     `json:"diagnostics"`
 	ScopeProfiles   []observerScopeProfile   `json:"scope_profiles"`
+	ObserverPackets []observerPacketProfile  `json:"observer_packet_profiles"`
+}
+type observerPacketProfile struct {
+	ObserverID  string   `json:"observer_id"`
+	Region      string   `json:"region"`
+	PacketType  *uint8   `json:"packet_type,omitempty"`
+	RouteType   *uint8   `json:"route_type,omitempty"`
+	Count       int64    `json:"count"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 type observerScopeProfile struct {
 	ScopeState     string   `json:"scope_state"`
@@ -133,6 +143,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
 		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
 		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{}, ScopeProfiles: []observerScopeProfile{},
+		ObserverPackets: []observerPacketProfile{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
@@ -222,6 +233,31 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		v.PacketType = sqlByteOrNil(packetType)
 		v.RouteType = sqlByteOrNil(routeType)
 		res.PacketTypes = append(res.PacketTypes, v)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
+	rows, err = db.QueryContext(ctx, `SELECT observer_id,region_code,packet_type,route_type,COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY observer_id,region_code,packet_type,route_type ORDER BY observer_id,COUNT(*) DESC LIMIT 1000`, since)
+	if err != nil {
+		return res, err
+	}
+	for rows.Next() {
+		var x observerPacketProfile
+		var packetType, routeType sql.NullInt64
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ObserverID, &x.Region, &packetType, &routeType, &x.Count, &ar, &as); err != nil {
+			break
+		}
+		x.PacketType = sqlByteOrNil(packetType)
+		x.RouteType = sqlByteOrNil(routeType)
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		res.ObserverPackets = append(res.ObserverPackets, x)
 	}
 	scanErr = rows.Err()
 	rows.Close()
