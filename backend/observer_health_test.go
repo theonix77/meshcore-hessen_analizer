@@ -79,7 +79,7 @@ func TestObserverHealthCheckUsesActualReceipts(t *testing.T) {
 }
 
 func TestStoredHealthTargetsRejectCorruptionInsteadOfInventingCoverage(t *testing.T){
- for _,raw:=range []string{`null`,`{}`,`["ok","ok"]`,`["ok", 123]`,`["bad\\nobserver"]`} {
+ for _,raw:=range []string{`null`,`{}`,`["ok","ok"]`,`["ok", 123]`,`["bad\nobserver"]`} {
   if _,err:=decodeStoredExpectedObservers([]byte(raw));err==nil{
    t.Fatalf("corrupted target group silently accepted: %q",raw)
   }
