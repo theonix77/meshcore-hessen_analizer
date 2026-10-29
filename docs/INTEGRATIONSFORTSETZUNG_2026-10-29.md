@@ -6,6 +6,22 @@ Die folgende Arbeit wurde direkt auf GitHub gespeichert. Sie ergänzt den frühe
 
 **Zusätzlicher Stand 29.10.2026:** Der PR hat inzwischen weitere lokale Companion-Kanal-/Statistikfunktionen aus einem parallelen Codex-Lauf erhalten. Diese sind separat gegen die offizielle SDK-Referenz und Hardware zu prüfen. Mit Commit `a7d908c` wurde außerdem die Mesh-Health-Zielauswahl erweitert: Statt pauschal zehn zuletzt aktive Observer zu übernehmen, kann der Betreiber nun bis zu zehn beliebige tatsächlich zuletzt beobachtete Observer per Checkbox ausdrücklich auswählen. Kein automatischer Versand, keine Änderung der Server-Persistenz und keine MHC-Code→GroupText-Korrelation. Ergänzender Frontendtest `src/observerHealthManualSelection.test.ts`; noch nicht ausgeführt.
 
+## Weitere Integrationsarbeiten auf PR #7 (Folgedurchlauf)
+
+Der folgende Code ist gepusht, aber die Tests sind **neu angelegt, nicht
+als ausgeführt oder bestanden nachgewiesen**:
+
+- `a3890de`: MHC-Mehrtestvergleich korrigiert: Quoten aus tatsächlich beobachteten eindeutigen Ziel-Observern statt ungleicher Anzahl MQTT-Empfänge, explizites Nicht-bestimmbar für offene bzw. nicht definierte Zielgruppen, globaler abgesicherter CSV-Vergleich. `src/healthHistory.ts`.
+- `9b1e876`: geschützte Observer-Empfangszeile als vom Admin ausdrücklich ausgewählter Health-Check-Entwurf, vollständiger Paketfingerabdruck sowie konservatives Zweiminutenfenster. Keine Behauptung, dass ein ausgelesenes Paket eine eigene Sendung war; kein Auto-Funkversand. `src/observationHealthDraft.ts`.
+- `86d9b6a`: E2E-Tests für geschützten UI-Paket→Health-Check-Weg und robuste Fehlerbehandlung der Health-API-/Observer-Ziel-Liste.
+- `1acdb8a`: vollständige Funktionsmatrix um diese Datenwege ergänzt.
+- `5c4e8e6`: ausdrücklich ausgelöster rein lokaler HTML-Schnappschuss eines Testresultats mit Quote/Zielzahl, **ohne** Observer-Namen/IDs, Paket-Hashes, Broker, Pfade, Geheimnisse oder private Texte. **Kein** öffentlich abrufbarer Freigabelink, keine zweite Weboberfläche und keine automatische Veröffentlichung.
+- `d987d5d`, `75c478c`: isolierte Playwright-Testfixtures vervollständigt und die geschützte Observer-Statistik zusätzlich fail-closed gegen fehlende Diagnose-/Scope- und Paketprofildaten.
+
+**Verbleibende eigentliche MHC-Parität:** Eine zufällige lokale Kennung `MHC-…` kann zwar mit bewusst bestätigtem eigenen Kanalversand vorbereitet werden; eine automatische, beweisbare **Kennung → autorisiert decodiertes GroupText-Paket → vollständiger Paketfingerabdruck → gespeicherte Observer-Receipts**-Korrelation existiert noch nicht. Das entschlüsselte Testkanalgeheimnis darf nicht stillschweigend in die normale Observer-Verarbeitung übernommen werden. Für diese Freigabe gelten die Betreiber-/Datenschutzvorgaben (separat genehmigter eigener Testkanal, gesicherte Konfigurations-/Step-up- und Geheimnisverwaltung, keine dauerhafte Klartextspeicherung). Vorher **nicht** als komplett erklären.
+
+**Testausführung:** Auf dem GitHub-Branch wurden Dateien und relative Modulpfade geprüft; ein vollständiger lokaler `npm test`, `npm run build`, Playwright- und Go-/MariaDB-Testdurchlauf ist in diesem connectorbasierten Bearbeitungsschritt nicht verfügbar und daher weiterhin **offen**. CI-Blockade vor Jobstart nicht als Codefehler umdeuten. `main`, Pi, Hessen-TestBot, produktive Datenbanken/Server unverändert.
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
