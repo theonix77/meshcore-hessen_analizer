@@ -82,6 +82,45 @@ Unit-/Frontend-/Browser-/HW-Tests. Live-Observer und produktive Systeme wurden
 nicht aktiviert oder verändert. Ein bloß identischer Payload-Hash beweist
 keine tatsächliche Weiterleitung.
 
+## Health-Check mit ausdrücklich bestätigtem Inhaltskandidatenmodus (29.10.2026)
+
+Die **bereits bestehende** geschützte MHC-Testhistorie unterstützt nun
+zwei klar getrennte Zuordnungsarten: bisherige exakte Roh-Frame-/TRACE-
+Paketidentität und alternativ den nur auf ausdrücklichen Adminwunsch
+gewählten **pfadunabhängigen Inhaltskandidatenmodus**.
+
+Konkreter Datenweg:
+- In der Admin-Empfangstabelle einen vorhandenen Testpaketempfang anklicken;
+  nur dann steht die zweite Zuordnungsart zur Auswahl.
+- `POST /api/admin/observer/health-checks` nimmt in diesem Modus
+  eine DB-Beobachtungs-ID, den vollständigen 32-Byte-SHA-256-Fingerprint und
+  ein maximal 30 Minuten langes Zeitfenster an; der Server lädt selbst den
+  gespeicherten Inhaltsdigest, vergleicht Anker-Raw-Hash und Zeitfenster
+  bytegenau und erlaubt weder freie Client-Inhaltskennungen noch eine
+  zusätzliche widersprechende TRACE-Kennung.
+- **Additive Migration 019** ergänzt `observer_health_checks.packet_content_hash`
+  und `match_mode`, ist in `backend/store.go` eingebettet und lässt
+  bestehende Health-Checks mit dem Default `frame` unverändert.
+- `GET`-Historie wendet den gespeicherten, auf den selektierten
+  Paketeingang zurückführbaren Hash bei der Receiver-/Pfadauswertung an.
+  Die UI, Einzel-CSV, Gesamtvergleichs-CSV und der nichtöffentliche HTML-Bericht
+  kennzeichnen Inhaltskandidaten ausdrücklich **nicht** als exakte
+  Funkframe- oder Zustellnachweise.
+
+Commits: `5bd4f0c1` (Backend/Schemakette),
+`3472f0ed` (Formular),
+`cfd3eab9` (Go-/MariaDB-Regression inkl. Fremd-ID und abweichendem
+Fingerprint), `9f61a3f8` (Playwright-POST-Vertrag),
+`b6860ee4` (Historien-/CSV-/HTML-Evidenzkennzeichnung),
+`d6d58fe3` (Migration 019 Schema-Test).
+
+Dieser Modus **ersetzt nicht** die originale noch offene
+`MHC-Textkennung → autorisiert entschlüsselter GroupText → Fingerprint`-
+Korrelation. Freigabe von Testkanalgeheimnissen,
+entsprechende Datenschutzrechte und echtes Hardware-/Observer-Testverfahren
+sind dadurch weder angenommen noch simuliert. **Neue automatisierte Tests
+sind angelegt, aber nicht als ausgeführt oder erfolgreich nachgewiesen.**
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
