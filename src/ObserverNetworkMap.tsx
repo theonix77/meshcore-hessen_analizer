@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 
 export type ObserverMapNode={
  id:string;name?:string;role:number;last_seen:string;observations:number;
- latitude?:number;longitude?:number;
+ latitude?:number;longitude?:number;average_rssi?:number;average_snr?:number;
 };
 
 export function ObserverNetworkMap({nodes,onSelect}:{nodes:ObserverMapNode[];onSelect:(id:string)=>void}){
@@ -31,15 +31,16 @@ export function ObserverNetworkMap({nodes,onSelect}:{nodes:ObserverMapNode[];onS
   for(const node of located){
    const point:L.LatLngTuple=[node.latitude!,node.longitude!];points.push(point);
    const label=document.createElement("span");
-   label.textContent=`${node.name||"Unbenannter Node"} · ${node.id.slice(0,12)} · ADVERT zuletzt ${new Date(node.last_seen).toLocaleString("de-DE")}`;
-   L.circleMarker(point,{radius:node.role===2?9:7,color:node.role===2?"#50d926":"#3c75d4",fillOpacity:.68})
+   label.textContent=`${node.name||"Unbenannter Node"} · ${node.id.slice(0,12)} · ${node.observations} Empfänge · Ø RSSI ${node.average_rssi?.toFixed(1)??"—"} dBm · ADVERT zuletzt ${new Date(node.last_seen).toLocaleString("de-DE")}`;
+   const activityRadius=Math.min(18,6+Math.log2(Math.max(1,node.observations)));
+   L.circleMarker(point,{radius:activityRadius,color:node.role===2?"#50d926":"#3c75d4",fillOpacity:.68})
     .bindTooltip(label).on("click",()=>onSelect(node.id)).addTo(layers);
   }
   if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:12});
  },[nodes,onSelect]);
  return <section aria-label="Karte verifizierter öffentlicher ADVERT-Standorte">
   <div className="actions"><button type="button" aria-pressed={background} onClick={()=>setBackground(x=>!x)}>{background?"Externen Kartenhintergrund entfernen":"OpenStreetMap-Hintergrund laden"}</button></div>
-  <p className="caption">{located.length} signierte ADVERT-Koordinate(n). Die Signatur bestätigt die Zugehörigkeit zum öffentlichen Node-Schlüssel, nicht die aktuelle Anwesenheit oder Erreichbarkeit. Der externe Kartenhintergrund wird nur nach Klick geladen.</p>
+  <p className="caption">{located.length} signierte ADVERT-Koordinate(n). Die Punktgröße zeigt logarithmisch die Zahl gespeicherter Empfänge im gewählten Zeitraum – keine Funkreichweite. Die Signatur bestätigt die Zugehörigkeit zum öffentlichen Node-Schlüssel, nicht die aktuelle Anwesenheit oder Erreichbarkeit. Der externe Kartenhintergrund wird nur nach Klick geladen.</p>
   <div ref={ref} className="network-map" aria-label="Observer-Netzkarte"/>
   {!located.length&&<p className="empty">Keine verifizierte öffentliche ADVERT-Koordinate im gewählten Zeitraum.</p>}
  </section>;
