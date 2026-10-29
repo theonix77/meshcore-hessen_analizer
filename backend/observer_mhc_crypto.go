@@ -48,6 +48,18 @@ func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,n
  m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires}
  return nil
 }
+// Configuration reloads, shutdown and explicitly stopped listeners must not
+// keep an old channel decryption key alive.
+func (m *mhcMatcher) clear(){
+ if m==nil{return}
+ m.mu.Lock()
+ defer m.mu.Unlock()
+ for id,s:=range m.active{
+  for i:=range s.secret{s.secret[i]=0}
+  delete(m.active,id)
+ }
+}
+
 func (m *mhcMatcher) remove(id uint64){
  if m==nil{return}
  m.mu.Lock();defer m.mu.Unlock()

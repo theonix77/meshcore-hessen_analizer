@@ -63,6 +63,8 @@ func (m *integrationManager) stop() {
 	m.set("deaktiviert", "", false)
 }
 func (m *integrationManager) stopClients() uint64 {
+	// Explicit opt-in decrypt authorization is cancelled on any MQTT reload.
+	if m.mhc!=nil{m.mhc.clear()}
 	m.mu.Lock()
 	old := m.clients
 	m.clients = nil
