@@ -1,12 +1,9 @@
 import {useEffect,useState,type FormEvent} from "react";
 import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
+import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
 
-type MHCObserver={observer_id:string;receipts:number;status:string};
-type MHCReport={
- id:string;label:string;starts_at:string;ends_at:string;status:string;
- receipts:number;expected_observers:string[];observers:MHCObserver[];
-};
+type MHCReport=MHCExportReport;
 type MHCCreated={id:string;marker:string;ends_at:string;status:string};
 
 /** Session keys exist only while the admin enters them, and briefly inside
@@ -25,10 +22,16 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
  const[proofChallenge,setProofChallenge]=useState("");
  const[proofCode,setProofCode]=useState("");
 
+ function downloadReport(report:MHCReport){
+  const blob=new Blob([mhcReportCSV(report)],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="mhc-bericht-"+report.id+".csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  function refresh(){
   return adminApi<{sessions:MHCReport[]}>("observer/mhc-sessions").then(x=>{
    if(!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
-    Array.isArray(item.observers)&&Array.isArray(item.expected_observers) &&
+    Array.isArray(item.observers)&&Array.isArray(item.expected_observers) &&Array.isArray(item.paths) &&
     ["listening","interrupted","finished"].includes(item.status)))
      throw Error("MHC-Testhistorie ist unvollständig.");
    setItems(x.sessions);
@@ -136,13 +139,16 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
   </div>}
   {notice&&<p role="status">{notice}</p>}
   {items.length>0&&<><h5>Gespeicherte Empfangsnachweise</h5>
-   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Observer-Nachweise</th><th>Aktion</th></tr></thead>
+   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
     <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
     <td>{item.receipts}</td>
-    <td>{item.observers.map(o=><span key={o.observer_id}>{o.observer_id}: {o.status==="observed"?o.receipts+" Empfang/Empfänge":"kein bestätigter Empfang"}; </span>)}</td>
-    <td>{item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
+    <td>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
+     ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
+     :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Test unterbrochen; nicht bestimmbar":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
+    <td>{item.paths.length?item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>):"Kein öffentlicher Pfadbeleg"}</td>
+    <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>
   </>}
