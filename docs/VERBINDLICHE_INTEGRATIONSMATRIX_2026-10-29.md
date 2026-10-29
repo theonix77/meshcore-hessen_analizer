@@ -1,0 +1,167 @@
+# Verbindliche Vollintegrationsmatrix – Originalprojekte 4.1–4.6
+
+**Stand: 29.10.2026. Geltung:** Alle folgenden Punkte sind fester Umfang des
+Originalauftrags; die Matrix ist **kein Freigabe- oder Fertigstellungsbeleg**.
+Ausgangsbasis `assist/mqtt-observer-policy-20261027@ed516b5277dbebba874ad2aac5505e740d805565`
+sowie gesonderte Implementierung in Draft-PR #7
+(`assist/observer-complete-integration-20261028`). Die acht
+noch ausschließlich lokalen Codex-Dateien mit Migration 008 sind **nicht**
+als GitHub-Code nachgewiesen und dürfen beim Zusammenführen nicht verlorengehen.
+
+**Begriffe:**
+- **Vorhanden:** Im bisherigen Anwendungscode existiert ein nutzbarer Datenweg
+  (noch keine Aussage über Hardware-/Gesamtabnahme).
+- **Teilweise:** Funktion oder Datenquelle fehlt/ist nicht vollständig gekoppelt.
+- **Offen:** kein nachgewiesener nutzbarer End-to-End-Weg.
+- **Bewusst ausgeschlossen:** durch verbindliche Datenschutz-/Rechtsvorgabe
+  nicht Bestandteil des freigegebenen Funktionsumfangs.
+
+Die Statusbewertungen sind bewusst konservativ. Vor einer endgültigen
+Freigabe sind die **funktionsfähigen Datenwege**, nicht nur Dateien, zu prüfen.
+
+## 4.1 CoreScope – Pilot- und Funktionsreferenz
+
+Quelle: `Kpa-clawbot/CoreScope`; geprüfter Stand
+`660cbbf5ff22177dd37b81de227a04f1977655f1`;
+Repository-Lizenz **GPL-3.0-or-later**.
+Das bestehende MIT-Gesamtprojekt darf nicht einfach mit GPL-Code vermischt
+und als unverändertes MIT-Projekt weitergegeben werden.
+**Kein CoreScope-Originalcode ist derzeit eingebunden.**
+Die folgenden Funktionsziele werden unter kompatibler Implementierung erfüllt:
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| MQTT-basierte Datenerfassung | **Teilweise:** Paho TLS, `backend/integration_runtime.go`, `observer_ingest.go` | Authentizität der Observer, robuste Multi-Broker-/Quellenzuordnung, neue Codex-008-Topic-Änderungen berücksichtigen |
+| Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` | Vollständiger öffentlicher serverseitiger Packet-/Route-/ADVERT-Decoder und geschützte paketbezogene Filter |
+| Routing-/Hashanalyse | **Teilweise:** `src/routeAnalysis.ts`, `src/litescopeHashMatrix.ts` | Eindeutige/mehrdeutige reale Observer-Pfadzuordnung und nachweisbarer Routing-/Scope-Audit |
+| Repeater-/Node-Informationen | **Teilweise:** lokale `src/node.ts`-Kontakte | Serverseitige öffentliche Node-Verzeichnisdaten und belastbare Repeater-Aggregate; keine erfundenen Standorte |
+| Live-Aktivitäten | **Teilweise:** lokaler Monitor und PR-#7-Admin-WebSocket | Vollständig integrierter, autorisierter Live-Feed samt Detail-/Filter-/Backfill-Ansichten |
+| Karten/Netzwerkdarstellung | **Teilweise:** `src/Map.tsx` lokal | Beobachtete Topologie und Zeitverlauf nur aus nachweisbaren, freigegebenen Positionen; keine zweite Geländeplanung |
+| Statistische Auswertungen | **Teilweise:** `ObserverSummary.tsx`, RSSI/SNR | Detaillierte Node-/Peer-/Heatmap-, Scope-/Route- und Zeitvergleichsanalysen |
+| Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadata | Observer-Erreichbarkeit / Staleness / Ausfallzustände mit verifizierter Herkunft |
+| Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter, neue Adminzeitfenster | Durchgängige serverseitige Paket-, Node-, Route-, Observer-/Zeitfilter; fundierte Störungsdiagnostik |
+
+## 4.2 liteScope – MIT-Quellcodebasis und Funktionsreferenz
+
+Quelle: `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`,
+MIT (Copyright riko.dev).
+Originalcode aus **HashMatrix**, `hashColor`, `bucketize` und
+`parseHexSections` ist unter MIT-Hinweisen adaptiert; nicht die komplette
+liteScope-Anwendung. Der als CoreScope-Port gekennzeichnete Go-Decoder bleibt
+wegen ungeklärter Vorlizenz außen vor.
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| Vollständige Paketansichten/-details | **Teilweise:** `MonitorPanel.tsx`, `litescopePacketSections.ts` | Zentrale Detailansichten mit Originalobserver-Perspektive, Paketfeldauflösung, Header-/Scope-/Pfadstruktur |
+| Live-Feed/Empfangshistorie | **Teilweise:** lokal + Adminhistorie + PR-#7-WebSocket | Per-Observer-Ansicht, gesicherte Filterung, Pause/Wiederaufnahme und Nachladen nach Unterbrechung |
+| Netzwerk-/Node-Statistik | **Teilweise:** lokale Kontakte und globale Adminaggregate | Verifizierbare Node-Details, RF-Profile und Last-Seen-Statistiken |
+| Observer-Auswertung | **Teilweise:** `observer_summary.go`, `ObserverSummary.tsx` | Einzelobserver-Verlauf, verifizierter Status, Drilldown-Filter, per-Observer-Pakettypen |
+| Hashmatrix/Kollisionserkennung | **Vorhanden lokal:** `LiteScopeHashMatrixPanel.tsx` und `litescopeHashMatrix.ts` | Zusätzliche sichere Zuordnung zu tatsächlich beobachteten Repeatern, ohne Kollision zu behaupten |
+| Routing-/Pfadanalyse | **Teilweise:** lokale `officialMeshCorePath.ts`, `routeAnalysis.ts` | Vollständige serverseitige, versionsbezogene Pfad-/Hop-Auflösung |
+| Signalverteilungen/Zeitverläufe | **Teilweise:** lokale `litescopeStats.ts`, PR-#7-Adminzeitreihen | Filtern auf einzelne Nodes, Observer, Pakettypen und Nachweisquellen |
+| Kartenfunktionen | **Teilweise:** lokale Leaflet-Karte | Beobachterbasierte, nur bei freigegebenen Daten aktivierte Netz-/Livekartenansicht |
+| Such-/Sortier-/Filterfunktionen | **Teilweise:** Monitor/Routing und neue Adminfilter | Konsistente serverseitige Pagination, Zeitfilter, Packet-/Observer-/Node-Filter |
+| Import-/Exportfunktionen | **Teilweise:** lokale Historie/CSV, PR-#7-`observerCsv.ts` | CSV-Export mit UI verbinden; zentrale Datenschutz- und Aufbewahrungsregeln berücksichtigen |
+
+**Datenschutz-Grenze:** Fremde Kanalentschlüsselung/Private-Message-Historie
+sind **nicht** pauschal genehmigt. Solche Funktionen werden nicht ohne
+gesonderte ausdrückliche Rechts-/Betreiberentscheidung übernommen.
+
+## 4.3 MeshCore Beacon – zentrale Backend-/Frontend-Funktionen
+
+Quellen `MeshCore-Beacon/beacon-server@942115117bc3a08b45f8354d7712e7a6e53ba95d`
+und `beacon-web@e9b5705115059cff29922a918c21b6662ea0e51c`,
+**AGPL-3.0** bzw. -or-later. Aktuell **kein Beacon-Originalcode übernommen**.
+Ziel ist kompatible Funktionalität auf der bestehenden Go-/MariaDB-Plattform,
+**kein** neuer PostgreSQL-/Redis-/Docker-Zwang.
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| Observer-Empfang | **Teilweise:** MQTT-Paho → datensparsame MariaDB 007 | Autorisierte Topic-/Observer-Identität und Replays/Redelivery exakt absichern |
+| MQTT-Integration | **Teilweise:** TLS-Only, Admin-Steuerung, neuer ACK-/Lifecycle-Fix | Mehrquellenbetrieb, Reconnect, Broker-Datenherkunft, Backpressure |
+| Paketverarbeitung | **Teilweise:** öffentlicher Header-/Fingerprint-Parser | vollständige serverseitige öffentliche Paket-/Pfad-Metadaten |
+| Observer-/Empfangszuordnung | **Teilweise:** SHA-256 + Zeitfenster; neu `observer_receipts.go` mit Detailansicht | Senderidentität, Wiederholung, echte deduplizierte Observerquellen und Evidenzgrad sauber trennen |
+| Echtzeitübertragung | **Teilweise:** Admin-WebSocket `observer_stream.go` | Filter, Cursor/Backfill, vollständige Fehlersignale/Health |
+| Netzwerkstatistiken | **Teilweise:** `observer_summary.go` | Node-/Repeater-Topologie, Regionen, Pfad-/Heatmap-/Scope-Profile |
+| Persistenz und Datenmodell | **Teilweise:** MariaDB 007, 30-Tage-Löschung | Migration 008 übernehmen, benötigte Quellen-/Korrelationstabellen, administrierbare Retention |
+| Mehrere unabhängige Empfangsstationen | **Teilweise:** Empfangszeile je Observer; Fingerprintvergleich | Mehrbroker-Deduplizierung, Beobachtungsqualität, Kausalitätsgrenzen |
+| Datenherkunft und Datenqualität | **Teilweise:** serverseitiger Empfangszeitstempel und Senderangaben | autorisierte Herkunft, Uhrenversatz, Ausfall/Staleness und Vertrauenskennzeichnung |
+
+## 4.4 Mesh Health Check – Funktionsziel, kein lizenzierter Quellcode
+
+Quelle `yellowcooln/meshcore-health-check@8ac330b8206c94d2c5d5d0836939cf30207a283e`.
+Im geprüften Stand fehlt eine Open-Source-Lizenz; **nichts daraus kopiert**.
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| Testpaket-/Beobachtungszuordnung | **Teilweise:** vollständiger SHA-256 und ±30s im neuen `observer_receipts.go` | Einmalige, ablaufende Health-Check-Testläufe mit eindeutiger, privatsphärenfreundlicher Verknüpfung zum eigenen gesendeten Test |
+| Welche Observer empfingen dasselbe Paket? | **Teilweise:** geschützte `ObserverReceiptPanel.tsx` zeigt echte MariaDB-Empfangszeilen | pro konkretem Health-Test definierte Zielobserver und authentifizierte Quellen |
+| Empfangsqualität/Zeitvergleich | **Teilweise:** RSSI/SNR und Zeitversatz pro Beobachtung | Vergleich mehrerer Testläufe und Ergebnisberichte |
+| Fehlende Beobachtung vs. Fehler | **Vorhandene Sicherheitsregel:** kein fehlender Empfang als Funkfehler ausgegeben | explizite Ergebniszustände „nicht beobachtet“, „beobachtet“, „nicht bestimmbar“ je Test und Ziel |
+| Weiterleitungsdiagnose | **Offen:** kein begründbarer Forwarding-Beleg allein aus einem Paketfingerabdruck | belegbare Pfad-/Scope-/Observer-Korrelation, keine Kausalitätsbehauptungen |
+
+## 4.5 Offizielle MeshCore-Bibliotheken
+
+`meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61` MIT,
+`meshcore-dev/meshcore_py@105f407b85b19709ffff8616d3bf1e83b79c0b9a` MIT.
+Erhalten bleiben bestehende sichere Node-Transport-/Trace-Mechanismen.
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| Web Bluetooth | **Vorhandene eigene Integration** `src/transport.ts`, offizielle UUIDs | Versions-/Lifecycle-Parität und echte Geräteabnahme |
+| Web Serial | **Vorhandene eigene Integration** `src/transport.ts`, offizielles Framing | Disconnect-/Retry-/Frame-Grenzen und Hardwareabnahme |
+| Companion-Protokoll | **Teilweise:** `src/node.ts`, offizielle Commandcodes | weitere offizielle SDK-Schnittstellen statt mehrfacher Eigenparsersetzung untersuchen |
+| Kontakte/Geräteinformationen | **Vorhandene eigene Parser** `node.ts`, `deviceInfo.ts` | SDK-Datenlayout und Firmwareversionen gegentesten |
+| Pakettypen/Routingheader | **Teilweise:** `meshcorePacketLayout.ts`, `officialMeshCorePath.ts` | Versionen/Future-Flags und serverseitige Decoder einheitlich abgleichen |
+| Trace-Anfragen/Antworten | **Teilweise:** `traceCommand`, `hopEvidence.ts` | offizielles `meshcore_py`-Protokoll inklusive Korrelationsfeldern verifizieren |
+| Empfangsereignisse | **Teilweise:** lokaler Monitor + MQTT Observer | Echo/Trace/Advert/Status sauber nach Quelle und Zeit unterscheiden |
+| Firmware-/Protokollversionen | **Teilweise:** `deviceInfo.ts`, `node.ts` | Versionsfähigkeitsmatrix und Negativfälle vervollständigen |
+| Fehler/Verbindungsabbruch | **Vorhandene eigene Behandlung** | Regression/HW-Test, kein zweiter konkurrierender Portmanager |
+
+## 4.6 HopRadar – lokale Hop-Test-Funktionalität
+
+Quelle: `https://hopradar.net/`; kein verifiziert frei lizenzierter
+Quellcode. Die Funktionsziele werden mit eigener Implementierung oder
+kompatiblen Komponenten im **selben** Analyzer abgedeckt.
+
+| Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
+|---|---|---|
+| Verbindung mit eigenem Node | **Vorhanden:** `src/node.ts`, `transport.ts` | Hardwareabnahme |
+| Kontakt-/Repeaterauswahl | **Vorhanden:** `node.ts`, `main.tsx` | Durchgängiger Vergleich mit Originalbedienung |
+| Manuelle Hop-Route/Reihenfolge | **Vorhanden:** `routeValidation.ts`, `main.tsx` | gleiche funktionale Grenzen und Feedback nachweisen |
+| Trace über eigenen Node | **Vorhanden:** `traceCommand`, `node.ts` | echte Funkantwort-/Timeout-Abnahme |
+| Echte Hop-SNR | **Vorhandene Auswertung:** `hopEvidence.ts` | nur zugehörige echte Antworten gelten; Hardwareabnahme |
+| Empfangsmonitor | **Vorhanden:** `MonitorPanel.tsx` | Parität bei Filter und Zeitbezug |
+| Kartenvisualisierung | **Vorhanden:** `Map.tsx`, `traceMapLabels.ts` | reales Signal vs. geplante Route eindeutig unterscheiden |
+| Timeout-Diagnose | **Vorhanden:** `traceDiagnosis.ts` | Verbindungs- und Funkursachen nicht unbewiesen behaupten |
+| Testhistorie | **Vorhanden:** `storage.ts`, `main.tsx` | Persistenz-/Importregression |
+| Testvergleich | **Vorhanden:** `traceComparison.ts`, `TraceComparisonPanel.tsx` | reale Hop-/SNR-Messdaten prüfen |
+| Export/Berichte | **Teilweise:** `storage.ts`, CSV/JSON und Diagnosebericht | Formatvollständigkeit und belastbaren Export mit Originalfunktionen abgleichen |
+
+## Verbindliche Endabnahme-Gates
+
+**Keine Gesamtabnahme vor Integrationsabschluss.** Jeder einzelne
+„Teilweise“-/„Offen“-Eintrag wird auf Code- und Datenflussniveau abgearbeitet,
+getestet und dokumentiert. Eine bewusste Nichtübernahme braucht **eine
+konkrete rechtliche, sicherheitstechnische oder ausdrückliche Betreiberentscheidung**,
+nicht nur „später“ oder „zu aufwendig“.
+
+1. Originalquelle, exakter Stand, Lizenz, Copyright und Entscheidung dokumentieren.
+2. Bei vorhandener Funktion tatsächlichen **Input → Parser → Datenmodell →
+   REST/WS → UI → Export** beziehungsweise bei lokalen Features **Companion →
+   UI → Trace/Historie** belegen.
+3. Bei unmöglicher Quellcodeübernahme die benötigte Funktion auf rechtmäßig
+   zulässiger Grundlage realisieren; keine fremden geschützten Texte übernehmen.
+4. Keinen zweiten Analyzer, keine duplizierte Reichweiten-/Geländeplanung,
+   keinen Zugriff auf Pi/Hessen-TestBot und keine versteckten Dienste einschalten.
+5. Einmalige Health-/Trace-Testpakete dürfen **nicht** allein per
+   Fingerprint als bestätigte Sendung/Zustellung/Weiterleitung gelten.
+6. Integrationsbranch und Codex' Migration 008 **konfliktfrei** zusammenführen;
+   Main bleibt bis zur Freigabe unverändert.
+7. Erst danach gesamtes Pflichtenheft, Tests, Sicherheit, XAMPP/KeyHelp und
+   echte Betreiberabnahmen abschließen.
+
+**Aktuelle Umsetzung im PR-#7-Branch:** Der Einzelpaket-Empfangsvergleich
+`backend/observer_receipts.go`, `src/ObserverReceiptPanel.tsx` und zugehörige
+Tests ergänzt den bisherigen globalen Mehrbeobachtervergleich.
+Der Inhalt ist ein weiterer Teilbaustein, **keine vollständige Health-Check-Integration**.
