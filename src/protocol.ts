@@ -157,7 +157,7 @@ export interface TraceReply {
 }
 export function traceReply(b: Uint8Array): TraceReply {
   need(b, 13);
-  if (b[0] !== 0x89) throw Error("Ungültiger Trace-Antwortrahmen.");
+  if (b[0] !== Official.PushCodes.TraceData) throw Error("Ungültiger Trace-Antwortrahmen.");
   // The upstream Companion PUSH_CODE_TRACE_DATA decoder uses flags & 3:
   // 1, 2, 4 or 8 incoming hash bytes. Decoding an 8-byte response does NOT
   // authorize sending 8-byte trace requests or confirming unsupported widths.

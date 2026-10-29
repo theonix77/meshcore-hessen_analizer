@@ -19,6 +19,12 @@ export const officialMeshCoreConstants = {
     DeviceQuery: 22,
     SendTracePath: 36,
   },
-  ResponseCodes: { SelfInfo:5, EndOfContacts:4, DeviceInfo:13 },
-  PushCodes: { LogRxData:0x88, TraceData:0x89 },
+  ResponseCodes: { Error:1, Contact:3, EndOfContacts:4, SelfInfo:5, MessageSent:6, DeviceInfo:13 },
+  PushCodes: {
+    Advert:0x80, PathUpdate:0x81, Ack:0x82, MessagesWaiting:0x83,
+    RawData:0x84, StatusResponse:0x87, LogRxData:0x88, TraceData:0x89,
+    NewAdvert:0x8a, TelemetryResponse:0x8b, BinaryResponse:0x8c,
+    PathDiscoveryResponse:0x8d, ControlData:0x8e, ContactDeleted:0x8f,
+    ContactsFull:0x90,
+  },
 } as const;

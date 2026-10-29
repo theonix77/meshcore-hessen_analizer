@@ -196,7 +196,7 @@ export class NodeClient {
   receive(b: Uint8Array) {
     try {
       if (!b.length) throw Error("Leerer Rahmen.");
-      if (b[0] === 1 && this.pending) {
+      if (b[0] === Official.ResponseCodes.Error && this.pending) {
         const p = this.pending;
         this.pending = undefined;
         clearTimeout(p.timer);
@@ -207,7 +207,7 @@ export class NodeClient {
         clearTimeout(p.timer);
         p.resolve(b);
       }
-      if (b[0] === 3 || b[0] === 138) {
+      if (b[0] === Official.ResponseCodes.Contact || b[0] === Official.PushCodes.NewAdvert) {
         const s = contact(b);
         this.stations = [
           ...this.stations.filter((x) => x.key !== s.key),
@@ -215,7 +215,7 @@ export class NodeClient {
         ].slice(-5000);
         this.emit();
       }
-      if (b[0] === 128) {
+      if (b[0] === Official.PushCodes.Advert) {
         // PUSH_CODE_ADVERT: 1 byte code plus complete 32-byte public key.
         if (b.length < 33) throw Error("Stationsankündigung ohne vollständige 32-Byte-Kennung.");
         this.event(
@@ -224,7 +224,7 @@ export class NodeClient {
           { source: hex(b.slice(1, 33)) },
         );
       }
-      if (b[0] === 136) {
+      if (b[0] === Official.PushCodes.LogRxData) {
         if (b.length < 5) throw Error("Empfangslog unvollständig.");
         this.event("Empfang", "Funkpaket am eigenen Node beobachtet.", {
           snr: signed(b[1]) / 4,
@@ -232,22 +232,22 @@ export class NodeClient {
           packet: packet(b.slice(3)),
         });
       }
-      if (b[0] === 131)
+      if (b[0] === Official.PushCodes.MessagesWaiting)
         this.event(
           "Nachricht",
           "Das Gerät meldet wartende Nachrichten. Inhalte werden nicht automatisch ausgelesen.",
         );
-      if (b[0] === 130)
+      if (b[0] === Official.PushCodes.Ack)
         this.event(
           "Bestätigung",
           "Empfangsbestätigung beobachtet; ohne zugehörigen Sendetest keine Zustellzuordnung.",
         );
-      if (b[0] === 142) {
+      if (b[0] === Official.PushCodes.ControlData) {
         // Official MeshCore Companion ControlData push (0x8E).
         // Log metadata only; control payload may be sensitive.
         this.event("Steuerdaten", "Companion-Steuerdaten empfangen; Inhalte werden nicht gespeichert.");
       }
-      if (b[0] === 137) {
+      if (b[0] === Official.PushCodes.TraceData) {
         const reply = traceReply(b);
         const active = this.active;
         const sameTag = !!active && Number(active.id) === reply.tag;
@@ -292,14 +292,30 @@ export class NodeClient {
             "Passende Trace-Antwort; keine Nachrichtenzustellbestätigung.");
         }
       }
+      if (b[0] === Official.PushCodes.PathUpdate)
+        this.event("Pfadaktualisierung", "Der Companion meldet eine lokale Pfadänderung; Inhalte werden nicht als bestätigte Funkstrecke interpretiert.");
+      if (b[0] === Official.PushCodes.RawData)
+        this.event("Rohdaten", "Lokale Rohdatenbenachrichtigung empfangen; Payload wird nicht gespeichert.");
+      if (b[0] === Official.PushCodes.StatusResponse)
+        this.event("Statusantwort", "Statusantwort am eigenen Companion empfangen; ohne aktive Zuordnung kein Zustellbeleg.");
+      if (b[0] === Official.PushCodes.TelemetryResponse)
+        this.event("Telemetrieantwort", "Telemetrieantwort empfangen; sensible Payload wird nicht automatisch gespeichert.");
+      if (b[0] === Official.PushCodes.BinaryResponse)
+        this.event("Binärantwort", "Binärantwort empfangen; Inhalte werden nicht automatisch gespeichert.");
+      if (b[0] === Official.PushCodes.PathDiscoveryResponse)
+        this.event("Pfadsuche", "Antwort einer Pfadsuche empfangen; ohne explizite Anfragezuordnung kein bestätigter Pfad.");
+      if (b[0] === Official.PushCodes.ContactDeleted)
+        this.event("Kontaktänderung", "Der Companion meldet einen entfernten Kontakt.");
+      if (b[0] === Official.PushCodes.ContactsFull)
+        this.event("Kontaktgrenze", "Der Companion meldet eine volle Kontaktliste.");
       // Only a successfully parsed frame from the current transport updates
       // this timestamp; import and historical recordings never touch it.
-      if ([3,4,5,13,128,130,131,136,137,138,142].includes(b[0]))
+      if ([Official.ResponseCodes.Contact,Official.ResponseCodes.EndOfContacts,Official.ResponseCodes.SelfInfo,Official.ResponseCodes.DeviceInfo,...Object.values(Official.PushCodes)].some(code=>code===b[0]))
         this.lastReceivedAt=new Date().toISOString();
     } catch (e) {
       this.event("Protokollfehler", String(e));
       if (
-        b[0] === 137 &&
+        b[0] === Official.PushCodes.TraceData &&
         this.active &&
         b.length >= 8 &&
         view(b).getUint32(4, true) === Number(this.active.id)

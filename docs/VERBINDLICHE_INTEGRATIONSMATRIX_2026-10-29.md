@@ -114,7 +114,7 @@ Erhalten bleiben bestehende sichere Node-Transport-/Trace-Mechanismen.
 | Kontakte/Geräteinformationen | **Vorhandene eigene Parser** `node.ts`, `deviceInfo.ts` | SDK-Datenlayout und Firmwareversionen gegentesten |
 | Pakettypen/Routingheader | **Teilweise:** `meshcorePacketLayout.ts`, `officialMeshCorePath.ts` | Versionen/Future-Flags und serverseitige Decoder einheitlich abgleichen |
 | Trace-Anfragen/Antworten | **Teilweise:** `traceCommand`, `hopEvidence.ts` | offizielles `meshcore_py`-Protokoll inklusive Korrelationsfeldern verifizieren |
-| Empfangsereignisse | **Teilweise:** lokaler Monitor + MQTT Observer | Echo/Trace/Advert/Status sauber nach Quelle und Zeit unterscheiden |
+| Empfangsereignisse | **Vorhanden:** lokaler Monitor und MQTT-Observer; offizielle `meshcore_py`/Companion-Codes klassifizieren Advert, Pfadänderung, ACK, wartende Nachrichten, RX-Log, Trace, Status, Telemetrie, Binärantwort, Pfadsuche, Steuerdaten sowie Kontaktänderungen getrennt nach Quelle und Browserempfangszeit; sensible Payloads werden nicht automatisch gespeichert | Hardwareabnahme |
 | Firmware-/Protokollversionen | **Teilweise:** `deviceInfo.ts`, `node.ts` | Versionsfähigkeitsmatrix und Negativfälle vervollständigen |
 | Fehler/Verbindungsabbruch | **Vorhandene eigene Behandlung** | Regression/HW-Test, kein zweiter konkurrierender Portmanager |
 
