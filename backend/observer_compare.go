@@ -12,6 +12,7 @@ type observerComparison struct {
 	Source       string `json:"source"`
 	ObserverA    string `json:"observer_a"`
 	ObserverB    string `json:"observer_b"`
+	Mode         string `json:"mode"`
 	WindowHours  int    `json:"window_hours"`
 	Since        string `json:"since"`
 	Until        string `json:"until"`
@@ -32,6 +33,12 @@ func (s *server) observerCompare(w http.ResponseWriter, r *http.Request, sess ad
 		http.Error(w, "Zwei unterschiedliche gültige Observer sind erforderlich", http.StatusBadRequest)
 		return
 	}
+	mode := r.URL.Query().Get("mode")
+	if mode == "" { mode = "frame" }
+	if mode != "frame" && mode != "content" {
+		http.Error(w, "Ungültiger Paketvergleichsmodus", http.StatusBadRequest)
+		return
+	}
 	hours, err := observerSummaryHours(r.URL.Query().Get("hours"))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -39,7 +46,7 @@ func (s *server) observerCompare(w http.ResponseWriter, r *http.Request, sess ad
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
-	result, err := loadObserverComparison(ctx, s.adminDB(), a, b, hours)
+	result, err := loadObserverComparisonMode(ctx, s.adminDB(), a, b, hours, mode)
 	if err == sql.ErrNoRows {
 		http.Error(w, "Mindestens einer der Observer wurde im Zeitraum nicht gefunden", http.StatusNotFound)
 		return
@@ -52,9 +59,24 @@ func (s *server) observerCompare(w http.ResponseWriter, r *http.Request, sess ad
 }
 
 func loadObserverComparison(ctx context.Context, db *sql.DB, a, b string, hours int) (observerComparison, error) {
+	return loadObserverComparisonMode(ctx, db, a, b, hours, "frame")
+}
+
+func loadObserverComparisonMode(ctx context.Context, db *sql.DB, a, b string, hours int, mode string) (observerComparison, error) {
+	if mode != "frame" && mode != "content" {
+		return observerComparison{}, sql.ErrNoRows
+	}
+	column := "packet_fingerprint"
+	if mode == "content" {
+		column = "packet_content_hash"
+	}
+
 	until := time.Now().UTC()
 	since := until.Add(-time.Duration(hours) * time.Hour)
-	out := observerComparison{Source: "admin_observer_metadata", ObserverA: a, ObserverB: b, WindowHours: hours, Since: since.Format(time.RFC3339Nano), Until: until.Format(time.RFC3339Nano), Evidence: "Vergleich vollständiger SHA-256-Paketfingerabdrücke nur bei Empfangszeiten mit höchstens 30 Sekunden Abstand. Gleiche Fingerprints ohne zeitnahen Treffer werden getrennten Observergruppen zugerechnet; keine eindeutige Aussage über Sendung, Funkpfad oder Zustellung."}
+	out := observerComparison{Source: "admin_observer_metadata", ObserverA: a, ObserverB: b, Mode:mode, WindowHours: hours, Since: since.Format(time.RFC3339Nano), Until: until.Format(time.RFC3339Nano), Evidence: "Exakter SHA-256-Funkframe-Vergleich nur bei höchstens 30 Sekunden Empfangszeitabstand. Diese Gruppen beweisen weder Sender noch Funkstrecke oder Zustellung."}
+	if mode=="content" {
+		out.Evidence="Pfadunabhängige Paketinhalt-Kandidaten aus unterstützten v1-Paketen innerhalb von höchstens 30 Sekunden. Ein Inhaltsmatch trotz anderem Frame ist kein Beweis, dass ein Repeater weitergeleitet hat; historische Pakete ohne Inhaltskennung zählen nicht mit."
+	}
 	var knownA, knownB int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT CASE WHEN observer_id=? THEN observer_id END),COUNT(DISTINCT CASE WHEN observer_id=? THEN observer_id END) FROM observer_observations WHERE received_at>=? AND received_at<=? AND observer_id IN (?,?)`, a, b, since, until, a, b).Scan(&knownA, &knownB); err != nil {
 		return out, err
@@ -62,36 +84,39 @@ func loadObserverComparison(ctx context.Context, db *sql.DB, a, b string, hours 
 	if knownA == 0 || knownB == 0 {
 		return out, sql.ErrNoRows
 	}
-	// A single reused fingerprint days apart must NOT imply the same packet
-	// crossed two observers. Use full SHA-256 and at most 30s DB reception gap.
-	// An unmatched hash seen by both at distant times remains in both
-	// receiver-only groups. Totals count evidence groups, not unique transmissions.
-	const evidenceQuery = `WITH
+	// The column name is strictly server-selected, NEVER raw URL input.
+	// Historical records without normalized identities are excluded from the
+	// content mode. Both modes still require server-receipt times <=30 s apart.
+	const queryTemplate = `WITH
 	  a_hashes AS (
-	    SELECT DISTINCT packet_fingerprint FROM observer_observations
+	    SELECT DISTINCT MATCH_COLUMN FROM observer_observations
 	    WHERE observer_id=? AND received_at BETWEEN ? AND ?
+	      AND MATCH_COLUMN IS NOT NULL
 	  ),
 	  b_hashes AS (
-	    SELECT DISTINCT packet_fingerprint FROM observer_observations
+	    SELECT DISTINCT MATCH_COLUMN FROM observer_observations
 	    WHERE observer_id=? AND received_at BETWEEN ? AND ?
+	      AND MATCH_COLUMN IS NOT NULL
 	  ),
 	  paired_hashes AS (
-	    SELECT DISTINCT aa.packet_fingerprint
+	    SELECT DISTINCT aa.MATCH_COLUMN
 	    FROM observer_observations aa
 	    JOIN observer_observations bb
-	      ON bb.packet_fingerprint=aa.packet_fingerprint
+	      ON bb.MATCH_COLUMN=aa.MATCH_COLUMN
 	      AND bb.observer_id=?
 	      AND bb.received_at BETWEEN DATE_SUB(aa.received_at, INTERVAL 30 SECOND)
 	                             AND DATE_ADD(aa.received_at, INTERVAL 30 SECOND)
 	    WHERE aa.observer_id=? AND aa.received_at BETWEEN ? AND ?
 	      AND bb.received_at BETWEEN ? AND ?
+	      AND aa.MATCH_COLUMN IS NOT NULL
 	  )
 	SELECT
 	  (SELECT COUNT(*) FROM a_hashes a LEFT JOIN paired_hashes p
-	    ON p.packet_fingerprint=a.packet_fingerprint WHERE p.packet_fingerprint IS NULL),
+	    ON p.MATCH_COLUMN=a.MATCH_COLUMN WHERE p.MATCH_COLUMN IS NULL),
 	  (SELECT COUNT(*) FROM paired_hashes),
 	  (SELECT COUNT(*) FROM b_hashes b LEFT JOIN paired_hashes p
-	    ON p.packet_fingerprint=b.packet_fingerprint WHERE p.packet_fingerprint IS NULL)`
+	    ON p.MATCH_COLUMN=b.MATCH_COLUMN WHERE p.MATCH_COLUMN IS NULL)`
+	evidenceQuery := strings.ReplaceAll(queryTemplate, "MATCH_COLUMN", column)
 	if err := db.QueryRowContext(ctx, evidenceQuery,
 		a, since, until, b, since, until, b, a, since, until, since, until,
 	).Scan(&out.OnlyA, &out.Both, &out.OnlyB); err != nil {

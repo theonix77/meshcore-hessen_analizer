@@ -27,3 +27,11 @@ func TestObserverCompareRequiresAdmin(t *testing.T) {
 		t.Fatalf("auditor received packet overlap: %d", w.Code)
 	}
 }
+
+func TestObserverCompareRejectsUnknownCorrelationMode(t *testing.T) {
+ w:=httptest.NewRecorder()
+ (&server{}).observerCompare(w,httptest.NewRequest("GET",
+  "/api/admin/observer/compare?a=observer-a&b=observer-b&hours=24&mode=unknown",nil),
+  adminSession{role:"admin"})
+ if w.Code!=400{t.Fatalf("invalid mode accepted: %d",w.Code)}
+}
