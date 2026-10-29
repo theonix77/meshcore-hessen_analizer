@@ -5,6 +5,7 @@ import (
  "crypto/hmac"
  "crypto/sha256"
  "encoding/binary"
+ "encoding/hex"
  "testing"
  "time"
 )
@@ -79,4 +80,24 @@ func TestMHCSessionExpiryWipesKeyWithoutPollOrPacket(t *testing.T){
   time.Sleep(5*time.Millisecond)
  }
  t.Fatal("expired channel secret remained resident with no observer or admin activity")
+}
+
+func TestMHCGroupTextAgainstIndependentNodeCryptoGoldenVector(t *testing.T){
+ // Generated independently with Node.js crypto aes-128-ecb (no padding),
+ // HMAC-SHA256 and uint32le UTC timestamp; NOT via makeMHCFrame.
+ // Frame: public MeshCore v1 GRP_TXT, path_len 0, channel hash,
+ // truncated MAC, 32-byte full AES ciphertext.
+ frame,err:=hex.DecodeString("1500cda3b93ab6d7a1472019586849aedca24cfb14e77b27db1cf10a10d780c9ae6b516ad6")
+ if err!=nil{t.Fatal(err)}
+ now:=time.Date(2026,10,29,16,0,0,0,time.UTC)
+ meta,ok:=packetHeaderMetadata(frame)
+ if !ok||meta.PacketType!=5||meta.Version!=0{t.Fatalf("firmware-style GroupText vector invalid: %+v %v",meta,ok)}
+ key:=[]byte("0123456789ABCDEF0123456789ABCDEF")
+ if !mhcGroupTextMatches(frame,meta,key,"MHC-A1B2C3",now){
+  t.Fatal("independent AES/HMAC GroupText golden frame did not correlate")
+ }
+ shortened:=frame[:len(frame)-1]
+ if mhcGroupTextMatches(shortened,meta,key,"MHC-A1B2C3",now){
+  t.Fatal("non-aligned truncated AES ciphertext accepted")
+ }
 }
