@@ -32,14 +32,17 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
        evidence:mode==="content"?"Gleicher Inhalt, keine bewiesene Weiterleitung.":"Gleiche rohe Frames.",
       };
     }
-    else if(path.endsWith("/observer/path-candidates"))data={
-      anchor_id:17,available:true,window_seconds:30,candidate_count:2,
-      truncated:false,evidence:"Kandidaten, kein Beweis einer Funkstrecke.",
-      candidates:[
-        {id:22,observer_id:"RP-B",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,exact_frame:false,path_hashes:["a1","b2"]},
-        {id:23,observer_id:"HE-A",received_at:"2026-10-28T11:30:09Z",offset_ms:9000,exact_frame:true,path_hashes:["a1"]},
-      ],
-    };
+    else if(path.endsWith("/observer/path-candidates")){
+      const changed=url.searchParams.get("changed_only")==="1";
+      data={
+        anchor_id:17,available:true,window_seconds:30,changed_only:changed,candidate_count:changed?1:2,
+        truncated:false,evidence:"Kandidaten, kein Beweis einer Funkstrecke.",
+        candidates:[
+          {id:22,observer_id:"RP-B",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,exact_frame:false,path_hashes:["a1","b2"]},
+          ...(!changed?[{id:23,observer_id:"HE-A",received_at:"2026-10-28T11:30:09Z",offset_ms:9000,exact_frame:true,path_hashes:["a1"]}]:[]),
+        ],
+      };
+    }
     else if(path.endsWith("/observer/receipts"))data={
       anchor_id:17,packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
       path_hashes:["a1"],
@@ -147,6 +150,8 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   await expect(detail).toContainText("kein Beweis einer Funkstrecke");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Ankerfolge ist Präfix des Kandidaten");
   await detail.getByLabel("Nur abweichende Funkframes anzeigen").check();
+  await detail.getByRole("button",{name:"Pfadvarianten aus geschützten Empfangsdaten prüfen"}).click();
+  await expect(detail).toContainText("1 zusätzliche Paketbeobachtung(en)");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).not.toContainText("Exakter Frame");
   const csvRequest=page.waitForEvent("download");
   await detail.getByRole("button",{name:"Angezeigte Pfadkandidaten als CSV exportieren"}).click();
