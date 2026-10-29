@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -20,6 +22,42 @@ func TestTopicIdentity(t *testing.T) {
 	}
 	if region, observer, ok = topicIdentity("meshcore/HE/packets", "observer-1", "meshcore/+/packets"); !ok || region != "HE" || observer != "observer-1" {
 		t.Fatal("configured observer identity was not applied to trusted three-part topic")
+	}
+}
+
+func TestObserverAnalyticsSearchAndCursorPagination(t *testing.T) {
+	db, s := fixture(t)
+	suffix, _ := randomHex(4)
+	fingerprint := make([]byte, 32)
+	for i := 0; i < 26; i++ {
+		fingerprint[0] = byte(i)
+		observer := fmt.Sprintf("corescope-search-%s-%02d", suffix, i)
+		if _, err := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes)
+			VALUES(?, 'HE', ?, UTC_TIMESTAMP(6), ?, 2)`, observer, "meshcore/HE/"+observer+"/packets", fingerprint); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(path string) map[string]any {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", path, nil)
+		s.observerAnalytics(w, r, adminSession{role: "admin"})
+		if w.Code != 200 {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		var body map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	first := read("/api/admin/observer/observations?hours=1&limit=25&search=corescope-search-" + suffix)
+	if first["has_more"] != true || len(first["observations"].([]any)) != 25 {
+		t.Fatalf("first page: %#v", first)
+	}
+	cursor := uint64(first["next_cursor"].(float64))
+	second := read(fmt.Sprintf("/api/admin/observer/observations?hours=1&limit=25&search=corescope-search-%s&before=%d", suffix, cursor))
+	if second["has_more"] != false || len(second["observations"].([]any)) != 1 {
+		t.Fatalf("second page: %#v", second)
 	}
 }
 

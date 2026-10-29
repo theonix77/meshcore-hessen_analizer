@@ -35,11 +35,11 @@ Die folgenden Funktionsziele werden unter kompatibler Implementierung erfüllt:
 | Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` dekodiert Version, Typ, Route, Transportcodes, Scope-Zustand, Hashbreite, TRACE-Tag, öffentliche Pfadfolge und datensparsame ADVERT-Identität | weitere versionsabhängige öffentliche Payloadfelder und namensbezogene Scope-Auflösung nur mit getrennt freigegebenen Regionsschlüsseln |
 | Routing-/Hashanalyse | **Teilweise:** lokale Analyse plus Migrationen 010/011, `observer_network.go` und `ObserverNetworkExplorer.tsx` mit beobachteten Pfadfolgen, echter Präfix-Mehrdeutigkeit sowie filterbaren Transportcodes und dreistufigem Scope-Zustand | namensbezogene Scope-Auflösung und längere Pfad-/Zeitvergleiche |
 | Repeater-/Node-Informationen | **Teilweise:** zentraler pseudonymisierter ADVERT-Node-Explorer mit Rolle, Empfangsaktivität, Observerzahl, Signalwerten, Suche und CSV | signaturverifizierte Namen sowie nur ausdrücklich freigegebene Standortdaten |
-| Live-Aktivitäten | **Teilweise:** lokaler Monitor und PR-#7-Admin-WebSocket | Vollständig integrierter, autorisierter Live-Feed samt Detail-/Filter-/Backfill-Ansichten |
+| Live-Aktivitäten | **Teilweise:** lokaler Monitor und PR-#7-Admin-WebSocket; REST-Historie besitzt gemeinsame Suche, kombinierbare Filter und sicheren Cursor-Backfill | Live-WebSocket-Filter und Pause/Wiederaufnahme |
 | Karten/Netzwerkdarstellung | **Teilweise:** lokale Karte und geschützte belegbasierte Pfadtopologie ohne erfundene Koordinaten | geografische Observer-/Node-Karte erst mit nachweisbar freigegebenen Positionen |
 | Statistische Auswertungen | **Teilweise:** `ObserverSummary.tsx`, RSSI/SNR | Detaillierte Node-/Peer-/Heatmap-, Scope-/Route- und Zeitvergleichsanalysen |
 | Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadaten, letzter Empfang, konservativer Aktualitätszustand und gemessene Meldezeitabweichung | kryptografisch verifizierte Observerherkunft und aktiver Verbindungszustand getrennt vom bloßen Empfang belegen |
-| Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter, neue Adminzeitfenster | Durchgängige serverseitige Paket-, Node-, Route-, Observer-/Zeitfilter; fundierte Störungsdiagnostik |
+| Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter; zentral serverseitige Suche sowie Observer-, Region-, Pakettyp-, Route-, Scope-, Transportcode- und Zeitfilter mit Cursor-Pagination | Node-Detailfilter und weiterführende fundierte Störungsdiagnostik |
 
 ## 4.2 liteScope – MIT-Quellcodebasis und Funktionsreferenz
 

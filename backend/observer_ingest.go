@@ -256,6 +256,15 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 
 func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adminSession) {
 	q := r.URL.Query()
+	limit := 100
+	if raw := q.Get("limit"); raw != "" {
+		parsed, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || parsed < 25 || parsed > 200 {
+			http.Error(w, "Limit muss zwischen 25 und 200 liegen", 400)
+			return
+		}
+		limit = parsed
+	}
 	hours, err := strconv.Atoi(q.Get("hours"))
 	if err != nil || hours == 0 {
 		hours = 24
@@ -310,11 +319,30 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 			args = append(args, n)
 		}
 	}
+	if search := strings.ToLower(strings.TrimSpace(q.Get("search"))); search != "" {
+		if len(search) > 64 || strings.ContainsAny(search, "\x00\r\n\t") {
+			http.Error(w, "Ungültige Suche", 400)
+			return
+		}
+		conditions = append(conditions, `(LOCATE(?,LOWER(o.observer_id))>0 OR LOCATE(?,LOWER(o.region_code))>0 OR LOWER(HEX(o.packet_fingerprint)) LIKE CONCAT(?,'%') OR LOWER(HEX(o.advert_node_hash)) LIKE CONCAT(?,'%'))`)
+		args = append(args, search, search, search, search)
+	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
+	listWhere, listArgs := where, append([]any(nil), args...)
+	if raw := q.Get("before"); raw != "" {
+		before, parseErr := strconv.ParseUint(raw, 10, 64)
+		if parseErr != nil || before == 0 {
+			http.Error(w, "Ungültiger Seitencursor", 400)
+			return
+		}
+		listWhere += " AND o.id<?"
+		listArgs = append(listArgs, before)
+	}
+	listArgs = append(listArgs, limit+1)
 	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.region_code,o.received_at,o.reported_at,
 	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,HEX(o.transport_code1),HEX(o.transport_code2),o.scope_state,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.rssi,o.snr,o.raw_bytes,
  (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
-	 FROM observer_observations o`+where+` ORDER BY o.received_at DESC LIMIT 200`, args...)
+	 FROM observer_observations o`+listWhere+` ORDER BY o.id DESC LIMIT ?`, listArgs...)
 	if err != nil {
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
@@ -383,6 +411,14 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
 	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	var nextCursor uint64
+	if hasMore && len(items) > 0 {
+		nextCursor = items[len(items)-1].ID
+	}
 	seriesRows, err := s.adminDB().QueryContext(r.Context(), `SELECT DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT o.observer_id),AVG(o.rssi),AVG(o.snr) FROM observer_observations o`+where+` GROUP BY 1 ORDER BY 1`, args...)
 	if err != nil {
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
@@ -409,5 +445,5 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
 	}
-	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1")}, "retention_days": 30, "limit": 200})
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": 30, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

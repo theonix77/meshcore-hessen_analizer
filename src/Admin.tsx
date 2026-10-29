@@ -54,8 +54,10 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
-  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:""});
+  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
   const [observerNotice,setObserverNotice] = useState("");
+  const [observerHasMore,setObserverHasMore] = useState(false);
+  const [observerNextCursor,setObserverNextCursor] = useState(0);
   const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
     if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
@@ -163,13 +165,22 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
     if(phase!=="session" || active!=="integrations" || profileRole!=="admin") return;
     let cancelled=false;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
-    const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number}>("observer/observations?"+query)
-      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · maximal 200 gefilterte Beobachtungen · automatisch aktualisiert`);}})
+    query.set("limit","100");
+    const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number;has_more:boolean;next_cursor:number}>("observer/observations?"+query)
+      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||0);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · serverseitig gefiltert und seitenweise geladen · automatisch aktualisiert`);}})
       .catch(reportError);
     load();
     const interval=window.setInterval(load,10_000);
     return()=>{cancelled=true;window.clearInterval(interval);};
   },[phase,active,profileRole,observerFilters]);
+  async function loadOlderObserverRows(){
+    if(!observerHasMore||!observerNextCursor)return;
+    const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
+    query.set("limit","100");query.set("before",String(observerNextCursor));
+    try{const x=await api<{observations:ObserverObservation[];has_more:boolean;next_cursor:number}>("observer/observations?"+query);
+      setObserverObservations(current=>[...current,...x.observations.filter(row=>!current.some(old=>old.id===row.id))]);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||0);
+    }catch(e){reportError(e)}
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
@@ -476,6 +487,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         <div className="admin-form" aria-label="Observer-Auswertung filtern">
+          <label>Paket, Node oder Observer suchen<input maxLength={64} value={observerFilters.search} onChange={e=>setObserverFilters(v=>({...v,search:e.target.value.toLowerCase()}))}/></label>
           <label>Zeitraum<select value={observerFilters.hours} onChange={e=>setObserverFilters(v=>({...v,hours:e.target.value}))}><option value="1">1 Stunde</option><option value="24">24 Stunden</option><option value="168">7 Tage</option><option value="720">30 Tage</option></select></label>
           <label>Observer<input maxLength={128} value={observerFilters.observer} onChange={e=>setObserverFilters(v=>({...v,observer:e.target.value}))}/></label>
           <label>Region<input maxLength={32} value={observerFilters.region} onChange={e=>setObserverFilters(v=>({...v,region:e.target.value}))}/></label>
@@ -492,7 +504,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
             <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.transport_code1&&<> · Codes <code>{item.transport_code1}/{item.transport_code2}</code> · Scope {item.scope_state}</>}{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
             <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
-          </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
+          </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
         {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} onClose={()=>setSelectedReceiptId(null)} />}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
