@@ -22,6 +22,7 @@ import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { LocalRxRadar } from "./LocalRxRadar";
 import { LocalChannelPanel } from "./LocalChannelPanel";
+import { LocalDeviceStatsPanel } from "./LocalDeviceStatsPanel";
 import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
 import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
@@ -466,6 +467,7 @@ function App() {
                 {node.traceCapabilities().status}
               </p>}
             </article>
+            <LocalDeviceStatsPanel node={node} demo={demo}/>
             <LocalChannelPanel node={node} demo={demo}/>
             <article className="panel">
               <h2>Lokale Einstellungen sichern</h2>

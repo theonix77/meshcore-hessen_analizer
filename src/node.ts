@@ -17,6 +17,7 @@ import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
 import { readBatteryMilliVolts } from "./meshcoreBattery";
 import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./localChannels";
+import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from "./localDeviceStats";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -69,6 +70,7 @@ export class NodeClient {
   firmware = "Unbekannt";
   batteryMilliVolts?: number;
   channels: LocalChannel[] = [];
+  deviceStats: {at:string;stats:LocalCompanionStats}[] = [];
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -130,6 +132,7 @@ export class NodeClient {
       this.firmware = "Unbekannt";
       this.batteryMilliVolts = undefined;
       this.channels = [];
+      this.deviceStats = [];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -335,6 +338,31 @@ export class NodeClient {
   }
   traceCapabilities() { return traceCapabilities(this.deviceInfo); }
   supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
+  /** Official GET_STATS: local-only counters, no radio command. */
+  async readDeviceStats(type:StatsType):Promise<LocalCompanionStats>{
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Gerätestatistik nur mit kompatiblem verbundenen Companion lesbar.");
+    if(this.busy || this.active || this.pending)
+      throw Error("Gerät beschäftigt; keine neue Statistikabfrage gestartet.");
+    if(type!==0&&type!==1&&type!==2)
+      throw Error("Unbekannter Gerätestatistiktyp.");
+    this.busy=true;this.emit();
+    try{
+      const frame=await this.request(
+        new Uint8Array([Official.CommandCodes.GetStats,type]),
+        b=>b[0]===Official.ResponseCodes.Stats && b[1]===type,
+      );
+      const decoded=decodeLocalCompanionStats(frame);
+      this.deviceStats=[
+        ...this.deviceStats.filter(x=>x.stats.type!==type),
+        {at:new Date().toISOString(),stats:decoded},
+      ].sort((a,b)=>a.stats.type-b.stats.type);
+      this.lastReceivedAt=new Date().toISOString();
+      this.event("Gerätestatus","Lokale Companion-Zähler gelesen; keine Funkreichweite oder Zustellung bestätigt.");
+      return decoded;
+    }finally{this.busy=false;this.emit();}
+  }
+
   /** GET_CHANNEL does return secrets, but we keep only the local name/index. */
   async loadChannels(): Promise<LocalChannel[]> {
     if (!this.connected || !this.transport || this.protocol<3)
@@ -516,6 +544,7 @@ export class NodeClient {
     this.connected = false;
     this.batteryMilliVolts=undefined;
     this.channels=[];
+    this.deviceStats=[];
     this.connectionKind=undefined;
     this.currentConnectionId=undefined;
     this.lastDisconnectAt=new Date().toISOString();
