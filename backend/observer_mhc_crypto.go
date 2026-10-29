@@ -64,6 +64,13 @@ func (m *mhcMatcher) clearExpiredLocked(now time.Time){
   }
  }
 }
+func (m *mhcMatcher) isListening(id uint64,now time.Time)bool{
+ if m==nil{return false}
+ m.mu.Lock();defer m.mu.Unlock()
+ m.clearExpiredLocked(now)
+ s:=m.active[id]
+ return s!=nil&&s.expires.After(now)
+}
 func (m *mhcMatcher) activeCount(now time.Time)int{
  if m==nil{return 0}
  m.mu.Lock();defer m.mu.Unlock()

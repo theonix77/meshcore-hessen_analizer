@@ -176,6 +176,7 @@ func (s *server) registerObserverHealthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/observer/health-checks", s.protected(s.createObserverHealthCheck, true))
 	mux.HandleFunc("GET /api/admin/observer/health-checks", s.protected(s.listObserverHealthChecks, false))
 	mux.HandleFunc("GET /api/admin/observer/health-targets", s.protected(s.observerHealthTargets, false))
+ s.registerMHCRoutes(mux)
 }
 func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Request, sess adminSession) {
 	var input healthCheckInput

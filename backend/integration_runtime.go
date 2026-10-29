@@ -31,10 +31,11 @@ type integrationManager struct {
 	clients    []mqtt.Client
 	generation uint64 // stale callbacks cannot change the new client's status
 	status     integrationRuntimeStatus
+ mhc        *mhcMatcher
 }
 
 func newIntegrationManager(db *sql.DB) *integrationManager {
-	return &integrationManager{db: db, status: integrationRuntimeStatus{State: "deaktiviert", UpdatedAt: time.Now().UTC().Format(time.RFC3339)}}
+	return &integrationManager{db: db, mhc: &mhcMatcher{}, status: integrationRuntimeStatus{State: "deaktiviert", UpdatedAt: time.Now().UTC().Format(time.RFC3339)}}
 }
 func (s *server) integrationStatus() integrationRuntimeStatus {
 	if s.integrations == nil {
