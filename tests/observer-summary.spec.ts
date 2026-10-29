@@ -21,6 +21,17 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
       packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
     }],retention_days:30};
+    else if(path.endsWith("/observer/compare")){
+      const mode=url.searchParams.get("mode")||"frame";
+      data={
+       source:"admin_observer_metadata",observer_a:url.searchParams.get("a"),
+       observer_b:url.searchParams.get("b"),mode,window_hours:24,
+       since:"2026-10-28T11:00:00Z",until:"2026-10-28T12:00:00Z",
+       only_a:mode==="content"?0:1,both:mode==="content"?1:0,
+       only_b:mode==="content"?0:1,total_packets:mode==="content"?1:2,
+       evidence:mode==="content"?"Gleicher Inhalt, keine bewiesene Weiterleitung.":"Gleiche rohe Frames.",
+      };
+    }
     else if(path.endsWith("/observer/path-candidates"))data={
       anchor_id:17,available:true,window_seconds:30,candidate_count:2,
       truncated:false,evidence:"Kandidaten, kein Beweis einer Funkstrecke.",
@@ -150,4 +161,21 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
 
   await detail.getByRole("button",{name:"Vergleich schließen"}).click();
   await expect(detail).toHaveCount(0);
+});
+
+test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidaten",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const comparison=page.getByRole("region",{name:"Zwei Observer vergleichen"});
+ await comparison.getByLabel("Observer A").selectOption("HE-A");
+ await comparison.getByLabel("Observer B").selectOption("RP-B");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("Vergleich exakter Funkframes geladen.");
+ await expect(comparison).toContainText("2 zeitlich klassifizierte Hash-Gruppen");
+ await comparison.getByLabel("Vergleichsgrundlage").selectOption("content");
+ await expect(comparison).toContainText("Auswahl geändert. Erneut vergleichen.");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
+ await expect(comparison).toContainText("1 zeitlich klassifizierte Hash-Gruppen");
+ await expect(comparison).toContainText("keine bewiesene Weiterleitung");
 });
