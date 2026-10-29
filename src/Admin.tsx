@@ -494,7 +494,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
         <ObserverSummary />
         <ObserverNetworkExplorer />
         <ObserverHealthChecks csrf={csrf} localTraces={localTraces} />
-        <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
+        <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Öffentliche Namen und Koordinaten werden ausschließlich aus kryptografisch verifizierten ADVERTs übernommen. Rohpakete, Nachrichteninhalte und Schlüssel werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         <div className="admin-form" aria-label="Observer-Auswertung filtern">
           <label>Paket, Node oder Observer suchen<input maxLength={64} value={observerFilters.search} onChange={e=>setObserverFilters(v=>({...v,search:e.target.value.toLowerCase()}))}/></label>

@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"math"
@@ -12,10 +13,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Only reception metadata shared by common meshcore MQTT publishers is
-// accepted. Plaintext, keys, coordinates and unknown JSON fields are discarded.
+// accepted. Plaintext, keys and unknown JSON fields are discarded. Public
+// ADVERT names/coordinates are retained only after Ed25519 verification.
 type observerEnvelope struct {
 	Raw       string          `json:"raw"`
 	RSSI      json.RawMessage `json:"rssi"`
@@ -67,6 +70,8 @@ type packetMetadata struct {
 	AdvertPrefix                                       []byte
 	AdvertRole                                         *uint8
 	AdvertVerified                                     *bool
+	AdvertName                                         string
+	AdvertLat, AdvertLon                               *float64
 	TransportCode1, TransportCode2                     []byte
 	ScopeState                                         string
 }
@@ -226,6 +231,35 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 		meta.AdvertPrefix = append([]byte(nil), payload[:prefixSize]...)
 		role := payload[100] & 0x0f
 		meta.AdvertRole = &role
+		appData := payload[100:]
+		flags, cursor := appData[0], 1
+		if flags&0x10 != 0 {
+			if len(appData) < cursor+8 {
+				return packetMetadata{}, false
+			}
+			lat := float64(int32(binary.LittleEndian.Uint32(appData[cursor:cursor+4]))) / 1_000_000
+			lon := float64(int32(binary.LittleEndian.Uint32(appData[cursor+4:cursor+8]))) / 1_000_000
+			if lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+				return packetMetadata{}, false
+			}
+			meta.AdvertLat, meta.AdvertLon = &lat, &lon
+			cursor += 8
+		}
+		for _, flag := range []byte{0x20, 0x40} {
+			if flags&flag != 0 {
+				if len(appData) < cursor+2 {
+					return packetMetadata{}, false
+				}
+				cursor += 2
+			}
+		}
+		if flags&0x80 != 0 {
+			name := strings.Trim(strings.TrimSpace(string(appData[cursor:])), "\x00")
+			if !utf8.ValidString(name) || len([]byte(name)) > 96 || strings.ContainsAny(name, "\r\n\t") {
+				return packetMetadata{}, false
+			}
+			meta.AdvertName = name
+		}
 	}
 	return meta, true
 }
@@ -259,9 +293,16 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 	}
 	pathJSON, _ := json.Marshal(meta.PathHashes)
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,rssi,snr,raw_bytes)
- VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, rssi, snr, len(decoded))
+ (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
+ VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
 	return err
+}
+
+func nilIfEmpty(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adminSession) {

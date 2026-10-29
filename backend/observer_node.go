@@ -40,6 +40,9 @@ type observerNodeDetail struct {
 	Perspectives     []nodeObserverPerspective `json:"observer_perspectives"`
 	Timeline         []nodeTimelinePoint       `json:"timeline"`
 	Evidence         string                    `json:"evidence"`
+	Name             string                    `json:"name,omitempty"`
+	Latitude         *float64                  `json:"latitude,omitempty"`
+	Longitude        *float64                  `json:"longitude,omitempty"`
 }
 
 func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ adminSession) {
@@ -74,6 +77,13 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	out.Prefix = prefix
 	out.FirstSeen = first.UTC().Format(time.RFC3339Nano)
 	out.LastSeen = last.UTC().Format(time.RFC3339Nano)
+	var name sql.NullString
+	var lat, lon sql.NullFloat64
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon); e != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	out.Name, out.Latitude, out.Longitude = name.String, sqlFloatOrNil(lat), sqlFloatOrNil(lon)
 	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix=UNHEX(?)`, since, prefix).Scan(&out.PrefixIdentities); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return

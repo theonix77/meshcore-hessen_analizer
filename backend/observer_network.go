@@ -21,6 +21,9 @@ type networkNode struct {
 	Observers    int      `json:"observers"`
 	AverageRSSI  *float64 `json:"average_rssi,omitempty"`
 	AverageSNR   *float64 `json:"average_snr,omitempty"`
+	Name         string   `json:"name,omitempty"`
+	Latitude     *float64 `json:"latitude,omitempty"`
+	Longitude    *float64 `json:"longitude,omitempty"`
 }
 type networkEdge struct {
 	From         string `json:"from"`
@@ -69,13 +72,17 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Collisions: []networkCollision{}}
-	query := `SELECT HEX(advert_node_hash),HEX(advert_prefix),advert_role,COUNT(*),COUNT(DISTINCT observer_id),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_node_hash IS NOT NULL AND advert_verified=TRUE`
+	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
+ (SELECT x.advert_name FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_name IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
+ (SELECT x.advert_lat FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lat IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
+ (SELECT x.advert_lon FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lon IS NOT NULL ORDER BY x.received_at DESC LIMIT 1)
+ FROM observer_observations o WHERE o.received_at>=? AND o.advert_node_hash IS NOT NULL AND o.advert_verified=TRUE`
 	args := []any{since}
 	if role >= 0 {
-		query += " AND advert_role=?"
+		query += " AND o.advert_role=?"
 		args = append(args, role)
 	}
-	query += ` GROUP BY advert_node_hash,advert_prefix,advert_role ORDER BY MAX(received_at) DESC LIMIT 500`
+	query += ` GROUP BY o.advert_node_hash,o.advert_prefix,o.advert_role ORDER BY MAX(o.received_at) DESC LIMIT 500`
 	rows, e := s.adminDB().QueryContext(ctx, query, args...)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
@@ -86,7 +93,9 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		var n networkNode
 		var last time.Time
 		var ar, as sql.NullFloat64
-		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as); e != nil {
+		var name sql.NullString
+		var lat, lon sql.NullFloat64
+		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as, &name, &lat, &lon); e != nil {
 			break
 		}
 		if len(n.ID) != 64 {
@@ -95,12 +104,15 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		}
 		n.ID = strings.ToLower(n.ID)
 		n.Prefix = strings.ToLower(n.Prefix)
-		if search != "" && !strings.Contains(n.ID, search) && !strings.Contains(n.Prefix, search) {
+		n.Name = name.String
+		if search != "" && !strings.Contains(n.ID, search) && !strings.Contains(n.Prefix, search) && !strings.Contains(strings.ToLower(n.Name), search) {
 			continue
 		}
 		n.LastSeen = last.UTC().Format(time.RFC3339Nano)
 		n.AverageRSSI = sqlFloatOrNil(ar)
 		n.AverageSNR = sqlFloatOrNil(as)
+		n.Latitude = sqlFloatOrNil(lat)
+		n.Longitude = sqlFloatOrNil(lon)
 		result.Nodes = append(result.Nodes, n)
 		if prefixNodes[n.Prefix] == nil {
 			prefixNodes[n.Prefix] = map[string]bool{}
