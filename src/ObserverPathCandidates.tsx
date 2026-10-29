@@ -8,7 +8,7 @@ type Candidate={
 };
 type Result={
  anchor_id:number;available:boolean;window_seconds:number;candidate_count:number;
- truncated:boolean;candidates:Candidate[];evidence:string;
+ truncated:boolean;changed_only:boolean;candidates:Candidate[];evidence:string;
 };
 
 /** Deliberately user-triggered. Only existing protected database metadata
@@ -22,16 +22,17 @@ export function ObserverPathCandidates({observationId,anchorPath}:{observationId
   if(loading)return;
   setLoading(true);setError("");setData(null);
   try{
-   const x=await adminApi<Result>("observer/path-candidates?id="+observationId);
+   const x=await adminApi<Result>("observer/path-candidates?id="+observationId+(onlyChanged?"&changed_only=1":""));
    if(!x||x.anchor_id!==observationId||!Array.isArray(x.candidates)||
     typeof x.available!=="boolean"||typeof x.candidate_count!=="number"||
+    x.changed_only!==onlyChanged||
     !x.candidates.every(y=>y&&Array.isArray(y.path_hashes)&&typeof y.observer_id==="string"))
     throw Error("Unvollständige Antwort zur Pfadvariantenanalyse.");
    setData(x);
   }catch(e){setError(e instanceof Error?e.message:String(e))}
   finally{setLoading(false)}
  }
- const displayed=data?.candidates.filter(x=>!onlyChanged||!x.exact_frame)??[];
+ const displayed=data?.candidates??[];
  function exportCsv(){
   if(!displayed.length)return;
   const blob=new Blob([observedPathCandidateCsv(anchorPath,displayed)],{type:"text/csv;charset=utf-8"});
@@ -43,11 +44,12 @@ export function ObserverPathCandidates({observationId,anchorPath}:{observationId
  return <div className="panel" aria-label="Mögliche Paketpfadvarianten">
   <h5>Mögliche Pfadvarianten bei gleichem Paketinhalt</h5>
   <p className="caption">Der exakte Frame-Vergleich oben benötigt identische Rohpakete. Bei verändertem Routingpfad kann derselbe verschlüsselte Paketinhalt trotzdem vorkommen. Pfadkandidaten werden gesondert berechnet und sind kein Beweis einer Funkstrecke, Sendung oder Zustellung.</p>
+  <label><input type="checkbox" checked={onlyChanged} onChange={e=>{setOnlyChanged(e.target.checked);setData(null);setError("");}}/> Nur abweichende Funkframes anzeigen (serverseitig)</label>
   <button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Pfadvarianten werden geprüft":"Pfadvarianten aus geschützten Empfangsdaten prüfen"}</button>
   {error&&<p role="status">{error}</p>}
   {data&&<><p role="status">{data.available?data.candidate_count+" zusätzliche Paketbeobachtung(en) mit gleicher pfadunabhängiger Kennung innerhalb von ±"+data.window_seconds+" Sekunden.":"Für diese Beobachtung ist keine pfadunabhängige Kennung gespeichert."}</p>
    <p className="caption">{data.evidence}</p>
-   <label><input type="checkbox" checked={onlyChanged} onChange={e=>setOnlyChanged(e.target.checked)}/> Nur abweichende Funkframes anzeigen</label>
+   
    <button type="button" disabled={!displayed.length} onClick={exportCsv}>Angezeigte Pfadkandidaten als CSV exportieren</button>
    {data.truncated&&<p role="status">Nur die ersten {data.candidates.length} Kandidaten werden angezeigt. Die Suche ist serverseitig begrenzt.</p>}
    {displayed.length>0&&<div className="table-wrap"><table aria-label="Beobachtete Pfadkandidaten">

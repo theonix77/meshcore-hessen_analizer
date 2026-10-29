@@ -31,6 +31,7 @@ type observerPathCandidatesResult struct {
  Available bool `json:"available"`
  WindowSeconds int `json:"window_seconds"`
  CandidateCount int `json:"candidate_count"`
+ ChangedOnly bool `json:"changed_only"`
  Truncated bool `json:"truncated"`
  Candidates []observerPathCandidate `json:"candidates"`
  Evidence string `json:"evidence"`
@@ -46,17 +47,26 @@ func (s *server) observerPathCandidates(w http.ResponseWriter,r *http.Request,se
  }
  id,err:=strconv.ParseUint(raw,10,64)
  if err!=nil||id==0{http.Error(w,"Ungültige Beobachtungsnummer",http.StatusBadRequest);return}
+ rawChanged:=r.URL.Query().Get("changed_only")
+ if rawChanged!="" && rawChanged!="0" && rawChanged!="1"{
+  http.Error(w,"Ungültiger Pfadvariantenfilter",http.StatusBadRequest);return
+ }
+ changedOnly:=rawChanged=="1"
  ctx,cancel:=context.WithTimeout(r.Context(),6*time.Second)
  defer cancel()
- result,err:=loadObserverPathCandidates(ctx,s.adminDB(),id)
+ result,err:=loadObserverPathCandidatesFiltered(ctx,s.adminDB(),id,changedOnly)
  if errors.Is(err,sql.ErrNoRows){http.Error(w,"Beobachtung nicht gefunden",http.StatusNotFound);return}
  if err!=nil{http.Error(w,"Pfadkandidaten nicht verfügbar",http.StatusServiceUnavailable);return}
  writeJSON(w,result)
 }
 
 func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observerPathCandidatesResult,error){
+ return loadObserverPathCandidatesFiltered(ctx,db,id,false)
+}
+
+func loadObserverPathCandidatesFiltered(ctx context.Context,db *sql.DB,id uint64,changedOnly bool)(observerPathCandidatesResult,error){
  out:=observerPathCandidatesResult{
-  AnchorID:id,WindowSeconds:observerReceiptWindow,Candidates:[]observerPathCandidate{},
+  AnchorID:id,WindowSeconds:observerReceiptWindow,ChangedOnly:changedOnly,Candidates:[]observerPathCandidate{},
   Evidence:"Nur eine Übereinstimmung der öffentlichen Pakettyp-/Payload-Identität innerhalb von ±30 Sekunden. Ein abweichender Routingpfad kann auf eine erneute Weiterleitung hindeuten, belegt aber weder die Verbindung zwischen zwei Stationen noch Senderidentität oder Zustellung.",
  }
  var content,frame []byte
@@ -70,21 +80,22 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
   return out,nil
  }
  out.Available=true
- // Return the REAL total: a fixed LIMIT must not masquerade as the number of
- // available candidate observations. The exact anchor is excluded in SQL.
+ // Apply server-side filtering BEFORE both COUNT and LIMIT.
+ // All dynamic SQL is fixed server-owned text; user input never becomes SQL.
+ clause:=" AND id<>?"
+ arguments:=[]any{content,version.Int64,packetType.Int64,
+  at.Add(-observerReceiptWindow*time.Second),at.Add(observerReceiptWindow*time.Second),id}
+ if changedOnly {
+  clause+=" AND packet_fingerprint<>?"
+  arguments=append(arguments,frame)
+ }
  if err:=db.QueryRowContext(ctx,`SELECT COUNT(*) FROM observer_observations
  WHERE packet_content_hash=? AND packet_version=? AND packet_type=?
- AND received_at BETWEEN ? AND ? AND id<>?`,
-  content,version.Int64,packetType.Int64,at.Add(-observerReceiptWindow*time.Second),
-  at.Add(observerReceiptWindow*time.Second),id,
- ).Scan(&out.CandidateCount);err!=nil{return out,err}
+ AND received_at BETWEEN ? AND ?`+clause,arguments...).Scan(&out.CandidateCount);err!=nil{return out,err}
+ listArgs:=append(append([]any{},arguments...),observerPathCandidateLimit)
  rows,err:=db.QueryContext(ctx,`SELECT id,observer_id,received_at,packet_fingerprint,route_type,path_hashes FROM observer_observations
  WHERE packet_content_hash=? AND packet_version=? AND packet_type=?
- AND received_at BETWEEN ? AND ?
- ORDER BY received_at,id LIMIT ?`,
-  content,version.Int64,packetType.Int64,at.Add(-observerReceiptWindow*time.Second),at.Add(observerReceiptWindow*time.Second),
-  observerPathCandidateLimit,
- )
+ AND received_at BETWEEN ? AND ?`+clause+` ORDER BY received_at,id LIMIT ?`,listArgs...)
  if err!=nil{return out,err}
  defer rows.Close()
  for rows.Next(){
@@ -93,7 +104,6 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
   var rawFrame,rawPath []byte
   var route sql.NullInt64
   if err:=rows.Scan(&item.ID,&item.ObserverID,&received,&rawFrame,&route,&rawPath);err!=nil{return out,err}
-  if item.ID==id{continue}
   item.ReceivedAt=received.UTC().Format(time.RFC3339Nano)
   item.OffsetMs=received.Sub(at).Milliseconds()
   item.ExactFrame=bytes.Equal(rawFrame,frame)

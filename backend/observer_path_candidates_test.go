@@ -62,6 +62,7 @@ func TestObserverPathCandidatesRequiresAdminAndValidAnchor(t *testing.T){
   {"admin","/api/admin/observer/path-candidates?id=not-an-id",400},
   {"admin","/api/admin/observer/path-candidates?id=0",400},
   {"admin","/api/admin/observer/path-candidates?id=-1",400},
+  {"admin","/api/admin/observer/path-candidates?id=1&changed_only=yes",400},
  }{
   w:=httptest.NewRecorder()
   s.observerPathCandidates(w,httptest.NewRequest("GET",tc.url,nil),adminSession{role:tc.role})
@@ -88,5 +89,37 @@ func TestObserverPathCandidatesTruncationReportsAccurateCount(t *testing.T){
  if err!=nil{t.Fatal(err)}
  if got.CandidateCount!=observerPathCandidateLimit+11||len(got.Candidates)!=observerPathCandidateLimit-1||!got.Truncated{
   t.Fatalf("must report total and limited visible candidates separately: %+v",got)
+ }
+}
+
+func TestObserverChangedOnlyFilterIsAppliedBeforeLimit(t *testing.T){
+ db,_:=fixture(t)
+ content:=sha256.Sum256([]byte("changed-only-server-side-"+t.Name()))
+ frame:=sha256.Sum256([]byte("identical-raw-frame-"+t.Name()))
+ changed:=sha256.Sum256([]byte("changed-raw-frame-"+t.Name()))
+ now:=time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+ add:=func(hash []byte) uint64 {
+  t.Helper()
+  result,err:=db.db.Exec(
+   "INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,raw_bytes) VALUES(?,?,?,?,?,?,0,5,2)",
+   "candidate-changed-"+t.Name(),"HE","meshcore/HE/test/packets",now,hash,content[:])
+  if err!=nil{t.Fatal(err)}
+  id,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
+  return uint64(id)
+ }
+ anchor:=add(frame[:])
+ for i:=0;i<observerPathCandidateLimit+5;i++{add(frame[:])}
+ add(changed[:])
+ result,err:=loadObserverPathCandidatesFiltered(context.Background(),db.db,anchor,true)
+ if err!=nil{t.Fatal(err)}
+ if !result.Available||!result.ChangedOnly||result.Truncated||
+  result.CandidateCount!=1||len(result.Candidates)!=1||result.Candidates[0].ExactFrame {
+  t.Fatalf("changed path candidate missed after full pre-limit filtering: %+v",result)
+ }
+ unfiltered,err:=loadObserverPathCandidates(context.Background(),db.db,anchor)
+ if err!=nil{t.Fatal(err)}
+ if unfiltered.ChangedOnly||unfiltered.CandidateCount!=observerPathCandidateLimit+6||
+  !unfiltered.Truncated||len(unfiltered.Candidates)!=observerPathCandidateLimit {
+  t.Fatalf("unfiltered count/limit incorrect: %+v",unfiltered)
  }
 }
