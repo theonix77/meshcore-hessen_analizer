@@ -96,9 +96,9 @@ Im geprüften Stand fehlt eine Open-Source-Lizenz; **nichts daraus kopiert**.
 |---|---|---|
 | Testpaket-/Beobachtungszuordnung | **Vorhanden im geschützten Adminbereich:** Migration 010 dekodiert den offiziellen öffentlichen TRACE-Tag; die lokale Trace-Historie kann ihn nach ausdrücklicher Auswahl mit einem höchstens 30-minütigen Health-Check-Fenster verbinden. Alternativ bleibt der vollständige SHA-256-Paketfingerabdruck möglich | reale externe Observer-/Hardwareabnahme; weder Tag noch Fingerabdruck sind Sendungs-/Zustellbelege |
 | Welche Observer empfingen dasselbe Paket? | **Vorhanden:** Zielobserver und tatsächlich gespeicherte Empfangszeilen werden je Test getrennt ausgewertet | kryptografische Quellenidentität über die konfigurierte MQTT-Identität hinaus bleibt offen |
-| Empfangsqualität/Zeitvergleich | **Teilweise:** Testhistorie enthält Empfangszahl sowie mittlere RSSI/SNR-Werte je Observer und ist als JSON/CSV exportierbar | explizite Mehrtest-Gegenüberstellung in einer gemeinsamen Grafik bleibt offen |
+| Empfangsqualität/Zeitvergleich | **Vorhanden:** Testhistorie enthält Empfangszahl sowie mittlere RSSI/SNR-Werte je Observer, JSON/CSV-Export und eine gemeinsame Vergleichsgrafik der letzten Testläufe | Reale Hardware-/Mehrobserverabnahme |
 | Fehlende Beobachtung vs. Fehler | **Vorhanden:** je Test/Ziel werden „beobachtet“, „nicht beobachtet“ und während des laufenden Fensters „nicht bestimmbar“ ausgegeben | keine |
-| Weiterleitungsdiagnose | **Offen:** kein begründbarer Forwarding-Beleg allein aus einem Paketfingerabdruck | belegbare Pfad-/Scope-/Observer-Korrelation, keine Kausalitätsbehauptungen |
+| Weiterleitungsdiagnose | **Vorhanden mit Evidenzgrenze:** zugeordnete Empfangszeilen werden zusätzlich nach tatsächlich gemeldeter öffentlicher Pfadfolge und Observerzahl aggregiert; Mehrhopfolgen werden angezeigt, aber ausdrücklich nicht als eindeutige Kausalität oder Zustellbeleg behauptet | Reale Hardware-/Mehrobserverabnahme |
 
 ## 4.5 Offizielle MeshCore-Bibliotheken
 

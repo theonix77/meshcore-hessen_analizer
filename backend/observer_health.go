@@ -38,6 +38,13 @@ type healthCheckResult struct {
 	Observers         []healthObserverResult `json:"observers"`
 	CreatedAt         string                 `json:"created_at"`
 	TraceTag          *uint32                `json:"trace_tag,omitempty"`
+	Paths             []healthPathEvidence   `json:"paths"`
+	RoutingEvidence   string                 `json:"routing_evidence"`
+}
+type healthPathEvidence struct {
+	Path      []string `json:"path"`
+	Receipts  int      `json:"receipts"`
+	Observers int      `json:"observers"`
 }
 
 func normalizeExpectedObservers(values []string) ([]string, error) {
@@ -153,6 +160,38 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 		if traceTag.Valid {
 			value := uint32(traceTag.Int64)
 			item.TraceTag = &value
+		}
+		item.Paths = []healthPathEvidence{}
+		pathQuery := "SELECT path_hashes,COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? AND path_hashes IS NOT NULL GROUP BY path_hashes ORDER BY COUNT(*) DESC LIMIT 100"
+		var pathArg any = fp
+		if traceTag.Valid {
+			pathQuery = "SELECT path_hashes,COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE trace_tag=? AND received_at BETWEEN ? AND ? AND path_hashes IS NOT NULL GROUP BY path_hashes ORDER BY COUNT(*) DESC LIMIT 100"
+			pathArg = traceTag.Int64
+		}
+		pathRows, pathErr := s.adminDB().QueryContext(r.Context(), pathQuery, pathArg, start, end)
+		if pathErr != nil {
+			http.Error(w, "Health-Checks nicht verfügbar", 503)
+			return
+		}
+		for pathRows.Next() {
+			var raw []byte
+			var evidence healthPathEvidence
+			if pathRows.Scan(&raw, &evidence.Receipts, &evidence.Observers) != nil {
+				pathRows.Close()
+				http.Error(w, "Health-Checks nicht verfügbar", 503)
+				return
+			}
+			if json.Unmarshal(raw, &evidence.Path) == nil && len(evidence.Path) > 0 {
+				item.Paths = append(item.Paths, evidence)
+			}
+		}
+		pathRows.Close()
+		item.RoutingEvidence = "Kein öffentlicher Pfad im Testfenster beobachtet; daraus folgt keine bestimmte Fehlerursache."
+		for _, path := range item.Paths {
+			if len(path.Path) > 1 {
+				item.RoutingEvidence = "Mindestens eine öffentliche Mehrhop-Pfadfolge wurde zum Testpaket beobachtet. Sie belegt die gemeldete Folge, aber weder eine eindeutige Kausalität noch Ende-zu-Ende-Zustellung."
+				break
+			}
 		}
 		var receipts *sql.Rows
 		if traceTag.Valid {
