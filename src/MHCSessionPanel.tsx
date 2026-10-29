@@ -2,6 +2,7 @@ import {useEffect,useState,type FormEvent} from "react";
 import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
 import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
+import {mhcCoverage} from "./mhcCoverage";
 import type {NodeClient} from "./node";
 
 type MHCReport=MHCExportReport;
@@ -195,11 +196,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   </div>}
   {notice&&<p role="status">{notice}</p>}
   {items.length>0&&<><h5>Gespeicherte Empfangsnachweise</h5>
-   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
+   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppen-Empfang</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
     <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
     <td>{item.receipts}</td>
+    <td>{(()=>{const score=mhcCoverage(item);return <span>{score.observed}/{score.total} ausgewählte Ziel-Observer
+      {score.percent===null?" · noch nicht abschließend bestimmbar":" · "+score.percent+" %"}
+      {score.interrupted?" · Test unterbrochen":score.provisional?" · laufende Messung":""}
+    </span>})()}</td>
     <td>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Test unterbrochen; nicht bestimmbar":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
