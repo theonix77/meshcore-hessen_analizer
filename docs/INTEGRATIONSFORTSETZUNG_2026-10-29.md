@@ -71,6 +71,17 @@ Hardwareabnahme. Neue Tests sind commitet, nicht als bestanden belegt.
 Die komplette MHC-Testkanal-GroupText-Markerentschlüsselung bleibt
 ausdrücklich offen und wird nicht durch Payload-Hashing ersetzt.
 
+## Weitere Pfad-Evidenz und Protokollgrenzen (29.10.2026)
+
+- `927b8000`: `src/observedPathCandidates.ts` und `ObserverPathCandidates.tsx` analysieren nur explizit beobachtete öffentliche Hashfolgen gleicher Breite, zeigen identische/praefixverwandte/abweichende Folgen ohne Kanten-/Reichweitenbehauptung. Angezeigte Zeilen können auf bewussten Klick als lokal erzeugtes CSV mit `csvField`-Formelschutz exportiert werden. Unit-Test gegen Hashbreitenfehler, gemeinsame Präfixe und CSV-Injektion ergänzt.
+- `d37dce3d`: bestehender Playwright-E2E-Paketvergleich um die Pfadpräfix-Anzeige, Changed-Frame-Filter und wirklichen Dateiexport erweitert; Test wurde **nicht ausgeführt**.
+- `0e3faeac`: Go-MQTT-Pfaddecoder wendet wie Browser/SDK das tatsächliche `MAX_PATH_SIZE` von **64 Bytes** an; früher waren fälschlich 189 Bytes möglich. Regressionstests für 66 Bytes (ungültig) und 64 Bytes (gültig) ergänzt.
+
+Noch offen bleiben die tatsächlich auszuführenden MariaDB-018-/Schema-,
+Unit-/Frontend-/Browser-/HW-Tests. Live-Observer und produktive Systeme wurden
+nicht aktiviert oder verändert. Ein bloß identischer Payload-Hash beweist
+keine tatsächliche Weiterleitung.
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
