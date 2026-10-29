@@ -172,7 +172,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
     void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(reportError);
   },[phase,profileRole]);
   useEffect(()=>{
-    if(phase!=="session" || active!=="integrations" || profileRole!=="admin") return;
+    if(phase!=="session" || active!=="integrations" || profileRole!=="admin" || observerLivePaused) return;
     let cancelled=false;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");
@@ -182,7 +182,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
     load();
     const interval=window.setInterval(load,10_000);
     return()=>{cancelled=true;window.clearInterval(interval);};
-  },[phase,active,profileRole,observerFilters]);
+  },[phase,active,profileRole,observerFilters,observerLivePaused]);
   async function loadOlderObserverRows(){
     if(!observerHasMore||!observerNextCursor)return;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));

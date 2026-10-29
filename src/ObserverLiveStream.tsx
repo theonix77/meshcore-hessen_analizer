@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { endAdminSession } from "./adminApi";
 
 export type ObserverLiveMessage = {
@@ -38,6 +38,9 @@ export function ObserverLiveStream({
 }) {
   const [status, setStatus] = useState("Echtzeitkanal wird verbunden.");
   const [received, setReceived] = useState(0);
+  const pausedRef=useRef(paused),observationRef=useRef(onObservation);
+  useEffect(()=>{pausedRef.current=paused},[paused]);
+  useEffect(()=>{observationRef.current=onObservation},[onObservation]);
   useEffect(() => {
     let stopped = false;
     let socket: WebSocket | null = null;
@@ -65,8 +68,8 @@ export function ObserverLiveStream({
               typeof item.received_at !== "string" ||
               typeof item.packet_fingerprint !== "string") return;
           lastID = item.id;
-          if(paused)return;
-          onObservation(item);
+          if(pausedRef.current)return;
+          observationRef.current(item);
           setReceived(n => n + 1);
         } catch {
           // Malformed events cannot update privileged UI state.
@@ -96,7 +99,7 @@ export function ObserverLiveStream({
         socket.close();
       }
     };
-  }, [onObservation,paused]);
+  }, []);
   return <section aria-label="Observer-Echtzeitstatus">
     <p role="status">{paused?"Liveanzeige pausiert; gespeicherte Historie bleibt verfügbar.":status} {received > 0 ? `· ${received} neue Beobachtungen in dieser Sitzung` : ""}</p>
     <p className="caption">

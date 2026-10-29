@@ -164,4 +164,4 @@ nicht nur „später“ oder „zu aufwendig“.
 **Aktuelle Umsetzung im PR-#7-Branch:** Der Einzelpaket-Empfangsvergleich
 `backend/observer_receipts.go`, `src/ObserverReceiptPanel.tsx` und zugehörige
 Tests ergänzt den bisherigen globalen Mehrbeobachtervergleich.
-Der Einzelpaketvergleich und die Health-Check-Testhistorie sind weitere integrierte Teilbausteine; die direkte datenschutzkonforme Verknüpfung mit einem lokalen Trace und eine belegbare Weiterleitungsdiagnose bleiben offen. Der Gesamtauftrag ist deshalb weiterhin nicht abgeschlossen.
+Der Einzelpaketvergleich und die Health-Check-Testhistorie sind durchgängig verbunden: lokale Trace-Tags werden freiwillig mit einem begrenzten Zeitfenster verknüpft, Pfadfolgen bleiben konservative Empfangsevidenz. Die Integrationsabnahme erfordert weiterhin die in diesem Dokument genannten automatisierten Prüfungen und externe Hardware-/Betriebsabnahmen.
