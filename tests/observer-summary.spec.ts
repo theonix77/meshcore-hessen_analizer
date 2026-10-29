@@ -17,7 +17,20 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
-    else if(path.endsWith("/observer/observations"))data={observations:[],retention_days:30};
+    else if(path.endsWith("/observer/observations"))data={observations:[{
+      id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
+      packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
+    }],retention_days:30};
+    else if(path.endsWith("/observer/receipts"))data={
+      anchor_id:17,packet_fingerprint:"cafebabe11223344",
+      anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
+      observer_count:2,receipt_count:2,truncated:false,
+      evidence:"Nur ein Beobachtungsnachweis; kein Zustellbeweis.",
+      receipts:[
+        {id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",offset_ms:0,rssi:-101,snr:4,raw_bytes:24},
+        {id:18,observer_id:"RP-B",region:"RP",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,rssi:-91,snr:8,raw_bytes:24},
+      ],
+    };
     else if(path.endsWith("/observer/summary"))data=invalid?{}:{
       source:"admin_observer_metadata",window_hours:Number(url.searchParams.get("hours")||24),
       measured_until:"2026-10-28T12:00:00Z",
@@ -83,4 +96,20 @@ test("Ungültige Observer-Antwort führt zu Hinweis statt weißer Admin-Seite",a
   await loginAsSyntheticAdmin(page);
   await expect(page.getByText("Unvollständige Observer-Statistik vom Backend.",{exact:false})).toBeVisible();
   await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
+});
+
+test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen",async({page})=>{
+  await mockObserverAdmin(page);
+  await loginAsSyntheticAdmin(page);
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"}))
+    .toContainText("cafebabe11223344");
+  await page.getByRole("button",{name:"Observer-Empfangsvergleich für #17"}).click();
+  const detail=page.getByRole("region",{name:"Paket-Empfangsvergleich"});
+  await expect(detail).toContainText("2 Beobachtungen von 2 Observern");
+  await expect(detail.getByRole("table",{name:"Einzelne Observer-Empfangsnachweise"}))
+    .toContainText("RP-B");
+  await expect(detail).toContainText("+8000 ms");
+  await expect(detail).not.toContainText("not-for-export");
+  await detail.getByRole("button",{name:"Vergleich schließen"}).click();
+  await expect(detail).toHaveCount(0);
 });
