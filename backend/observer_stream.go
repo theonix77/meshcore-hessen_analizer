@@ -16,22 +16,25 @@ import (
 // metadata, never MQTT topic, raw packet, keys, coordinates or message text.
 // It is separate from the publicly accessible /ws/status endpoint.
 type observerStreamMessage struct {
-	Kind          string   `json:"kind"`
-	ID            uint64   `json:"id,omitempty"`
-	ObserverID    string   `json:"observer_id,omitempty"`
-	Region        string   `json:"region,omitempty"`
-	ReceivedAt    string   `json:"received_at,omitempty"`
-	Fingerprint   string   `json:"packet_fingerprint,omitempty"`
-	PacketType    *uint8   `json:"packet_type,omitempty"`
-	RouteType     *uint8   `json:"route_type,omitempty"`
-	PacketVersion *uint8   `json:"packet_version,omitempty"`
-	HashSize      *uint8   `json:"hash_size,omitempty"`
-	HopCount      *uint8   `json:"hop_count,omitempty"`
-	TraceTag      *uint32  `json:"trace_tag,omitempty"`
-	PathHashes    []string `json:"path_hashes,omitempty"`
-	RSSI          *float64 `json:"rssi,omitempty"`
-	SNR           *float64 `json:"snr,omitempty"`
-	RawBytes      int      `json:"raw_bytes,omitempty"`
+	Kind           string   `json:"kind"`
+	ID             uint64   `json:"id,omitempty"`
+	ObserverID     string   `json:"observer_id,omitempty"`
+	Region         string   `json:"region,omitempty"`
+	ReceivedAt     string   `json:"received_at,omitempty"`
+	Fingerprint    string   `json:"packet_fingerprint,omitempty"`
+	PacketType     *uint8   `json:"packet_type,omitempty"`
+	RouteType      *uint8   `json:"route_type,omitempty"`
+	TransportCode1 string   `json:"transport_code1,omitempty"`
+	TransportCode2 string   `json:"transport_code2,omitempty"`
+	ScopeState     string   `json:"scope_state,omitempty"`
+	PacketVersion  *uint8   `json:"packet_version,omitempty"`
+	HashSize       *uint8   `json:"hash_size,omitempty"`
+	HopCount       *uint8   `json:"hop_count,omitempty"`
+	TraceTag       *uint32  `json:"trace_tag,omitempty"`
+	PathHashes     []string `json:"path_hashes,omitempty"`
+	RSSI           *float64 `json:"rssi,omitempty"`
+	SNR            *float64 `json:"snr,omitempty"`
+	RawBytes       int      `json:"raw_bytes,omitempty"`
 }
 
 func (s *server) registerObserverStream(mux *http.ServeMux) {
@@ -157,7 +160,7 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		limit = 48
 	}
 	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
-		HEX(packet_fingerprint),packet_version,packet_type,route_type,hash_size,hop_count,trace_tag,path_hashes,rssi,snr,raw_bytes
+		HEX(packet_fingerprint),packet_version,packet_type,route_type,HEX(transport_code1),HEX(transport_code2),scope_state,hash_size,hop_count,trace_tag,path_hashes,rssi,snr,raw_bytes
 		FROM observer_observations WHERE id>? ORDER BY id ASC LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, err
@@ -168,11 +171,12 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		var msg observerStreamMessage
 		var at time.Time
 		var fingerprint string
+		var code1, code2 sql.NullString
 		var version, packetType, routeType, hashSize, hopCount, traceTag sql.NullInt64
 		var pathJSON []byte
 		var rssi, snr sql.NullFloat64
 		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.Region,
-			&at, &fingerprint, &version, &packetType, &routeType, &hashSize, &hopCount, &traceTag, &pathJSON, &rssi, &snr, &msg.RawBytes); err != nil {
+			&at, &fingerprint, &version, &packetType, &routeType, &code1, &code2, &msg.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &rssi, &snr, &msg.RawBytes); err != nil {
 			return nil, err
 		}
 		msg.Kind = "observation"
@@ -188,6 +192,12 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		if routeType.Valid && routeType.Int64 >= 0 && routeType.Int64 <= 255 {
 			v := uint8(routeType.Int64)
 			msg.RouteType = &v
+		}
+		if code1.Valid {
+			msg.TransportCode1 = strings.ToLower(code1.String)
+		}
+		if code2.Valid {
+			msg.TransportCode2 = strings.ToLower(code2.String)
 		}
 		for source, target := range map[*sql.NullInt64]**uint8{&version: &msg.PacketVersion, &hashSize: &msg.HashSize, &hopCount: &msg.HopCount} {
 			if source.Valid {

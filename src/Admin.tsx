@@ -32,7 +32,7 @@ type System = { status: string; database: string; uptime_seconds: number; record
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
 type ObserverObservation = { id:number; observer_id:string; region:string; received_at:string; reported_at?:string;
-  packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
+  packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
 export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}) {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
@@ -54,7 +54,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
-  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:""});
+  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:""});
   const [observerNotice,setObserverNotice] = useState("");
   const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
@@ -64,6 +64,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
       id:event.id, observer_id:event.observer_id, region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
       packet_type:event.packet_type, route_type:event.route_type,
+      transport_code1:event.transport_code1,transport_code2:event.transport_code2,scope_state:event.scope_state||"unscoped",
       packet_version:event.packet_version,hash_size:event.hash_size,hop_count:event.hop_count,trace_tag:event.trace_tag,path_hashes:event.path_hashes,
       rssi:event.rssi, snr:event.snr, raw_bytes:event.raw_bytes??0, seen_by:1,
     };
@@ -480,13 +481,15 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
           <label>Region<input maxLength={32} value={observerFilters.region} onChange={e=>setObserverFilters(v=>({...v,region:e.target.value}))}/></label>
           <label>Pakettyp<input type="number" min="0" max="15" value={observerFilters.packet_type} onChange={e=>setObserverFilters(v=>({...v,packet_type:e.target.value}))}/></label>
           <label>Routingtyp<select value={observerFilters.route_type} onChange={e=>setObserverFilters(v=>({...v,route_type:e.target.value}))}><option value="">Alle</option><option value="0">Transport Flood</option><option value="1">Flood</option><option value="2">Direct</option><option value="3">Transport Direct</option></select></label>
+          <label>Scope-Zustand<select value={observerFilters.scope_state} onChange={e=>setObserverFilters(v=>({...v,scope_state:e.target.value}))}><option value="">Alle</option><option value="unscoped">Nicht transportiert</option><option value="unresolved">Transportiert, nicht aufgelöst</option><option value="resolved">Eindeutig aufgelöst</option></select></label>
+          <label>Transportcode 1<input pattern="[0-9a-fA-F]{4}" maxLength={4} value={observerFilters.transport_code1} onChange={e=>setObserverFilters(v=>({...v,transport_code1:e.target.value.toLowerCase()}))}/></label>
         </div>
         {observerSeries.length?<div className="table-wrap"><table aria-label="Observer-Aktivität nach Stunde"><thead><tr><th>Stunde</th><th>Pakete</th><th>Observer</th><th>Ø RSSI</th><th>Ø SNR</th></tr></thead><tbody>{observerSeries.map(point=><tr key={point.bucket}><td>{new Date(point.bucket).toLocaleString("de-DE")}</td><td>{point.packets}</td><td>{point.observers}</td><td>{point.average_rssi?.toFixed(1)??"—"} dBm</td><td>{point.average_snr?.toFixed(1)??"—"} dB</td></tr>)}</tbody></table></div>:null}
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
           <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
-            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
+            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.transport_code1&&<> · Codes <code>{item.transport_code1}/{item.transport_code2}</code> · Scope {item.scope_state}</>}{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
             <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
           </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}

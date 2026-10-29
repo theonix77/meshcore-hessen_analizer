@@ -32,13 +32,13 @@ Die folgenden Funktionsziele werden unter kompatibler Implementierung erfüllt:
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
 | MQTT-basierte Datenerfassung | **Teilweise:** Paho TLS, `backend/integration_runtime.go`, `observer_ingest.go` | Authentizität der Observer, robuste Multi-Broker-/Quellenzuordnung, neue Codex-008-Topic-Änderungen berücksichtigen |
-| Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` dekodiert nun Version, Typ, Route, Hashbreite, TRACE-Tag, öffentliche Pfadfolge und datensparsame ADVERT-Identität | weitere versionsabhängige öffentliche Payloadfelder und Scope-Namensauflösung |
-| Routing-/Hashanalyse | **Teilweise:** lokale Analyse plus Migration 010, `observer_network.go` und `ObserverNetworkExplorer.tsx` mit beobachteten Pfadfolgen und echter Präfix-Mehrdeutigkeit | Scope-Audit und längere Pfad-/Zeitvergleiche |
+| Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` dekodiert Version, Typ, Route, Transportcodes, Scope-Zustand, Hashbreite, TRACE-Tag, öffentliche Pfadfolge und datensparsame ADVERT-Identität | weitere versionsabhängige öffentliche Payloadfelder und namensbezogene Scope-Auflösung nur mit getrennt freigegebenen Regionsschlüsseln |
+| Routing-/Hashanalyse | **Teilweise:** lokale Analyse plus Migrationen 010/011, `observer_network.go` und `ObserverNetworkExplorer.tsx` mit beobachteten Pfadfolgen, echter Präfix-Mehrdeutigkeit sowie filterbaren Transportcodes und dreistufigem Scope-Zustand | namensbezogene Scope-Auflösung und längere Pfad-/Zeitvergleiche |
 | Repeater-/Node-Informationen | **Teilweise:** zentraler pseudonymisierter ADVERT-Node-Explorer mit Rolle, Empfangsaktivität, Observerzahl, Signalwerten, Suche und CSV | signaturverifizierte Namen sowie nur ausdrücklich freigegebene Standortdaten |
 | Live-Aktivitäten | **Teilweise:** lokaler Monitor und PR-#7-Admin-WebSocket | Vollständig integrierter, autorisierter Live-Feed samt Detail-/Filter-/Backfill-Ansichten |
 | Karten/Netzwerkdarstellung | **Teilweise:** lokale Karte und geschützte belegbasierte Pfadtopologie ohne erfundene Koordinaten | geografische Observer-/Node-Karte erst mit nachweisbar freigegebenen Positionen |
 | Statistische Auswertungen | **Teilweise:** `ObserverSummary.tsx`, RSSI/SNR | Detaillierte Node-/Peer-/Heatmap-, Scope-/Route- und Zeitvergleichsanalysen |
-| Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadata | Observer-Erreichbarkeit / Staleness / Ausfallzustände mit verifizierter Herkunft |
+| Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadaten, letzter Empfang, konservativer Aktualitätszustand und gemessene Meldezeitabweichung | kryptografisch verifizierte Observerherkunft und aktiver Verbindungszustand getrennt vom bloßen Empfang belegen |
 | Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter, neue Adminzeitfenster | Durchgängige serverseitige Paket-, Node-, Route-, Observer-/Zeitfilter; fundierte Störungsdiagnostik |
 
 ## 4.2 liteScope – MIT-Quellcodebasis und Funktionsreferenz

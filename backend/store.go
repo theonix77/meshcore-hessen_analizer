@@ -44,6 +44,9 @@ var migration9 string
 //go:embed migrations/010.sql
 var migration10 string
 
+//go:embed migrations/011.sql
+var migration11 string
+
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
 	Ping(context.Context) error
@@ -139,7 +142,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	for _, step := range []struct {
 		version int
 		sql     string
-	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}} {
+	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}, {11, migration11}} {
 		if current >= step.version {
 			continue
 		}

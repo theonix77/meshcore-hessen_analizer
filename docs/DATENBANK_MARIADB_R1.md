@@ -1,12 +1,14 @@
 # Verbindliche Datenbankentscheidung R1 — MariaDB/MySQL statt SQLite
 
-## Observer-Netzanalyse — Migrationen 007 bis 010
+## Observer-Netzanalyse — Migrationen 007 bis 011
 
 Die Observer-Verarbeitung verwendet ausschließlich MariaDB/MySQL. Migration `010.sql` ergänzt die bereits geschützten Observer-Tabellen um die öffentliche MeshCore-Paketmetadaten `trace_tag`, `path_hashes`, eine pseudonymisierte ADVERT-Knotenkennung, den kurzen öffentlichen Präfix und die öffentliche Geräterolle. Der öffentliche Schlüssel wird vor der Speicherung mit SHA-256 pseudonymisiert; Name, Koordinaten, Signatur, Rohpaket und private Nachrichten werden in dieser Analyse nicht gespeichert.
 
 Ein Administrator kann einen lokal und freiwillig gestarteten Trace über dessen numerischen Trace-Tag einem Health-Check zuordnen. Die Zuordnung erfolgt erst nach ausdrücklicher Auswahl in der geschützten Admin-Oberfläche. Die Datenbank speichert reale Observer-Empfänge im gewählten Zeitfenster; ein Treffer beweist weder Zustellung noch eine direkte Funkverbindung. `path_hashes` dienen ausschließlich zur Darstellung beobachteter Pfadfolgen und zur Kollisionsanalyse.
 
 Die Migrationen werden beim Backend-Start in Versionsreihenfolge und transaktional ausgeführt. Für XAMPP und KeyHelp ist keine SQLite-Datei vorgesehen; Backup und Wiederherstellung müssen die MariaDB-Datenbank einschließlich `schema_migrations` umfassen.
+
+Migration `011.sql` speichert bei Transport-Routen ausschließlich die beiden öffentlichen Transportcodes und einen Scope-Zustand. `unscoped` bedeutet keine Transport-Route, `unresolved` eine Transport-Route ohne eindeutige namensbezogene Auflösung. `resolved` ist für eine spätere, ausdrücklich freigegebene eindeutige Zuordnung vorgesehen. Regions-/Kanalschlüssel und entschlüsselte Inhalte werden dafür nicht gespeichert.
 
 ## R1 MariaDB-Anwendungsrechte / reale CRUD-Abnahme vorbereitet – 22.10.2026
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"testing"
 	"time"
@@ -44,6 +45,10 @@ func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
 	if _, ok = packetHeaderMetadata([]byte{0x00, 0x00}); ok {
 		t.Fatal("Transportpaket ohne Transportcodes akzeptiert")
 	}
+	transport, ok := packetHeaderMetadata([]byte{0x00, 0x12, 0x34, 0xab, 0xcd, 0x00})
+	if !ok || transport.ScopeState != "unresolved" || hex.EncodeToString(transport.TransportCode1) != "1234" || hex.EncodeToString(transport.TransportCode2) != "abcd" {
+		t.Fatalf("transport/scope metadata: %+v ok=%v", transport, ok)
+	}
 	if _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
 		t.Fatal("reservierte Hashbreite akzeptiert")
 	}
@@ -73,11 +78,11 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", payload, "observer-2", "meshcore/+/observer-2/packets"); err != nil {
 		t.Fatal(err)
 	}
-	var observer, region string
+	var observer, region, scopeState string
 	var bytes int
 	var rssi, snr float64
 	var version, hashSize, hopCount int
-	if err := db.db.QueryRow("SELECT observer_id,region_code,raw_bytes,rssi,snr,packet_version,hash_size,hop_count FROM observer_observations ORDER BY id DESC LIMIT 1").Scan(&observer, &region, &bytes, &rssi, &snr, &version, &hashSize, &hopCount); err != nil {
+	if err := db.db.QueryRow("SELECT observer_id,region_code,raw_bytes,rssi,snr,packet_version,hash_size,hop_count,scope_state FROM observer_observations ORDER BY id DESC LIMIT 1").Scan(&observer, &region, &bytes, &rssi, &snr, &version, &hashSize, &hopCount, &scopeState); err != nil {
 		t.Fatal(err)
 	}
 	if version != 0 || hashSize != 1 || hopCount != 1 {
@@ -85,6 +90,9 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	}
 	if observer != "observer-2" || region != "HE" || bytes != 4 || rssi != -110 || snr != 3.25 {
 		t.Fatalf("unerwartete Metadaten: %q %q %d %.2f %.2f", observer, region, bytes, rssi, snr)
+	}
+	if scopeState != "unscoped" {
+		t.Fatalf("unexpected scope state %q", scopeState)
 	}
 	var columns int
 	if err := db.db.QueryRow(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='observer_observations' AND column_name IN ('raw','payload','text','key')`).Scan(&columns); err != nil || columns != 0 {

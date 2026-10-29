@@ -26,18 +26,21 @@ type observerSummary struct {
 	Shared          []observerSharedEvidence `json:"shared_observations"`
 }
 type observerSummaryNode struct {
-	ObserverID string   `json:"observer_id"`
-	Region     string   `json:"region"`
-	Count      int64    `json:"count"`
-	LastSeen   string   `json:"last_seen"`
-	AvgRSSI    *float64 `json:"avg_rssi,omitempty"`
-	AvgSNR     *float64 `json:"avg_snr,omitempty"`
+	ObserverID           string   `json:"observer_id"`
+	Region               string   `json:"region"`
+	Count                int64    `json:"count"`
+	LastSeen             string   `json:"last_seen"`
+	AvgRSSI              *float64 `json:"avg_rssi,omitempty"`
+	AvgSNR               *float64 `json:"avg_snr,omitempty"`
+	ReceptionState       string   `json:"reception_state"`
+	ClockSamples         int64    `json:"clock_samples"`
+	AverageClockOffsetMs *float64 `json:"average_clock_offset_ms,omitempty"`
 }
 type observerSummaryHour struct {
-	Hour     string   `json:"hour"`
-	Count    int64    `json:"count"`
-	AvgRSSI  *float64 `json:"avg_rssi,omitempty"`
-	AvgSNR   *float64 `json:"avg_snr,omitempty"`
+	Hour    string   `json:"hour"`
+	Count   int64    `json:"count"`
+	AvgRSSI *float64 `json:"avg_rssi,omitempty"`
+	AvgSNR  *float64 `json:"avg_snr,omitempty"`
 }
 type observerSummaryPacket struct {
 	PacketType *uint8 `json:"packet_type,omitempty"`
@@ -52,9 +55,13 @@ type observerSharedEvidence struct {
 }
 
 func observerSummaryHours(raw string) (int, error) {
-	if raw == "" { return 24, nil }
+	if raw == "" {
+		return 24, nil
+	}
 	n, err := strconv.Atoi(raw)
-	if err != nil { return 0, errors.New("Ungültiger Zeitbereich") }
+	if err != nil {
+		return 0, errors.New("Ungültiger Zeitbereich")
+	}
 	switch n {
 	case 1, 6, 24, 168:
 		return n, nil
@@ -64,12 +71,16 @@ func observerSummaryHours(raw string) (int, error) {
 }
 
 func sqlFloatOrNil(v sql.NullFloat64) *float64 {
-	if !v.Valid { return nil }
+	if !v.Valid {
+		return nil
+	}
 	val := v.Float64
 	return &val
 }
 func sqlByteOrNil(v sql.NullInt64) *uint8 {
-	if !v.Valid || v.Int64 < 0 || v.Int64 > 255 { return nil }
+	if !v.Valid || v.Int64 < 0 || v.Int64 > 255 {
+		return nil
+	}
 	result := uint8(v.Int64)
 	return &result
 }
@@ -100,87 +111,136 @@ func (s *server) registerObserverSummary(mux *http.ServeMux) {
 // heuristic for near-simultaneous observation, never a path/delivery proof.
 func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSummary, error) {
 	res := observerSummary{
-		Source:"admin_observer_metadata", WindowHours:hours,
-		MeasuredUntil:time.Now().UTC().Format(time.RFC3339Nano),
-		Observers:[]observerSummaryNode{}, Hourly:[]observerSummaryHour{},
-		PacketTypes:[]observerSummaryPacket{}, Shared:[]observerSharedEvidence{},
+		Source: "admin_observer_metadata", WindowHours: hours,
+		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
+		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
+		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
 	}
-	since := time.Now().UTC().Add(-time.Duration(hours)*time.Hour)
-	if err := db.QueryRowContext(ctx,`SELECT COUNT(*),COUNT(DISTINCT observer_id)
-		FROM observer_observations WHERE received_at>=?`,since).
-		Scan(&res.Total,&res.UniqueObservers); err != nil {return res,err}
-	rows, err := db.QueryContext(ctx,`SELECT observer_id,region_code,COUNT(*),MAX(received_at),
-		AVG(rssi),AVG(snr) FROM observer_observations
+	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*),COUNT(DISTINCT observer_id)
+		FROM observer_observations WHERE received_at>=?`, since).
+		Scan(&res.Total, &res.UniqueObservers); err != nil {
+		return res, err
+	}
+	rows, err := db.QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),
+		AVG(rssi),AVG(snr),SUM(reported_at IS NOT NULL),AVG(TIMESTAMPDIFF(MICROSECOND,reported_at,received_at)/1000.0) FROM observer_observations
 		WHERE received_at>=? GROUP BY observer_id,region_code
-		ORDER BY COUNT(*) DESC,observer_id LIMIT 100`,since)
-	if err != nil {return res,err}
+		ORDER BY COUNT(*) DESC,observer_id LIMIT 100`, since)
+	if err != nil {
+		return res, err
+	}
 	for rows.Next() {
 		var v observerSummaryNode
 		var last time.Time
-		var rssi,snr sql.NullFloat64
-		if err=rows.Scan(&v.ObserverID,&v.Region,&v.Count,&last,&rssi,&snr);err!=nil{break}
-		v.LastSeen=last.UTC().Format(time.RFC3339Nano)
-		v.AvgRSSI=sqlFloatOrNil(rssi)
-		v.AvgSNR=sqlFloatOrNil(snr)
-		res.Observers=append(res.Observers,v)
+		var rssi, snr, clockOffset sql.NullFloat64
+		if err = rows.Scan(&v.ObserverID, &v.Region, &v.Count, &last, &rssi, &snr, &v.ClockSamples, &clockOffset); err != nil {
+			break
+		}
+		v.LastSeen = last.UTC().Format(time.RFC3339Nano)
+		v.AvgRSSI = sqlFloatOrNil(rssi)
+		v.AvgSNR = sqlFloatOrNil(snr)
+		v.AverageClockOffsetMs = sqlFloatOrNil(clockOffset)
+		age := time.Since(last.UTC())
+		switch {
+		case age <= 5*time.Minute:
+			v.ReceptionState = "empfang_aktuell"
+		case age <= 30*time.Minute:
+			v.ReceptionState = "empfang_veraltet"
+		default:
+			v.ReceptionState = "keine_juengere_beobachtung"
+		}
+		res.Observers = append(res.Observers, v)
 	}
-	scanErr:=rows.Err()
+	scanErr := rows.Err()
 	rows.Close()
-	if err!=nil{return res,err}
-	if scanErr!=nil{return res,scanErr}
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
 
-	rows,err=db.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),
+	rows, err = db.QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),
 		COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations
 		WHERE received_at>=? GROUP BY DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z')
-		ORDER BY MIN(received_at) ASC LIMIT 169`,since)
-	if err!=nil{return res,err}
-	for rows.Next(){
+		ORDER BY MIN(received_at) ASC LIMIT 169`, since)
+	if err != nil {
+		return res, err
+	}
+	for rows.Next() {
 		var v observerSummaryHour
-		var rssi,snr sql.NullFloat64
-		if err=rows.Scan(&v.Hour,&v.Count,&rssi,&snr);err!=nil{break}
-		v.AvgRSSI=sqlFloatOrNil(rssi);v.AvgSNR=sqlFloatOrNil(snr)
-		res.Hourly=append(res.Hourly,v)
+		var rssi, snr sql.NullFloat64
+		if err = rows.Scan(&v.Hour, &v.Count, &rssi, &snr); err != nil {
+			break
+		}
+		v.AvgRSSI = sqlFloatOrNil(rssi)
+		v.AvgSNR = sqlFloatOrNil(snr)
+		res.Hourly = append(res.Hourly, v)
 	}
-	scanErr=rows.Err();rows.Close()
-	if err!=nil{return res,err}
-	if scanErr!=nil{return res,scanErr}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
 
-	rows,err=db.QueryContext(ctx,`SELECT packet_type,route_type,COUNT(*)
+	rows, err = db.QueryContext(ctx, `SELECT packet_type,route_type,COUNT(*)
 		FROM observer_observations WHERE received_at>=?
-		GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 64`,since)
-	if err!=nil{return res,err}
-	for rows.Next(){
-		var v observerSummaryPacket
-		var packetType,routeType sql.NullInt64
-		if err=rows.Scan(&packetType,&routeType,&v.Count);err!=nil{break}
-		v.PacketType=sqlByteOrNil(packetType);v.RouteType=sqlByteOrNil(routeType)
-		res.PacketTypes=append(res.PacketTypes,v)
+		GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 64`, since)
+	if err != nil {
+		return res, err
 	}
-	scanErr=rows.Err();rows.Close()
-	if err!=nil{return res,err}
-	if scanErr!=nil{return res,scanErr}
+	for rows.Next() {
+		var v observerSummaryPacket
+		var packetType, routeType sql.NullInt64
+		if err = rows.Scan(&packetType, &routeType, &v.Count); err != nil {
+			break
+		}
+		v.PacketType = sqlByteOrNil(packetType)
+		v.RouteType = sqlByteOrNil(routeType)
+		res.PacketTypes = append(res.PacketTypes, v)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
 
 	// Same full SHA-256 fingerprint in one 30-second time bucket means
 	// multiple observers claim receipt, NOT that any station forwarded it.
-	rows,err=db.QueryContext(ctx,`SELECT LEFT(HEX(packet_fingerprint),16),
+	rows, err = db.QueryContext(ctx, `SELECT LEFT(HEX(packet_fingerprint),16),
 		DATE_FORMAT(MIN(received_at),'%Y-%m-%dT%H:%i:%sZ'),
 		COUNT(DISTINCT observer_id),COUNT(*)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
 		HAVING COUNT(DISTINCT observer_id)>1
-		ORDER BY MAX(received_at) DESC LIMIT 50`,since)
-	if err!=nil{return res,err}
-	for rows.Next(){
-		var v observerSharedEvidence
-		if err=rows.Scan(&v.Fingerprint,&v.TimeBucket,&v.Observers,&v.Receipts);err!=nil{break}
-		v.Fingerprint=strings.ToLower(v.Fingerprint)
-		res.Shared=append(res.Shared,v)
+		ORDER BY MAX(received_at) DESC LIMIT 50`, since)
+	if err != nil {
+		return res, err
 	}
-	scanErr=rows.Err();rows.Close()
-	if err!=nil{return res,err}
-	if scanErr!=nil{return res,scanErr}
-	return res,nil
+	for rows.Next() {
+		var v observerSharedEvidence
+		if err = rows.Scan(&v.Fingerprint, &v.TimeBucket, &v.Observers, &v.Receipts); err != nil {
+			break
+		}
+		v.Fingerprint = strings.ToLower(v.Fingerprint)
+		res.Shared = append(res.Shared, v)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
+	return res, nil
 }

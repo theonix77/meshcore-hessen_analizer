@@ -6,6 +6,8 @@ import "./ObserverSummary.css";
 type ObserverNode = {
   observer_id:string;region:string;count:number;last_seen:string;
   avg_rssi?:number;avg_snr?:number;
+  reception_state:"empfang_aktuell"|"empfang_veraltet"|"keine_juengere_beobachtung";
+  clock_samples:number;average_clock_offset_ms?:number;
 };
 type ObserverHour = {
   hour:string;count:number;avg_rssi?:number;avg_snr?:number;
@@ -146,11 +148,11 @@ export function ObserverSummary() {
       <p className="caption">Export ausschließlich nach deiner Aktion und nur mit den aktuell gefilterten
         aggregierten Messwerten. Keine Rohpakete, MQTT-Topics, privaten Texte oder Schlüssel.</p>
       <div className="table-wrap"><table aria-label="Observer-Statistik">
-        <thead><tr><th>Observer</th><th>Region</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Zuletzt erfasst</th></tr></thead>
+        <thead><tr><th>Observer</th><th>Region</th><th>Empfangsstatus</th><th>Empfänge</th><th>Ø RSSI</th><th>Ø SNR</th><th>Uhrenabweichung</th><th>Zuletzt erfasst</th></tr></thead>
         <tbody>{shown.map(row=><tr key={row.observer_id+":"+row.region}>
-          <td>{row.observer_id}</td><td>{row.region||"—"}</td>
+          <td>{row.observer_id}</td><td>{row.region||"—"}</td><td>{row.reception_state==="empfang_aktuell"?"Empfang aktuell":row.reception_state==="empfang_veraltet"?"Empfang veraltet":"Keine jüngere Beobachtung"}</td>
           <td>{row.count}</td><td>{signal(row.avg_rssi,"dBm")}</td>
-          <td>{signal(row.avg_snr,"dB")}</td><td>{safeTime(row.last_seen)}</td>
+          <td>{signal(row.avg_snr,"dB")}</td><td>{row.clock_samples?signal(row.average_clock_offset_ms,"ms"):`— (${row.clock_samples})`}</td><td>{safeTime(row.last_seen)}</td>
         </tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="empty">Keine Observer für den gewählten Filter.</p>}

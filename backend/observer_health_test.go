@@ -47,7 +47,7 @@ func TestObserverHealthCheckUsesActualReceipts(t *testing.T) {
 	}
 	publicID, _ := randomHex(16)
 	expected, _ := json.Marshal([]string{"health-observer", "missing-observer"})
-	if _, e := db.db.Exec("INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, "Test", fingerprint, now.Add(-time.Minute), now.Add(-time.Second), expected, adminID); e != nil {
+	if _, e := db.db.Exec("INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, "Test", fingerprint, now.Add(-time.Minute), now.Add(time.Second), expected, adminID); e != nil {
 		t.Fatal(e)
 	}
 	w := httptest.NewRecorder()
