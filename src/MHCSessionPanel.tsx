@@ -26,6 +26,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[localChannel,setLocalChannel]=useState("");
  const[radioConfirm,setRadioConfirm]=useState(false);
  const[devicePending,setDevicePending]=useState(false);
+ const[sentSession,setSentSession]=useState<string|null>(null);
  // The public test marker is session-scoped as well: remove it from the
  // browser view at expiry even when no admin request or MQTT message arrives.
  useEffect(()=>{
@@ -50,9 +51,12 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  }
  async function sendMarker(){
   if(!node||!active||demo||devicePending||node.busy||!node.connected||
-   !radioConfirm||!node.channels.some(c=>String(c.index)===localChannel&&c.name)||
+   !radioConfirm||sentSession===active.id||!node.channels.some(c=>String(c.index)===localChannel&&c.name)||
    Date.now()>=Date.parse(active.ends_at))return;
   setDevicePending(true);setRadioConfirm(false);
+  // Consume the explicit send approval before touching the transport;
+  // even a timeout may mean the packet was actually sent.
+  setSentSession(active.id);
   try{
    await node.sendChannelText(Number(localChannel),active.marker);
    setNotice("MHC-Testkennung einmalig an den eigenen Companion übergeben. Ein Funkempfang ist erst durch die echten Observer-Receipts belegt.");
@@ -120,6 +124,8 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    });
    if(result.marker!==marker||!result.id||result.status!=="listening")throw Error("Ungültige Bestätigung für MHC-Testsitzung.");
    setActive(result);
+   setSentSession(null);
+   setRadioConfirm(false);
    setProofPhase("password");
    setNotice("Testkanal ist temporär für diese Testkennung aktiviert. Sende die angezeigte Kennung einmalig über deinen eigenen Companion.");
    await refresh();
@@ -131,7 +137,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   setBusy(true);setNotice("");
   try{
    await adminApi("observer/mhc-stop",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({id})});
-   if(active?.id===id)setActive(null);
+   if(active?.id===id){setActive(null);setRadioConfirm(false)}
    setNotice("Testkanal-Abgleich gestoppt. Empfangsbelege bleiben ohne Klartext erhalten.");
    await refresh();
   }catch(e){setNotice(e instanceof Error?e.message:String(e))}
@@ -187,8 +193,9 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
       <label><input type="checkbox" checked={radioConfirm} onChange={e=>setRadioConfirm(e.target.checked)}/>
        Ich habe den eigenen Kanal geprüft und bestätige den einmaligen Funkversand dieser MHC-Kennung.
       </label>
-      <button type="button" disabled={devicePending||node.busy||!localChannel||!radioConfirm||Date.now()>=Date.parse(active.ends_at)}
+      <button type="button" disabled={devicePending||node.busy||!localChannel||!radioConfirm||sentSession===active.id||Date.now()>=Date.parse(active.ends_at)}
        onClick={()=>void sendMarker()}>MHC-Kennung einmalig über meinen Node senden</button>
+      {sentSession===active.id&&<p role="status">Die einmalige Sendeaktion ist bereits verbraucht. Für einen weiteren Test eine neue MHC-Testsitzung starten.</p>}
      </>}
     </div>
    </>}
