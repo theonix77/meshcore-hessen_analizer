@@ -64,6 +64,11 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  if !secureMHCRequest(r){http.Error(w,"Testkanalgeheimnis nur über HTTPS",403);return}
  if s.integrations==nil||s.integrations.mhc==nil{http.Error(w,"Observer-Dienst nicht verfügbar",503);return}
  if !s.integrations.anyConnected(){http.Error(w,"Kein aktiver Observer-MQTT-Broker; Test kann keine Empfangsnachweise liefern",409);return}
+ var observerEnabled bool
+ if err:=s.adminDB().QueryRowContext(r.Context(),"SELECT observer_enabled FROM integration_settings WHERE id=1").Scan(&observerEnabled);err!=nil{
+  http.Error(w,"Observer-Konfiguration nicht verfügbar",503);return
+ }
+ if !observerEnabled{http.Error(w,"Observer-MQTT-Empfang muss für MHC aktiv sein",409);return}
  allowed,e:=s.limit(r.Context(),"mhc-test:"+clientIP(r),6,true)
  if adminRateLimitRejected(w,e,allowed,"MHC-Testlimit erreicht"){return}
  var in mhcCreateInput
@@ -155,7 +160,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  now:=time.Now().UTC()
  for i:=range all{
   value:=&all[i]
-  listening:=s.integrations!=nil&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
+  listening:=s.integrations!=nil&&s.integrations.anyConnected()&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
   if listening&&value.end.After(now){value.report.Status="listening"}else if value.end.After(now){value.report.Status="interrupted"}else{value.report.Status="finished"}
   observerData:=map[string]mhcObserverStatus{}
   for _,target:=range value.report.ExpectedObservers{
