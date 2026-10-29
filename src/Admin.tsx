@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
+import { ObserverReceiptPanel } from "./ObserverReceiptPanel";
 import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
   endAdminSession, isStaleAdminRequest } from "./adminApi";
 
@@ -49,6 +50,7 @@ export function AdminPanel() {
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerNotice,setObserverNotice] = useState("");
+  const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
     if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
@@ -109,6 +111,7 @@ export function AdminPanel() {
       setSystem(undefined); setMetrics(undefined); setAudit([]);
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
       setObserverObservations([]); setObserverNotice("");
+      setSelectedReceiptId(null);
       setSessions([]); setBackupCatalog(undefined);
       setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
         ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." : "");
@@ -462,12 +465,14 @@ export function AdminPanel() {
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
-          <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th></tr></thead>
+          <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
             <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
+            <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
           </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
+        {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} onClose={()=>setSelectedReceiptId(null)} />}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>
