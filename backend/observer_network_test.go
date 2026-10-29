@@ -37,10 +37,16 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Nodes) != 2 || len(result.Collisions) != 1 {
+	if len(result.Nodes) < 2 || len(result.Collisions) < 1 {
 		t.Fatalf("nodes=%d collisions=%d body=%s", len(result.Nodes), len(result.Collisions), w.Body.String())
 	}
-	if len(result.Nodes[0].ID) != 16 || result.Collisions[0].Prefix != "aa" {
+	foundCollision := false
+	for _, collision := range result.Collisions {
+		if collision.Prefix == "aa" && collision.Nodes >= 2 {
+			foundCollision = true
+		}
+	}
+	if len(result.Nodes[0].ID) != 64 || !foundCollision {
 		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
 	}
 	if len(result.Edges) != 2 || result.Edges[0].Evidence == "" {

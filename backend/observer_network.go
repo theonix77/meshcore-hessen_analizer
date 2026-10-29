@@ -89,11 +89,11 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as); e != nil {
 			break
 		}
-		if len(n.ID) < 16 {
+		if len(n.ID) != 64 {
 			e = sql.ErrNoRows
 			break
 		}
-		n.ID = strings.ToLower(n.ID[:16])
+		n.ID = strings.ToLower(n.ID)
 		n.Prefix = strings.ToLower(n.Prefix)
 		if search != "" && !strings.Contains(n.ID, search) && !strings.Contains(n.Prefix, search) {
 			continue
