@@ -209,7 +209,7 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	meta.HopCount = pathLength & 0x3f
 	pathBytes := int(meta.HashSize) * int(meta.HopCount)
 	payloadOffset := pathHeader + 1 + pathBytes
-	if meta.HashSize > 3 || pathBytes > 64 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
+	if meta.HashSize > 3 || pathBytes > 64 || payloadOffset >= len(raw) || len(raw)-payloadOffset > 184 {
 		return packetMetadata{}, false
 	}
 	for offset := pathHeader + 1; offset < payloadOffset; offset += int(meta.HashSize) {

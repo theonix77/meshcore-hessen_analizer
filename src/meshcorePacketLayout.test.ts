@@ -26,9 +26,19 @@ it("verwirft reservierte Breiten, abgeschnittene Pfade und Paketüberschreitunge
  expect(()=>parseMeshCorePacketLayout(new Uint8Array(255))).toThrow();
  expect(()=>parseMeshCorePacketLayout(new Uint8Array([0]))).toThrow();
 });
+it("verwirft header-only Frames ohne Payload gemäß Firmware",()=>{
+ for(const frame of [
+  Uint8Array.from([0x11,0]),
+  Uint8Array.from([0x51,0]),
+  Uint8Array.from([0,0,0,0,0,0]),
+ ]){
+  expect(()=>parseMeshCorePacketLayout(frame)).toThrow();
+ }
+ expect(parseMeshCorePacketLayout(Uint8Array.from([0x11,0,0xaa])).payloadOffset).toBe(2);
+});
 it("unterscheidet alle vier Routingtypen des MeshCore-Headerformats",()=>{
  for(let route=0;route<4;route++){
-  const b=route===0||route===3?new Uint8Array([route,0,0,0,0,0]):new Uint8Array([route,0]);
+  const b=route===0||route===3?new Uint8Array([route,0,0,0,0,0,0xaa]):new Uint8Array([route,0,0xaa]);
   expect(parseMeshCorePacketLayout(b).routeType).toBe(route);
   expect(parseMeshCorePacketLayout(b).transportBytes).toBe(route===0||route===3?4:0);
  }

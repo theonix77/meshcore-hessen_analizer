@@ -78,18 +78,27 @@ func TestObserverHelpersRejectUntrustedValues(t *testing.T) {
 }
 
 func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
-	meta, ok := packetHeaderMetadata([]byte{0x49, 0x00})
+	meta, ok := packetHeaderMetadata([]byte{0x49, 0x00, 0xaa})
 	if !ok || meta.PacketType != 2 || meta.RouteType != 1 || meta.Version != 1 || meta.HashSize != 1 || meta.HopCount != 0 {
 		t.Fatalf("öffentlicher Header falsch gelesen: %+v ok=%v", meta, ok)
 	}
 	if _, ok = packetHeaderMetadata([]byte{0x00, 0x00}); ok {
 		t.Fatal("Transportpaket ohne Transportcodes akzeptiert")
 	}
-	transport, ok := packetHeaderMetadata([]byte{0x00, 0x12, 0x34, 0xab, 0xcd, 0x00})
+	transport, ok := packetHeaderMetadata([]byte{0x00, 0x12, 0x34, 0xab, 0xcd, 0x00, 0xaa})
 	if !ok || transport.ScopeState != "unresolved" || hex.EncodeToString(transport.TransportCode1) != "1234" || hex.EncodeToString(transport.TransportCode2) != "abcd" {
 		t.Fatalf("transport/scope metadata: %+v ok=%v", transport, ok)
 	}
-	if _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
+	for _, frame := range [][]byte{
+  {0x11, 0x00}, // v1 with no payload
+  {0x51, 0x00}, // future version with no payload
+  {0x00, 0x01, 0x02, 0x03, 0x04, 0x00}, // transport frame without payload
+ } {
+  if _, ok := packetHeaderMetadata(frame); ok {
+   t.Fatalf("empty-payload MeshCore frame accepted: %x", frame)
+  }
+ }
+ 	if _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
 		t.Fatal("reservierte Hashbreite akzeptiert")
 	}
 	// 22 path hashes at 3 bytes are 66 bytes, above MeshCore MAX_PATH_SIZE.

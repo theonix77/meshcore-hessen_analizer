@@ -39,7 +39,8 @@ export function parseMeshCorePacketLayout(raw:Uint8Array):MeshCorePacketLayout {
   if(hashSize===4||pathBytes>64)throw Error("Nicht unterstützte Pfadkodierung.");
   const pathOffset=pathHeaderOffset+1;
   const payloadOffset=pathOffset+pathBytes;
-  if(payloadOffset>raw.length)throw Error("Unvollständiger Protokollrahmen.");
+  // Firmware Packet::readFrom requires at least one payload byte.
+  if(payloadOffset>=raw.length)throw Error("Unvollständiger Protokollrahmen ohne Nutzdaten.");
   if(raw.length-payloadOffset>184)throw Error("Paket zu groß.");
   return {routeType,payloadType,payloadVersion,transportBytes,
     hashSize,hashCount,pathBytes,pathOffset,payloadOffset};
