@@ -25,6 +25,18 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[localChannel,setLocalChannel]=useState("");
  const[radioConfirm,setRadioConfirm]=useState(false);
  const[devicePending,setDevicePending]=useState(false);
+ // The public test marker is session-scoped as well: remove it from the
+ // browser view at expiry even when no admin request or MQTT message arrives.
+ useEffect(()=>{
+  if(!active)return;
+  const remaining=Date.parse(active.ends_at)-Date.now();
+  if(!Number.isFinite(remaining)||remaining<=0){
+   setActive(null);setRadioConfirm(false);return;
+  }
+  const handle=setTimeout(()=>{setActive(null);setRadioConfirm(false);},Math.min(remaining,600_000));
+  return()=>clearTimeout(handle);
+ },[active]);
+
 
  async function readDeviceChannels(){
   if(!node||demo||devicePending||node.busy||!node.connected)return;
