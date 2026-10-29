@@ -14,7 +14,26 @@ type Network={source:string;window_hours:number;nodes:NodeRow[];edges:Edge[];col
 const roles:Record<number,string>={0:"Ohne Rolle",1:"Chat",2:"Repeater",3:"Raum",4:"Sensor"};
 export function ObserverNetworkExplorer(){
  const[hours,setHours]=useState(24),[search,setSearch]=useState(""),[role,setRole]=useState(""),[sort,setSort]=useState<ObserverNodeSort>("last_seen"),[direction,setDirection]=useState<"asc"|"desc">("desc"),[data,setData]=useState<Network>(),[status,setStatus]=useState("Netzanalyse wird geladen."),[selected,setSelected]=useState("");
- useEffect(()=>{let disposed=false;const query=new URLSearchParams({hours:String(hours),search,role});void adminApi<Network>(`observer/network?${query}`).then(x=>{if(!disposed){setData(x);setStatus("Nur autorisierte, gespeicherte ADVERT- und Pfadmetadaten; keine Rohpakete.")}}).catch(e=>{if(!disposed)setStatus(e instanceof Error?e.message:String(e))});return()=>{disposed=true}},[hours,search,role]);
+ useEffect(()=>{
+ let disposed=false;
+ setData(undefined);setSelected("");
+ const query=new URLSearchParams({hours:String(hours),search,role});
+ void adminApi<Network>(`observer/network?${query}`).then(x=>{
+  if(disposed)return;
+  if(!x||!Array.isArray(x.nodes)||!Array.isArray(x.edges)||!Array.isArray(x.collisions)||
+   typeof x.truncated!=="boolean"||!x.status||typeof x.status.evidence!=="string"||
+   typeof x.status.observations!=="number"||typeof x.status.observers!=="number"||
+   typeof x.status.recent_observers_5m!=="number"||
+   typeof x.status.recent_advert_nodes_30m!=="number"||
+   typeof x.status.broker_sources!=="number"||x.window_hours!==hours){
+    throw Error("Unvollständige öffentliche ADVERT-Netzantwort vom geschützten Backend.");
+  }
+  setData(x);setStatus("Nur autorisierte, gespeicherte ADVERT- und Pfadmetadaten; keine Rohpakete.");
+ }).catch(e=>{
+  if(!disposed){setData(undefined);setStatus(e instanceof Error?e.message:String(e))}
+ });
+ return()=>{disposed=true};
+},[hours,search,role]);
  const sortedNodes=useMemo(()=>sortObserverNodes(data?.nodes??[],sort,direction),[data,sort,direction]);
  const verifiedStations=useMemo(()=>verifiedAdvertStations(data?.nodes??[]),[data]);
  const csv=useMemo(()=>networkCsv(sortedNodes),[sortedNodes]);
