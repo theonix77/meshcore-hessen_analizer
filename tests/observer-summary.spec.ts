@@ -25,7 +25,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       const mode=url.searchParams.get("mode")||"frame";
       data={
        source:"admin_observer_metadata",observer_a:url.searchParams.get("a"),
-       observer_b:url.searchParams.get("b"),mode,window_hours:24,
+       observer_b:url.searchParams.get("b"),mode,window_hours:Number(url.searchParams.get("hours")||24),
        since:"2026-10-28T11:00:00Z",until:"2026-10-28T12:00:00Z",
        only_a:mode==="content"?0:1,both:mode==="content"?1:0,
        only_b:mode==="content"?0:1,total_packets:mode==="content"?1:2,
@@ -183,4 +183,9 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
  await expect(comparison).toContainText("1 zeitlich klassifizierte Hash-Gruppen");
  await expect(comparison).toContainText("keine bewiesene Weiterleitung");
+ await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
+ await expect(comparison).toContainText("Zeitraum oder Observerliste geändert. Erneut vergleichen.");
+ await expect(comparison).not.toContainText("1 zeitlich klassifizierte Hash-Gruppen");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
 });
