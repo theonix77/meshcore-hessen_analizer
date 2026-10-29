@@ -1,0 +1,67 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestObserverReceiptsCorrelatesFullFingerprintAnd30SecondWindow(t *testing.T) {
+	db, _ := fixture(t)
+	hash := sha256.Sum256([]byte("unique-test-receipts-" + t.Name()))
+	_, _ = db.db.Exec("DELETE FROM observer_observations WHERE packet_fingerprint=?", hash[:])
+	t.Cleanup(func() { _, _ = db.db.Exec("DELETE FROM observer_observations WHERE packet_fingerprint=?", hash[:]) })
+	now := time.Now().UTC().Add(-2*time.Minute).Truncate(time.Second)
+	insert := func(observer string, at time.Time) uint64 {
+		t.Helper()
+		q, err := db.db.Exec(`INSERT INTO observer_observations
+			(observer_id,region_code,topic,received_at,packet_fingerprint,rssi,snr,raw_bytes)
+			VALUES(?, 'HE', 'not-for-export', ?, ?, -103.0, 4.5, 24)`, observer, at, hash[:])
+		if err != nil { t.Fatal(err) }
+		id, err := q.LastInsertId()
+		if err != nil { t.Fatal(err) }
+		return uint64(id)
+	}
+	id := insert("HE-test-1", now)
+	insert("HE-test-2", now.Add(8*time.Second))
+	insert("HE-too-late", now.Add(40*time.Second))
+	evidence, err := loadObserverReceipts(t.Context(), db.db, id)
+	if err != nil { t.Fatal(err) }
+	if evidence.AnchorID!=id || evidence.ReceiptCount!=2 || evidence.ObserverCount!=2 ||
+		evidence.Truncated || len(evidence.Receipts)!=2 || evidence.TimeWindowSecs!=30 {
+		t.Fatalf("correlation must include exactly two receivers: %+v", evidence)
+	}
+	if evidence.Receipts[0].OffsetMs!=0 || evidence.Receipts[1].OffsetMs!=8000 {
+		t.Fatalf("unexpected timing order: %+v", evidence.Receipts)
+	}
+	encoded, err := json.Marshal(evidence)
+	if err!=nil { t.Fatal(err) }
+	for _, forbidden := range []string{"not-for-export", "raw_packet", "topic", "secret", "payload"} {
+		if strings.Contains(strings.ToLower(string(encoded)), forbidden) {
+			t.Errorf("protected comparison contained %q", forbidden)
+		}
+	}
+	if _, err := loadObserverReceipts(t.Context(),db.db,0);err==nil {
+		t.Fatal("nonexistent observation accepted")
+	}
+}
+
+func TestObserverReceiptsCannotBeReadAnonymously(t *testing.T) {
+	_, server := fixture(t)
+	for _, url:=range []string{
+		"/api/admin/observer/receipts?id=1",
+		"/api/admin/observer/receipts?id=1%20OR%201=1",
+		"/api/admin/observer/receipts",
+	} {
+		req:=httptest.NewRequest(http.MethodGet,url,nil)
+		res:=httptest.NewRecorder()
+		server.handler().ServeHTTP(res,req)
+		if res.Code!=http.StatusUnauthorized {
+			t.Fatalf("%s: unauthenticated request status %d",url,res.Code)
+		}
+	}
+}
