@@ -46,6 +46,9 @@ func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,n
  for _,s:=range m.active{if s.marker==code{return errors.New("Testkennung bereits aktiv")}}
  clone:=append([]byte(nil),secret...)
  m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires}
+ // The expiry timer wipes the key even if no MQTT packet, admin poll or
+ // subsequent request ever touches the matcher again. No extra service.
+ time.AfterFunc(expires.Sub(now),func(){m.remove(id)})
  return nil
 }
 // Configuration reloads, shutdown and explicitly stopped listeners must not

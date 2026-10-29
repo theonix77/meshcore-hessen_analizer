@@ -58,3 +58,25 @@ func TestMHCSessionsExpireAndZeroizeChannelSecret(t *testing.T){
  for _,b:=range s.secret{if b!=0{t.Fatal("expired channel secret not cleared")}}
  if m.activeCount(now.Add(6*time.Minute))!=0{t.Fatal("expired session retained")}
 }
+
+func TestMHCSessionExpiryWipesKeyWithoutPollOrPacket(t *testing.T){
+ now:=time.Now()
+ m:=&mhcMatcher{}
+ secret:=[]byte("0123456789ABCDEF0123456789ABCDEF")
+ if err:=m.add(7,"MHC-123456",secret,now.Add(35*time.Millisecond),now);err!=nil{t.Fatal(err)}
+ m.mu.Lock()
+ entry:=m.active[7]
+ m.mu.Unlock()
+ if entry==nil{t.Fatal("test session not created")}
+ deadline:=time.Now().Add(time.Second)
+ for time.Now().Before(deadline){
+  m.mu.Lock()
+  wiped:=true
+  for _,b:=range entry.secret{if b!=0{wiped=false}}
+  _,present:=m.active[7]
+  m.mu.Unlock()
+  if wiped&&!present{return}
+  time.Sleep(5*time.Millisecond)
+ }
+ t.Fatal("expired channel secret remained resident with no observer or admin activity")
+}
