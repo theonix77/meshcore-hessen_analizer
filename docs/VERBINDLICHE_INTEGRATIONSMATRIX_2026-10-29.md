@@ -110,10 +110,10 @@ Erhalten bleiben bestehende sichere Node-Transport-/Trace-Mechanismen.
 |---|---|---|
 | Web Bluetooth | **Vorhandene eigene Integration** `src/transport.ts`, offizielle UUIDs | Versions-/Lifecycle-Parität und echte Geräteabnahme |
 | Web Serial | **Vorhandene eigene Integration** `src/transport.ts`, offizielles Framing | Disconnect-/Retry-/Frame-Grenzen und Hardwareabnahme |
-| Companion-Protokoll | **Teilweise:** `src/node.ts`, offizielle Commandcodes | weitere offizielle SDK-Schnittstellen statt mehrfacher Eigenparsersetzung untersuchen |
+| Companion-Protokoll | **Vorhanden für den R1-Datenweg:** `src/node.ts` nutzt zentralisierte offizielle Command-, Response- und Pushcodes; APP_START, Gerätedaten, Kontakte, Trace sowie zustandswirksame neue/gelöschte Kontakte sind eingebunden | Hardwareabnahme und zukünftige SDK-Codes |
 | Kontakte/Geräteinformationen | **Vorhandene eigene Parser** `node.ts`, `deviceInfo.ts` | SDK-Datenlayout und Firmwareversionen gegentesten |
-| Pakettypen/Routingheader | **Teilweise:** `meshcorePacketLayout.ts`, `officialMeshCorePath.ts` | Versionen/Future-Flags und serverseitige Decoder einheitlich abgleichen |
-| Trace-Anfragen/Antworten | **Teilweise:** `traceCommand`, `hopEvidence.ts` | offizielles `meshcore_py`-Protokoll inklusive Korrelationsfeldern verifizieren |
+| Pakettypen/Routingheader | **Vorhanden für öffentliche Felder:** `meshcorePacketLayout.ts`, `officialMeshCorePath.ts` und der Go-Decoder verwenden denselben dokumentierten Version-/Route-/Hashbreitenaufbau; unbekannte Versionen werden nicht inhaltsbezogen interpretiert | Hardwareabnahme und zukünftige Protokollversionen |
+| Trace-Anfragen/Antworten | **Vorhanden:** `traceCommand`, `traceReply`, `hopEvidence.ts` entsprechen den offiziellen SEND_TRACE_PATH-/TRACE_DATA-Feldern mit Tag, Auth, Hashbreite, Pfad und Viertel-dB-SNR; Antwort wird nur bei passendem aktivem Tag und erneut eindeutiger Route anerkannt | Hardwareabnahme |
 | Empfangsereignisse | **Vorhanden:** lokaler Monitor und MQTT-Observer; offizielle `meshcore_py`/Companion-Codes klassifizieren Advert, Pfadänderung, ACK, wartende Nachrichten, RX-Log, Trace, Status, Telemetrie, Binärantwort, Pfadsuche, Steuerdaten sowie Kontaktänderungen getrennt nach Quelle und Browserempfangszeit; sensible Payloads werden nicht automatisch gespeichert | Hardwareabnahme |
 | Firmware-/Protokollversionen | **Teilweise:** `deviceInfo.ts`, `node.ts` | Versionsfähigkeitsmatrix und Negativfälle vervollständigen |
 | Fehler/Verbindungsabbruch | **Vorhandene eigene Behandlung** | Regression/HW-Test, kein zweiter konkurrierender Portmanager |

@@ -304,8 +304,12 @@ export class NodeClient {
         this.event("Binärantwort", "Binärantwort empfangen; Inhalte werden nicht automatisch gespeichert.");
       if (b[0] === Official.PushCodes.PathDiscoveryResponse)
         this.event("Pfadsuche", "Antwort einer Pfadsuche empfangen; ohne explizite Anfragezuordnung kein bestätigter Pfad.");
-      if (b[0] === Official.PushCodes.ContactDeleted)
-        this.event("Kontaktänderung", "Der Companion meldet einen entfernten Kontakt.");
+      if (b[0] === Official.PushCodes.ContactDeleted) {
+        if (b.length < 33) throw Error("Kontaktlöschung ohne vollständige 32-Byte-Kennung.");
+        const deleted=hex(b.slice(1,33));
+        this.stations=this.stations.filter(station=>station.key!==deleted);
+        this.event("Kontaktänderung", "Der Companion meldet einen entfernten Kontakt.",{source:deleted});
+      }
       if (b[0] === Official.PushCodes.ContactsFull)
         this.event("Kontaktgrenze", "Der Companion meldet eine volle Kontaktliste.");
       // Only a successfully parsed frame from the current transport updates
