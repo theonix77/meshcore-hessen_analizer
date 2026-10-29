@@ -105,6 +105,35 @@ func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
 
 }
 
+func TestFuturePayloadVersionMustNotDecodeV1TraceOrAdvertFields(t *testing.T) {
+	// v2 has the same public outer header/path structure but its payload
+	// interpretation remains unspecified. A v2 TRACE-looking body must never
+	// be accepted as a verified v1 TRACE path/tag.
+	v1Trace := []byte{0x26, 0x02, 0x1a, 0x0f, 0x78, 0x56, 0x34, 0x12, 0, 0, 0, 0, 0, 0xaa, 0xbb}
+	v2Trace := append([]byte(nil), v1Trace...)
+	v2Trace[0] |= 0x40
+	meta, ok := packetHeaderMetadata(v2Trace)
+	if !ok || meta.Version != 1 {
+		t.Fatalf("v2 public packet envelope not readable: %+v %v", meta, ok)
+	}
+	if meta.TraceTag != nil || meta.HashSize != 1 || meta.HopCount != 2 ||
+		len(meta.PathHashes) != 2 || meta.PathHashes[0] != "1a" || meta.PathHashes[1] != "0f" {
+		t.Fatalf("future TRACE incorrectly parsed as v1: %+v", meta)
+	}
+	if digest, valid := packetContentIdentity(v2Trace, meta); valid || digest != nil {
+		t.Fatal("future packet incorrectly received a v1 content hash")
+	}
+	// Even a future ADVERT with bytes resembling the v1 Ed25519 layout
+	// must never claim an authenticated v1 node identity.
+	v2Advert := append([]byte{0x51, 0x00}, make([]byte, 101)...)
+	meta, ok = packetHeaderMetadata(v2Advert)
+	if !ok || meta.Version != 1 || meta.AdvertVerified != nil ||
+		len(meta.AdvertNodeHash) != 0 || meta.AdvertRole != nil ||
+		meta.AdvertName != "" || meta.AdvertLat != nil || meta.AdvertLon != nil {
+		t.Fatalf("future ADVERT incorrectly attributed to a v1 node: %+v", meta)
+	}
+}
+
 func TestPacketMetadataDecodesTraceTagPathAndAdvertIdentity(t *testing.T) {
 	trace := []byte{0x26, 0x02, 0x1a, 0x0f, 0x78, 0x56, 0x34, 0x12, 0, 0, 0, 0, 0, 0xaa, 0xbb}
 	meta, ok := packetHeaderMetadata(trace)

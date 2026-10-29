@@ -216,7 +216,8 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 		meta.PathHashes = append(meta.PathHashes, hex.EncodeToString(raw[offset:offset+int(meta.HashSize)]))
 	}
 	payload := raw[payloadOffset:]
-	if meta.PacketType == 9 {
+	// Only payload version 1 has a published TRACE body layout.
+	if meta.Version == 0 && meta.PacketType == 9 {
 		if len(payload) < 9 {
 			return packetMetadata{}, false
 		}
@@ -234,7 +235,8 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 			meta.PathHashes = append(meta.PathHashes, hex.EncodeToString(tracePath[offset:offset+width]))
 		}
 	}
-	if meta.PacketType == 4 && len(payload) >= 101 {
+	// ADVERT Ed25519 fields, role and coordinates are specified for v1 only.
+	if meta.Version == 0 && meta.PacketType == 4 && len(payload) >= 101 {
 		signed := make([]byte, 0, 37+len(payload)-100)
 		signed = append(signed, payload[:36]...)
 		signed = append(signed, payload[100:]...)
