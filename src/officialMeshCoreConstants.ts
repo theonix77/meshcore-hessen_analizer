@@ -17,6 +17,7 @@ export const officialMeshCoreConstants = {
   CommandCodes: {
     AppStart: 1,
     GetContacts: 4,
+    GetDeviceTime: 5,
     DeviceQuery: 22,
     GetBatteryVoltage: 20,
     GetChannel: 31,
@@ -24,7 +25,7 @@ export const officialMeshCoreConstants = {
     SendChannelTxtMsg: 3,
     SendTracePath: 36,
   },
-  ResponseCodes: { Ok:0, Error:1, Contact:3, EndOfContacts:4, SelfInfo:5, MessageSent:6, BatteryVoltage:12, DeviceInfo:13, ChannelInfo:18, Stats:24 },
+  ResponseCodes: { Ok:0, Error:1, Contact:3, EndOfContacts:4, SelfInfo:5, MessageSent:6, CurrTime:9, BatteryVoltage:12, DeviceInfo:13, ChannelInfo:18, Stats:24 },
   PushCodes: {
     Advert:0x80, PathUpdate:0x81, Ack:0x82, MessagesWaiting:0x83,
     RawData:0x84, StatusResponse:0x87, LogRxData:0x88, TraceData:0x89,

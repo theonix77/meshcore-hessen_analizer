@@ -451,6 +451,7 @@ function App() {
                   <dt>Firmware-Build</dt><dd>{node.deviceInfo?.build || "Nicht geliefert"}</dd>
                   <dt>Firmwareversion</dt><dd>{node.deviceInfo?.firmwareVersion || "Nicht geliefert"}</dd>
                    <dt>Batteriespannung (nur lokal gelesen)</dt><dd>{node.batteryMilliVolts===undefined?"Noch nicht abgefragt":node.batteryMilliVolts+" mV (kein Ladezustand)"}</dd>
+                  <dt>Uhrzeit des Companions</dt><dd>{node.companionClock===undefined?"Noch nicht abgefragt":new Date(node.companionClock.epochSeconds*1000).toLocaleString("de-DE")+" · Abweichung zur Browser-Uhr: "+(node.companionClock.offsetMs>0?"+":"")+node.companionClock.offsetMs+" ms (Unsicherheit mindestens ±"+node.companionClock.uncertaintyMs+" ms)"}</dd>
                   <dt>Geräteinformations-Format</dt><dd>{node.deviceInfo?.formatVersion ?? "Unbekannt"}</dd>
                   <dt>Nachrichten-Pfadhashbreite</dt><dd>{node.deviceInfo?.pathHashMode === undefined
                     ? "Nicht geliefert"
@@ -462,7 +463,8 @@ function App() {
                   <dt>Maximal gemeldete Kanäle</dt><dd>{node.deviceInfo?.maxChannels ?? "Nicht geliefert"}</dd>
                 </dl>
               )}
-              {node.connected && <div className="actions"><button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readBatteryVoltage())}>Batteriespannung lesen</button></div>}
+              {node.connected && <div className="actions"><button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readBatteryVoltage())}>Batteriespannung lesen</button> <button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readCompanionClock())}>Geräteuhr lesen</button></div>}
+              {node.connected&&<p className="caption">Uhrzeitabweichung ist eine Näherung zur Browseruhr, kein unabhängiger Zeit- oder Funknachweis. Die Geräteuhr wird nicht verändert.</p>}
               {node.connected && <p className="caption" role="status">
                 {node.traceCapabilities().status}
               </p>}

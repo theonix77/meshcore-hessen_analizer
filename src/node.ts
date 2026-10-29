@@ -16,6 +16,7 @@ import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstan
 import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
 import { readBatteryMilliVolts } from "./meshcoreBattery";
+import {measureCompanionClock,type LocalCompanionClock} from "./localCompanionClock";
 import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./localChannels";
 import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from "./localDeviceStats";
 export interface LocalEvent {
@@ -69,6 +70,7 @@ export class NodeClient {
   deviceInfo?: DeviceInfo;
   firmware = "Unbekannt";
   batteryMilliVolts?: number;
+  companionClock?:LocalCompanionClock;
   channels: LocalChannel[] = [];
   deviceStats: {at:string;stats:LocalCompanionStats}[] = [];
   protocol = 0;
@@ -131,6 +133,7 @@ export class NodeClient {
       this.protocol = 0;
       this.firmware = "Unbekannt";
       this.batteryMilliVolts = undefined;
+      this.companionClock=undefined;
       this.channels = [];
       this.deviceStats = [];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
@@ -445,6 +448,27 @@ export class NodeClient {
       this.emit();
     }
   }
+  /** Read-only GET_DEVICE_TIME on the selected local Companion.
+   * Does not set device time or transmit any radio messages. */
+  async readCompanionClock():Promise<LocalCompanionClock>{
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Companion-Uhrzeit nur mit kompatiblem verbundenen Gerät lesbar.");
+    if(this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; Uhrzeitdiagnose später erneut abfragen.");
+    this.busy=true;this.emit();
+    try{
+      const start=Date.now();
+      const frame=await this.request(
+        new Uint8Array([Official.CommandCodes.GetDeviceTime]),
+        b=>b[0]===Official.ResponseCodes.CurrTime,
+      );
+      const sample=measureCompanionClock(frame,start,Date.now());
+      this.companionClock=sample;
+      this.lastReceivedAt=new Date().toISOString();
+      this.event("Gerätestatus","Companion-Uhrzeit nur lokal gelesen; Uhr nicht verändert.");
+      return sample;
+    }finally{this.busy=false;this.emit();}
+  }
   async trace(route: string[], width = 1) {
     if (!this.connected || this.busy || this.active || this.protocol < 3)
       throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
@@ -543,6 +567,7 @@ export class NodeClient {
     this.transport = undefined;
     this.connected = false;
     this.batteryMilliVolts=undefined;
+    this.companionClock=undefined;
     this.channels=[];
     this.deviceStats=[];
     this.connectionKind=undefined;
