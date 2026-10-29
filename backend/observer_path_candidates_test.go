@@ -87,7 +87,7 @@ func TestObserverPathCandidatesTruncationReportsAccurateCount(t *testing.T){
  }
  got,err:=loadObserverPathCandidates(context.Background(),db.db,id)
  if err!=nil{t.Fatal(err)}
- if got.CandidateCount!=observerPathCandidateLimit+11||len(got.Candidates)!=observerPathCandidateLimit-1||!got.Truncated{
+ if got.CandidateCount!=observerPathCandidateLimit+11||len(got.Candidates)!=observerPathCandidateLimit||!got.Truncated{
   t.Fatalf("must report total and limited visible candidates separately: %+v",got)
  }
 }
