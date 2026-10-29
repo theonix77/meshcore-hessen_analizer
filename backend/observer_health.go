@@ -88,6 +88,30 @@ func healthTargetStatus(expected []string, found map[string]bool, end, now time.
 	return "nicht beobachtet"
 }
 
+// healthObservationWhere constrains ALL supplied packet identities. A TRACE
+// tag is only 32 bits and can be reused: never silently discard a supplied
+// full SHA-256 fingerprint when evaluating receipts or public path evidence.
+// All predicates are static SQL with bound parameters.
+func healthObservationWhere(fp []byte, traceTag sql.NullInt64, start, end time.Time) (string, []any, error) {
+	if (len(fp) != 0 && len(fp) != 32) || (len(fp) == 0 && !traceTag.Valid) ||
+		(traceTag.Valid && (traceTag.Int64 <= 0 || traceTag.Int64 > 0xffffffff)) {
+		return "", nil, errors.New("ungültige Health-Check-Paketkennung")
+	}
+	parts := []string{}
+	args := []any{}
+	if len(fp) == 32 {
+		parts = append(parts, "packet_fingerprint=?")
+		args = append(args, fp)
+	}
+	if traceTag.Valid {
+		parts = append(parts, "trace_tag=?")
+		args = append(args, traceTag.Int64)
+	}
+	parts = append(parts, "received_at BETWEEN ? AND ?")
+	args = append(args, start, end)
+	return strings.Join(parts, " AND "), args, nil
+}
+
 func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, error) {
 	start, e := time.Parse(time.RFC3339, input.StartsAt)
 	if e != nil {
@@ -184,14 +208,15 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 			value := uint32(traceTag.Int64)
 			item.TraceTag = &value
 		}
-		item.Paths = []healthPathEvidence{}
-		pathQuery := "SELECT path_hashes,COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? AND path_hashes IS NOT NULL GROUP BY path_hashes ORDER BY COUNT(*) DESC LIMIT 100"
-		var pathArg any = fp
-		if traceTag.Valid {
-			pathQuery = "SELECT path_hashes,COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE trace_tag=? AND received_at BETWEEN ? AND ? AND path_hashes IS NOT NULL GROUP BY path_hashes ORDER BY COUNT(*) DESC LIMIT 100"
-			pathArg = traceTag.Int64
+		where, args, selectorErr := healthObservationWhere(fp, traceTag, start, end)
+		if selectorErr != nil {
+			http.Error(w, "Health-Check-Paketkennung ungültig", http.StatusServiceUnavailable)
+			return
 		}
-		pathRows, pathErr := s.adminDB().QueryContext(r.Context(), pathQuery, pathArg, start, end)
+		item.Paths = []healthPathEvidence{}
+		pathQuery := "SELECT path_hashes,COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE " + where +
+			" AND path_hashes IS NOT NULL GROUP BY path_hashes ORDER BY COUNT(*) DESC LIMIT 100"
+		pathRows, pathErr := s.adminDB().QueryContext(r.Context(), pathQuery, args...)
 		if pathErr != nil {
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
@@ -216,12 +241,9 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 				break
 			}
 		}
-		var receipts *sql.Rows
-		if traceTag.Valid {
-			receipts, e = s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE trace_tag=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", traceTag.Int64, start, end)
-		} else {
-			receipts, e = s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", fp, start, end)
-		}
+		receipts, e := s.adminDB().QueryContext(r.Context(),
+			"SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE "+
+				where+" GROUP BY observer_id ORDER BY observer_id", args...)
 		if e != nil {
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
