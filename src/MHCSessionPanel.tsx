@@ -20,6 +20,11 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
  const[items,setItems]=useState<MHCReport[]>([]);
  const[busy,setBusy]=useState(false);
  const[notice,setNotice]=useState("");
+ const[proofPhase,setProofPhase]=useState<"password"|"code"|"ready">("password");
+ const[proofPassword,setProofPassword]=useState("");
+ const[proofChallenge,setProofChallenge]=useState("");
+ const[proofCode,setProofCode]=useState("");
+
  function refresh(){
   return adminApi<{sessions:MHCReport[]}>("observer/mhc-sessions").then(x=>{
    if(!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
@@ -30,9 +35,37 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
   }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
  }
  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),10000);return()=>clearInterval(timer)},[]);
+ async function requestStepUp(){
+  if(busy||!proofPassword)return;
+  setBusy(true);setNotice("");
+  const password=proofPassword;setProofPassword("");
+  try{
+   const result=await adminApi<{challenge:string}>("step-up/request",{
+    method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({password}),
+   });
+   if(!/^[0-9a-f]{64}$/i.test(result.challenge))throw Error("Unvollständige Schrittbestätigung.");
+   setProofChallenge(result.challenge);setProofPhase("code");
+   setNotice("Der einmalige Bestätigungscode wurde an die hinterlegte Admin-E-Mail gesendet.");
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setBusy(false)}
+ }
+ async function verifyStepUp(){
+  if(busy||!/^[0-9]{8}$/.test(proofCode))return;
+  setBusy(true);setNotice("");
+  const code=proofCode;setProofCode("");
+  try{
+   await adminApi("step-up/verify",{
+    method:"POST",headers:{"X-CSRF-Token":csrf},
+    body:JSON.stringify({challenge:proofChallenge,code}),
+   });
+   setProofPhase("ready");setProofChallenge("");
+   setNotice("Passwort und E-Mail-Code bestätigt. Eine einmalige MHC-Aktivierung ist jetzt erlaubt.");
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setBusy(false)}
+ }
  async function start(e:FormEvent){
   e.preventDefault();
-  if(busy||!authorized)return;
+  if(busy||!authorized||proofPhase!=="ready")return;
   setBusy(true);setNotice("");
   const marker=createLocalTestMarker(10);
   const key=secret;
@@ -47,6 +80,7 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
    });
    if(result.marker!==marker||!result.id||result.status!=="listening")throw Error("Ungültige Bestätigung für MHC-Testsitzung.");
    setActive(result);
+   setProofPhase("password");
    setNotice("Testkanal ist temporär für diese Testkennung aktiviert. Sende die angezeigte Kennung einmalig über deinen eigenen Companion.");
    await refresh();
   }catch(err){setNotice(err instanceof Error?err.message:String(err))}
@@ -66,6 +100,22 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
  return <section className="panel" aria-label="Autorisierter Mesh Health Check">
   <h4>Mesh Health Check – automatischer Beobachterabgleich</h4>
   <p className="caption">Nur für einen eigenen, ausdrücklich freigegebenen Testkanal. Nach dem Start wird die zufällige MHC-Kennung manuell über den eigenen Companion gesendet. Der Analyzer ordnet ausschließlich bei gültigem Kanal-HMAC und exakter Testkennung tatsächlich empfangene MQTT-Pakete zu. Keine Schlüssel, entschlüsselten Nachrichten oder fremden Inhalte werden gespeichert. Maximal zehn Minuten aktiv, höchstens vier parallele Tests.</p>
+  <div className="admin-form">
+   <h5>1. Sicherheitsbestätigung</h5>
+   <p className="caption">Vor jeder Testsitzung sind wie bei der MQTT-Konfiguration erneut Admin-Passwort und der E-Mail-Einmalcode erforderlich. Der Nachweis wird nach genau einem Start verbraucht.</p>
+   {proofPhase==="password"&&<div className="actions">
+    <label>Admin-Passwort<input type="password" aria-label="MHC-Admin-Passwort" autoComplete="new-password" value={proofPassword}
+     onChange={e=>setProofPassword(e.target.value)}/></label>
+    <button type="button" disabled={busy||!proofPassword} onClick={()=>void requestStepUp()}>Bestätigungscode anfordern</button>
+   </div>}
+   {proofPhase==="code"&&<div className="actions">
+    <label>E-Mail-Einmalcode<input aria-label="MHC-E-Mail-Einmalcode" inputMode="numeric" maxLength={8} pattern="[0-9]{8}" value={proofCode}
+     onChange={e=>setProofCode(e.target.value)}/></label>
+    <button type="button" disabled={busy||!/^[0-9]{8}$/.test(proofCode)} onClick={()=>void verifyStepUp()}>Einmalcode bestätigen</button>
+   </div>}
+   {proofPhase==="ready"&&<p role="status">Zusätzliche Sicherheitsbestätigung erteilt. Jetzt den eigenen Testkanal aktivieren.</p>}
+  </div>
+  <h5>2. Autorisierten Testkanal für zehn Minuten aktivieren</h5>
   <form className="admin-form" onSubmit={e=>void start(e)} autoComplete="off">
    <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
    <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
@@ -77,7 +127,7 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
    <label><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
     Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten berechtigt und starte den Test ausdrücklich.
    </label>
-   <button type="submit" className="primary" disabled={busy||!authorized||secret.length!==64||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
+   <button type="submit" className="primary" disabled={busy||proofPhase!=="ready"||!authorized||secret.length!==64||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
   </form>
   {active&&<div role="status"><p>Aktive, nur für diese Sitzung sichtbare Testkennung: <strong><code>{active.marker}</code></strong></p>
    <p className="caption">Diese Kennung kopieren und in „Lokale Kanäle und manueller Testversand“ als Nachricht auf dem gewählten eigenen Kanal senden. Ein Companion-OK bestätigt noch keine Funkzustellung. Die Kennung wird nach Neuladen der Seite nicht erneut angezeigt.</p>
