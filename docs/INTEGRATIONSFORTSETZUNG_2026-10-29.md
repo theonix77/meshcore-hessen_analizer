@@ -1,3 +1,11 @@
+## Zusätzliche Integration und Protokollkorrektur – liteScope / Mesh Health Check (29.10.2026)
+
+**liteScope:** Die bereits lokal eingesetzte MIT-Hashmatrix ist im geschützten Observer-Netz-Explorer nun zusätzlich mit den tatsächlich von MariaDB gelieferten, Ed25519-signaturgeprüften öffentlichen ADVERT-Node-IDs gekoppelt. `src/verifiedAdvertStations.ts` akzeptiert nur eindeutige vollständige 64-Hex-IDs; die bestehende Matrix gruppiert 1/2/4-Byte-Public-Key-Präfixe und öffnet per Klick `ObserverNodeDetail`. Bei abgeschnittenen Ergebnislisten wird die Evidenzgrenze sichtbar, aus Kollisionen werden weder Funkstrecken noch tatsächliche Sender abgeleitet. Ergänzt wurden Vitest- und Playwright-Regressionen und eine komplette Mock-Datenantwort.
+
+**MHC-Kanalschlüssel:** Offizielle MeshCore-Companions verwenden regelmäßig 16-Byte-PSKs; im Firmware-`BaseChatMesh::setChannel` wird der Schlüssel für den HMAC auf 32 Byte nullaufgefüllt, während der öffentliche Kanalhash bei einem 16-Byte-PSK nur aus den 16 ursprünglichen Bytes gebildet wird. Der neue Go-MHC-Prüfer akzeptiert deshalb ausdrücklich autorisierte 16- oder 32-Byte-Schlüssel; die UI erwartet entsprechend 32 oder 64 Hexzeichen. Ein unabhängig mit Node.js/AES/HMAC erzeugter echter 128-Bit-PSK-Funkframe ist im Go-Goldentest hinterlegt. Bekanntes Public-PSK und Nullschlüssel werden aus dem privaten Testkanalmonitor ausgeschlossen. Einmaliger lokaler Testversand wird vor der Companion-Aktion verbraucht, damit selbst ein Timeout keine zweite unbeabsichtigte Sendung autorisiert.
+
+**Tests:** 3 neue oder korrigierte Go-Krypto-/Browser-/Matrix-Fälle sowie Testfixtures sind programmiert; die vollständige reale Backend-, Frontend-, Playwright- und Hardwareausführung ist weiterhin **nicht** nachgewiesen. PR #7 bleibt Draft; `main`, TestBot und Produktivserver unverändert.
+
 ## Nachgereichte MHC-End-to-End-Integration (29.10.2026)
 
 Der bislang fehlende MHC-Code-Datenweg ist jetzt im bestehenden Analyzer programmiert: freiwilliger manueller Sendecode am eigenen Companion; ausdrücklich autorisierte maximal zehnminütige Admin-Testsitzung mit Passwort- und E-Mail-OTP; temporärer 32-Byte-Testkanalschlüssel, v1-GroupText-AES/HMAC-Prüfung nur bei exakt passender zufälliger Kennung; transaktionale Verknüpfung der wirklich empfangenen MQTT-Pakete mit Observer-Receipts und speicherbarem Sessionstatus.
