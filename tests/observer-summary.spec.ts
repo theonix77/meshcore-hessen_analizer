@@ -233,3 +233,14 @@ test("liteScope Hashmatrix verbindet verifizierte Observer-ADVERTs mit dem Node-
  await expect(matrix).toContainText("0xAB21");
  await expect(matrix).toContainText("keine nachgewiesenen Funkkonflikte");
 });
+
+test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz",async({page})=>{
+ await mockObserverAdmin(page);
+ await page.route("**/api/admin/observer/network",route=>route.fulfill({
+  status:200,contentType:"application/json",body:JSON.stringify({nodes:[],window_hours:24}),
+ }));
+ await loginAsSyntheticAdmin(page);
+ await expect(page.getByText("Unvollständige öffentliche ADVERT-Netzantwort vom geschützten Backend.")).toBeVisible();
+ await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
+ await expect(page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"})).toHaveCount(0);
+});
