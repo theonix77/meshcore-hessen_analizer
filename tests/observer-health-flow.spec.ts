@@ -25,7 +25,7 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
   else if(path.endsWith("/verify"))data={csrf:"c".repeat(64),role:"admin"};
   else if(path.endsWith("/profile"))data={email:"admin@example.invalid",role:"admin"};
   else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:2,recorded_starts:1};
-  else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:17};
+  else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:19};
   else if(path.endsWith("/audit"))data={events:[]};
   else if(path.endsWith("/accounts"))data={accounts:[]};
   else if(path.endsWith("/invitations"))data={invitations:[]};
@@ -62,6 +62,19 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
  await expect(panel.getByText("Bitte prüfen, ob dies wirklich dein eigenes Testpaket ist",{exact:false})).toBeVisible();
  // A mere selection must not create a Health-Check or start radio transmission.
  await expect(page.getByRole("heading",{name:"Observer Health-Checks"})).toBeVisible();
+ // Selecting a mode must not create a record or send over radio.
+ await expect(panel.getByLabel("Health-Check-Zuordnungsmodus")).toBeVisible();
+ await panel.getByLabel("Health-Check-Zuordnungsmodus").selectOption("content");
+ await expect(panel).toContainText("keine bewiesene Weiterleitung");
+ const post=page.waitForRequest(request=>request.url().includes("/api/admin/observer/health-checks")&&request.method()==="POST");
+ await panel.getByRole("button",{name:"Testlauf auswerten"}).click();
+ const request=await post;
+ const submitted=request.postDataJSON();
+ expect(submitted.packet_anchor_id).toBe(717);
+ expect(submitted.match_mode).toBe("content");
+ expect(submitted.packet_fingerprint).toBe(hash);
+ expect(submitted.trace_tag).toBeUndefined();
+
 });
 
 test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten UI-Bereich",async({page})=>{
