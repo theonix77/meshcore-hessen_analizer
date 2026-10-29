@@ -54,7 +54,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
-  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
+  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",source:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
   const [observerNotice,setObserverNotice] = useState("");
   const [observerLivePaused,setObserverLivePaused] = useState(false);
   const [observerHasMore,setObserverHasMore] = useState(false);
@@ -65,6 +65,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
     const filterSearch=observerFilters.search.trim().toLowerCase();
     if(observerFilters.observer&&event.observer_id!==observerFilters.observer)return;
+    if(observerFilters.source&&(event.source_id||"")!==observerFilters.source.toLowerCase())return;
     if(observerFilters.region&&(event.region||"")!==observerFilters.region)return;
     if(observerFilters.packet_type&&String(event.packet_type??"")!==observerFilters.packet_type)return;
     if(observerFilters.route_type&&String(event.route_type??"")!==observerFilters.route_type)return;
@@ -501,6 +502,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
           <label>Paket, Node oder Observer suchen<input maxLength={64} value={observerFilters.search} onChange={e=>setObserverFilters(v=>({...v,search:e.target.value.toLowerCase()}))}/></label>
           <label>Zeitraum<select value={observerFilters.hours} onChange={e=>setObserverFilters(v=>({...v,hours:e.target.value}))}><option value="1">1 Stunde</option><option value="24">24 Stunden</option><option value="168">7 Tage</option><option value="720">30 Tage</option></select></label>
           <label>Observer<input maxLength={128} value={observerFilters.observer} onChange={e=>setObserverFilters(v=>({...v,observer:e.target.value}))}/></label>
+          <label>Broker-Quellenkennung<input pattern="[0-9a-fA-F]{32}" maxLength={32} value={observerFilters.source} onChange={e=>setObserverFilters(v=>({...v,source:e.target.value.toLowerCase()}))}/></label>
           <label>Region<input maxLength={32} value={observerFilters.region} onChange={e=>setObserverFilters(v=>({...v,region:e.target.value}))}/></label>
           <label>Pakettyp<input type="number" min="0" max="15" value={observerFilters.packet_type} onChange={e=>setObserverFilters(v=>({...v,packet_type:e.target.value}))}/></label>
           <label>Routingtyp<select value={observerFilters.route_type} onChange={e=>setObserverFilters(v=>({...v,route_type:e.target.value}))}><option value="">Alle</option><option value="0">Transport Flood</option><option value="1">Flood</option><option value="2">Direct</option><option value="3">Transport Direct</option></select></label>

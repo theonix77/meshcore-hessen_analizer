@@ -388,6 +388,15 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		http.Error(w, "Ungültiger Filter", 400)
 		return
 	}
+	if source := strings.ToLower(strings.TrimSpace(q.Get("source"))); source != "" {
+		decoded, decodeErr := hex.DecodeString(source)
+		if decodeErr != nil || len(decoded) != 16 {
+			http.Error(w, "Ungültige Broker-Quellenkennung", 400)
+			return
+		}
+		conditions = append(conditions, "o.source_id=?")
+		args = append(args, source)
+	}
 	if scope := q.Get("scope_state"); scope != "" {
 		if scope != "unscoped" && scope != "unresolved" && scope != "resolved" {
 			http.Error(w, "Ungültiger Scope-Filter", 400)
@@ -544,5 +553,5 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 	}
 	retention := 30
 	_ = s.adminDB().QueryRowContext(r.Context(), "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
-	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

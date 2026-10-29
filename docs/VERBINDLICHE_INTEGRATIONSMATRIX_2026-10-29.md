@@ -53,15 +53,15 @@ wegen ungeklärter Vorlizenz außen vor.
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
 | Vollständige Paketansichten/-details | **Vorhanden für freigegebene öffentliche Felder:** `MonitorPanel.tsx`, `litescopePacketSections.ts` und geschützter zentraler Paketdrilldown mit Observer-Perspektiven, Header, Version, Typ, Route, Transportcodes, Scope-Zustand, Hashbreite, Hopfolge, Trace-Tag sowie signaturgeprüften ADVERT-Feldern | Private Nachrichteninhalte und Schlüssel bleiben verbindlich ausgeschlossen |
-| Live-Feed/Empfangshistorie | **Teilweise:** lokal + Adminhistorie + geschützter PR-#7-WebSocket mit begrenztem Cursor-Backfill nach Wiederverbindung | Per-Observer-Ansicht, gesicherte Filterung und Pause/Wiederaufnahme |
+| Live-Feed/Empfangshistorie | **Vorhanden:** lokal und zentral; geschützter WebSocket mit begrenztem Cursor-Backfill, per-Observer-/Brokerquellenansicht, gemeinsame validierte Filter sowie Pause/Wiederaufnahme | Reale Mehrquellenabnahme |
 | Netzwerk-/Node-Statistik | **Teilweise:** lokale Kontakte und globale Adminaggregate | Verifizierbare Node-Details, RF-Profile und Last-Seen-Statistiken |
 | Observer-Auswertung | **Teilweise:** `observer_summary.go`, `ObserverSummary.tsx`; die MIT-Funktion `liteScope/utils/packets.ts::deduplicateObs` ist als stärkste Empfangsperspektive je Observer im Einzelpaketvergleich adaptiert; die Statistik enthält filterbare per-Observer-Paket-/Routingtypen mit RF-Mittelwerten | Längerer Einzelobserver-Verlauf und kryptografisch verifizierter Observerstatus jenseits der Broker-Anmeldung |
 | Hashmatrix/Kollisionserkennung | **Vorhanden lokal:** `LiteScopeHashMatrixPanel.tsx` und `litescopeHashMatrix.ts` | Zusätzliche sichere Zuordnung zu tatsächlich beobachteten Repeatern, ohne Kollision zu behaupten |
 | Routing-/Pfadanalyse | **Teilweise:** lokale `officialMeshCorePath.ts`, `routeAnalysis.ts` | Vollständige serverseitige, versionsbezogene Pfad-/Hop-Auflösung |
 | Signalverteilungen/Zeitverläufe | **Teilweise:** lokale `litescopeStats.ts`, PR-#7-Adminzeitreihen | Filtern auf einzelne Nodes, Observer, Pakettypen und Nachweisquellen |
 | Kartenfunktionen | **Teilweise:** lokale Leaflet-Karte | Beobachterbasierte, nur bei freigegebenen Daten aktivierte Netz-/Livekartenansicht |
-| Such-/Sortier-/Filterfunktionen | **Teilweise:** Monitor/Routing und neue Adminfilter | Konsistente serverseitige Pagination, Zeitfilter, Packet-/Observer-/Node-Filter |
-| Import-/Exportfunktionen | **Teilweise:** lokale Historie/CSV, PR-#7-`observerCsv.ts` | CSV-Export mit UI verbinden; zentrale Datenschutz- und Aufbewahrungsregeln berücksichtigen |
+| Such-/Sortier-/Filterfunktionen | **Vorhanden:** Monitor/Routing sowie serverseitige Cursor-Pagination, Zeit-, Paket-, Route-, Scope-, Transportcode-, Observer-, Brokerquelle-, Region- und Nodefilter | Reale Lastabnahme |
+| Import-/Exportfunktionen | **Vorhanden:** lokale datensparsame JSON-/CSV-Historie und verbundene Admin-CSV-Exporte; zentrale Daten folgen der administrierten Aufbewahrung und enthalten keine Rohpakete oder Brokergeheimnisse | Reale Betriebsabnahme |
 
 **Datenschutz-Grenze:** Fremde Kanalentschlüsselung/Private-Message-Historie
 sind **nicht** pauschal genehmigt. Solche Funktionen werden nicht ohne
