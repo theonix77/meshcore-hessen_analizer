@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
 import { strongestReceiptPerObserver } from "./litescopeObserverReceipts";
+import {receiptTimeline}from"./receiptTimeline";
 
 type Receipt = {
   id:number;observer_id:string;region:string;received_at:string;
@@ -45,6 +46,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
     return()=>{cancelled=true;};
   },[observationId]);
   const displayed=useMemo(()=>result?(showRepeats?result.receipts:strongestReceiptPerObserver(result.receipts)):[],[result,showRepeats]);
+  const timeline=useMemo(()=>receiptTimeline(displayed),[displayed]);
   return <section className="panel" aria-label="Paket-Empfangsvergleich">
     <div className="actions">
       <h4>Observer-Empfangsvergleich für Beobachtung #{observationId}</h4>
@@ -57,6 +59,8 @@ export function ObserverReceiptPanel({observationId,onClose}:{
         innerhalb von ±{result.time_window_seconds} Sekunden.</p>
       <h5>Öffentliche Paketdetails</h5><dl><dt>Header</dt><dd>Version {result.packet_version??"?"} · Pakettyp {result.packet_type??"?"} · Route {result.route_type??"?"}</dd><dt>Routingpfad</dt><dd>{result.hop_count??"?"} Hop(s) mit {result.hash_size??"?"} Byte Hashbreite · {result.path_hashes?.length?result.path_hashes.join(" → "):"keine Hashfolge"}</dd><dt>Transport/Scope</dt><dd>{result.transport_code1?<><code>{result.transport_code1}/{result.transport_code2}</code> · {result.scope_state}</>:"nicht transportiert"}</dd>{result.trace_tag!==undefined&&<><dt>Trace-Tag</dt><dd><code>{result.trace_tag}</code></dd></>}{result.advert_node_id&&<><dt>ADVERT-Knoten</dt><dd>{result.advert_name&&<>{result.advert_name} · </>}<code>{result.advert_node_id}</code> · Rolle {result.advert_role??"?"} · Signatur {result.advert_verified?"gültig":"nicht belegt"}</dd></>}{result.advert_lat!==undefined&&result.advert_lon!==undefined&&<><dt>Öffentliche ADVERT-Koordinate</dt><dd>{result.advert_lat.toFixed(6)}, {result.advert_lon.toFixed(6)}</dd></>}</dl>
       <p className="caption">{result.evidence}</p>
+      <div className="observer-summary-kpis"><div><small>Observer</small><strong>{result.observer_count}</strong></div><div><small>Empfangszeilen</small><strong>{result.receipt_count}</strong></div><div><small>Zeitspanne erster–letzter Empfang</small><strong>{timeline.spread_ms.toLocaleString("de-DE")} ms</strong></div><div><small>Maximale gemeldete Hops</small><strong>{result.hop_count??0}</strong></div></div>
+      <h5>Zeitliche Empfangsfolge</h5>{timeline.rows.length?<div className="receipt-timeline" role="img" aria-label={`Empfangsfolge über ${timeline.spread_ms} Millisekunden`}>{timeline.rows.map(row=><div key={row.id} className="receipt-timeline-row"><strong>{row.observer_id}</strong><div><span style={{marginLeft:`${timeline.spread_ms?Math.min(96,96*row.delta_ms/timeline.spread_ms):0}%`}}/></div><small>+{row.delta_ms} ms</small></div>)}</div>:<p className="empty">Keine gültigen Empfangszeitstempel.</p>}
       <label><input type="checkbox" checked={showRepeats} onChange={event=>setShowRepeats(event.target.checked)}/> Wiederholte Empfangszeilen desselben Observers anzeigen</label>
       <p className="caption">Standardmäßig wird nach dem liteScope-Verfahren je Observer der stärkste Empfang gezeigt: höchste SNR, danach RSSI, danach neuester Zeitstempel. Die Gesamtzahlen bleiben unverändert.</p>
       {result.truncated && <p role="status">
