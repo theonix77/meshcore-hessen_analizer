@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -27,6 +29,13 @@ type nodeTimelinePoint struct {
 	AverageRSSI *float64 `json:"average_rssi,omitempty"`
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
+type nodePathStat struct {
+	Path         []string `json:"path"`
+	Observations int      `json:"observations"`
+	LastSeen     string   `json:"last_seen"`
+	Hop          int      `json:"hop"`
+	Ambiguous    bool     `json:"ambiguous"`
+}
 type observerNodeDetail struct {
 	Source           string                    `json:"source"`
 	ID               string                    `json:"id"`
@@ -43,6 +52,7 @@ type observerNodeDetail struct {
 	Name             string                    `json:"name,omitempty"`
 	Latitude         *float64                  `json:"latitude,omitempty"`
 	Longitude        *float64                  `json:"longitude,omitempty"`
+	Paths            []nodePathStat            `json:"paths"`
 }
 
 func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ adminSession) {
@@ -62,7 +72,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
-	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
+	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
@@ -132,5 +142,37 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
+	type pathAggregate struct{ count, hop int; last time.Time }
+	pathStats := map[string]pathAggregate{}
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL ORDER BY received_at DESC LIMIT 5000`, since, prefix)
+	if e != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	for rows.Next() {
+		var raw []byte
+		var at time.Time
+		if e = rows.Scan(&raw, &at); e != nil { break }
+		var path []string
+		if json.Unmarshal(raw, &path) != nil { continue }
+		for hop, token := range path {
+			if strings.EqualFold(token, prefix) {
+				key := strings.Join(path, ">")
+				a := pathStats[key];a.count++;a.hop=hop
+				if at.After(a.last) { a.last=at };pathStats[key]=a
+				break
+			}
+		}
+	}
+	scanErr = rows.Err();rows.Close()
+	if e != nil || scanErr != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	for key, a := range pathStats {
+		out.Paths=append(out.Paths,nodePathStat{Path:strings.Split(key,">"),Observations:a.count,LastSeen:a.last.UTC().Format(time.RFC3339Nano),Hop:a.hop,Ambiguous:out.PrefixIdentities>1})
+	}
+	sort.Slice(out.Paths,func(i,j int)bool{return out.Paths[i].Observations>out.Paths[j].Observations})
+	if len(out.Paths)>100 { out.Paths=out.Paths[:100] }
 	writeJSON(w, out)
 }
