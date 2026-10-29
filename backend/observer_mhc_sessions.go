@@ -70,11 +70,30 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  now:=time.Now().UTC();expires:=now.Add(mhcSessionLifetime)
  publicID,e:=randomHex(16);if e!=nil{http.Error(w,"Sitzung kann nicht angelegt werden",503);return}
  values,_:=json.Marshal(targets)
- result,e:=s.adminDB().ExecContext(r.Context(),
+ cookie,e:=r.Cookie(adminCookie)
+ if e!=nil{http.Error(w,"Nicht angemeldet",401);return}
+ tx,e:=s.adminDB().BeginTx(r.Context(),nil)
+ if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ defer tx.Rollback()
+ sessionHash:=digest(cookie.Value)
+ var grantExpires time.Time
+ e=tx.QueryRowContext(r.Context(),
+  "SELECT expires_at FROM admin_stepup_grants WHERE session_hash=? AND expires_at>UTC_TIMESTAMP(6) FOR UPDATE",
+  sessionHash).Scan(&grantExpires)
+ if errors.Is(e,sql.ErrNoRows){
+  http.Error(w,"Erneute Passwort- und E-Mail-Bestätigung erforderlich",403);return
+ }
+ if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ result,e:=tx.ExecContext(r.Context(),
   "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(6))",
   publicID,in.Label,values,now,expires,sess.id)
  if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
- id,e:=result.LastInsertId();if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ id,e:=result.LastInsertId()
+ if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",sessionHash);e!=nil{
+  http.Error(w,"MHC-Datenbank nicht verfügbar",503);return
+ }
+ if e=tx.Commit();e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
  if e=s.integrations.mhc.add(uint64(id),in.Marker,key,expires,now);e!=nil{
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM observer_mhc_sessions WHERE id=?",id)
   http.Error(w,"Testkanal konnte nicht aktiviert werden",409);return
