@@ -46,11 +46,14 @@ type serviceConfigInput struct {
 }
 
 func validateServiceConfig(v serviceConfigInput) error {
-	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 128 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
+	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 1024 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
 		return errors.New("Konfigurationswert ist zu lang")
 	}
 	if strings.ContainsAny(v.ClientID, "\r\n\x00") {
 		return errors.New("Kennung enthält unzulässige Zeichen")
+	}
+	if _, err := observerAllowlist(v.ObserverID); err != nil {
+		return err
 	}
 	if err := servicepolicy.Credentials(v.Username, v.Password); err != nil {
 		return err

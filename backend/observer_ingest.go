@@ -148,8 +148,8 @@ func topicIdentity(topic, expectedObserver, allowedFilter string) (region, obser
 	} else {
 		return "", "", false
 	}
-	expectedObserver = strings.TrimSpace(expectedObserver)
-	if observer == "" || observer != expectedObserver || !mqttTopicMatches(allowedFilter, topic) || len(observer) > 128 || len(region) > 32 {
+	allowed, err := observerAllowlist(expectedObserver)
+	if err != nil || observer == "" || !allowed[observer] || !mqttTopicMatches(allowedFilter, topic) || len(observer) > 128 || len(region) > 32 {
 		return "", "", false
 	}
 	for _, value := range []string{region, observer} {
@@ -158,6 +158,24 @@ func topicIdentity(topic, expectedObserver, allowedFilter string) (region, obser
 		}
 	}
 	return region, observer, true
+}
+
+func observerAllowlist(value string) (map[string]bool, error) {
+	result := map[string]bool{}
+	for _, raw := range strings.Split(value, ",") {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			continue
+		}
+		if len(id) > 128 || strings.ContainsAny(id, "\x00\r\n\t/#+") {
+			return nil, invalidObservationError{"Observer-Kennung enthält unzulässige Zeichen"}
+		}
+		result[id] = true
+	}
+	if len(result) == 0 && strings.TrimSpace(value) != "" {
+		return nil, invalidObservationError{"keine gültige Observer-Kennung"}
+	}
+	return result, nil
 }
 
 // Adapted from meshcore.js Packet.fromBytes at commit
