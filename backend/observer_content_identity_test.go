@@ -57,3 +57,18 @@ func TestContentIdentityFailsClosedForUnknownVersionAndMalformedPath(t *testing.
   }
  }
 }
+
+func TestObserverContentIdentityMigrationIsInstalled(t *testing.T) {
+ db,_:=fixture(t)
+ var n int
+ if err:=db.db.QueryRow("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='observer_observations' AND column_name='packet_content_hash'").Scan(&n);err!=nil||n!=1{
+  t.Fatalf("migration 018 column missing: %v count=%d",err,n)
+ }
+ if err:=db.db.QueryRow("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='observer_observations' AND index_name='idx_observer_observations_content_time'").Scan(&n);err!=nil||n!=2{
+  t.Fatalf("migration 018 two-part index missing: %v count=%d",err,n)
+ }
+ var version int
+ if err:=db.db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&version);err!=nil||version<18{
+  t.Fatalf("migration 018 was not recorded: %v version=%d",err,version)
+ }
+}
