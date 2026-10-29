@@ -1,5 +1,6 @@
 import {useState} from "react";
 import type {NodeClient} from "./node";
+import {createLocalTestMarker} from "./localTestMarker";
 
 export function LocalChannelPanel({node,demo}:{node:NodeClient;demo:boolean}){
  const [selected,setSelected]=useState("");
@@ -50,6 +51,13 @@ export function LocalChannelPanel({node,demo}:{node:NodeClient;demo:boolean}){
      {channels.map(c=><option key={c.index} value={c.index}>{c.index}: {c.name}</option>)}
     </select>
    </label>
+   <div className="actions">
+    <button type="button" disabled={demo||node.busy||pending} onClick={()=>{
+     setMessage(createLocalTestMarker());
+     setConfirmed(false);setNotice("Zufällige MHC-Testkennung als Text vorbereitet. Noch nichts versendet.");
+    }}>MHC-Testkennung als Nachricht vorbereiten</button>
+   </div>
+   <p className="caption">Der Text „MHC-…“ ist nur eine zufällige manuelle Testkennung. Die zentrale Empfangskorrelation benötigt zusätzlich einen tatsächlich beobachteten vollständigen Paketfingerabdruck oder Trace-Tag. Eine automatische GroupText-Entschlüsselung findet nicht statt.</p>
    <label>Kanalnachricht (maximal 80 UTF-8-Bytes)
     <textarea aria-label="Manuelle Kanalnachricht" value={message} maxLength={80}
       rows={3} onChange={e=>{setMessage(e.target.value);setConfirmed(false);}}/>
