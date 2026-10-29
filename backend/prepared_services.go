@@ -54,19 +54,32 @@ func validateServiceConfig(v serviceConfigInput) error {
 	if v.ObserverRetentionDays < 1 || v.ObserverRetentionDays > 365 {
 		return errors.New("Observer-Aufbewahrung muss zwischen 1 und 365 Tagen liegen")
 	}
-	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 1024 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
+	if len(v.BrokerURL) > 4096 || len(v.ClientID) > 128 || len(v.ObserverID) > 1024 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
 		return errors.New("Konfigurationswert ist zu lang")
 	}
 	if strings.ContainsAny(v.ClientID, "\r\n\x00") {
 		return errors.New("Kennung enthält unzulässige Zeichen")
 	}
-	if _, err := observerAllowlist(v.ObserverID); err != nil {
+	observers, err := observerAllowlist(v.ObserverID)
+	if err != nil {
 		return err
 	}
 	if err := servicepolicy.Credentials(v.Username, v.Password); err != nil {
 		return err
 	}
-	if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, strings.TrimSpace(v.BrokerURL), strings.TrimSpace(v.ObserverID)); err != nil {
+	brokers, err := brokerEndpoints(v.BrokerURL)
+	if err != nil {
+		return err
+	}
+	firstBroker, firstObserver := "", ""
+	if len(brokers) > 0 {
+		firstBroker = brokers[0]
+	}
+	for id := range observers {
+		firstObserver = id
+		break
+	}
+	if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, firstBroker, firstObserver); err != nil {
 		return err
 	}
 	if v.MQTTEnabled || v.ObserverEnabled {
@@ -78,6 +91,26 @@ func validateServiceConfig(v serviceConfigInput) error {
 		}
 	}
 	return nil
+}
+
+func brokerEndpoints(value string) ([]string, error) {
+	parts := strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' || r == '\n' })
+	if len(parts) > 4 {
+		return nil, errors.New("höchstens vier MQTT-Broker erlaubt")
+	}
+	seen := map[string]bool{}
+	result := make([]string, 0, len(parts))
+	for _, raw := range parts {
+		endpoint, err := servicepolicy.BrokerEndpoint(strings.TrimSpace(raw))
+		if err != nil {
+			return nil, err
+		}
+		if !seen[endpoint] {
+			seen[endpoint] = true
+			result = append(result, endpoint)
+		}
+	}
+	return result, nil
 }
 
 func configAEAD(encoded string) (cipher.AEAD, error) {
