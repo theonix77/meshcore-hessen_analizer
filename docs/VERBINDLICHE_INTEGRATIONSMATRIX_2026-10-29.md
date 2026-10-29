@@ -53,7 +53,7 @@ wegen ungeklärter Vorlizenz außen vor.
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
 | Vollständige Paketansichten/-details | **Teilweise:** `MonitorPanel.tsx`, `litescopePacketSections.ts` | Zentrale Detailansichten mit Originalobserver-Perspektive, Paketfeldauflösung, Header-/Scope-/Pfadstruktur |
-| Live-Feed/Empfangshistorie | **Teilweise:** lokal + Adminhistorie + PR-#7-WebSocket | Per-Observer-Ansicht, gesicherte Filterung, Pause/Wiederaufnahme und Nachladen nach Unterbrechung |
+| Live-Feed/Empfangshistorie | **Teilweise:** lokal + Adminhistorie + geschützter PR-#7-WebSocket mit begrenztem Cursor-Backfill nach Wiederverbindung | Per-Observer-Ansicht, gesicherte Filterung und Pause/Wiederaufnahme |
 | Netzwerk-/Node-Statistik | **Teilweise:** lokale Kontakte und globale Adminaggregate | Verifizierbare Node-Details, RF-Profile und Last-Seen-Statistiken |
 | Observer-Auswertung | **Teilweise:** `observer_summary.go`, `ObserverSummary.tsx` | Einzelobserver-Verlauf, verifizierter Status, Drilldown-Filter, per-Observer-Pakettypen |
 | Hashmatrix/Kollisionserkennung | **Vorhanden lokal:** `LiteScopeHashMatrixPanel.tsx` und `litescopeHashMatrix.ts` | Zusätzliche sichere Zuordnung zu tatsächlich beobachteten Repeatern, ohne Kollision zu behaupten |
@@ -81,7 +81,7 @@ Ziel ist kompatible Funktionalität auf der bestehenden Go-/MariaDB-Plattform,
 | MQTT-Integration | **Teilweise:** TLS-Only, Admin-Steuerung, neuer ACK-/Lifecycle-Fix | Mehrquellenbetrieb, Reconnect, Broker-Datenherkunft, Backpressure |
 | Paketverarbeitung | **Teilweise:** öffentlicher Header-/Fingerprint-Parser | vollständige serverseitige öffentliche Paket-/Pfad-Metadaten |
 | Observer-/Empfangszuordnung | **Teilweise:** SHA-256 + Zeitfenster; neu `observer_receipts.go` mit Detailansicht | Senderidentität, Wiederholung, echte deduplizierte Observerquellen und Evidenzgrad sauber trennen |
-| Echtzeitübertragung | **Teilweise:** Admin-WebSocket `observer_stream.go` | Filter, Cursor/Backfill, vollständige Fehlersignale/Health |
+| Echtzeitübertragung | **Teilweise:** Admin-WebSocket `observer_stream.go` mit sitzungsgebundenem Reconnect-Cursor und höchstens 5.000 Backfill-Zeilen | Filter und vollständige Fehlersignale/Health |
 | Netzwerkstatistiken | **Teilweise:** `observer_summary.go` | Node-/Repeater-Topologie, Regionen, Pfad-/Heatmap-/Scope-Profile |
 | Persistenz und Datenmodell | **Teilweise:** MariaDB 007, 30-Tage-Löschung | Migration 008 übernehmen, benötigte Quellen-/Korrelationstabellen, administrierbare Retention |
 | Mehrere unabhängige Empfangsstationen | **Teilweise:** Empfangszeile je Observer; Fingerprintvergleich | Mehrbroker-Deduplizierung, Beobachtungsqualität, Kausalitätsgrenzen |

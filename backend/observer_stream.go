@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,11 +67,29 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 	}
 	tokenHash := digest(cookie.Value)
 	db := s.adminDB()
-	var cursor uint64
+	var cursor, newest uint64
 	if err := db.QueryRowContext(r.Context(),
-		"SELECT COALESCE(MAX(id),0) FROM observer_observations").Scan(&cursor); err != nil {
+		"SELECT COALESCE(MAX(id),0) FROM observer_observations").Scan(&newest); err != nil {
 		http.Error(w, "Observer-Dienst nicht verfügbar", http.StatusServiceUnavailable)
 		return
+	}
+	cursor = newest
+	if raw := r.URL.Query().Get("after"); raw != "" {
+		requested, parseErr := strconv.ParseUint(raw, 10, 64)
+		if parseErr != nil || requested > newest {
+			http.Error(w, "Ungültiger Observer-Cursor", http.StatusBadRequest)
+			return
+		}
+		// A reconnect can backfill at most the latest 5,000 persisted rows.
+		// Older history remains available through the bounded REST views.
+		oldest := uint64(0)
+		if newest > 5000 {
+			oldest = newest - 5000
+		}
+		if requested < oldest {
+			requested = oldest
+		}
+		cursor = requested
 	}
 	select {
 	case s.slots <- struct{}{}:

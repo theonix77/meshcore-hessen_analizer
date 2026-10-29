@@ -62,7 +62,17 @@ func TestObserverHealthCheckUsesActualReceipts(t *testing.T) {
 	if e := json.Unmarshal(w.Body.Bytes(), &body); e != nil || len(body.HealthChecks) == 0 {
 		t.Fatalf("invalid response: %v %s", e, w.Body.String())
 	}
-	got := body.HealthChecks[0]
+	var got healthCheckResult
+	found := false
+	for _, item := range body.HealthChecks {
+		if item.ID == publicID {
+			got, found = item, true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("created health check %s missing", publicID)
+	}
 	if got.Status != "beobachtet" {
 		t.Fatalf("status=%s", got.Status)
 	}

@@ -16,9 +16,10 @@ export type ObserverLiveMessage = {
   raw_bytes?: number;
 };
 
-function streamUrl(): string {
+function streamUrl(after?: number): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  return `${scheme}//${location.host}${import.meta.env.BASE_URL}api/admin/observer/stream`;
+  const cursor = after && Number.isSafeInteger(after) ? `?after=${after}` : "";
+  return `${scheme}//${location.host}${import.meta.env.BASE_URL}api/admin/observer/stream${cursor}`;
 }
 
 /**
@@ -38,13 +39,14 @@ export function ObserverLiveStream({
     let socket: WebSocket | null = null;
     let retry: number | undefined;
     let attempts = 0;
+    let lastID: number | undefined;
     const connect = () => {
       if (stopped) return;
       if (typeof WebSocket === "undefined") {
         setStatus("WebSocket wird von diesem Browser nicht unterstützt. Historie über REST.");
         return;
       }
-      socket = new WebSocket(streamUrl());
+      socket = new WebSocket(streamUrl(lastID));
       socket.onopen = () => {
         attempts = 0;
         if (!stopped) setStatus("Geschützter Observer-Livekanal verbunden.");
@@ -58,6 +60,7 @@ export function ObserverLiveStream({
               typeof item.observer_id !== "string" ||
               typeof item.received_at !== "string" ||
               typeof item.packet_fingerprint !== "string") return;
+          lastID = item.id;
           onObservation(item);
           setReceived(n => n + 1);
         } catch {
