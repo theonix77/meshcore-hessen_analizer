@@ -15,6 +15,7 @@ import { openBLE, openSerial, type Transport } from "./transport";
 import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
+import { readBatteryMilliVolts } from "./meshcoreBattery";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -65,6 +66,7 @@ export class NodeClient {
   info?: ReturnType<typeof selfInfo>;
   deviceInfo?: DeviceInfo;
   firmware = "Unbekannt";
+  batteryMilliVolts?: number;
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -124,6 +126,7 @@ export class NodeClient {
       this.deviceInfo = undefined;
       this.protocol = 0;
       this.firmware = "Unbekannt";
+      this.batteryMilliVolts = undefined;
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -329,6 +332,30 @@ export class NodeClient {
   }
   traceCapabilities() { return traceCapabilities(this.deviceInfo); }
   supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
+  /** Official GET_BATTERY_VOLTAGE: a device-local read, not a radio send. */
+  async readBatteryVoltage(): Promise<number> {
+    if (!this.connected || !this.transport)
+      throw Error("Batteriespannung nur mit verbundenem Companion lesbar.");
+    if (this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; Batteriespannung später erneut abfragen.");
+    this.busy = true;
+    this.batteryMilliVolts = undefined;
+    this.emit();
+    try {
+      const response = await this.request(
+        new Uint8Array([Official.CommandCodes.GetBatteryVoltage]),
+        (b) => b[0] === Official.ResponseCodes.BatteryVoltage,
+      );
+      const milliVolts = readBatteryMilliVolts(response);
+      this.batteryMilliVolts = milliVolts;
+      this.lastReceivedAt = new Date().toISOString();
+      this.event("Gerätestatus", "Batteriespannung lokal gelesen; kein berechneter Ladezustand.");
+      return milliVolts;
+    } finally {
+      this.busy = false;
+      this.emit();
+    }
+  }
   async trace(route: string[], width = 1) {
     if (!this.connected || this.busy || this.active || this.protocol < 3)
       throw Error("Node nicht bereit oder Trace-Protokoll nicht unterstützt.");
@@ -426,6 +453,7 @@ export class NodeClient {
     const stale = this.transport;
     this.transport = undefined;
     this.connected = false;
+    this.batteryMilliVolts=undefined;
     this.connectionKind=undefined;
     this.currentConnectionId=undefined;
     this.lastDisconnectAt=new Date().toISOString();

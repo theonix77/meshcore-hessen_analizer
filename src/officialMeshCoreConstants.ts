@@ -17,9 +17,10 @@ export const officialMeshCoreConstants = {
     AppStart: 1,
     GetContacts: 4,
     DeviceQuery: 22,
+    GetBatteryVoltage: 20,
     SendTracePath: 36,
   },
-  ResponseCodes: { Error:1, Contact:3, EndOfContacts:4, SelfInfo:5, MessageSent:6, DeviceInfo:13 },
+  ResponseCodes: { Error:1, Contact:3, EndOfContacts:4, SelfInfo:5, MessageSent:6, BatteryVoltage:12, DeviceInfo:13 },
   PushCodes: {
     Advert:0x80, PathUpdate:0x81, Ack:0x82, MessagesWaiting:0x83,
     RawData:0x84, StatusResponse:0x87, LogRxData:0x88, TraceData:0x89,

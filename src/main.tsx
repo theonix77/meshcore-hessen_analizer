@@ -447,6 +447,7 @@ function App() {
                   <dt>Modell</dt><dd>{node.deviceInfo?.model || "Nicht geliefert"}</dd>
                   <dt>Firmware-Build</dt><dd>{node.deviceInfo?.build || "Nicht geliefert"}</dd>
                   <dt>Firmwareversion</dt><dd>{node.deviceInfo?.firmwareVersion || "Nicht geliefert"}</dd>
+                   <dt>Batteriespannung (nur lokal gelesen)</dt><dd>{node.batteryMilliVolts===undefined?"Noch nicht abgefragt":node.batteryMilliVolts+" mV (kein Ladezustand)"}</dd>
                   <dt>Geräteinformations-Format</dt><dd>{node.deviceInfo?.formatVersion ?? "Unbekannt"}</dd>
                   <dt>Nachrichten-Pfadhashbreite</dt><dd>{node.deviceInfo?.pathHashMode === undefined
                     ? "Nicht geliefert"
@@ -458,6 +459,7 @@ function App() {
                   <dt>Maximal gemeldete Kanäle</dt><dd>{node.deviceInfo?.maxChannels ?? "Nicht geliefert"}</dd>
                 </dl>
               )}
+              {node.connected && <div className="actions"><button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readBatteryVoltage())}>Batteriespannung lesen</button></div>}
               {node.connected && <p className="caption" role="status">
                 {node.traceCapabilities().status}
               </p>}
