@@ -137,7 +137,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				return
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			err := m.ingestObservation(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, cfg.TopicFilter)
+			err := m.ingestObservationDelivery(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, cfg.TopicFilter, msg.Duplicate())
 			cancel()
 			m.mu.Lock()
 			if m.generation != generation {

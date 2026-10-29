@@ -77,7 +77,7 @@ Ziel ist kompatible Funktionalität auf der bestehenden Go-/MariaDB-Plattform,
 
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
-| Observer-Empfang | **Teilweise:** MQTT-Paho → datensparsame MariaDB 007 | Autorisierte Topic-/Observer-Identität und Replays/Redelivery exakt absichern |
+| Observer-Empfang | **Vorhanden:** MQTT-Paho → datensparsame MariaDB; Topic-/Observer-Allowlist bindet die Empfangsquelle, und ausschließlich vom Broker als QoS-1-DUP markierte Wiederzustellungen werden anhand Observer, Topic und vollständigem Fingerprint kollabiert | Kryptografische Observeridentität jenseits der Broker-Anmeldung und reale Mehrquellenabnahme |
 | MQTT-Integration | **Teilweise:** TLS-Only, Admin-Steuerung, neuer ACK-/Lifecycle-Fix | Mehrquellenbetrieb, Reconnect, Broker-Datenherkunft, Backpressure |
 | Paketverarbeitung | **Teilweise:** öffentlicher Header-/Fingerprint-Parser | vollständige serverseitige öffentliche Paket-/Pfad-Metadaten |
 | Observer-/Empfangszuordnung | **Teilweise:** SHA-256 + Zeitfenster; neu `observer_receipts.go` mit Detailansicht | Senderidentität, Wiederholung, echte deduplizierte Observerquellen und Evidenzgrad sauber trennen |
