@@ -19,6 +19,7 @@ type observerStreamMessage struct {
 	Kind           string   `json:"kind"`
 	ID             uint64   `json:"id,omitempty"`
 	ObserverID     string   `json:"observer_id,omitempty"`
+	SourceID       string   `json:"source_id,omitempty"`
 	Region         string   `json:"region,omitempty"`
 	ReceivedAt     string   `json:"received_at,omitempty"`
 	Fingerprint    string   `json:"packet_fingerprint,omitempty"`
@@ -159,7 +160,7 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 	if limit < 1 || limit > 48 {
 		limit = 48
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
+	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,source_id,region_code,received_at,
 		HEX(packet_fingerprint),packet_version,packet_type,route_type,HEX(transport_code1),HEX(transport_code2),scope_state,hash_size,hop_count,trace_tag,path_hashes,rssi,snr,raw_bytes
 		FROM observer_observations WHERE id>? ORDER BY id ASC LIMIT ?`, after, limit)
 	if err != nil {
@@ -175,7 +176,7 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		var version, packetType, routeType, hashSize, hopCount, traceTag sql.NullInt64
 		var pathJSON []byte
 		var rssi, snr sql.NullFloat64
-		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.Region,
+		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.SourceID, &msg.Region,
 			&at, &fingerprint, &version, &packetType, &routeType, &code1, &code2, &msg.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &rssi, &snr, &msg.RawBytes); err != nil {
 			return nil, err
 		}

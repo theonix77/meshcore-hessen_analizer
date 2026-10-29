@@ -83,9 +83,9 @@ Ziel ist kompatible Funktionalität auf der bestehenden Go-/MariaDB-Plattform,
 | Observer-/Empfangszuordnung | **Teilweise:** SHA-256 + Zeitfenster; neu `observer_receipts.go` mit Detailansicht | Senderidentität, Wiederholung, echte deduplizierte Observerquellen und Evidenzgrad sauber trennen |
 | Echtzeitübertragung | **Teilweise:** Admin-WebSocket `observer_stream.go` mit sitzungsgebundenem Reconnect-Cursor und höchstens 5.000 Backfill-Zeilen | Filter und vollständige Fehlersignale/Health |
 | Netzwerkstatistiken | **Teilweise:** `observer_summary.go` | Node-/Repeater-Topologie, Regionen, Pfad-/Heatmap-/Scope-Profile |
-| Persistenz und Datenmodell | **Teilweise:** MariaDB 007, 30-Tage-Löschung | Migration 008 übernehmen, benötigte Quellen-/Korrelationstabellen, administrierbare Retention |
+| Persistenz und Datenmodell | **Vorhanden:** normalisierte MariaDB-Migrationen, Korrelation über vollständige Fingerprints und administrierbare Aufbewahrung von 1 bis 365 Tagen; die Löschung verwendet ausschließlich den serverseitig validierten Wert | Reale Last-/Betriebsabnahme |
 | Mehrere unabhängige Empfangsstationen | **Teilweise:** Empfangszeile je Observer; Fingerprintvergleich | Mehrbroker-Deduplizierung, Beobachtungsqualität, Kausalitätsgrenzen |
-| Datenherkunft und Datenqualität | **Teilweise:** serverseitiger Empfangszeitstempel und Senderangaben | autorisierte Herkunft, Uhrenversatz, Ausfall/Staleness und Vertrauenskennzeichnung |
+| Datenherkunft und Datenqualität | **Vorhanden im geschützten Bereich:** serverseitiger Empfangszeitstempel, gemeldeter Zeitstempel/Uhrenversatz, Staleness, autorisierte Observerkennung und pseudonyme Broker-Quellenkennung werden getrennt geführt | Kryptografischer Observer-Gerätenachweis jenseits der Broker-Anmeldung und reale Ausfallabnahme |
 
 ## 4.4 Mesh Health Check – Funktionsziel, kein lizenzierter Quellcode
 

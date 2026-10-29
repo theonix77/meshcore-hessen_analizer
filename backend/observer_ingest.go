@@ -32,6 +32,7 @@ type observerEnvelope struct {
 type observerObservation struct {
 	ID             uint64   `json:"id"`
 	ObserverID     string   `json:"observer_id"`
+	SourceID       string   `json:"source_id"`
 	Region         string   `json:"region"`
 	ReceivedAt     string   `json:"received_at"`
 	ReportedAt     string   `json:"reported_at,omitempty"`
@@ -76,6 +77,7 @@ type packetMetadata struct {
 	ScopeState                                         string
 }
 type invalidObservationError struct{ message string }
+type observerSourceContextKey struct{}
 
 func (e invalidObservationError) Error() string { return e.message }
 
@@ -310,9 +312,10 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 		reported = nil
 	}
 	pathJSON, _ := json.Marshal(meta.PathHashes)
+	sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
- VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
+ (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
 	return err
 }
 
@@ -433,7 +436,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		listArgs = append(listArgs, before)
 	}
 	listArgs = append(listArgs, limit+1)
-	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.region_code,o.received_at,o.reported_at,
+	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.source_id,o.region_code,o.received_at,o.reported_at,
 	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,HEX(o.transport_code1),HEX(o.transport_code2),o.scope_state,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.rssi,o.snr,o.raw_bytes,
  (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
 	 FROM observer_observations o`+listWhere+` ORDER BY o.id DESC LIMIT ?`, listArgs...)
@@ -452,7 +455,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		var pathJSON []byte
 		var advertHash sql.NullString
 		var rssi, snr sql.NullFloat64
-		if err = rows.Scan(&item.ID, &item.ObserverID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
+		if err = rows.Scan(&item.ID, &item.ObserverID, &item.SourceID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
@@ -539,5 +542,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
 	}
-	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": 30, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
+	retention := 30
+	_ = s.adminDB().QueryRowContext(r.Context(), "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

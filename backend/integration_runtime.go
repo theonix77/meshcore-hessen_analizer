@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -137,6 +139,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				return
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx = context.WithValue(ctx, observerSourceContextKey{}, brokerSourceID(cfg.BrokerURL))
 			err := m.ingestObservationDelivery(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, cfg.TopicFilter, msg.Duplicate())
 			cancel()
 			m.mu.Lock()
@@ -184,6 +187,10 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		return e
 	}
 	return nil
+}
+func brokerSourceID(brokerURL string) string {
+	sum := sha256.Sum256([]byte(brokerURL))
+	return hex.EncodeToString(sum[:16])
 }
 func safeIntegrationError(err error) string {
 	if err == nil {

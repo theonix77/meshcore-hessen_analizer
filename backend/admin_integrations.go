@@ -24,6 +24,9 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	input.ClientID = strings.TrimSpace(input.ClientID)
 	input.ObserverID = strings.TrimSpace(input.ObserverID)
 	input.TopicFilter = strings.TrimSpace(input.TopicFilter)
+	if input.ObserverRetentionDays == 0 {
+		input.ObserverRetentionDays = 30
+	}
 	if e := validateServiceConfig(input); e != nil {
 		http.Error(w, e.Error(), 400)
 		return
@@ -92,8 +95,8 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
-	_, e = tx.ExecContext(r.Context(), `INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at,updated_by)
- VALUES(1,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, caPEM, userCipher, passCipher, sess.id)
+	_, e = tx.ExecContext(r.Context(), `INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,observer_retention_days,tls_ca_pem,username_cipher,password_cipher,updated_at,updated_by)
+ VALUES(1,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),observer_retention_days=VALUES(observer_retention_days),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, input.ObserverRetentionDays, caPEM, userCipher, passCipher, sess.id)
 	if e != nil {
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return

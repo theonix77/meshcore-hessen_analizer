@@ -644,6 +644,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 			"client_id":                    services.ClientID,
 			"observer_id":                  services.ObserverID,
 			"topic_filter":                 services.TopicFilter,
+			"observer_retention_days":      services.ObserverRetentionDays,
 			"username_configured":          services.UsernameConfigured,
 			"password_configured":          services.PasswordConfigured,
 			"managed_via":                  services.ManagedVia,

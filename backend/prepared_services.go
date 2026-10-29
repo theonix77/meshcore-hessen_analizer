@@ -27,25 +27,33 @@ type preparedServiceConfig struct {
 	ClientID                   string `json:"client_id"`
 	ObserverID                 string `json:"observer_id"`
 	TopicFilter                string `json:"topic_filter"`
+	ObserverRetentionDays      int    `json:"observer_retention_days"`
 	UsernameConfigured         bool   `json:"username_configured"`
 	PasswordConfigured         bool   `json:"password_configured"`
 }
 
 type serviceConfigInput struct {
-	MQTTEnabled      bool   `json:"mqtt_enabled"`
-	ObserverEnabled  bool   `json:"observer_enabled"`
-	BrokerURL        string `json:"broker_url"`
-	ClientID         string `json:"client_id"`
-	ObserverID       string `json:"observer_id"`
-	TopicFilter      string `json:"topic_filter"`
-	TLScaPEM         string `json:"tls_ca_pem"`
-	KeepTLSCA        bool   `json:"keep_tls_ca"`
-	Username         string `json:"username"`
-	Password         string `json:"password"`
-	ClearCredentials bool   `json:"clear_credentials"`
+	MQTTEnabled           bool   `json:"mqtt_enabled"`
+	ObserverEnabled       bool   `json:"observer_enabled"`
+	BrokerURL             string `json:"broker_url"`
+	ClientID              string `json:"client_id"`
+	ObserverID            string `json:"observer_id"`
+	TopicFilter           string `json:"topic_filter"`
+	ObserverRetentionDays int    `json:"observer_retention_days"`
+	TLScaPEM              string `json:"tls_ca_pem"`
+	KeepTLSCA             bool   `json:"keep_tls_ca"`
+	Username              string `json:"username"`
+	Password              string `json:"password"`
+	ClearCredentials      bool   `json:"clear_credentials"`
 }
 
 func validateServiceConfig(v serviceConfigInput) error {
+	if v.ObserverRetentionDays == 0 {
+		v.ObserverRetentionDays = 30
+	}
+	if v.ObserverRetentionDays < 1 || v.ObserverRetentionDays > 365 {
+		return errors.New("Observer-Aufbewahrung muss zwischen 1 und 365 Tagen liegen")
+	}
 	if len(v.BrokerURL) > 512 || len(v.ClientID) > 128 || len(v.ObserverID) > 1024 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
 		return errors.New("Konfigurationswert ist zu lang")
 	}
@@ -119,7 +127,7 @@ type runtimeServiceConfig struct {
 func readRuntimeServiceConfig(ctx context.Context, db *sql.DB, key string) (runtimeServiceConfig, error) {
 	var v runtimeServiceConfig
 	var userCipher, passCipher string
-	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &v.TLScaPEM, &userCipher, &passCipher)
+	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,observer_retention_days,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &v.ObserverRetentionDays, &v.TLScaPEM, &userCipher, &passCipher)
 	if errors.Is(e, sql.ErrNoRows) {
 		return v, nil
 	}
@@ -145,7 +153,7 @@ func readRuntimeServiceConfig(ctx context.Context, db *sql.DB, key string) (runt
 func readPreparedServices(ctx context.Context, db *sql.DB) (preparedServiceConfig, error) {
 	var v preparedServiceConfig
 	var ca, user, pass string
-	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &ca, &user, &pass)
+	e := db.QueryRowContext(ctx, "SELECT mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,observer_retention_days,tls_ca_pem,username_cipher,password_cipher FROM integration_settings WHERE id=1").Scan(&v.MQTTEnabled, &v.ObserverEnabled, &v.BrokerURL, &v.ClientID, &v.ObserverID, &v.TopicFilter, &v.ObserverRetentionDays, &ca, &user, &pass)
 	if errors.Is(e, sql.ErrNoRows) {
 		v.ManagedVia = "admin_gui_2fa"
 		return v, nil

@@ -23,7 +23,7 @@ type Config = {
   mqtt_tls_configured: boolean;
   observer_enabled: boolean;
   observer_identity_configured: boolean;
-  broker_url: string; client_id: string; observer_id: string; topic_filter: string;
+  broker_url: string; client_id: string; observer_id: string; topic_filter: string; observer_retention_days:number;
   username_configured: boolean; password_configured: boolean;
   managed_via: "admin_gui_2fa";
   runtime: { state:string; connected:boolean; last_error?:string; received:number; updated_at:string };
@@ -31,7 +31,7 @@ type Config = {
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
-type ObserverObservation = { id:number; observer_id:string; region:string; received_at:string; reported_at?:string;
+type ObserverObservation = { id:number; observer_id:string; source_id:string; region:string; received_at:string; reported_at?:string;
   packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
 export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}) {
@@ -50,7 +50,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
-  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
+  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",observer_retention_days:30,tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
@@ -72,7 +72,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
     if(observerFilters.transport_code1&&(event.transport_code1||"")!==observerFilters.transport_code1.toLowerCase())return;
     if(filterSearch&&![event.observer_id,event.region||"",event.packet_fingerprint].some(value=>value.toLowerCase().includes(filterSearch)))return;
     const record:ObserverObservation = {
-      id:event.id, observer_id:event.observer_id, region:event.region||"",
+      id:event.id, observer_id:event.observer_id, source_id:event.source_id||"", region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
       packet_type:event.packet_type, route_type:event.route_type,
       transport_code1:event.transport_code1,transport_code2:event.transport_code2,scope_state:event.scope_state||"unscoped",
@@ -163,7 +163,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
     // The backend validates roles for every request; this is only a UI filter.
 
-    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||"",keep_tls_ca:x.mqtt_tls_configured}));}).catch(reportError);
+    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||"",observer_retention_days:x.observer_retention_days||30,keep_tls_ca:x.mqtt_tls_configured}));}).catch(reportError);
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
@@ -482,6 +482,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
           <label>Client-ID<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.client_id} onChange={e=>setIntegrationDraft(v=>({...v,client_id:e.target.value}))}/></label>
           <label>Freigegebene Observer-Kennungen (kommagetrennt)<input required={integrationDraft.observer_enabled} maxLength={1024} value={integrationDraft.observer_id} onChange={e=>setIntegrationDraft(v=>({...v,observer_id:e.target.value}))}/></label>
           <label>Topic-Filter<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.topic_filter} onChange={e=>setIntegrationDraft(v=>({...v,topic_filter:e.target.value}))}/></label>
+          <label>Aufbewahrung der Empfangsmetadaten (Tage)<input type="number" min="1" max="365" required value={integrationDraft.observer_retention_days} onChange={e=>setIntegrationDraft(v=>({...v,observer_retention_days:Number(e.target.value)}))}/></label>
           <label>TLS-CA-Zertifikat (PEM; beim Speichern ersetzen)<textarea value={integrationDraft.tls_ca_pem} onChange={e=>setIntegrationDraft(v=>({...v,tls_ca_pem:e.target.value}))}/></label>
           <label>MQTT-Benutzer (leer = vorhandenen behalten)<input autoComplete="off" value={integrationDraft.username} onChange={e=>setIntegrationDraft(v=>({...v,username:e.target.value}))}/></label>
           <label>MQTT-Passwort (leer = vorhandenes behalten)<input type="password" autoComplete="new-password" value={integrationDraft.password} onChange={e=>setIntegrationDraft(v=>({...v,password:e.target.value}))}/></label>
@@ -511,7 +512,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
           <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
-            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.transport_code1&&<> · Codes <code>{item.transport_code1}/{item.transport_code2}</code> · Scope {item.scope_state}</>}{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
+            <td>{item.observer_id}{item.region?` · ${item.region}`:""}{item.source_id&&<><br/><small>Quelle <code>{item.source_id}</code></small></>}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.transport_code1&&<> · Codes <code>{item.transport_code1}/{item.transport_code2}</code> · Scope {item.scope_state}</>}{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
             <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
           </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}

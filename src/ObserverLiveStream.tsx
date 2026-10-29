@@ -5,6 +5,7 @@ export type ObserverLiveMessage = {
   kind: "connected" | "observation";
   id?: number;
   observer_id?: string;
+  source_id?: string;
   region?: string;
   received_at?: string;
   packet_fingerprint?: string;

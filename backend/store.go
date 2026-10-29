@@ -56,6 +56,12 @@ var migration13 string
 //go:embed migrations/014.sql
 var migration14 string
 
+//go:embed migrations/015.sql
+var migration15 string
+
+//go:embed migrations/016.sql
+var migration16 string
+
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
 	Ping(context.Context) error
@@ -151,7 +157,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	for _, step := range []struct {
 		version int
 		sql     string
-	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}, {11, migration11}, {12, migration12}, {13, migration13}, {14, migration14}} {
+	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}, {11, migration11}, {12, migration12}, {13, migration13}, {14, migration14}, {15, migration15}, {16, migration16}} {
 		if current >= step.version {
 			continue
 		}
@@ -194,11 +200,20 @@ func (s *MariaDB) start() error {
 		"DELETE FROM security_audit WHERE at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 90 DAY)",
 		"DELETE FROM security_alert_delivery WHERE created_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 7 DAY)",
 		"DELETE FROM service_events WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 180 DAY)",
-		"DELETE FROM observer_observations WHERE received_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 DAY)",
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("metadata maintenance: %w", err)
 		}
+	}
+	retention := 30
+	if err := s.db.QueryRowContext(ctx, "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("metadata maintenance retention: %w", err)
+	}
+	if retention < 1 || retention > 365 {
+		retention = 30
+	}
+	if _, err := s.db.ExecContext(ctx, "DELETE FROM observer_observations WHERE received_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)", retention); err != nil {
+		return fmt.Errorf("metadata maintenance observer retention: %w", err)
 	}
 	return nil
 }
