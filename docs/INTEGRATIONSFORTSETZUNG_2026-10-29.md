@@ -121,6 +121,29 @@ entsprechende Datenschutzrechte und echtes Hardware-/Observer-Testverfahren
 sind dadurch weder angenommen noch simuliert. **Neue automatisierte Tests
 sind angelegt, aber nicht als ausgeführt oder erfolgreich nachgewiesen.**
 
+## Echte Observer-Liste → Full-Fingerprint → Health-Check (29.10.2026)
+
+Beim Durchgehen des kompletten Datenwegs fiel auf, dass die allgemeine
+geschützte Observer-Liste absichtlich nur **16 Hexzeichen** des
+Paket-SHA-256 ausliefert. Der bisherige Klick zur Health-Check-Vorauswahl
+hatte daher in realen Daten **keinen 64-stelligen Fingerabdruck** und konnte
+den Parser nicht passieren. Der frühere E2E-Mock verwendete dagegen
+unrealistisch einen kompletten Fingerprint.
+
+Korrigiert im Commit `29391ca8`: Nur nach ausdrücklichem
+Klick auf eine konkrete Empfangszeile wird der bereits admin/2FA-geschützte
+`observer/receipts?id=...`-Endpunkt angefragt, der jetzt neben dem
+kurzen Ausgabewert ein `full_packet_fingerprint` aus derselben
+MariaDB-Ankerzeile ausliefert. Client prüft exakt die angeforderte Empfangs-ID,
+64 Hexzeichen, Konsistenz mit dem zuvor angezeigten kurzen Präfix und den
+vorliegenden Empfangszeitstempel; erst danach wird das Health-Check-Formular
+gefüllt. Die allgemeine Paketliste gibt **weiterhin nur das gekürzte
+Digest** aus, keine Klartexte, Rohframes, Schlüssel oder Zusatzmetadaten.
+Der geänderte Playwright-Mock simuliert nun tatsächlich **16 statt 64
+Hexzeichen** in der Listen-API und 64 nur in der angefragten Detail-API.
+Go-Regressionstest prüft beide Ausgabebreiten. **Tests sind noch nicht
+als tatsächlich ausgeführt nachgewiesen.**
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
