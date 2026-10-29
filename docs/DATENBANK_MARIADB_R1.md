@@ -10,6 +10,8 @@ Die Migrationen werden beim Backend-Start in Versionsreihenfolge und transaktion
 
 Migration `011.sql` speichert bei Transport-Routen ausschließlich die beiden öffentlichen Transportcodes und einen Scope-Zustand. `unscoped` bedeutet keine Transport-Route, `unresolved` eine Transport-Route ohne eindeutige namensbezogene Auflösung. `resolved` ist für eine spätere, ausdrücklich freigegebene eindeutige Zuordnung vorgesehen. Regions-/Kanalschlüssel und entschlüsselte Inhalte werden dafür nicht gespeichert.
 
+Migration `012.sql` kennzeichnet serverseitig erfolgreich nach dem offiziellen MeshCore-Format geprüfte Ed25519-ADVERTs. Ungültig signierte ADVERT-Pakete werden nicht als Node-/Repeaterdaten gespeichert. Explorer, Kollisionsanalyse und Node-Drilldown berücksichtigen ausschließlich verifizierte ADVERT-Identitäten.
+
 ## R1 MariaDB-Anwendungsrechte / reale CRUD-Abnahme vorbereitet – 22.10.2026
 
 **Ausgangs-HEAD:** `9179862a3194da3912a0f84fa53383d9795dc839`; bestehende MariaDB-TLS-, Compose-, Admin-/Backup-/Restore-Korrekturen unverändert erhalten.

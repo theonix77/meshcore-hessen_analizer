@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -65,6 +66,7 @@ type packetMetadata struct {
 	AdvertNodeHash                                     []byte
 	AdvertPrefix                                       []byte
 	AdvertRole                                         *uint8
+	AdvertVerified                                     *bool
 	TransportCode1, TransportCode2                     []byte
 	ScopeState                                         string
 }
@@ -207,6 +209,14 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 		}
 	}
 	if meta.PacketType == 4 && len(payload) >= 101 {
+		signed := make([]byte, 0, 37+len(payload)-100)
+		signed = append(signed, payload[:36]...)
+		signed = append(signed, payload[100:]...)
+		if !ed25519.Verify(ed25519.PublicKey(payload[:32]), signed, payload[36:100]) {
+			return packetMetadata{}, false
+		}
+		verified := true
+		meta.AdvertVerified = &verified
 		node := sha256.Sum256(payload[:32])
 		meta.AdvertNodeHash = node[:]
 		prefixSize := int(meta.HashSize)
@@ -249,8 +259,8 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 	}
 	pathJSON, _ := json.Marshal(meta.PathHashes)
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,rssi,snr,raw_bytes)
- VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, rssi, snr, len(decoded))
+ (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,rssi,snr,raw_bytes)
+ VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, rssi, snr, len(decoded))
 	return err
 }
 

@@ -62,7 +62,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
-	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
+	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
 	if e == sql.ErrNoRows {
 		http.Error(w, "Knoten im gewählten Zeitraum nicht gefunden", 404)
 		return
@@ -74,11 +74,11 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	out.Prefix = prefix
 	out.FirstSeen = first.UTC().Format(time.RFC3339Nano)
 	out.LastSeen = last.UTC().Format(time.RFC3339Nano)
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_prefix=UNHEX(?)`, since, prefix).Scan(&out.PrefixIdentities); e != nil {
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix=UNHEX(?)`, since, prefix).Scan(&out.PrefixIdentities); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
-	rows, e := s.adminDB().QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY observer_id,region_code ORDER BY COUNT(*) DESC,observer_id LIMIT 200`, since, id)
+	rows, e := s.adminDB().QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY observer_id,region_code ORDER BY COUNT(*) DESC,observer_id LIMIT 200`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
@@ -101,7 +101,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY 1 ORDER BY 1 LIMIT 721`, since, id)
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY 1 ORDER BY 1 LIMIT 721`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return

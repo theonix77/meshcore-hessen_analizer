@@ -21,12 +21,12 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	nodeID := hex.EncodeToString(nodeHash[:])
 	prefix := nodeHash[:1]
 	for i, observer := range []string{"node-observer-a", "node-observer-b"} {
-		_, e := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,rssi,snr) VALUES(?,?,?,?,?,4,101,?,?,2,?,?)`, observer, "HE", "meshcore/HE/"+observer+"/packets", now.Add(time.Duration(i)*time.Second), fp, nodeHash[:], prefix, -90+i, 3+i)
+		_, e := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,rssi,snr) VALUES(?,?,?,?,?,4,101,?,?,2,TRUE,?,?)`, observer, "HE", "meshcore/HE/"+observer+"/packets", now.Add(time.Duration(i)*time.Second), fp, nodeHash[:], prefix, -90+i, 3+i)
 		if e != nil {
 			t.Fatal(e)
 		}
 	}
-	_, e := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role) VALUES('node-observer-c','HE','meshcore/HE/node-observer-c/packets',?,?,4,101,?,?,2)`, now, fp, otherHash[:], prefix)
+	_, e := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified) VALUES('node-observer-c','HE','meshcore/HE/node-observer-c/packets',?,?,4,101,?,?,2,TRUE)`, now, fp, otherHash[:], prefix)
 	if e != nil {
 		t.Fatal(e)
 	}

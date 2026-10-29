@@ -290,7 +290,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM observer_observations WHERE received_at>=? AND scope_state='unresolved'`, since).Scan(&unresolved); err != nil {
 		return res, err
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT advert_prefix FROM observer_observations WHERE received_at>=? AND advert_prefix IS NOT NULL GROUP BY advert_prefix HAVING COUNT(DISTINCT advert_node_hash)>1) c`, since).Scan(&collisions); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT advert_prefix FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix IS NOT NULL GROUP BY advert_prefix HAVING COUNT(DISTINCT advert_node_hash)>1) c`, since).Scan(&collisions); err != nil {
 		return res, err
 	}
 	var stale, clockSkew int64

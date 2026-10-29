@@ -69,7 +69,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Collisions: []networkCollision{}}
-	query := `SELECT HEX(advert_node_hash),HEX(advert_prefix),advert_role,COUNT(*),COUNT(DISTINCT observer_id),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_node_hash IS NOT NULL`
+	query := `SELECT HEX(advert_node_hash),HEX(advert_prefix),advert_role,COUNT(*),COUNT(DISTINCT observer_id),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_node_hash IS NOT NULL AND advert_verified=TRUE`
 	args := []any{since}
 	if role >= 0 {
 		query += " AND advert_role=?"

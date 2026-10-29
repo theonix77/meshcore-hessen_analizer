@@ -14,8 +14,8 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	fingerprint := bytes.Repeat([]byte{0x31}, 32)
 	for index, nodeHash := range [][]byte{bytes.Repeat([]byte{0x11}, 32), bytes.Repeat([]byte{0x22}, 32)} {
 		_, err := db.db.Exec(`INSERT INTO observer_observations
-			(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role)
-			VALUES(?,?,?,?,?,4,?,?,101,?,?,2)`, "observer-a", "HE", "meshcore/HE/observer-a/packets", now.Add(time.Duration(index)*time.Millisecond), fingerprint, -80+index, 4+index, nodeHash, []byte{0xaa})
+			(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+			VALUES(?,?,?,?,?,4,?,?,101,?,?,2,TRUE)`, "observer-a", "HE", "meshcore/HE/observer-a/packets", now.Add(time.Duration(index)*time.Millisecond), fingerprint, -80+index, 4+index, nodeHash, []byte{0xaa})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -98,14 +100,21 @@ func TestPacketMetadataDecodesTraceTagPathAndAdvertIdentity(t *testing.T) {
 	if !ok || meta.TraceTag == nil || *meta.TraceTag != 0x12345678 || meta.HopCount != 2 || len(meta.PathHashes) != 2 || meta.PathHashes[0] != "aa" {
 		t.Fatalf("trace metadata: %+v %v", meta, ok)
 	}
-	advert := append([]byte{0x11, 0x00}, make([]byte, 101)...)
-	for i := 0; i < 32; i++ {
-		advert[2+i] = byte(i + 1)
-	}
-	advert[2+100] = 0x82
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	payload := make([]byte, 101)
+	copy(payload[:32], pub)
+	payload[32] = 1
+	payload[100] = 0x82
+	signed := append(append([]byte{}, payload[:36]...), payload[100:]...)
+	copy(payload[36:100], ed25519.Sign(priv, signed))
+	advert := append([]byte{0x11, 0x00}, payload...)
 	meta, ok = packetHeaderMetadata(advert)
-	if !ok || len(meta.AdvertNodeHash) != 32 || meta.AdvertRole == nil || *meta.AdvertRole != 2 || len(meta.AdvertPrefix) != 1 || meta.AdvertPrefix[0] != 1 {
+	if !ok || len(meta.AdvertNodeHash) != 32 || meta.AdvertRole == nil || *meta.AdvertRole != 2 || len(meta.AdvertPrefix) != 1 || meta.AdvertPrefix[0] != pub[0] || meta.AdvertVerified == nil || !*meta.AdvertVerified {
 		t.Fatalf("advert metadata: %+v %v", meta, ok)
+	}
+	advert[2+36] ^= 1
+	if _, ok = packetHeaderMetadata(advert); ok {
+		t.Fatal("invalid advert signature accepted")
 	}
 }
 
