@@ -74,11 +74,11 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  var in mhcCreateInput
  if readBody(r,&in)!=nil||!in.ConfirmAuthorized{http.Error(w,"Ausdrückliche Freigabe des eigenen Testkanals erforderlich",400);return}
  in.Label=strings.TrimSpace(in.Label)
- if in.Label==""||len(in.Label)>120||!mhcMarkerPattern.MatchString(in.Marker)||len(in.ChannelSecret)!=64{
+ if in.Label==""||len(in.Label)>120||!mhcMarkerPattern.MatchString(in.Marker)||(len(in.ChannelSecret)!=32&&len(in.ChannelSecret)!=64){
   http.Error(w,"Ungültige Testangaben",400);return
  }
  key,e:=hex.DecodeString(in.ChannelSecret)
- if e!=nil||!validMHCSecret(key){http.Error(w,"Ungültiger 32-Byte-Kanalschlüssel",400);return}
+ if e!=nil||!validMHCSecret(key){http.Error(w,"Ungültiger 16- oder 32-Byte-Testkanalschlüssel",400);return}
  defer func(){for i:=range key{key[i]=0}}()
  targets,e:=normalizeExpectedObservers(in.ExpectedObservers)
  if e!=nil||len(targets)==0{http.Error(w,"Mindestens ein gültiger Ziel-Observer erforderlich",400);return}

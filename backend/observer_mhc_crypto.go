@@ -32,7 +32,23 @@ type mhcMatcher struct{
 const mhcMaxActive=4
 const mhcSessionLifetime=10*time.Minute
 
-func validMHCSecret(secret []byte)bool{return len(secret)==32}
+func validMHCSecret(secret []byte)bool{
+ if len(secret)!=16&&len(secret)!=32{return false}
+ for _,b:=range secret{if b!=0{return true}}
+ return false // all-zero PSKs are insecure and not a private test channel
+}
+// MeshCore firmware stores either a 16-byte PSK (zero extended to 32 for
+// HMAC) or a 32-byte PSK. Its routing hash uses the original 16-byte PSK
+// when the high 16 bytes are all zero (BaseChatMesh::setChannel).
+func mhcChannelHashKey(secret []byte)[]byte{
+ if len(secret)==16{return secret}
+ if len(secret)==32{
+  onlyZero:=true
+  for _,b:=range secret[16:]{if b!=0{onlyZero=false;break}}
+  if onlyZero{return secret[:16]}
+ }
+ return secret
+}
 func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,now time.Time)error{
  if m==nil||id==0||!mhcMarkerPattern.MatchString(code)||!validMHCSecret(secret)||
   !expires.After(now)||expires.After(now.Add(mhcSessionLifetime+time.Second)){
@@ -135,7 +151,7 @@ func mhcGroupTextMatches(raw []byte,meta packetMetadata,secret []byte,marker str
  payloadOffset:=offset+1+pathBytes
  if hashSize>3||pathBytes>64||payloadOffset>len(raw)||len(raw)-payloadOffset<4{return false}
  payload:=raw[payloadOffset:]
- ch:=sha256.Sum256(secret)
+ ch:=sha256.Sum256(mhcChannelHashKey(secret))
  if payload[0]!=ch[0]{return false}
  hmacKey:=make([]byte,32)
  copy(hmacKey,secret)

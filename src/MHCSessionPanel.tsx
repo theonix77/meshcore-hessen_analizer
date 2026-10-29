@@ -165,15 +165,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   <form className="admin-form" onSubmit={e=>void start(e)} autoComplete="off">
    <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
    <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
-   <label>Geheimnis des ausdrücklich freigegebenen eigenen Testkanals (64 Hexzeichen)
+   <label>Geheimnis des eigenen Testkanals (32 Hexzeichen bei üblichen Companion-Kanälen; 64 bei 256-Bit-Sonderkanälen)
     <input type="password" aria-label="Eigenes MHC-Testkanalgeheimnis" autoComplete="off"
-     minLength={64} maxLength={64} pattern="[0-9a-fA-F]{64}" required
+     minLength={32} maxLength={64} pattern="(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})" required
      value={secret} onChange={e=>setSecret(e.target.value)}/>
    </label>
    <label><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
     Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten berechtigt und starte den Test ausdrücklich.
    </label>
-   <button type="submit" className="primary" disabled={busy||proofPhase!=="ready"||!authorized||secret.length!==64||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
+   <button type="submit" className="primary" disabled={busy||proofPhase!=="ready"||!authorized||(secret.length!==32&&secret.length!==64)||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
   </form>
   {active&&<div role="status"><p>Aktive, nur für diese Sitzung sichtbare Testkennung: <strong><code>{active.marker}</code></strong></p>
    <p className="caption">Diese Kennung kopieren und in „Lokale Kanäle und manueller Testversand“ als Nachricht auf dem gewählten eigenen Kanal senden. Ein Companion-OK bestätigt noch keine Funkzustellung. Die Kennung wird nach Neuladen der Seite nicht erneut angezeigt.</p>

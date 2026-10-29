@@ -82,6 +82,25 @@ func TestMHCSessionExpiryWipesKeyWithoutPollOrPacket(t *testing.T){
  t.Fatal("expired channel secret remained resident with no observer or admin activity")
 }
 
+func TestMHCOfficialSixteenByteCompanionKeyDerivation(t *testing.T){
+ // The official Companion protocol exposes 16-byte channel PSKs. Firmware
+ // pads to 32 bytes for HMAC, but computes the routing hash over 16 bytes.
+ now:=time.Date(2026,10,29,16,0,0,0,time.UTC)
+ key:=[]byte("0123456789ABCDEF")
+ raw,err:=hex.DecodeString("1500212c283ab6d7a1472019586849aedca24cfb14e77b27db1cf10a10d780c9ae6b516ad6")
+ if err!=nil{t.Fatal(err)}
+ meta,ok:=packetHeaderMetadata(raw)
+ if !ok||!mhcGroupTextMatches(raw,meta,key,"MHC-A1B2C3",now){
+  t.Fatal("real 128-bit Companion PSK incompatible with encrypted GroupText")
+ }
+ zeroExtended:=append(append([]byte(nil),key...),make([]byte,16)...)
+ if !mhcGroupTextMatches(raw,meta,zeroExtended,"MHC-A1B2C3",now){
+  t.Fatal("firmware-equivalent zero-padded 128-bit key was rejected")
+ }
+ if validMHCSecret(make([]byte,16))||validMHCSecret(make([]byte,32)){
+  t.Fatal("zero-secret private channel must be rejected")
+ }
+}
 func TestMHCGroupTextAgainstIndependentNodeCryptoGoldenVector(t *testing.T){
  // Generated independently with Node.js crypto aes-128-ecb (no padding),
  // HMAC-SHA256 and uint32le UTC timestamp; NOT via makeMHCFrame.
