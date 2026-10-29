@@ -91,3 +91,23 @@ func TestStoredHealthTargetsRejectCorruptionInsteadOfInventingCoverage(t *testin
  empty,err:=decodeStoredExpectedObservers([]byte(`[]`))
  if err!=nil||empty==nil||len(empty)!=0{t.Fatalf("valid empty group rejected: %+v %v",empty,err)}
 }
+
+func TestCorruptStoredHealthTargetGroupFailsClosedInAPI(t *testing.T){
+ db,s:=fixture(t)
+ var adminID uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE LIMIT 1").Scan(&adminID);err!=nil{
+  t.Skip("no active admin fixture")
+ }
+ id,_:=randomHex(16)
+ now:=time.Now().UTC().Add(-time.Minute)
+ hash:=bytes.Repeat([]byte{0x79},32)
+ // JSON null is valid SQL JSON but invalid as a target-observer list.
+ _,err:=db.db.Exec("INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,'null',?,UTC_TIMESTAMP(6))",
+  id,"Invalid stored target group",hash,now.Add(-time.Second),now.Add(time.Second),adminID)
+ if err!=nil{t.Fatal(err)}
+ w:=httptest.NewRecorder()
+ s.listObserverHealthChecks(w,httptest.NewRequest("GET","/api/admin/observer/health-checks",nil),adminSession{id:adminID,role:"admin"})
+ if w.Code!=503{
+  t.Fatalf("invalid stored targets must not be interpreted as an empty target group, status=%d body=%s",w.Code,w.Body.String())
+ }
+}
