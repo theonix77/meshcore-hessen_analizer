@@ -32,6 +32,7 @@ type observerReceipt struct {
 type observerReceiptComparison struct {
 	AnchorID         uint64            `json:"anchor_id"`
 	Fingerprint      string            `json:"packet_fingerprint"`
+	FullFingerprint string `json:"full_packet_fingerprint"`
 	AnchorReceivedAt string            `json:"anchor_received_at"`
 	TimeWindowSecs   int               `json:"time_window_seconds"`
 	ObserverCount    int               `json:"observer_count"`
@@ -112,6 +113,7 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		return out, errors.New("unerwartete Paketfingerabdruckgröße")
 	}
 	out.Fingerprint = hex.EncodeToString(fingerprint[:8])
+	out.FullFingerprint = hex.EncodeToString(fingerprint)
 	out.AnchorReceivedAt = anchor.UTC().Format(time.RFC3339Nano)
 	out.PacketVersion = sqlByteOrNil(version)
 	out.PacketType = sqlByteOrNil(packetType)

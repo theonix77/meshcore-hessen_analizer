@@ -41,7 +41,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       ],
     };
     else if(path.endsWith("/observer/receipts"))data={
-      anchor_id:17,packet_fingerprint:"cafebabe11223344",
+      anchor_id:17,packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
       path_hashes:["a1"],
       anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
       observer_count:2,receipt_count:2,truncated:false,

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,7 +36,11 @@ func TestObserverReceiptsCorrelatesFullFingerprintAnd30SecondWindow(t *testing.T
 		evidence.Truncated || len(evidence.Receipts)!=2 || evidence.TimeWindowSecs!=30 {
 		t.Fatalf("correlation must include exactly two receivers: %+v", evidence)
 	}
-	if evidence.Receipts[0].OffsetMs!=0 || evidence.Receipts[1].OffsetMs!=8000 {
+	if len(evidence.FullFingerprint)!=64 || evidence.FullFingerprint!=hex.EncodeToString(hash[:]) ||
+        len(evidence.Fingerprint)!=16 {
+        t.Fatalf("admin-only full SHA-256 lookup does not preserve short list prefix: %+v",evidence)
+    }
+    if evidence.Receipts[0].OffsetMs!=0 || evidence.Receipts[1].OffsetMs!=8000 {
 		t.Fatalf("unexpected timing order: %+v", evidence.Receipts)
 	}
 	encoded, err := json.Marshal(evidence)

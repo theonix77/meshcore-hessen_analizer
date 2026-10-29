@@ -16,6 +16,7 @@ const mockConfig={
 
 test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Health-Check-Vorschlag dienen",async({page})=>{
  const hash="f".repeat(64);
+ const receivedAt=new Date(Date.now()-60_000).toISOString();
  await page.route("**/api/admin/**",async route=>{
   const u=new URL(route.request().url()),path=u.pathname;
   let status=200;
@@ -32,11 +33,12 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
   else if(path.endsWith("/security-alerts"))data={alerts:[]};
   else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
   else if(path.endsWith("/observer/health-checks"))data={health_checks:[]};
+  else if(path.endsWith("/observer/receipts"))data={anchor_id:717,packet_fingerprint:hash.slice(0,16),full_packet_fingerprint:hash,anchor_received_at:receivedAt,receipts:[],observer_count:1,receipt_count:1};
   else if(path.endsWith("/observer/health-targets"))data={targets:[],window_hours:24,source:"admin_observer_metadata",interpretation:"Keine Beobachtung."};
   else if(path.endsWith("/observer/observations"))data={observations:[{
    id:717,observer_id:"HE-Test-1",source_id:"",region:"HE",
-   received_at:new Date(Date.now()-60_000).toISOString(),
-   packet_fingerprint:hash,raw_bytes:40,seen_by:1,
+   received_at:receivedAt,
+   packet_fingerprint:hash.slice(0,16),raw_bytes:40,seen_by:1,
    scope_state:"unscoped",packet_type:5,route_type:1,
   }],series:[],retention_days:30,has_more:false,next_cursor:0};
   else if(path.endsWith("/observer/summary"))data={

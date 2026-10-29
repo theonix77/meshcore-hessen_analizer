@@ -518,7 +518,21 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
             <td>{item.observer_id}{item.region?` · ${item.region}`:""}{item.source_id&&<><br/><small>Quelle <code>{item.source_id}</code></small></>}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.transport_code1&&<> · Codes <code>{item.transport_code1}/{item.transport_code2}</code> · Scope {item.scope_state}</>}{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
-            <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button> <button type="button" onClick={()=>{setSelectedHealthObservation({id:item.id,observer_id:item.observer_id,packet_fingerprint:item.packet_fingerprint,received_at:item.received_at});document.getElementById("observer-health-heading")?.scrollIntoView({behavior:"smooth"});}} aria-label={`Beobachtetes Paket #${item.id} als Health-Check-Ausgangspunkt auswählen`}>Für Health-Check wählen</button></td>
+            <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button> <button type="button" onClick={()=>void (async()=>{
+              try{
+                // The live observer list intentionally only carries a short prefix.
+                // Resolve the full 32-byte SHA-256 through the existing
+                // admin-only, explicitly clicked single-receipt API.
+                const detail=await api<{anchor_id:number;full_packet_fingerprint:string;anchor_received_at:string}>("observer/receipts?id="+item.id);
+                if(detail.anchor_id!==item.id||!/^[0-9a-f]{64}$/i.test(detail.full_packet_fingerprint)||
+                  !detail.full_packet_fingerprint.toLowerCase().startsWith(item.packet_fingerprint.toLowerCase())||
+                  !detail.anchor_received_at){
+                    throw Error("Vollständiger Paketfingerabdruck vom geschützten Backend fehlt oder widerspricht der Empfangsliste.");
+                }
+                setSelectedHealthObservation({id:item.id,observer_id:item.observer_id,packet_fingerprint:detail.full_packet_fingerprint,received_at:detail.anchor_received_at});
+                document.getElementById("observer-health-heading")?.scrollIntoView({behavior:"smooth"});
+              }catch(e){reportError(e)}
+            })()} aria-label={`Beobachtetes Paket #${item.id} als Health-Check-Ausgangspunkt auswählen`}>Für Health-Check wählen</button></td>
           </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
         {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} onClose={()=>setSelectedReceiptId(null)} />}
       </div>}
