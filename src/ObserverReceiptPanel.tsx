@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { adminApi } from "./adminApi";
+
+type Receipt = {
+  id:number;observer_id:string;region:string;received_at:string;
+  reported_at?:string;offset_ms:number;rssi?:number;snr?:number;raw_bytes:number;
+};
+type ReceiptComparison = {
+  anchor_id:number;packet_fingerprint:string;anchor_received_at:string;
+  time_window_seconds:number;observer_count:number;receipt_count:number;
+  truncated:boolean;receipts:Receipt[];evidence:string;
+};
+const displaySignal=(n:number|undefined, unit:string) =>
+  typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
+
+export function ObserverReceiptPanel({observationId,onClose}:{
+  observationId:number;onClose:()=>void;
+}) {
+  const [result,setResult]=useState<ReceiptComparison>();
+  const [status,setStatus]=useState("Empfangsdaten werden zugeordnet.");
+  useEffect(()=>{
+    let cancelled=false;
+    setResult(undefined);
+    setStatus("Empfangsdaten werden zugeordnet.");
+    void adminApi<ReceiptComparison>(`observer/receipts?id=${observationId}`)
+      .then(value=>{
+        if(cancelled)return;
+        if(!value || value.anchor_id!==observationId ||
+          !Array.isArray(value.receipts) ||
+          typeof value.observer_count!=="number" ||
+          typeof value.receipt_count!=="number") {
+          throw Error("Unvollständiger Empfangsvergleich.");
+        }
+        setResult(value);
+        setStatus(value.receipt_count
+          ? "Empfangsdaten aus der geschützten Datenbank geladen."
+          : "Keine zugehörigen Beobachtungen gefunden.");
+      })
+      .catch(err=>{
+        if(!cancelled)setStatus(err instanceof Error ? err.message : "Empfangsvergleich nicht verfügbar.");
+      });
+    return()=>{cancelled=true;};
+  },[observationId]);
+  return <section className="panel" aria-label="Paket-Empfangsvergleich">
+    <div className="actions">
+      <h4>Observer-Empfangsvergleich für Beobachtung #{observationId}</h4>
+      <button type="button" onClick={onClose}>Vergleich schließen</button>
+    </div>
+    <p role="status">{status}</p>
+    {result && <>
+      <p>Gleicher Paketfingerabdruck <code>{result.packet_fingerprint}</code>:
+        {" "}{result.receipt_count} Beobachtungen von {result.observer_count} Observern
+        innerhalb von ±{result.time_window_seconds} Sekunden.</p>
+      <p className="caption">{result.evidence}</p>
+      {result.truncated && <p role="status">
+        Nur die ersten {result.receipts.length} Empfangszeilen sichtbar.
+        Die Observerzahl berücksichtigt alle zugehörigen Datenbankbeobachtungen.
+      </p>}
+      <div className="table-wrap">
+        <table aria-label="Einzelne Observer-Empfangsnachweise">
+          <thead><tr>
+            <th>Observer</th><th>Region</th><th>Empfangen</th>
+            <th>Zeitabweichung</th><th>RSSI</th><th>SNR</th>
+          </tr></thead>
+          <tbody>{result.receipts.map(row=><tr key={row.id}>
+            <td>{row.observer_id}</td>
+            <td>{row.region||"—"}</td>
+            <td>{new Date(row.received_at).toLocaleString("de-DE")}</td>
+            <td>{row.offset_ms>0?"+":""}{row.offset_ms} ms</td>
+            <td>{displaySignal(row.rssi,"dBm")}</td>
+            <td>{displaySignal(row.snr,"dB")}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      {result.observer_count<2 && <p className="caption">
+        Bisher wurde nur ein Observer im Vergleichszeitraum erfasst.
+        Daraus lässt sich keine fehlgeschlagene Weiterleitung ableiten.
+      </p>}
+    </>}
+  </section>;
+}
