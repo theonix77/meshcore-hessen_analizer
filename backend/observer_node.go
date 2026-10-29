@@ -142,7 +142,10 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
-	type pathAggregate struct{ count, hop int; last time.Time }
+	type pathAggregate struct {
+		count, hop int
+		last       time.Time
+	}
 	pathStats := map[string]pathAggregate{}
 	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL ORDER BY received_at DESC LIMIT 5000`, since, prefix)
 	if e != nil {
@@ -152,27 +155,39 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	for rows.Next() {
 		var raw []byte
 		var at time.Time
-		if e = rows.Scan(&raw, &at); e != nil { break }
+		if e = rows.Scan(&raw, &at); e != nil {
+			break
+		}
 		var path []string
-		if json.Unmarshal(raw, &path) != nil { continue }
+		if json.Unmarshal(raw, &path) != nil {
+			continue
+		}
 		for hop, token := range path {
 			if strings.EqualFold(token, prefix) {
 				key := strings.Join(path, ">")
-				a := pathStats[key];a.count++;a.hop=hop
-				if at.After(a.last) { a.last=at };pathStats[key]=a
+				a := pathStats[key]
+				a.count++
+				a.hop = hop
+				if at.After(a.last) {
+					a.last = at
+				}
+				pathStats[key] = a
 				break
 			}
 		}
 	}
-	scanErr = rows.Err();rows.Close()
+	scanErr = rows.Err()
+	rows.Close()
 	if e != nil || scanErr != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
 	for key, a := range pathStats {
-		out.Paths=append(out.Paths,nodePathStat{Path:strings.Split(key,">"),Observations:a.count,LastSeen:a.last.UTC().Format(time.RFC3339Nano),Hop:a.hop,Ambiguous:out.PrefixIdentities>1})
+		out.Paths = append(out.Paths, nodePathStat{Path: strings.Split(key, ">"), Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Hop: a.hop, Ambiguous: out.PrefixIdentities > 1})
 	}
-	sort.Slice(out.Paths,func(i,j int)bool{return out.Paths[i].Observations>out.Paths[j].Observations})
-	if len(out.Paths)>100 { out.Paths=out.Paths[:100] }
+	sort.Slice(out.Paths, func(i, j int) bool { return out.Paths[i].Observations > out.Paths[j].Observations })
+	if len(out.Paths) > 100 {
+		out.Paths = out.Paths[:100]
+	}
 	writeJSON(w, out)
 }
