@@ -53,6 +53,8 @@ export function ObserverSummary() {
         if (!next || next.source!=="admin_observer_metadata" ||
             !Array.isArray(next.observers) || !Array.isArray(next.hourly) ||
             !Array.isArray(next.packet_types) || !Array.isArray(next.shared_observations) ||
+            !Array.isArray(next.diagnostics) || !Array.isArray(next.scope_profiles) ||
+            !Array.isArray(next.observer_packet_profiles) ||
             typeof next.total_observations!=="number" ||
             typeof next.unique_observers!=="number") {
           throw new Error("Unvollständige Observer-Statistik vom Backend.");

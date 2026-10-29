@@ -42,6 +42,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
       packet_types:[{packet_type:2,route_type:1,count:3}],
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
+      diagnostics:[],scope_profiles:[],observer_packet_profiles:[],
     };
     else if(path.endsWith("/config"))data={
       smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,

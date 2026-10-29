@@ -42,6 +42,7 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
   else if(path.endsWith("/observer/summary"))data={
    source:"admin_observer_metadata",window_hours:24,measured_until:new Date().toISOString(),
    total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],
+   diagnostics:[],scope_profiles:[],observer_packet_profiles:[],
   };
   else if(path.endsWith("/config"))data=mockConfig;
   else if(path.endsWith("/observer/network"))data=mockNetwork;
@@ -72,7 +73,7 @@ test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten
   path.endsWith("/observer/health-targets")?{}:
   path.endsWith("/observer/network")?mockNetwork:
   path.endsWith("/config")?mockConfig:
-  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[]}:
+  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[]}:
   path.endsWith("/audit")?{events:[]}:path.endsWith("/accounts")?{accounts:[]}:path.endsWith("/invitations")?{invitations:[]}:
   path.endsWith("/security-alerts")?{alerts:[]}:path.endsWith("/backups")?{status:"not_configured",backups:[]}:
   {status:"ok"};
