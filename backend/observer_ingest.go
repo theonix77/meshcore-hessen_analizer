@@ -1,7 +1,6 @@
 package main
 
 import (
- "database/sql"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
