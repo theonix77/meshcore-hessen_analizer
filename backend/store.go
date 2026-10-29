@@ -224,7 +224,12 @@ func (s *MariaDB) start() error {
 	if retention < 1 || retention > 365 {
 		retention = 30
 	}
-	if _, err := s.db.ExecContext(ctx, "DELETE FROM observer_observations WHERE received_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)", retention); err != nil {
+	// The same operator-defined retention applies to opt-in MHC metadata.
+ // Receipt rows are ON DELETE CASCADE, so no orphan correlations remain.
+ if _, err := s.db.ExecContext(ctx, "DELETE FROM observer_mhc_sessions WHERE ends_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)", retention); err != nil {
+  return fmt.Errorf("metadata maintenance MHC retention: %w", err)
+ }
+ if _, err := s.db.ExecContext(ctx, "DELETE FROM observer_observations WHERE received_at<DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)", retention); err != nil {
 		return fmt.Errorf("metadata maintenance observer retention: %w", err)
 	}
 	return nil
