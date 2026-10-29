@@ -45,9 +45,10 @@ describe("Official MeshCore local channels - privacy and controlled sending",()=
    async close(){},
   };
   await expect(n.loadChannels()).resolves.toEqual([{index:0,name:"Public"},{index:1,name:"#HE-Test"}]);
-  await expect(n.sendChannelText(1,"Test")).resolves.toBeUndefined();
+  await expect(n.sendChannelText(1,"PRIVATE_PAYLOAD_92")).resolves.toBeUndefined();
   expect(cmds.map(x=>x[0])).toEqual([31,31,3]);
-  expect(n.events.every(x=>!x.detail.includes("Test"))).toBe(false); // event labels may say "Test", but not the message
+  expect(n.events.some(x=>x.type==="Nachricht")).toBe(true);
+  expect(n.events.map(x=>x.detail).join(" ")).not.toContain("PRIVATE_PAYLOAD_92");
   expect(n.events.every(x=>!x.detail.includes("Public")&&!x.detail.includes("#HE-Test"))).toBe(true);
  });
  it("fails closed before radio use when channel wasn't explicitly loaded",async()=>{
