@@ -66,6 +66,28 @@ func normalizeExpectedObservers(values []string) ([]string, error) {
 	sort.Strings(result)
 	return result, nil
 }
+// A packet heard only by non-target observers must never count as successful
+// coverage of the explicitly selected target group.
+func healthTargetStatus(expected []string, found map[string]bool, end, now time.Time) string {
+	if len(expected) == 0 {
+		for _, seen := range found {
+			if seen {
+				return "beobachtet"
+			}
+		}
+	} else {
+		for _, id := range expected {
+			if found[id] {
+				return "beobachtet"
+			}
+		}
+	}
+	if now.Before(end) {
+		return "nicht bestimmbar"
+	}
+	return "nicht beobachtet"
+}
+
 func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, error) {
 	start, e := time.Parse(time.RFC3339, input.StartsAt)
 	if e != nil {
@@ -236,16 +258,7 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 				item.Observers = append(item.Observers, healthObserverResult{ObserverID: id, Status: status})
 			}
 		}
-		item.Status = "nicht beobachtet"
-		if time.Now().UTC().Before(end) {
-			item.Status = "nicht bestimmbar"
-		}
-		for _, x := range item.Observers {
-			if x.Status == "beobachtet" {
-				item.Status = "beobachtet"
-				break
-			}
-		}
+		item.Status = healthTargetStatus(item.ExpectedObservers, found, end, time.Now().UTC())
 		result = append(result, item)
 	}
 	if rows.Err() != nil {
