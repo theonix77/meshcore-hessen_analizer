@@ -16,6 +16,7 @@ import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstan
 import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
 import { readBatteryMilliVolts } from "./meshcoreBattery";
+import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./localChannels";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -67,6 +68,7 @@ export class NodeClient {
   deviceInfo?: DeviceInfo;
   firmware = "Unbekannt";
   batteryMilliVolts?: number;
+  channels: LocalChannel[] = [];
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -127,6 +129,7 @@ export class NodeClient {
       this.protocol = 0;
       this.firmware = "Unbekannt";
       this.batteryMilliVolts = undefined;
+      this.channels = [];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -332,6 +335,64 @@ export class NodeClient {
   }
   traceCapabilities() { return traceCapabilities(this.deviceInfo); }
   supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
+  /** GET_CHANNEL does return secrets, but we keep only the local name/index. */
+  async loadChannels(): Promise<LocalChannel[]> {
+    if (!this.connected || !this.transport || this.protocol<3)
+      throw Error("Kanalabfrage benötigt einen kompatiblen verbundenen Companion.");
+    if (this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; Kanalabfrage später wiederholen.");
+    const reported = this.deviceInfo?.maxChannels;
+    if (!Number.isInteger(reported) || reported===undefined || reported<1 || reported>32)
+      throw Error("Gemeldete Kanalanzahl fehlt oder wurde für diese Version nicht geprüft.");
+    this.busy=true;
+    this.channels=[];
+    this.emit();
+    const results:LocalChannel[]=[];
+    try {
+      for(let idx=0;idx<reported;idx++){
+        const response=await this.request(
+          new Uint8Array([Official.CommandCodes.GetChannel,idx]),
+          b=>b[0]===Official.ResponseCodes.ChannelInfo,
+        );
+        const channel=parseLocalChannelInfo(response);
+        if(channel.index!==idx)
+          throw Error("Companion gab einen anderen Kanalindex als angefragt zurück.");
+        if(channel.name)results.push(channel);
+      }
+      this.channels=results;
+      this.event("Gerätestatus",results.length+" lokale Kanalnamen gelesen; Geheimnisse nicht übernommen.");
+      return [...results];
+    } catch(e) {
+      this.channels=[];
+      throw e;
+    } finally {
+      this.busy=false;this.emit();
+    }
+  }
+
+  /** User-confirmed channel text: a device OK is NOT an RF delivery receipt. */
+  async sendChannelText(channelIndex:number, text:string): Promise<void> {
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Kanalversand benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; Kanalnachricht nicht versendet.");
+    if(!this.channels.some(c=>c.index===channelIndex&&c.name))
+      throw Error("Kanal muss vorher ausdrücklich vom Gerät gelesen werden.");
+    if(Date.now()-this.lastSend<15000)
+      throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
+    const command=encodeLocalChannelText(channelIndex,text,Math.floor(Date.now()/1000));
+    this.busy=true;
+    this.lastSend=Date.now();
+    this.emit();
+    try {
+      await this.request(command,b=>b[0]===Official.ResponseCodes.Ok);
+      // Never put user text, channel names or keys into LocalEvent/history.
+      this.event("Nachricht","Kanaltext an Companion übergeben; keine Funkzustellung bestätigt.");
+    } finally {
+      this.busy=false;this.emit();
+    }
+  }
+
   /** Official GET_BATTERY_VOLTAGE: a device-local read, not a radio send. */
   async readBatteryVoltage(): Promise<number> {
     if (!this.connected || !this.transport)
@@ -454,6 +515,7 @@ export class NodeClient {
     this.transport = undefined;
     this.connected = false;
     this.batteryMilliVolts=undefined;
+    this.channels=[];
     this.connectionKind=undefined;
     this.currentConnectionId=undefined;
     this.lastDisconnectAt=new Date().toISOString();

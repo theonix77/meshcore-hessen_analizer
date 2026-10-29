@@ -21,6 +21,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { LocalRxRadar } from "./LocalRxRadar";
+import { LocalChannelPanel } from "./LocalChannelPanel";
 import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
 import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
@@ -465,6 +466,7 @@ function App() {
                 {node.traceCapabilities().status}
               </p>}
             </article>
+            <LocalChannelPanel node={node} demo={demo}/>
             <article className="panel">
               <h2>Lokale Einstellungen sichern</h2>
               <p className="caption">Exportiert ausschließlich öffentliche Stationskennungen und gespeicherte Routen. Keine Nachrichten, Schlüssel, Empfangslogs oder Kontakteinträge mit persönlichen Namen.</p>
