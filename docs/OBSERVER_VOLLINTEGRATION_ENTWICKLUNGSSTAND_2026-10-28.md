@@ -97,6 +97,35 @@ Open-Source-Vergleich:
    dürfen neue Dienststatuswerte nicht überschreiben. Ein neuer
    Parallel-Restart-Regressionstest ist ergänzt.
 
+## Ergänzung 29.10.2026: Einzelpaket-Empfangsbeweise und Export
+
+- `backend/observer_receipts.go` bietet `GET /api/admin/observer/receipts?id=N`
+  ausschließlich für angemeldete Admins. Der ausgewählte Datensatz wird
+  über **seinen vollständigen 32-Byte-SHA-256-Fingerabdruck** in der MariaDB
+  mit anderen Empfangsbeobachtungen innerhalb von ±30 Sekunden korreliert.
+  Ergebnis: tatsächliche Empfangszeiten/Offsets, Observer/Region und
+  gegebenenfalls RSSI/SNR; höchstens 250 Beobachtungsdetails, zusätzliche
+  Gesamtanzahl zur Begrenzungsanzeige. Das API überträgt **kein** Raw-Hex,
+  keine Nachricht, keinen MQTT-Topic, Schlüssel oder Standort.
+- `src/ObserverReceiptPanel.tsx` und `src/Admin.tsx` erlauben den
+  **manuellen Drilldown aus der bisherigen Empfangshistorie**. Wird nur ein
+  Observer gefunden, wird ausdrücklich **kein Weiterleitungsfehler**
+  behauptet. Ein Fingerprintvergleich ist auch bei zwei Empfängern
+  keine bestätigte Zustellung und keine Route.
+- `src/observerCsv.ts` war bereits im Draft-Branch implementiert;
+  `src/ObserverSummary.tsx` bindet jetzt einen expliziten Download-Button
+  für die **aktuell gefilterte** aggregierte Observer-Ansicht ein.
+  CSV-Strings werden vor Spreadsheet-Formeleinschleusung geschützt.
+- Neue `backend/observer_receipts_test.go` und erweiterte
+  `tests/observer-summary.spec.ts` dokumentieren die vorgesehenen
+  Negativ-/Funktionsprüfungen. **Sie wurden in der lokalen Chatumgebung
+  noch nicht ausgeführt** und dürfen nicht als PASS gezählt werden.
+- Fachliche Gesamtbestandsaufnahme sämtlicher ursprünglicher sechs
+  Referenzfamilien: [verbindliche Integrationsmatrix
+  29.10.2026](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md).
+  **Keine dieser Familien darf allein wegen ihrer aktuell vorhandenen
+  Teiladapter als vollständig erledigt ausgegeben werden.**
+
 ## Tests, und was diese Tests tatsächlich abdecken
 
 Neue/erweiterte Dateien:
