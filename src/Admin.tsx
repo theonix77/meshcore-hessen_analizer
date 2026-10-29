@@ -56,12 +56,21 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
   const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
   const [observerNotice,setObserverNotice] = useState("");
+  const [observerLivePaused,setObserverLivePaused] = useState(false);
   const [observerHasMore,setObserverHasMore] = useState(false);
   const [observerNextCursor,setObserverNextCursor] = useState(0);
   const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
     if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
+    const filterSearch=observerFilters.search.trim().toLowerCase();
+    if(observerFilters.observer&&event.observer_id!==observerFilters.observer)return;
+    if(observerFilters.region&&(event.region||"")!==observerFilters.region)return;
+    if(observerFilters.packet_type&&String(event.packet_type??"")!==observerFilters.packet_type)return;
+    if(observerFilters.route_type&&String(event.route_type??"")!==observerFilters.route_type)return;
+    if(observerFilters.scope_state&&(event.scope_state||"unscoped")!==observerFilters.scope_state)return;
+    if(observerFilters.transport_code1&&(event.transport_code1||"")!==observerFilters.transport_code1.toLowerCase())return;
+    if(filterSearch&&![event.observer_id,event.region||"",event.packet_fingerprint].some(value=>value.toLowerCase().includes(filterSearch)))return;
     const record:ObserverObservation = {
       id:event.id, observer_id:event.observer_id, region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
@@ -74,7 +83,7 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
       if(items.some(existing => existing.id===record.id)) return items;
       return [record,...items].sort((a,b)=>b.id-a.id).slice(0,200);
     });
-  }, []);
+  }, [observerFilters]);
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
   const [backupError,setBackupError] = useState("");
   const [backupNotice,setBackupNotice] = useState("");
@@ -480,7 +489,8 @@ export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}
           <button className="primary" disabled={busy}>Sicher speichern</button>
         </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
         <h3>Interne Empfangsauswertung</h3>
-        <ObserverLiveStream onObservation={onStreamObservation} />
+        <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
+        <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
         <ObserverSummary />
         <ObserverNetworkExplorer />
         <ObserverHealthChecks csrf={csrf} localTraces={localTraces} />

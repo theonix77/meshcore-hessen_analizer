@@ -30,8 +30,10 @@ function streamUrl(after?: number): string {
  */
 export function ObserverLiveStream({
   onObservation,
+  paused=false,
 }: {
   onObservation: (item: ObserverLiveMessage) => void;
+  paused?:boolean;
 }) {
   const [status, setStatus] = useState("Echtzeitkanal wird verbunden.");
   const [received, setReceived] = useState(0);
@@ -62,6 +64,7 @@ export function ObserverLiveStream({
               typeof item.received_at !== "string" ||
               typeof item.packet_fingerprint !== "string") return;
           lastID = item.id;
+          if(paused)return;
           onObservation(item);
           setReceived(n => n + 1);
         } catch {
@@ -92,9 +95,9 @@ export function ObserverLiveStream({
         socket.close();
       }
     };
-  }, [onObservation]);
+  }, [onObservation,paused]);
   return <section aria-label="Observer-Echtzeitstatus">
-    <p role="status">{status} {received > 0 ? `· ${received} neue Beobachtungen in dieser Sitzung` : ""}</p>
+    <p role="status">{paused?"Liveanzeige pausiert; gespeicherte Historie bleibt verfügbar.":status} {received > 0 ? `· ${received} neue Beobachtungen in dieser Sitzung` : ""}</p>
     <p className="caption">
       Der geschützte WebSocket liefert ausschließlich neu gespeicherte Empfangsmetadaten.
       Fehlende Pakete, erfolgreiche Weiterleitung und Zustellung lassen sich daraus nicht beweisen.
