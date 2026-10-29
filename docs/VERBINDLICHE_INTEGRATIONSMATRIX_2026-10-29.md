@@ -136,7 +136,7 @@ kompatiblen Komponenten im **selben** Analyzer abgedeckt.
 | Timeout-Diagnose | **Vorhanden:** `traceDiagnosis.ts` | Verbindungs- und Funkursachen nicht unbewiesen behaupten |
 | Testhistorie | **Vorhanden:** `storage.ts`, `main.tsx` | Persistenz-/Importregression |
 | Testvergleich | **Vorhanden:** `traceComparison.ts`, `TraceComparisonPanel.tsx` | reale Hop-/SNR-Messdaten prüfen |
-| Export/Berichte | **Teilweise:** `storage.ts`, CSV/JSON und Diagnosebericht | Formatvollständigkeit und belastbaren Export mit Originalfunktionen abgleichen |
+| Export/Berichte | **Vorhanden:** datensparsame JSON-/CSV-Historie, technischer Diagnosebericht mit Route, Hashbreite, Firmware, Companion-Protokoll, Antwortzeit, Hop-/End-SNR, Herkunft und Messgrenze sowie eigener CSV-Export des Zwei-Test-Vergleichs | Hardwareabnahme |
 
 ## Verbindliche Endabnahme-Gates
 
