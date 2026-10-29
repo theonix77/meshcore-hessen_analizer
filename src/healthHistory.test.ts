@@ -26,11 +26,17 @@ describe("MHC-kompatible Zielgruppenabdeckung statt ungleicher Empfangszahlen",(
   expect(scored[0]).toMatchObject({percent:null,pending:1});
   expect(scored[1]).toMatchObject({percent:null,targets:0,scope:"no-targets"});
  });
+ it("kennzeichnet Inhaltskandidaten im exportierten Health-Check-Vergleich",()=>{
+  const item=make({match_mode:"content"});
+  const scored=scoreHealthHistory([item]);
+  expect(scored[0].matchMode).toBe("content");
+  expect(healthHistoryCsv([item])).toContain(';"explicit-targets";"content"');
+ });
  it("schützt alle freitextlichen CSV-Zellen und exportiert nur aggregierte Metadaten",()=>{
   const result=healthHistoryCsv([make({label:'=HYPERLINK("https://invalid")'})]);
   expect(result).toContain('"\'=HYPERLINK(""https://invalid"")"');
   expect(result.split("\r\n")).toHaveLength(2);
-  expect(result).toContain(';"50";"5";"explicit-targets"');
+  expect(result).toContain(';"50";"5";"explicit-targets";"frame"');
   expect(result).not.toContain("packet_fingerprint");
  });
 });

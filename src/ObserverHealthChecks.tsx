@@ -18,7 +18,7 @@ export type LocalTraceCandidate={id:string;at:string;status:string};
 
 function download(name:string,type:string,body:string){const url=URL.createObjectURL(new Blob([body],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 export function localDateTimeValue(value:string|number){const date=new Date(value);if(Number.isNaN(date.getTime()))return "";return new Date(date.getTime()-date.getTimezoneOffset()*60_000).toISOString().slice(0,16)}
-export function healthCsv(item:HealthCheck){return ["observer;status;receipts;first_seen;offset_ms;avg_rssi;avg_snr",...timedHealthReceipts(item.observers).map(({receipt:x,offsetMs})=>[x.observer_id,x.status,String(x.receipts),x.first_seen??"",offsetMs===null?"":String(offsetMs),x.average_rssi===undefined?"":String(x.average_rssi),x.average_snr===undefined?"":String(x.average_snr)].map(csvField).join(";"))].join("\r\n")}
+export function healthCsv(item:HealthCheck){return ["match_mode;observer;status;receipts;first_seen;offset_ms;avg_rssi;avg_snr",...timedHealthReceipts(item.observers).map(({receipt:x,offsetMs})=>[item.match_mode??"frame",x.observer_id,x.status,String(x.receipts),x.first_seen??"",offsetMs===null?"":String(offsetMs),x.average_rssi===undefined?"":String(x.average_rssi),x.average_snr===undefined?"":String(x.average_snr)].map(csvField).join(";"))].join("\r\n")}
 
 export function ObserverHealthChecks({csrf,localTraces=[],selectedObservation}:{csrf:string;localTraces?:LocalTraceCandidate[];selectedObservation?:SelectedHealthObservation|null}){
  const[items,setItems]=useState<HealthCheck[]>([]),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);

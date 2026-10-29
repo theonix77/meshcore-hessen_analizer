@@ -23,6 +23,7 @@ export function privateHealthSummaryHtml(item:HealthHistoryItem):string{
   "</head><body><main><h1>Aggregierter MeshCore-Empfangsbericht</h1>",
   '<p>Ausgewählte Zielgruppe · keine Aussage über Funkzustellung, Reichweite oder Weiterleitung.</p>',
   "<dl>",
+  "<dt>Zuordnung</dt><dd>"+(score.matchMode==="content"?"Gleicher Paketinhalt (nur Beobachtungskandidat, kein Weiterleitungsbeweis)":"Exakt gleicher Funkframe oder TRACE-Tag")+"</dd>",
   "<dt>Testbeginn (UTC)</dt><dd>"+format(score.startsAt)+"</dd>",
   "<dt>Testende (UTC)</dt><dd>"+format(score.endsAt)+"</dd>",
   "<dt>Ziel-Observer</dt><dd>"+score.targets+"</dd>",

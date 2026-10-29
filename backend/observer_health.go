@@ -288,7 +288,7 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 		if item.MatchMode=="content" {item.RoutingEvidence="Inhaltsgleiche Pfadkandidaten sind nur zeitnahe Beobachtungen, kein Zustell- oder Weiterleitungsbeweis."}
 		for _, path := range item.Paths {
 			if len(path.Path) > 1 {
-				item.RoutingEvidence = "Mindestens eine öffentliche Mehrhop-Pfadfolge wurde zum Testpaket beobachtet. Sie belegt die gemeldete Folge, aber weder eine eindeutige Kausalität noch Ende-zu-Ende-Zustellung."
+				if item.MatchMode=="content" {item.RoutingEvidence="Mehrhop-Pfadfolgen wurden zu inhaltsgleichen Paketkandidaten beobachtet. Daraus folgt kein nachgewiesener Weiterleitungspfad, Sender oder Zustellbeleg."} else {item.RoutingEvidence = "Mindestens eine öffentliche Mehrhop-Pfadfolge wurde zum Testpaket beobachtet. Sie belegt die gemeldete Folge, aber weder eine eindeutige Kausalität noch Ende-zu-Ende-Zustellung."}
 				break
 			}
 		}
