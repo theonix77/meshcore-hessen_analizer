@@ -7,18 +7,22 @@ type Catalog={source:string;window_hours:number;region:string;targets:Target[];i
 /** Explicit opt-in: recent MQTT activity never silently becomes test coverage. */
 export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}){
  const[hours,setHours]=useState(24),[region,setRegion]=useState("");
+ const[checked,setChecked]=useState<string[]>([]);
  const[data,setData]=useState<Catalog|null>(null),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
   const params=new URLSearchParams({hours:String(hours)});
   if(region)params.set("region",region);
-  setData(null);
+  setData(null);setChecked([]);
   void adminApi<Catalog>("observer/health-targets?"+params.toString())
    .then(x=>{if(active){setData(x);setError("");}})
    .catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:String(e));}});
   return()=>{active=false};
  },[hours,region]);
- const selected=data?.targets.slice(0,10)??[];
+ const candidates=data?.targets.slice(0,50)??[];
+ const known=new Set(candidates.map(x=>x.observer_id));
+ const selected=checked.filter(x=>known.has(x));
+ const toggle=(id:string,value:boolean)=>setChecked(old=>value?[...old.filter(x=>x!==id),id].slice(0,10):old.filter(x=>x!==id));
  return <div className="panel" aria-label="Observer für Health-Check auswählen">
   <h4>Zuletzt aktive Observer als Testziele</h4>
   <p className="caption">Nur gespeicherte MQTT-Empfänge. Aktivität bedeutet weder „online“ noch Funkreichweite. Die Übernahme erfolgt ausschließlich auf Klick.</p>
@@ -30,11 +34,11 @@ export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}
   </div>
   {error&&<p role="status">{error}</p>}
   {data&&<><p className="caption">{data.targets.length} zuletzt beobachtete Kennungen im gewählten Zeitfenster (höchstens 50 angezeigt). {data.interpretation}</p>
-   {selected.length>0?<><div className="table-wrap"><table aria-label="Aktive Observer-Kandidaten">
-    <thead><tr><th>Observer</th><th>Empfänge</th><th>Zuletzt beobachtet</th></tr></thead>
-    <tbody>{selected.map(x=><tr key={x.observer_id}><td>{x.observer_id}</td><td>{x.observations}</td><td>{new Date(x.last_seen).toLocaleString("de-DE")}</td></tr>)}</tbody>
+   {candidates.length>0?<><p className="caption">Bis zu zehn Ziel-Observer ausdrücklich auswählen. Keine automatische Übernahme.</p><div className="table-wrap"><table aria-label="Aktive Observer-Kandidaten">
+    <thead><tr><th>Testziel</th><th>Observer</th><th>Empfänge</th><th>Zuletzt beobachtet</th></tr></thead>
+    <tbody>{candidates.map(x=><tr key={x.observer_id}><td><input type="checkbox" aria-label={`Observer ${x.observer_id} als Testziel`} checked={selected.includes(x.observer_id)} disabled={!selected.includes(x.observer_id)&&selected.length>=10} onChange={e=>toggle(x.observer_id,e.target.checked)}/></td><td>{x.observer_id}</td><td>{x.observations}</td><td>{new Date(x.last_seen).toLocaleString("de-DE")}</td></tr>)}</tbody>
    </table></div>
-   <button type="button" onClick={()=>onSelect(selected.map(x=>x.observer_id))}>Diese {selected.length} Observer als Zielgruppe übernehmen</button>
+   <button type="button" disabled={selected.length===0} onClick={()=>onSelect(selected)}>Diese {selected.length} ausgewählten Observer als Zielgruppe übernehmen</button>
    </>:<p className="empty">Keine zuletzt empfangenden Observer in diesem Zeitraum oder dieser Region.</p>}
   </>}
  </div>;
