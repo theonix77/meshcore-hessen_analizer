@@ -5,6 +5,10 @@ import {ObserverHealthTargets} from "./ObserverHealthTargets";
 import {HealthCoverageSummary} from "./HealthCoverageSummary";
 import {timedHealthReceipts} from "./healthReceiptTiming";
 import {healthHistoryCsv,scoreHealthHistory} from "./healthHistory";
+import {healthWindowFromObservation} from "./observationHealthDraft";
+export type SelectedHealthObservation={
+ id:number;observer_id:string;packet_fingerprint:string;received_at:string;
+};
 
 type ObserverResult={observer_id:string;status:"beobachtet"|"nicht beobachtet"|"nicht bestimmbar";receipts:number;first_seen?:string;last_seen?:string;average_rssi?:number;average_snr?:number};
 type PathEvidence={path:string[];receipts:number;observers:number};
@@ -15,9 +19,10 @@ function download(name:string,type:string,body:string){const url=URL.createObjec
 export function localDateTimeValue(value:string|number){const date=new Date(value);if(Number.isNaN(date.getTime()))return "";return new Date(date.getTime()-date.getTimezoneOffset()*60_000).toISOString().slice(0,16)}
 export function healthCsv(item:HealthCheck){return ["observer;status;receipts;first_seen;offset_ms;avg_rssi;avg_snr",...timedHealthReceipts(item.observers).map(({receipt:x,offsetMs})=>[x.observer_id,x.status,String(x.receipts),x.first_seen??"",offsetMs===null?"":String(offsetMs),x.average_rssi===undefined?"":String(x.average_rssi),x.average_snr===undefined?"":String(x.average_snr)].map(csvField).join(";"))].join("\r\n")}
 
-export function ObserverHealthChecks({csrf,localTraces=[]}:{csrf:string;localTraces?:LocalTraceCandidate[]}){
+export function ObserverHealthChecks({csrf,localTraces=[],selectedObservation}:{csrf:string;localTraces?:LocalTraceCandidate[];selectedObservation?:SelectedHealthObservation|null}){
  const[items,setItems]=useState<HealthCheck[]>([]),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const[draft,setDraft]=useState({label:"",packet_fingerprint:"",trace_tag:"",starts_at:"",ends_at:"",expected_observers:""});
+ useEffect(()=>{if(!selectedObservation)return;try{const selected=healthWindowFromObservation(selectedObservation);setDraft(v=>({...v,label:selected.label,packet_fingerprint:selected.fingerprint,trace_tag:"",starts_at:localDateTimeValue(selected.startsAt),ends_at:localDateTimeValue(selected.endsAt)}));setNotice(`Empfang #${selected.id} als Vorschlag übernommen. Bitte prüfen, ob dies wirklich dein eigenes Testpaket ist; die Beobachtung allein beweist keine Sendung oder Zustellung.`);}catch(e){setNotice(e instanceof Error?e.message:String(e));}},[selectedObservation]);
  const load=()=>adminApi<{health_checks:HealthCheck[]}>("observer/health-checks").then(x=>setItems(x.health_checks)).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
  useEffect(()=>{void load();const timer=setInterval(()=>void load(),15000);return()=>clearInterval(timer)},[]);
  async function create(e:FormEvent){e.preventDefault();setBusy(true);setNotice("");try{await adminApi("observer/health-checks",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({...draft,trace_tag:draft.trace_tag?Number(draft.trace_tag):undefined,starts_at:new Date(draft.starts_at).toISOString(),ends_at:new Date(draft.ends_at).toISOString(),expected_observers:draft.expected_observers.split(",").map(x=>x.trim()).filter(Boolean)})});setDraft(v=>({...v,label:"",packet_fingerprint:"",trace_tag:""}));await load();setNotice("Health-Check gespeichert. Ergebnisse beruhen ausschließlich auf tatsächlichen Empfangszeilen.")}catch(error){setNotice(error instanceof Error?error.message:String(error))}finally{setBusy(false)}}
