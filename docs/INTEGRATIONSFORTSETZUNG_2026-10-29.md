@@ -29,6 +29,48 @@ als ausgeführt oder bestanden nachgewiesen**:
 
 Diese zwei Abschnitte dienen der Fehlzuordnungs-/SDK-Vervollständigung, **nicht** als Nachweis der kompletten sechs Quellen oder der automatischen MHC-GroupText-Testcode-Korrelation. Vor Abschluss sind die tatsächlichen GitHub-Dateien mit lokaler Go-/MariaDB-/Frontend-/Browserumgebung zu testen und CI-/Hardware-Gates separat zu protokollieren.
 
+## Pfadunabhängige Beobachtungskandidaten – Integrationsstand 29.10.2026
+
+Konkreter Datenfluss: freigegebenes MQTT-Raw-Frame am geschützten
+Subscriber → nur während des Parsens extrahierter öffentlicher Header und
+opaker Payload → SHA-256 nach MeshCore-Referenz
+`meshcore-dev/MeshCore@81dbae592ffad40b4212bc0b37e82b38da08f4bc/src/Packet.cpp`
+(`SHA256(packet_type || payload)`, bei TRACE
+`SHA256(packet_type || path_len || payload)`) → neue nullable
+MariaDB-Spalte `packet_content_hash` mit Index auf `received_at`
+(**Migration 018**, in `backend/store.go` eingebettet) →
+ausschließlich admin/2FA-geschützter
+`GET /api/admin/observer/path-candidates?id=` →
+bestehende `ObserverReceiptPanel`-UI mit ausdrücklich ausgelöster Kandidatensuche.
+Der Zwei-Observer-Vergleich hat getrennte,
+optional wählbare Modi **exakte Raw-Frame-SHA-256** versus
+**pfadunabhängige Paketinhalt-SHA-256**.
+
+Commits dieses Durchlaufs (alle auf Draft-PR #7, kein produktiver Eingriff):
+- `6552a9ab`: Ingest-Normalisierung, Migration 018 und Go-Parserregression.
+- `55ceb912`: neue serverseitige geschützte Pfadkandidaten-API, zeitlicher ±30-s-Filter und DB-Regressionstests einschließlich Legacy-NULL.
+- `b9b82c12`: vorhandene Empfangsdetail-UI inklusive opt-in-Pfadkandidaten und Playwright-Mock.
+- `d66866dd`: Beacon-kompatibler Zwei-Observer-Modus Frame/Inhalt mit serverseitig auf zwei erlaubte SQL-Spalten festgelegtem Query, NULL-Ausschluss, 30-s-Korrelation und Datenbank-Regressionstests.
+- `9e7a3944`: Migration 018 tatsächlich in die Go-Embed- und versionierte Migrationsliste aufgenommen; Schema-Regressionsprüfung.
+- `3949a048`: fehlertoleranter UI-Moduswechsel mit Schutz vor verspäteten Vergleichsantworten sowie API-Rollen-/ID-Negativtests.
+
+**Abgrenzung:** Der Inhalt wird nicht entschlüsselt, sondern nur in Form
+eines SHA-256-Digests verarbeitet. In MariaDB verbleiben ausschließlich
+dieses Digest und die bisherigen freigegebenen Empfangsmetadaten, keine
+Rohpakete, Kanalgeheimnisse oder Klartexte. Ein inhaltsgleicher Hash kann
+aus Wiederholungen/Mehrfachsenden oder identischen Inhalten entstehen –
+er belegt weder tatsächliche Kanten, Absender, Route noch Zustellung.
+Zeitbezug: serverseitige DB-Empfangszeit, maximal ±30 Sekunden.
+Die neue Identität ist **nur für bekannte v1-Frames** freigeschaltet;
+v2/future/unknown und historische Rows bleiben unzugeordnet.
+Alte historische Rohframes sind absichtlich nicht rückholbar.
+
+**Noch nicht ausgeführt:** vollständiger Go-/MariaDB-Testlauf inkl.
+Migration 018, Frontend-Build, Vitest/Playwright, Mehrbroker- und
+Hardwareabnahme. Neue Tests sind commitet, nicht als bestanden belegt.
+Die komplette MHC-Testkanal-GroupText-Markerentschlüsselung bleibt
+ausdrücklich offen und wird nicht durch Payload-Hashing ersetzt.
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
