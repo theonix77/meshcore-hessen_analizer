@@ -31,6 +31,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     };
     else if(path.endsWith("/observer/receipts"))data={
       anchor_id:17,packet_fingerprint:"cafebabe11223344",
+      path_hashes:["a1"],
       anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
       observer_count:2,receipt_count:2,truncated:false,
       evidence:"Nur ein Beobachtungsnachweis; kein Zustellbeweis.",
@@ -133,6 +134,20 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Gleicher Inhalt, abweichender Frame");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Exakter Frame");
   await expect(detail).toContainText("kein Beweis einer Funkstrecke");
+  await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Ankerfolge ist Präfix des Kandidaten");
+  await detail.getByLabel("Nur abweichende Funkframes anzeigen").check();
+  await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).not.toContainText("Exakter Frame");
+  const csvRequest=page.waitForEvent("download");
+  await detail.getByRole("button",{name:"Angezeigte Pfadkandidaten als CSV exportieren"}).click();
+  const candidateArchive=await csvRequest;
+  expect(candidateArchive.suggestedFilename()).toBe("observer-pfadkandidaten-17.csv");
+  let candidateCsv="";
+  const dataStream=await candidateArchive.createReadStream();
+  for await(const part of dataStream) candidateCsv+=part.toString();
+  expect(candidateCsv).toContain("RP-B");
+  expect(candidateCsv).toContain("Ankerfolge ist Präfix des Kandidaten");
+  expect(candidateCsv).not.toContain("mqtt-secret");
+
   await detail.getByRole("button",{name:"Vergleich schließen"}).click();
   await expect(detail).toHaveCount(0);
 });
