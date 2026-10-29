@@ -44,3 +44,24 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 		t.Fatalf("unexpected detail: %+v", out)
 	}
 }
+
+func TestBuildNodeAdvertAnalyticsKeepsAvailabilityEvidenceBounded(t *testing.T) {
+	now := time.Date(2026, 10, 29, 12, 30, 0, 0, time.UTC)
+	out := observerNodeDetail{
+		Observations: 12,
+		Timeline: []nodeTimelinePoint{
+			{Hour: "2026-10-28T11:00:00Z", Count: 5},
+			{Hour: "2026-10-29T10:00:00Z", Count: 7},
+		},
+	}
+	buildNodeAdvertAnalytics(&out, 48, now.Add(-48*time.Hour), now)
+	if out.Analytics.ObservedHours != 2 || out.Analytics.WindowHours != 48 {
+		t.Fatalf("unexpected analytics: %+v", out.Analytics)
+	}
+	if out.Analytics.AdvertAvailability == nil || *out.Analytics.AdvertAvailability <= 0 || *out.Analytics.AdvertAvailability > 100 {
+		t.Fatalf("invalid availability: %+v", out.Analytics.AdvertAvailability)
+	}
+	if out.Analytics.AveragePerDay != 6 || len(out.Heatmap) != 2 || out.Analytics.LongestSilenceMS <= 0 {
+		t.Fatalf("missing derived analytics: %+v heat=%+v", out.Analytics, out.Heatmap)
+	}
+}

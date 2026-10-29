@@ -36,6 +36,22 @@ type nodePathStat struct {
 	Hop          int      `json:"hop"`
 	Ambiguous    bool     `json:"ambiguous"`
 }
+type nodeHeatmapCell struct {
+	DayOfWeek int `json:"day_of_week"`
+	Hour      int `json:"hour"`
+	Count     int `json:"count"`
+}
+type nodeHopBucket struct {
+	Hop          int `json:"hop"`
+	Observations int `json:"observations"`
+}
+type nodeAnalyticsSummary struct {
+	ObservedHours      int      `json:"observed_hours"`
+	WindowHours        int      `json:"window_hours"`
+	AdvertAvailability *float64 `json:"advert_availability_pct,omitempty"`
+	AveragePerDay      float64  `json:"average_adverts_per_day"`
+	LongestSilenceMS   int64    `json:"longest_silence_ms"`
+}
 type observerNodeDetail struct {
 	Source           string                    `json:"source"`
 	ID               string                    `json:"id"`
@@ -53,6 +69,9 @@ type observerNodeDetail struct {
 	Latitude         *float64                  `json:"latitude,omitempty"`
 	Longitude        *float64                  `json:"longitude,omitempty"`
 	Paths            []nodePathStat            `json:"paths"`
+	Heatmap          []nodeHeatmapCell         `json:"uptime_heatmap"`
+	HopDistribution  []nodeHopBucket           `json:"hop_distribution"`
+	Analytics        nodeAnalyticsSummary      `json:"analytics"`
 }
 
 func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ adminSession) {
@@ -72,7 +91,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
-	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
+	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
@@ -121,6 +140,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
+	buildNodeAdvertAnalytics(&out, hours, since, time.Now().UTC())
 	rows, e = s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY 1 ORDER BY 1 LIMIT 721`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
@@ -189,5 +209,74 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	if len(out.Paths) > 100 {
 		out.Paths = out.Paths[:100]
 	}
+	hopCounts := map[int]int{}
+	if out.PrefixIdentities == 1 {
+		for _, path := range out.Paths {
+			hopCounts[path.Hop] += path.Observations
+		}
+	}
+	for hop, count := range hopCounts {
+		out.HopDistribution = append(out.HopDistribution, nodeHopBucket{Hop: hop, Observations: count})
+	}
+	sort.Slice(out.HopDistribution, func(i, j int) bool { return out.HopDistribution[i].Hop < out.HopDistribution[j].Hop })
 	writeJSON(w, out)
+}
+
+func buildNodeAdvertAnalytics(out *observerNodeDetail, requestedHours int, since, now time.Time) {
+	if out == nil {
+		return
+	}
+	observed := make([]time.Time, 0, len(out.Timeline))
+	heat := map[[2]int]int{}
+	for _, point := range out.Timeline {
+		at, err := time.Parse(time.RFC3339, point.Hour)
+		if err != nil {
+			continue
+		}
+		at = at.UTC()
+		observed = append(observed, at)
+		key := [2]int{int(at.Weekday()), at.Hour()}
+		heat[key] += point.Count
+	}
+	for day := 0; day < 7; day++ {
+		for hour := 0; hour < 24; hour++ {
+			if count := heat[[2]int{day, hour}]; count > 0 {
+				out.Heatmap = append(out.Heatmap, nodeHeatmapCell{DayOfWeek: day, Hour: hour, Count: count})
+			}
+		}
+	}
+	windowHours := requestedHours
+	if elapsed := int(now.Sub(since).Hours()); elapsed > 0 && elapsed < windowHours {
+		windowHours = elapsed
+	}
+	if windowHours < 1 {
+		windowHours = 1
+	}
+	out.Analytics.ObservedHours = len(observed)
+	out.Analytics.WindowHours = windowHours
+	out.Analytics.AveragePerDay = float64(out.Observations) * 24 / float64(windowHours)
+	if windowHours >= 24 {
+		availability := float64(len(observed)) * 100 / float64(windowHours)
+		if availability > 100 {
+			availability = 100
+		}
+		out.Analytics.AdvertAvailability = &availability
+	}
+	if len(observed) == 0 {
+		out.Analytics.LongestSilenceMS = now.Sub(since).Milliseconds()
+		return
+	}
+	sort.Slice(observed, func(i, j int) bool { return observed[i].Before(observed[j]) })
+	longest := observed[0].Sub(since)
+	for i := 1; i < len(observed); i++ {
+		if gap := observed[i].Sub(observed[i-1]); gap > longest {
+			longest = gap
+		}
+	}
+	if gap := now.Sub(observed[len(observed)-1]); gap > longest {
+		longest = gap
+	}
+	if longest > 0 {
+		out.Analytics.LongestSilenceMS = longest.Milliseconds()
+	}
 }
