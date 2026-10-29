@@ -3,6 +3,7 @@ package main
 import (
  "bytes"
  "context"
+ "net/http/httptest"
  "crypto/sha256"
  "testing"
  "time"
@@ -49,5 +50,20 @@ func TestObserverPathCandidatesDoNotInventHistoricalHashes(t *testing.T){
  got,err:=loadObserverPathCandidates(context.Background(),db.db,uint64(anchor))
  if err!=nil||got.Available||len(got.Candidates)!=0{
   t.Fatalf("legacy record must remain uncorrelated: %+v %v",got,err)
+ }
+}
+
+func TestObserverPathCandidatesRequiresAdminAndValidAnchor(t *testing.T){
+ s:=&server{}
+ for _,tc:=range []struct{role,url string;want int}{
+  {"auditor","/api/admin/observer/path-candidates?id=1",403},
+  {"admin","/api/admin/observer/path-candidates",400},
+  {"admin","/api/admin/observer/path-candidates?id=not-an-id",400},
+  {"admin","/api/admin/observer/path-candidates?id=0",400},
+  {"admin","/api/admin/observer/path-candidates?id=-1",400},
+ }{
+  w:=httptest.NewRecorder()
+  s.observerPathCandidates(w,httptest.NewRequest("GET",tc.url,nil),adminSession{role:tc.role})
+  if w.Code!=tc.want{t.Fatalf("URL %s role %s status %d want %d",tc.url,tc.role,w.Code,tc.want)}
  }
 }
