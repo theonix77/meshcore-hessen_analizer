@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -14,6 +15,8 @@ import (
 type healthCheckInput struct {
 	Label             string   `json:"label"`
 	PacketFingerprint string   `json:"packet_fingerprint"`
+	PacketAnchorID uint64 `json:"packet_anchor_id"`
+	MatchMode string `json:"match_mode"`
 	TraceTag          *uint32  `json:"trace_tag"`
 	StartsAt          string   `json:"starts_at"`
 	EndsAt            string   `json:"ends_at"`
@@ -38,6 +41,7 @@ type healthCheckResult struct {
 	Observers         []healthObserverResult `json:"observers"`
 	CreatedAt         string                 `json:"created_at"`
 	TraceTag          *uint32                `json:"trace_tag,omitempty"`
+	MatchMode string `json:"match_mode"`
 	Paths             []healthPathEvidence   `json:"paths"`
 	RoutingEvidence   string                 `json:"routing_evidence"`
 }
@@ -112,6 +116,18 @@ func healthObservationWhere(fp []byte, traceTag sql.NullInt64, start, end time.T
 	return strings.Join(parts, " AND "), args, nil
 }
 
+// The existing exact-frame/TRACE selector remains the default for historical
+// checks. Content matching is ONLY permitted after the server authenticated
+// an explicitly selected, stored observation on POST; no arbitrary content
+// hash can be submitted by a browser.
+func healthObservationModeWhere(fp, content []byte, mode string, traceTag sql.NullInt64, start,end time.Time)(string,[]any,error){
+ if mode==""||mode=="frame" {return healthObservationWhere(fp,traceTag,start,end)}
+ if mode!="content"||len(fp)!=32||len(content)!=32||traceTag.Valid {
+  return "",nil,errors.New("ungültiger Modus oder Inhaltsbezug")
+ }
+ return "packet_content_hash=? AND received_at BETWEEN ? AND ?",[]any{content,start,end},nil
+}
+
 func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, error) {
 	start, e := time.Parse(time.RFC3339, input.StartsAt)
 	if e != nil {
@@ -157,10 +173,44 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Bezeichnung erforderlich", 400)
 		return
 	}
+	if input.MatchMode == "" {input.MatchMode="frame"}
+	if input.MatchMode != "frame" && input.MatchMode != "content" {
+		http.Error(w, "Ungültiger Health-Check-Modus", http.StatusBadRequest)
+		return
+	}
 	start, end, fingerprint, e := parseHealthWindow(input)
 	if e != nil {
 		http.Error(w, e.Error(), 400)
 		return
+	}
+	var contentIdentity []byte
+	if input.MatchMode=="content" {
+		if input.PacketAnchorID==0 || input.TraceTag!=nil || len(fingerprint)!=32 {
+			http.Error(w,"Inhaltsabgleich erfordert einen ausdrücklich ausgewählten gespeicherten Paketempfang",400)
+			return
+		}
+		var anchorFingerprint []byte
+		var anchorAt time.Time
+		err:=s.adminDB().QueryRowContext(r.Context(),
+			"SELECT packet_fingerprint,packet_content_hash,received_at FROM observer_observations WHERE id=?",
+			input.PacketAnchorID).Scan(&anchorFingerprint,&contentIdentity,&anchorAt)
+		if errors.Is(err,sql.ErrNoRows) {
+			http.Error(w,"Ausgewählter Paketeingang wurde nicht gefunden",400)
+			return
+		}
+		if err!=nil{
+			http.Error(w,"Paketeingang nicht verfügbar",503)
+			return
+		}
+		if len(contentIdentity)!=32 || !bytes.Equal(anchorFingerprint,fingerprint) ||
+			anchorAt.Before(start)||anchorAt.After(end){
+			http.Error(w,"Ausgewählter Paketeingang und Testfenster stimmen nicht überein",400)
+			return
+		}
+	} else if input.PacketAnchorID!=0 {
+		// In frame mode the selected anchor is only a UI hint; the immutable
+		// full SHA-256 fingerprint remains the exact matching criterion.
+		input.PacketAnchorID=0
 	}
 	observers, e := normalizeExpectedObservers(input.ExpectedObservers)
 	if e != nil {
@@ -173,7 +223,7 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Dienst nicht verfügbar", 503)
 		return
 	}
-	_, e = s.adminDB().ExecContext(r.Context(), "INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,trace_tag,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, input.Label, fingerprint, input.TraceTag, start, end, encoded, sess.id)
+	_, e = s.adminDB().ExecContext(r.Context(), "INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,packet_content_hash,match_mode,trace_tag,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, input.Label, fingerprint, contentIdentity, input.MatchMode, input.TraceTag, start, end, encoded, sess.id)
 	if e != nil {
 		http.Error(w, "Testlauf konnte nicht gespeichert werden", 503)
 		return
@@ -181,7 +231,7 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, map[string]string{"id": publicID, "status": "created"})
 }
 func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request, _ adminSession) {
-	rows, e := s.adminDB().QueryContext(r.Context(), "SELECT public_id,label,packet_fingerprint,trace_tag,starts_at,ends_at,expected_observers,created_at FROM observer_health_checks ORDER BY id DESC LIMIT 100")
+	rows, e := s.adminDB().QueryContext(r.Context(), "SELECT public_id,label,packet_fingerprint,packet_content_hash,match_mode,trace_tag,starts_at,ends_at,expected_observers,created_at FROM observer_health_checks ORDER BY id DESC LIMIT 100")
 	if e != nil {
 		http.Error(w, "Health-Checks nicht verfügbar", 503)
 		return
@@ -190,11 +240,11 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 	result := make([]healthCheckResult, 0)
 	for rows.Next() {
 		var item healthCheckResult
-		var fp []byte
+		var fp, content []byte
 		var traceTag sql.NullInt64
 		var start, end, created time.Time
 		var expected []byte
-		if e = rows.Scan(&item.ID, &item.Label, &fp, &traceTag, &start, &end, &expected, &created); e != nil {
+		if e = rows.Scan(&item.ID, &item.Label, &fp, &content, &item.MatchMode, &traceTag, &start, &end, &expected, &created); e != nil {
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
 		}
@@ -208,7 +258,7 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 			value := uint32(traceTag.Int64)
 			item.TraceTag = &value
 		}
-		where, args, selectorErr := healthObservationWhere(fp, traceTag, start, end)
+		where, args, selectorErr := healthObservationModeWhere(fp, content, item.MatchMode, traceTag, start, end)
 		if selectorErr != nil {
 			http.Error(w, "Health-Check-Paketkennung ungültig", http.StatusServiceUnavailable)
 			return
@@ -235,6 +285,7 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 		}
 		pathRows.Close()
 		item.RoutingEvidence = "Kein öffentlicher Pfad im Testfenster beobachtet; daraus folgt keine bestimmte Fehlerursache."
+		if item.MatchMode=="content" {item.RoutingEvidence="Inhaltsgleiche Pfadkandidaten sind nur zeitnahe Beobachtungen, kein Zustell- oder Weiterleitungsbeweis."}
 		for _, path := range item.Paths {
 			if len(path.Path) > 1 {
 				item.RoutingEvidence = "Mindestens eine öffentliche Mehrhop-Pfadfolge wurde zum Testpaket beobachtet. Sie belegt die gemeldete Folge, aber weder eine eindeutige Kausalität noch Ende-zu-Ende-Zustellung."
