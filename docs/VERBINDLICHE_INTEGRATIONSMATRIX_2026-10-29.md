@@ -39,7 +39,7 @@ Die folgenden Funktionsziele werden unter kompatibler Implementierung erfüllt:
 | Karten/Netzwerkdarstellung | **Teilweise:** lokale Karte und geschützte belegbasierte Pfadtopologie ohne erfundene Koordinaten | geografische Observer-/Node-Karte erst mit nachweisbar freigegebenen Positionen |
 | Statistische Auswertungen | **Teilweise:** `ObserverSummary.tsx`, RSSI/SNR | Detaillierte Node-/Peer-/Heatmap-, Scope-/Route- und Zeitvergleichsanalysen |
 | Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadaten, letzter Empfang, konservativer Aktualitätszustand und gemessene Meldezeitabweichung | kryptografisch verifizierte Observerherkunft und aktiver Verbindungszustand getrennt vom bloßen Empfang belegen |
-| Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter; zentral serverseitige Suche sowie Observer-, Region-, Pakettyp-, Route-, Scope-, Transportcode- und Zeitfilter mit Cursor-Pagination | Node-Detailfilter und weiterführende fundierte Störungsdiagnostik |
+| Diagnose-/Filtermöglichkeiten | **Vorhanden im geschützten Observerbereich:** lokale Routing-/Monitorfilter; zentral serverseitige Suche sowie Observer-, Region-, Pakettyp-, Route-, Scope-, Transportcode- und Zeitfilter mit Cursor-Pagination; belegbasierte Diagnose für Empfangsaktualität, Scope-Auflösung, Meldezeitabweichung und Hashmehrdeutigkeit | reale Mehr-Observer-/Hardwareabnahme |
 
 ## 4.2 liteScope – MIT-Quellcodebasis und Funktionsreferenz
 

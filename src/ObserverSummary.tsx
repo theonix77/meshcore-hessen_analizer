@@ -16,11 +16,12 @@ type PacketGroup = {packet_type?:number;route_type?:number;count:number};
 type SharedObservation = {
   packet_fingerprint:string;time_bucket:string;observers:number;receipts:number;
 };
+type Diagnostic={code:string;severity:"info"|"warning";count:number;message:string;evidence:string};
 type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -126,6 +127,8 @@ export function ObserverSummary() {
         <div><small>Unterschiedliche Observer</small><strong>{summary.unique_observers}</strong></div>
         <div><small>Mehrfach beobachtete Zeitgruppen</small><strong>{summary.shared_observations.length}</strong></div>
       </div>
+      <h4>Belegbasierte Diagnose</h4>
+      {summary.diagnostics.length?<ul>{summary.diagnostics.map(item=><li key={item.code}><strong>{item.severity==="warning"?"Hinweis":"Information"}: {item.message}</strong>{item.count>0?` (${item.count})`:""}<br/><span className="caption">{item.evidence}</span></li>)}</ul>:<p className="caption">Keine der geprüften datenbezogenen Auffälligkeiten im gewählten Zeitraum.</p>}
       <h4>Aktivität nach Stunde</h4>
       <div className="observer-summary-chart" role="img"
         aria-label={`Observer-Empfangsaktivität: ${summary.hourly.map(v=>v.hour+" "+v.count).join(", ")}`}>

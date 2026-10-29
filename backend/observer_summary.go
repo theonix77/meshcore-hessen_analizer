@@ -24,6 +24,14 @@ type observerSummary struct {
 	Hourly          []observerSummaryHour    `json:"hourly"`
 	PacketTypes     []observerSummaryPacket  `json:"packet_types"`
 	Shared          []observerSharedEvidence `json:"shared_observations"`
+	Diagnostics     []observerDiagnostic     `json:"diagnostics"`
+}
+type observerDiagnostic struct {
+	Code     string `json:"code"`
+	Severity string `json:"severity"`
+	Count    int64  `json:"count"`
+	Message  string `json:"message"`
+	Evidence string `json:"evidence"`
 }
 type observerSummaryNode struct {
 	ObserverID           string   `json:"observer_id"`
@@ -114,7 +122,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		Source: "admin_observer_metadata", WindowHours: hours,
 		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
 		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
-		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{},
+		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
@@ -241,6 +249,37 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	}
 	if scanErr != nil {
 		return res, scanErr
+	}
+	var unresolved, collisions int64
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM observer_observations WHERE received_at>=? AND scope_state='unresolved'`, since).Scan(&unresolved); err != nil {
+		return res, err
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT advert_prefix FROM observer_observations WHERE received_at>=? AND advert_prefix IS NOT NULL GROUP BY advert_prefix HAVING COUNT(DISTINCT advert_node_hash)>1) c`, since).Scan(&collisions); err != nil {
+		return res, err
+	}
+	var stale, clockSkew int64
+	for _, observer := range res.Observers {
+		if observer.ReceptionState != "empfang_aktuell" {
+			stale++
+		}
+		if observer.AverageClockOffsetMs != nil && (*observer.AverageClockOffsetMs > 300000 || *observer.AverageClockOffsetMs < -300000) {
+			clockSkew++
+		}
+	}
+	if res.Total == 0 {
+		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "NO_DATA", Severity: "info", Message: "Keine Beobachtungen im gewählten Zeitraum.", Evidence: "Ohne Empfangsdaten ist keine Netzaussage möglich."})
+	}
+	if stale > 0 {
+		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "STALE_RECEPTION", Severity: "warning", Count: stale, Message: "Bei Observern fehlt ein aktueller Empfangsbeleg.", Evidence: "Dies ist kein Beweis für einen Geräte- oder Verbindungsausfall."})
+	}
+	if unresolved > 0 {
+		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "UNRESOLVED_SCOPE", Severity: "warning", Count: unresolved, Message: "Transportierte Pakete besitzen keine eindeutig aufgelöste Scope-Bezeichnung.", Evidence: "Öffentliche Transportcodes sind vorhanden; Regions-/Kanalschlüssel werden nicht gespeichert."})
+	}
+	if clockSkew > 0 {
+		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "CLOCK_SKEW", Severity: "warning", Count: clockSkew, Message: "Observer-Meldezeiten weichen im Mittel um mehr als fünf Minuten von der Serverempfangszeit ab.", Evidence: "Ausgewertet werden nur Pakete mit verwertbarem gemeldetem Zeitstempel."})
+	}
+	if collisions > 0 {
+		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "HASH_AMBIGUITY", Severity: "warning", Count: collisions, Message: "Kurze Hashpräfixe sind mehreren pseudonymisierten Identitäten zugeordnet.", Evidence: "Diese Präfixe dürfen nicht als eindeutige Node-Identität behandelt werden."})
 	}
 	return res, nil
 }
