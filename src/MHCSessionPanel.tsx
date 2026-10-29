@@ -145,7 +145,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  }
  return <section className="panel" aria-label="Autorisierter Mesh Health Check">
   <h4>Mesh Health Check – automatischer Beobachterabgleich</h4>
-  <p className="caption">Nur für einen eigenen, ausdrücklich freigegebenen Testkanal. Nach dem Start wird die zufällige MHC-Kennung manuell über den eigenen Companion gesendet. Der Analyzer ordnet ausschließlich bei gültigem Kanal-HMAC und exakter Testkennung tatsächlich empfangene MQTT-Pakete zu. Keine Schlüssel, entschlüsselten Nachrichten oder fremden Inhalte werden gespeichert. Maximal zehn Minuten aktiv, höchstens vier parallele Tests.</p>
+  <p className="caption">Nur für einen eigenen, ausdrücklich freigegebenen privaten Testkanal; der allgemeine Public-Kanal sowie all-zero-Schlüssel sind gesperrt. Nach dem Start wird die zufällige MHC-Kennung manuell über den eigenen Companion gesendet. Der Analyzer ordnet ausschließlich bei gültigem Kanal-HMAC und exakter Testkennung tatsächlich empfangene MQTT-Pakete zu. Keine Schlüssel, entschlüsselten Nachrichten oder fremden Inhalte werden gespeichert. Maximal zehn Minuten aktiv, höchstens vier parallele Tests.</p>
   <div className="admin-form">
    <h5>1. Sicherheitsbestätigung</h5>
    <p className="caption">Vor jeder Testsitzung sind wie bei der MQTT-Konfiguration erneut Admin-Passwort und der E-Mail-Einmalcode erforderlich. Der Nachweis wird nach genau einem Start verbraucht.</p>

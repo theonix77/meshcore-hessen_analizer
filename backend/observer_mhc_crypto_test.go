@@ -97,7 +97,11 @@ func TestMHCOfficialSixteenByteCompanionKeyDerivation(t *testing.T){
  if !mhcGroupTextMatches(raw,meta,zeroExtended,"MHC-A1B2C3",now){
   t.Fatal("firmware-equivalent zero-padded 128-bit key was rejected")
  }
- if validMHCSecret(make([]byte,16))||validMHCSecret(make([]byte,32)){
+ publicPSK,_:=hex.DecodeString("8b3387e9c5cdea6ac9e5edbaa115cd72")
+ if validMHCSecret(publicPSK)||validMHCSecret(append(append([]byte(nil),publicPSK...),make([]byte,16)...)){
+  t.Fatal("globally known Public channel must not be monitored as private MHC test")
+ }
+  if validMHCSecret(make([]byte,16))||validMHCSecret(make([]byte,32)){
   t.Fatal("zero-secret private channel must be rejected")
  }
 }

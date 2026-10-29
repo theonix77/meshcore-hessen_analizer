@@ -5,6 +5,7 @@ import (
  "crypto/hmac"
  "crypto/sha256"
  "encoding/binary"
+ "encoding/hex"
  "errors"
  "regexp"
  "strings"
@@ -34,8 +35,15 @@ const mhcSessionLifetime=10*time.Minute
 
 func validMHCSecret(secret []byte)bool{
  if len(secret)!=16&&len(secret)!=32{return false}
- for _,b:=range secret{if b!=0{return true}}
- return false // all-zero PSKs are insecure and not a private test channel
+ anyNonzero:=false
+ for _,b:=range secret{if b!=0{anyNonzero=true}}
+ if !anyNonzero{return false} // never use all-zero PSK
+ // The default Public channel has a widely known 128-bit PSK. It is not
+ // an owned private test channel and must never be decrypted by this tool.
+ if hex.EncodeToString(mhcChannelHashKey(secret))=="8b3387e9c5cdea6ac9e5edbaa115cd72"{
+  return false
+ }
+ return true
 }
 // MeshCore firmware stores either a 16-byte PSK (zero extended to 32 for
 // HMAC) or a 32-byte PSK. Its routing hash uses the original 16-byte PSK
