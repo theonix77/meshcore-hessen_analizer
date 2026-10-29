@@ -25,6 +25,16 @@ type observerSummary struct {
 	PacketTypes     []observerSummaryPacket  `json:"packet_types"`
 	Shared          []observerSharedEvidence `json:"shared_observations"`
 	Diagnostics     []observerDiagnostic     `json:"diagnostics"`
+	ScopeProfiles   []observerScopeProfile   `json:"scope_profiles"`
+}
+type observerScopeProfile struct {
+	ScopeState     string   `json:"scope_state"`
+	TransportCode1 string   `json:"transport_code1,omitempty"`
+	RouteType      uint8    `json:"route_type"`
+	Count          int64    `json:"count"`
+	Observers      int64    `json:"observers"`
+	AverageRSSI    *float64 `json:"average_rssi,omitempty"`
+	AverageSNR     *float64 `json:"average_snr,omitempty"`
 }
 type observerDiagnostic struct {
 	Code     string `json:"code"`
@@ -122,7 +132,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		Source: "admin_observer_metadata", WindowHours: hours,
 		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
 		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
-		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{},
+		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{}, ScopeProfiles: []observerScopeProfile{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
@@ -241,6 +251,32 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		}
 		v.Fingerprint = strings.ToLower(v.Fingerprint)
 		res.Shared = append(res.Shared, v)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
+	rows, err = db.QueryContext(ctx, `SELECT scope_state,COALESCE(LOWER(HEX(transport_code1)),''),route_type,COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY scope_state,transport_code1,route_type ORDER BY COUNT(*) DESC LIMIT 128`, since)
+	if err != nil {
+		return res, err
+	}
+	for rows.Next() {
+		var x observerScopeProfile
+		var route sql.NullInt64
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ScopeState, &x.TransportCode1, &route, &x.Count, &x.Observers, &ar, &as); err != nil {
+			break
+		}
+		if route.Valid {
+			x.RouteType = uint8(route.Int64)
+		}
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		res.ScopeProfiles = append(res.ScopeProfiles, x)
 	}
 	scanErr = rows.Err()
 	rows.Close()

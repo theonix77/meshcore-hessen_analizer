@@ -17,11 +17,12 @@ type SharedObservation = {
   packet_fingerprint:string;time_bucket:string;observers:number;receipts:number;
 };
 type Diagnostic={code:string;severity:"info"|"warning";count:number;message:string;evidence:string};
+type ScopeProfile={scope_state:string;transport_code1?:string;route_type:number;count:number;observers:number;average_rssi?:number;average_snr?:number};
 type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -166,6 +167,7 @@ export function ObserverSummary() {
           <td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td>
         </tr>)}</tbody>
       </table></div>
+      <h4>Route-/Scope-Profile</h4><p className="caption">Transportcodes sind öffentliche Paketmetadaten. „Nicht aufgelöst“ bedeutet nicht fehlerhaft, sondern dass ohne freigegebene Regionsschlüssel keine eindeutige Bezeichnung möglich ist.</p><div className="table-wrap"><table aria-label="Route- und Scope-Profile"><thead><tr><th>Scope-Zustand</th><th>Transportcode</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.scope_profiles.map((row,i)=><tr key={`${row.scope_state}-${row.transport_code1}-${row.route_type}-${i}`}><td>{row.scope_state}</td><td><code>{row.transport_code1||"—"}</code></td><td>{row.route_type}</td><td>{row.count}</td><td>{row.observers}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
       <h4>Mehrbeobachter-Vergleiche</h4>
       <p className="caption">Nur übereinstimmende vollständige Paketfingerabdrücke im selben
         konservativen 30-Sekunden-Zeitfenster werden zusammengefasst.
