@@ -1,5 +1,8 @@
 # Verbindliche Vollintegrationsmatrix – Originalprojekte 4.1–4.6
 
+**Aktuelle Codex-Übergabe:** [Integrationsfortsetzung vom 29.10.2026](INTEGRATIONSFORTSETZUNG_2026-10-29.md) – neue Health-, SDK- und HopRadar-Datenwege mit ausdrücklich offener Test-/Gesamtabnahme.
+
+
 **Stand: 29.10.2026. Geltung:** Alle folgenden Punkte sind fester Umfang des
 Originalauftrags; die Matrix ist **kein Freigabe- oder Fertigstellungsbeleg**.
 Ausgangsbasis `assist/mqtt-observer-policy-20261027@ed516b5277dbebba874ad2aac5505e740d805565`
