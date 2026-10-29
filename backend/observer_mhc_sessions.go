@@ -138,8 +138,13 @@ func (s *server) stopMHCTest(w http.ResponseWriter,r *http.Request,sess adminSes
 func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSession){
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
  ctx,cancel:=context.WithTimeout(r.Context(),6*time.Second);defer cancel()
+ retention:=30
+ if e:=s.adminDB().QueryRowContext(ctx,"SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention);e!=nil && !errors.Is(e,sql.ErrNoRows){
+  http.Error(w,"Observer-Aufbewahrung nicht verfügbar",503);return
+ }
+ if retention<1||retention>365{retention=30}
  rows,e:=s.adminDB().QueryContext(ctx,`SELECT id,public_id,label,expected_observers,starts_at,ends_at FROM observer_mhc_sessions
- WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 30 DAY) ORDER BY id DESC LIMIT 30`,sess.id)
+ WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY) ORDER BY id DESC LIMIT 30`,sess.id,retention)
  if e!=nil{http.Error(w,"MHC-Tests nicht verfügbar",503);return}
  type item struct{internal uint64;report mhcReport;start,end time.Time}
  all:=[]item{}
@@ -209,5 +214,5 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
 
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
- writeJSON(w,map[string]any{"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
+ writeJSON(w,map[string]any{"retention_days":retention,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
 }
