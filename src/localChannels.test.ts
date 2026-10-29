@@ -2,6 +2,7 @@ import {describe,expect,it} from "vitest";
 import {parseLocalChannelInfo,encodeLocalChannelText} from "./localChannels";
 import {NodeClient} from "./node";
 import {officialMeshCoreConstants as Official} from "./officialMeshCoreConstants";
+import {createLocalTestMarker} from "./localTestMarker";
 
 function channelFrame(index:number,name:string):Uint8Array{
  const b=new Uint8Array(50);
@@ -50,6 +51,32 @@ describe("Official MeshCore local channels - privacy and controlled sending",()=
   expect(n.events.some(x=>x.type==="Nachricht")).toBe(true);
   expect(n.events.map(x=>x.detail).join(" ")).not.toContain("PRIVATE_PAYLOAD_92");
   expect(n.events.every(x=>!x.detail.includes("Public")&&!x.detail.includes("#HE-Test"))).toBe(true);
+ });
+ it("MHC-Session-Kennung wird nie allein durch Vorbereitung gesendet",async()=>{
+  const n=new NodeClient();
+  n.connected=true;n.protocol=3;n.deviceInfo={formatVersion:3,maxChannels:1};
+  const sent:number[][]=[];
+  n.transport={
+   async send(frame:Uint8Array){
+    sent.push([...frame]);
+    if(frame[0]===Official.CommandCodes.GetChannel){
+     n.receive(channelFrame(0,"#HE-Eigener-Test"));
+    }else if(frame[0]===Official.CommandCodes.SendChannelTxtMsg){
+     n.receive(new Uint8Array([Official.ResponseCodes.Ok]));
+    }
+   },async close(){},
+  };
+  const marker=createLocalTestMarker(10,new Uint8Array([1,2,3,4,5]));
+  expect(marker).toBe("MHC-0102030405");
+  expect(sent).toHaveLength(0);
+  await n.loadChannels();
+  expect(sent.map(x=>x[0])).toEqual([Official.CommandCodes.GetChannel]);
+  // The MHC UI's explicit second radio action is represented only here.
+  await n.sendChannelText(0,marker);
+  expect(sent.map(x=>x[0])).toEqual([Official.CommandCodes.GetChannel,Official.CommandCodes.SendChannelTxtMsg]);
+  expect(new TextDecoder().decode(Uint8Array.from(sent[1]).subarray(7))).toBe(marker);
+  expect(n.events.map(x=>x.detail).join("|")).not.toContain(marker);
+  await expect(n.sendChannelText(0,marker)).rejects.toThrow(/15 Sekunden/);
  });
  it("fails closed before radio use when channel wasn't explicitly loaded",async()=>{
   const n=new NodeClient();
