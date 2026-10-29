@@ -1,0 +1,100 @@
+import {useEffect,useState,type FormEvent} from "react";
+import {adminApi} from "./adminApi";
+import {createLocalTestMarker} from "./localTestMarker";
+
+type MHCObserver={observer_id:string;receipts:number;status:string};
+type MHCReport={
+ id:string;label:string;starts_at:string;ends_at:string;status:string;
+ receipts:number;expected_observers:string[];observers:MHCObserver[];
+};
+type MHCCreated={id:string;marker:string;ends_at:string;status:string};
+
+/** Session keys exist only while the admin enters them, and briefly inside
+ * the TLS POST. The browser never keeps keys in localStorage or reports. */
+export function MHCSessionPanel({csrf}:{csrf:string}){
+ const[label,setLabel]=useState("MeshCore Hessen Test");
+ const[secret,setSecret]=useState("");
+ const[targets,setTargets]=useState("");
+ const[authorized,setAuthorized]=useState(false);
+ const[active,setActive]=useState<MHCCreated|null>(null);
+ const[items,setItems]=useState<MHCReport[]>([]);
+ const[busy,setBusy]=useState(false);
+ const[notice,setNotice]=useState("");
+ function refresh(){
+  return adminApi<{sessions:MHCReport[]}>("observer/mhc-sessions").then(x=>{
+   if(!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
+    Array.isArray(item.observers)&&Array.isArray(item.expected_observers) &&
+    ["listening","interrupted","finished"].includes(item.status)))
+     throw Error("MHC-Testhistorie ist unvollständig.");
+   setItems(x.sessions);
+  }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
+ }
+ useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),10000);return()=>clearInterval(timer)},[]);
+ async function start(e:FormEvent){
+  e.preventDefault();
+  if(busy||!authorized)return;
+  setBusy(true);setNotice("");
+  const marker=createLocalTestMarker(10);
+  const key=secret;
+  setSecret("");setAuthorized(false);
+  try{
+   const result=await adminApi<MHCCreated>("observer/mhc-sessions",{
+    method:"POST",headers:{"X-CSRF-Token":csrf},
+    body:JSON.stringify({
+     label,marker,channel_secret:key,confirm_authorized:true,
+     expected_observers:targets.split(",").map(x=>x.trim()).filter(Boolean),
+    }),
+   });
+   if(result.marker!==marker||!result.id||result.status!=="listening")throw Error("Ungültige Bestätigung für MHC-Testsitzung.");
+   setActive(result);
+   setNotice("Testkanal ist temporär für diese Testkennung aktiviert. Sende die angezeigte Kennung einmalig über deinen eigenen Companion.");
+   await refresh();
+  }catch(err){setNotice(err instanceof Error?err.message:String(err))}
+  finally{setBusy(false)}
+ }
+ async function stop(id:string){
+  if(busy)return;
+  setBusy(true);setNotice("");
+  try{
+   await adminApi("observer/mhc-stop",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({id})});
+   if(active?.id===id)setActive(null);
+   setNotice("Testkanal-Abgleich gestoppt. Empfangsbelege bleiben ohne Klartext erhalten.");
+   await refresh();
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setBusy(false)}
+ }
+ return <section className="panel" aria-label="Autorisierter Mesh Health Check">
+  <h4>Mesh Health Check – automatischer Beobachterabgleich</h4>
+  <p className="caption">Nur für einen eigenen, ausdrücklich freigegebenen Testkanal. Nach dem Start wird die zufällige MHC-Kennung manuell über den eigenen Companion gesendet. Der Analyzer ordnet ausschließlich bei gültigem Kanal-HMAC und exakter Testkennung tatsächlich empfangene MQTT-Pakete zu. Keine Schlüssel, entschlüsselten Nachrichten oder fremden Inhalte werden gespeichert. Maximal zehn Minuten aktiv, höchstens vier parallele Tests.</p>
+  <form className="admin-form" onSubmit={e=>void start(e)} autoComplete="off">
+   <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
+   <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
+   <label>Geheimnis des ausdrücklich freigegebenen eigenen Testkanals (64 Hexzeichen)
+    <input type="password" aria-label="Eigenes MHC-Testkanalgeheimnis" autoComplete="off"
+     minLength={64} maxLength={64} pattern="[0-9a-fA-F]{64}" required
+     value={secret} onChange={e=>setSecret(e.target.value)}/>
+   </label>
+   <label><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
+    Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten berechtigt und starte den Test ausdrücklich.
+   </label>
+   <button type="submit" className="primary" disabled={busy||!authorized||secret.length!==64||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
+  </form>
+  {active&&<div role="status"><p>Aktive, nur für diese Sitzung sichtbare Testkennung: <strong><code>{active.marker}</code></strong></p>
+   <p className="caption">Diese Kennung kopieren und in „Lokale Kanäle und manueller Testversand“ als Nachricht auf dem gewählten eigenen Kanal senden. Ein Companion-OK bestätigt noch keine Funkzustellung. Die Kennung wird nach Neuladen der Seite nicht erneut angezeigt.</p>
+   <button type="button" onClick={()=>void navigator.clipboard?.writeText(active.marker)}>Kennung kopieren</button>
+   <button type="button" disabled={busy} onClick={()=>void stop(active.id)}>Aktiven Test stoppen</button>
+  </div>}
+  {notice&&<p role="status">{notice}</p>}
+  {items.length>0&&<><h5>Gespeicherte Empfangsnachweise</h5>
+   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Observer-Nachweise</th><th>Aktion</th></tr></thead>
+   <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
+    <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
+    <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
+    <td>{item.receipts}</td>
+    <td>{item.observers.map(o=><span key={o.observer_id}>{o.observer_id}: {o.status==="observed"?o.receipts+" Empfang/Empfänge":"kein bestätigter Empfang"}; </span>)}</td>
+    <td>{item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
+   </tr>)}</tbody></table></div>
+   <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>
+  </>}
+ </section>;
+}

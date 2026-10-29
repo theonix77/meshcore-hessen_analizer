@@ -7,6 +7,7 @@ import {timedHealthReceipts} from "./healthReceiptTiming";
 import {healthHistoryCsv,scoreHealthHistory} from "./healthHistory";
 import {healthWindowFromObservation} from "./observationHealthDraft";
 import {privateHealthSummaryHtml} from "./privateHealthSummary";
+import {MHCSessionPanel} from "./MHCSessionPanel";
 export type SelectedHealthObservation={
  id:number;observer_id:string;packet_fingerprint:string;received_at:string;
 };
@@ -30,6 +31,7 @@ export function ObserverHealthChecks({csrf,localTraces=[],selectedObservation}:{
  const chooseTrace=(id:string)=>{const trace=localTraces.find(x=>x.id===id);setDraft(v=>({...v,packet_fingerprint:id?"":v.packet_fingerprint,trace_tag:id,packet_anchor_id:0,match_mode:"frame",label:trace?`Lokaler Trace ${new Date(trace.at).toLocaleString("de-DE")}`:v.label,starts_at:trace?localDateTimeValue(new Date(trace.at).getTime()-60_000):v.starts_at,ends_at:trace?localDateTimeValue(new Date(trace.at).getTime()+10*60_000):v.ends_at}))};
  const recentScores=scoreHealthHistory(items.slice(0,12));
  return <section className="observer-health" aria-labelledby="observer-health-heading"><h3 id="observer-health-heading">Observer Health-Checks</h3>
+  <MHCSessionPanel csrf={csrf}/>
   <p className="caption">Ordne den vollständigen SHA-256-Fingerabdruck eines eigenen Testpakets einem höchstens 30-minütigen Zeitfenster zu. Ein Treffer belegt nur den Empfang am genannten Observer – nicht Zustellung oder Weiterleitung. Die Oberfläche verwendet Fingerabdruck oder Trace-Tag; bei API-Aufrufen mit beiden Merkmalen müssen beide gleichzeitig übereinstimmen.</p>
   <ObserverHealthTargets onSelect={ids=>setDraft(v=>({...v,expected_observers:ids.join(",")}))}/>
   <form className="admin-form" onSubmit={e=>void create(e)}><label>Bezeichnung<input required maxLength={120} value={draft.label} onChange={e=>setDraft(v=>({...v,label:e.target.value}))}/></label>{localTraces.length>0&&<label>Lokalen Trace freiwillig verknüpfen<select value={draft.trace_tag} onChange={e=>chooseTrace(e.target.value)}><option value="">Nicht verknüpfen</option>{localTraces.map(t=><option key={t.id+t.at} value={t.id}>{new Date(t.at).toLocaleString("de-DE")} · {t.status} · Tag {t.id}</option>)}</select></label>}<label>Oder vollständiger Paketfingerabdruck<input required={!draft.trace_tag} minLength={draft.trace_tag?0:64} maxLength={64} pattern="[0-9a-fA-F]{64}" value={draft.packet_fingerprint} onChange={e=>setDraft(v=>({...v,packet_fingerprint:e.target.value,trace_tag:e.target.value?"":v.trace_tag,packet_anchor_id:0,match_mode:"frame"}))}/></label>{draft.packet_anchor_id>0&&<label>Health-Check-Zuordnung (nur nach eigener bewusster Auswahl)
