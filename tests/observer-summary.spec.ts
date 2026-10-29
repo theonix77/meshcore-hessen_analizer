@@ -88,6 +88,16 @@ test("Observer-Netzanalyse bleibt vor Anmeldung unsichtbar und ist danach filter
   await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
   await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
   await expect(page.getByText("Geschützte, aggregierte Empfangsbeobachtungen",{exact:false})).toBeVisible();
+  const exported=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Gefilterte Observer-Statistik als CSV exportieren"}).click();
+  const file=await exported;
+  expect(file.suggestedFilename()).toBe("observer-empfangsstatistik-6h.csv");
+  const stream=await file.createReadStream();
+  let csv="";
+  for await(const part of stream)csv+=part.toString();
+  expect(csv).toContain("HE-A");
+  expect(csv).not.toContain("RP-B");
+  expect(csv).not.toContain("mqtt-secret");
   await expect(page.locator("body")).not.toContainText("PRIVATE_PACKET");
 });
 
