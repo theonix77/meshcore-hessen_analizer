@@ -23,7 +23,7 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
   let data:Record<string,unknown>={};
   if(path.endsWith("/session"))status=401;
   else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
-  else if(path.endsWith("/verify"))data={csrf:"c".repeat(64),role:"admin"};
+  else if(path==="/api/admin/verify")data={csrf:"c".repeat(64),role:"admin"};
   else if(path.endsWith("/profile"))data={email:"admin@example.invalid",role:"admin"};
   else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:2,recorded_starts:1};
   else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:19};
@@ -113,7 +113,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
   let data:Record<string,unknown>={};
   if(path.endsWith("/session"))status=401;
   else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
-  else if(path.endsWith("/verify"))data={csrf:"c".repeat(64),role:"admin"};
+  else if(path==="/api/admin/verify")data={csrf:"c".repeat(64),role:"admin"};
   else if(path.endsWith("/profile"))data={email:"admin@example.invalid",role:"admin"};
   else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:2,recorded_starts:1};
   else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:20};
@@ -123,7 +123,12 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
   else if(path.endsWith("/security-alerts"))data={alerts:[]};
   else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
   else if(path.endsWith("/step-up/request"))data={challenge:"d".repeat(64),status:"code_sent"};
-  else if(path.endsWith("/step-up/verify"))data={status:"confirmed"};
+  else if(path.endsWith("/step-up/verify")){
+   const proof=req.postDataJSON();
+   expect(proof.challenge).toBe("d".repeat(64));
+   expect(proof.code).toBe("12345678");
+   data={status:"confirmed"};
+  }
   else if(path.endsWith("/observer/mhc-sessions")){
    if(req.method()==="POST"){
     const body=req.postDataJSON();
