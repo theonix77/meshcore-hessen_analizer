@@ -20,6 +20,7 @@ import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
+import { LocalRxRadar } from "./LocalRxRadar";
 import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
 import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
@@ -695,7 +696,7 @@ function App() {
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
             render(n=>n+1);
-          }}/><LiteScopeSignalAnalytics events={node.events} /></>
+          }}/><LiteScopeSignalAnalytics events={node.events} /><LocalRxRadar events={node.events} stations={node.stations} /></>
         )}
         {page === "Regionen & Routing" && (
           <>
