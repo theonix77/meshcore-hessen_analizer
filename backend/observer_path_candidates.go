@@ -70,12 +70,20 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
   return out,nil
  }
  out.Available=true
+ // Return the REAL total: a fixed LIMIT must not masquerade as the number of
+ // available candidate observations. The exact anchor is excluded in SQL.
+ if err:=db.QueryRowContext(ctx,`SELECT COUNT(*) FROM observer_observations
+ WHERE packet_content_hash=? AND packet_version=? AND packet_type=?
+ AND received_at BETWEEN ? AND ? AND id<>?`,
+  content,version.Int64,packetType.Int64,at.Add(-observerReceiptWindow*time.Second),
+  at.Add(observerReceiptWindow*time.Second),id,
+ ).Scan(&out.CandidateCount);err!=nil{return out,err}
  rows,err:=db.QueryContext(ctx,`SELECT id,observer_id,received_at,packet_fingerprint,route_type,path_hashes FROM observer_observations
  WHERE packet_content_hash=? AND packet_version=? AND packet_type=?
  AND received_at BETWEEN ? AND ?
  ORDER BY received_at,id LIMIT ?`,
   content,version.Int64,packetType.Int64,at.Add(-observerReceiptWindow*time.Second),at.Add(observerReceiptWindow*time.Second),
-  observerPathCandidateLimit+2,
+  observerPathCandidateLimit,
  )
  if err!=nil{return out,err}
  defer rows.Close()
@@ -86,8 +94,6 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
   var route sql.NullInt64
   if err:=rows.Scan(&item.ID,&item.ObserverID,&received,&rawFrame,&route,&rawPath);err!=nil{return out,err}
   if item.ID==id{continue}
-  out.CandidateCount++
-  if len(out.Candidates)>=observerPathCandidateLimit{out.Truncated=true;continue}
   item.ReceivedAt=received.UTC().Format(time.RFC3339Nano)
   item.OffsetMs=received.Sub(at).Milliseconds()
   item.ExactFrame=bytes.Equal(rawFrame,frame)
@@ -99,5 +105,6 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
   out.Candidates=append(out.Candidates,item)
  }
  if err:=rows.Err();err!=nil{return out,err}
+ out.Truncated=out.CandidateCount>len(out.Candidates)
  return out,nil
 }

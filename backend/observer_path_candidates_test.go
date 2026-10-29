@@ -3,6 +3,7 @@ package main
 import (
  "bytes"
  "context"
+ "fmt"
  "net/http/httptest"
  "crypto/sha256"
  "testing"
@@ -65,5 +66,27 @@ func TestObserverPathCandidatesRequiresAdminAndValidAnchor(t *testing.T){
   w:=httptest.NewRecorder()
   s.observerPathCandidates(w,httptest.NewRequest("GET",tc.url,nil),adminSession{role:tc.role})
   if w.Code!=tc.want{t.Fatalf("URL %s role %s status %d want %d",tc.url,tc.role,w.Code,tc.want)}
+ }
+}
+
+func TestObserverPathCandidatesTruncationReportsAccurateCount(t *testing.T){
+ db,_:=fixture(t)
+ content:=sha256.Sum256([]byte("candidate-count-test-"+t.Name()))
+ anchorFrame:=sha256.Sum256([]byte("anchor-"+t.Name()))
+ now:=time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+ var id uint64
+ for i:=0;i<observerPathCandidateLimit+12;i++{
+  frame:=sha256.Sum256([]byte("frame-"+t.Name()+fmt.Sprint(i)))
+  if i==0{frame=anchorFrame}
+  result,err:=db.db.Exec(
+   "INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,raw_bytes) VALUES(?,?,?,?,?,?,0,5,2)",
+   "candidate-limit-"+t.Name(),"HE","meshcore/HE/candidate-test/packets",now,frame[:],content[:])
+  if err!=nil{t.Fatal(err)}
+  if i==0{n,err:=result.LastInsertId();if err!=nil{t.Fatal(err)};id=uint64(n)}
+ }
+ got,err:=loadObserverPathCandidates(context.Background(),db.db,id)
+ if err!=nil{t.Fatal(err)}
+ if got.CandidateCount!=observerPathCandidateLimit+11||len(got.Candidates)!=observerPathCandidateLimit-1||!got.Truncated{
+  t.Fatalf("must report total and limited visible candidates separately: %+v",got)
  }
 }
