@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
 import { strongestReceiptPerObserver } from "./litescopeObserverReceipts";
 import {receiptTimeline}from"./receiptTimeline";
+import {ObserverPathCandidates} from "./ObserverPathCandidates";
 
 type Receipt = {
   id:number;observer_id:string;region:string;received_at:string;
@@ -83,6 +84,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
           </tr>)}</tbody>
         </table>
       </div>
+      <ObserverPathCandidates key={observationId} observationId={observationId}/>
       {result.observer_count<2 && <p className="caption">
         Bisher wurde nur ein Observer im Vergleichszeitraum erfasst.
         Daraus lässt sich keine fehlgeschlagene Weiterleitung ableiten.

@@ -21,6 +21,14 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
       packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
     }],retention_days:30};
+    else if(path.endsWith("/observer/path-candidates"))data={
+      anchor_id:17,available:true,window_seconds:30,candidate_count:2,
+      truncated:false,evidence:"Kandidaten, kein Beweis einer Funkstrecke.",
+      candidates:[
+        {id:22,observer_id:"RP-B",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,exact_frame:false,path_hashes:["a1","b2"]},
+        {id:23,observer_id:"HE-A",received_at:"2026-10-28T11:30:09Z",offset_ms:9000,exact_frame:true,path_hashes:["a1"]},
+      ],
+    };
     else if(path.endsWith("/observer/receipts"))data={
       anchor_id:17,packet_fingerprint:"cafebabe11223344",
       anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
@@ -121,6 +129,10 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
     .toContainText("RP-B");
   await expect(detail).toContainText("+8000 ms");
   await expect(detail).not.toContainText("not-for-export");
+  await detail.getByRole("button",{name:"Pfadvarianten aus geschützten Empfangsdaten prüfen"}).click();
+  await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Gleicher Inhalt, abweichender Frame");
+  await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Exakter Frame");
+  await expect(detail).toContainText("kein Beweis einer Funkstrecke");
   await detail.getByRole("button",{name:"Vergleich schließen"}).click();
   await expect(detail).toHaveCount(0);
 });
