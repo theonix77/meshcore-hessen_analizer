@@ -33,6 +33,15 @@ type mhcObserverStatus struct{
  ObserverID string `json:"observer_id"`
  Receipts int64 `json:"receipts"`
  Status string `json:"status"`
+ FirstSeen string `json:"first_seen,omitempty"`
+ LastSeen string `json:"last_seen,omitempty"`
+ AverageRSSI *float64 `json:"average_rssi,omitempty"`
+ AverageSNR *float64 `json:"average_snr,omitempty"`
+}
+type mhcPathEvidence struct{
+ Path []string `json:"path"`
+ Receipts int64 `json:"receipts"`
+ Observers int64 `json:"observers"`
 }
 type mhcReport struct{
  ID string `json:"id"`
@@ -43,6 +52,7 @@ type mhcReport struct{
  Receipts int64 `json:"receipts"`
  ExpectedObservers []string `json:"expected_observers"`
  Observers []mhcObserverStatus `json:"observers"`
+ Paths []mhcPathEvidence `json:"paths"`
 }
 func (s *server) registerMHCRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/observer/mhc-sessions",s.protected(s.startMHCTest,true))
@@ -146,15 +156,23 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   if listening&&value.end.After(now){value.report.Status="listening"}else if value.end.After(now){value.report.Status="interrupted"}else{value.report.Status="finished"}
   observerData:=map[string]mhcObserverStatus{}
   for _,target:=range value.report.ExpectedObservers{
-   observerData[target]=mhcObserverStatus{ObserverID:target,Status:"not_observed"}
+   status:="not_observed"
+   if value.report.Status=="listening"{status="pending"}else if value.report.Status=="interrupted"{status="undetermined"}
+   observerData[target]=mhcObserverStatus{ObserverID:target,Status:status}
   }
-  received,err:=s.adminDB().QueryContext(ctx,`SELECT o.observer_id,COUNT(*) FROM observer_mhc_receipts r
- JOIN observer_observations o ON o.id=r.observation_id
+  received,err:=s.adminDB().QueryContext(ctx,`SELECT o.observer_id,COUNT(*),MIN(o.received_at),MAX(o.received_at),AVG(o.rssi),AVG(o.snr)
+ FROM observer_mhc_receipts r JOIN observer_observations o ON o.id=r.observation_id
  WHERE r.session_id=? GROUP BY o.observer_id ORDER BY o.observer_id`,value.internal)
   if err!=nil{http.Error(w,"MHC-Empfänge nicht verfügbar",503);return}
   for received.Next(){
    var x mhcObserverStatus
-   if err=received.Scan(&x.ObserverID,&x.Receipts);err!=nil{break}
+   var first,last time.Time
+   var rssi,snr sql.NullFloat64
+   if err=received.Scan(&x.ObserverID,&x.Receipts,&first,&last,&rssi,&snr);err!=nil{break}
+   x.FirstSeen=first.UTC().Format(time.RFC3339Nano)
+   x.LastSeen=last.UTC().Format(time.RFC3339Nano)
+   if rssi.Valid{x.AverageRSSI=&rssi.Float64}
+   if snr.Valid{x.AverageSNR=&snr.Float64}
    x.Status="observed"
    observerData[x.ObserverID]=x
    value.report.Receipts+=x.Receipts
@@ -164,6 +182,23 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   if err!=nil||closeErr!=nil{http.Error(w,"MHC-Empfänge unvollständig",503);return}
   for _,v:=range observerData{value.report.Observers=append(value.report.Observers,v)}
   sort.Slice(value.report.Observers,func(i,j int)bool{return value.report.Observers[i].ObserverID<value.report.Observers[j].ObserverID})
+  value.report.Paths=[]mhcPathEvidence{}
+  pathRows,pathErr:=s.adminDB().QueryContext(ctx,`SELECT o.path_hashes,COUNT(*),COUNT(DISTINCT o.observer_id)
+ FROM observer_mhc_receipts r JOIN observer_observations o ON o.id=r.observation_id
+ WHERE r.session_id=? AND o.path_hashes IS NOT NULL
+ GROUP BY o.path_hashes ORDER BY COUNT(*) DESC LIMIT 50`,value.internal)
+  if pathErr!=nil{http.Error(w,"MHC-Pfadbelege nicht verfügbar",503);return}
+  for pathRows.Next(){
+   var raw []byte
+   var evidence mhcPathEvidence
+   if pathErr=pathRows.Scan(&raw,&evidence.Receipts,&evidence.Observers);pathErr!=nil{break}
+   if json.Unmarshal(raw,&evidence.Path)!=nil{pathErr=errors.New("ungültige MHC-Pfadbelege");break}
+   if len(evidence.Path)>0{value.report.Paths=append(value.report.Paths,evidence)}
+  }
+  if pathErr==nil{pathErr=pathRows.Err()}
+  pathCloseErr:=pathRows.Close()
+  if pathErr!=nil||pathCloseErr!=nil{http.Error(w,"MHC-Pfadbelege unvollständig",503);return}
+
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
  writeJSON(w,map[string]any{"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
