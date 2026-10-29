@@ -1,3 +1,15 @@
+## Nachgereichte MHC-End-to-End-Integration (29.10.2026)
+
+Der bislang fehlende MHC-Code-Datenweg ist jetzt im bestehenden Analyzer programmiert: freiwilliger manueller Sendecode am eigenen Companion; ausdrücklich autorisierte maximal zehnminütige Admin-Testsitzung mit Passwort- und E-Mail-OTP; temporärer 32-Byte-Testkanalschlüssel, v1-GroupText-AES/HMAC-Prüfung nur bei exakt passender zufälliger Kennung; transaktionale Verknüpfung der wirklich empfangenen MQTT-Pakete mit Observer-Receipts und speicherbarem Sessionstatus.
+
+Dateien: backend/observer_mhc_crypto.go, observer_mhc_sessions.go, observer_ingest.go, integration_runtime.go, migrations/020.sql, store.go, src/MHCSessionPanel.tsx, src/mhcReport.ts und zugehörige Go-, Vitest- und Playwright-Regressionstests.
+
+Der Code enthält keine Kopie des nicht freigegebenen Originalprojekts Mesh Health Check. Kein privater oder fremder Kanal wird ohne ausdrückliche Adminentscheidung entschlüsselt. Schlüssel und Klartext erhalten keine Datenbankspalte, aktive Schlüssel werden beim Stop, Ablauf oder MQTT-Neustart gelöscht. Die konfigurierbare Observer-Retention entfernt auch abgelaufene MHC-Sitzungsmetadaten und ihre Zuordnungen.
+
+Die Oberfläche zeigt Ziel- und tatsächlich beobachtete Observer, Empfangszähler, RSSI/SNR, Beobachtungszeiten, öffentliche Hashpfade und CSV. Funkzustellung und kausale Weiterleitung werden ausdrücklich nicht behauptet.
+
+Teststand: synthetischer AES-/HMAC-Protokoll-Smokecheck im lokalen Container erfolgreich; automatische Go-/MariaDB-, Vitest-, Playwright- und Hardwaretestfälle sind hinterlegt, aber aufgrund fehlender Repository-Klonmöglichkeit in diesem Durchlauf nicht vollständig ausgeführt. Die tatsächliche Multi-Broker-/Companion-Abnahme, Migration 020 auf echtem MariaDB-System sowie XAMPP-/KeyHelp-Abnahmetests bleiben offene Release-Gates. Der CI-Runner ist nicht als Codeprüfung zu werten. PR #7 bleibt Draft, main/Pi/TestBot unverändert.
+
 
 ## Weitere Konsistenz- und Sicherheitskorrekturen (29.10.2026, Nachmittagsdurchlauf)
 
