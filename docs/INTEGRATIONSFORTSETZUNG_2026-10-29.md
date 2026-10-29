@@ -12,6 +12,7 @@ Die folgende Arbeit wurde direkt auf GitHub gespeichert. Sie ergänzt den frühe
 | `d3bd006` | Mesh Health Check: echte Empfangszeitfolge und zielgruppenbezogener Teststatus | DB-Empfangszeiten → Health-Check-API → zeitlich sortierter Vergleich/CSV; nicht gewählte Observer erzeugen keinen falschen Zielgruppen-Erfolg |
 | `d12b23e` | meshcore.js: rein lesende Batterieabfrage | Nutzerklick → lokaler Companion-Befehl 20 → Antwortcode 12 mit uint16-LE-mV → Anzeige ohne Ladeprozent |
 | `c814e52` | HopRadar-Funktionsreferenz: lokaler RX-Pfadradar | Browserlokale echte RX-Log-Metadaten → letzter öffentlicher Pfad-Hash → lokale Kontakthash-Kandidaten/Kollisionen → Monitoring |
+| `e778af8` | Beacon: Zeitfenster-beschränkte Paketüberschneidung zweier Observer | MariaDB-SHA-256 → bedingtes 30-Sekunden-Rezeptionsfenster → getrennte/überlappende Hash-Gruppen → Adminvergleich |
 
 ## Quellbelege und Lizenzgrenzen
 
@@ -28,6 +29,7 @@ Ergänzte Tests:
 - `src/healthReceiptTiming.test.ts`: zeitliche Sortierung und fehlende Zeitstempel.
 - `src/meshcoreBattery.test.ts`: offizielles mV-Layout, Frame-Grenzen, nur lokaler Request.
 - `src/localRxLastHashes.test.ts`: echte lokal empfangene RX-Logs, Zeitbegrenzung, Hashkollisionen, Import-/Demo-Ausschluss.
+- `backend/observer_compare_time_test.go`: identischer Fingerprint in getrennten Beobachtungszeiten ist kein Beleg für gleichzeitigen Empfang.
 
 **Tatsächlich ausgeführte Prüfung in dieser Fortsetzung:** GitHub-Commit-/Tree-Kontrolle und Prüfung aller neuen relativen TypeScript-Importe auf bestehende Dateien (0 fehlende Referenzen). **Nicht ausgeführt:** volle Go-/MariaDB-Suite, Go-Race/Vet, TypeScript/Vite/Vitest, Playwright, Browser-/Hardware-/Betriebslasttest. Die Testdateien sind neu geschrieben, aber **nicht als bestanden zu deklarieren**. GitHub-CI scheiterte zuletzt bereits vor dem ersten Jobschritt; keine künstliche Freigabe.
 
