@@ -92,6 +92,17 @@ func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
 	if _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
 		t.Fatal("reservierte Hashbreite akzeptiert")
 	}
+	// 22 path hashes at 3 bytes are 66 bytes, above MeshCore MAX_PATH_SIZE.
+	overlong := append([]byte{0x15, byte((2 << 6) | 22)}, make([]byte, 67)...)
+	if _, ok = packetHeaderMetadata(overlong); ok {
+		t.Fatal("überlanger Pfad mit 66 Byte als gültige Funkframe-Pfadfolge akzeptiert")
+	}
+	// The 64-byte firmware limit must remain inclusive.
+	atLimit := append([]byte{0x15, byte((1 << 6) | 32)}, make([]byte, 65)...)
+	if _, ok = packetHeaderMetadata(atLimit); !ok {
+		t.Fatal("zulässiger 64-Byte-Pfad wurde verworfen")
+	}
+
 }
 
 func TestPacketMetadataDecodesTraceTagPathAndAdvertIdentity(t *testing.T) {

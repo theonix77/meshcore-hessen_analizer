@@ -182,6 +182,7 @@ func observerAllowlist(value string) (map[string]bool, error) {
 
 // Adapted from meshcore.js Packet.fromBytes at commit
 // 26193c059fcd1d0524f1ad5b19fd88287ecc5c61 (MIT, Liam Cottle).
+// Enforce firmware MAX_PATH_SIZE=64, consistent with the local TS parser.
 // Only the public header and path bounds are inspected; payload bytes are not
 // returned or persisted.
 func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
@@ -208,7 +209,7 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	meta.HopCount = pathLength & 0x3f
 	pathBytes := int(meta.HashSize) * int(meta.HopCount)
 	payloadOffset := pathHeader + 1 + pathBytes
-	if meta.HashSize > 3 || pathBytes > 189 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
+	if meta.HashSize > 3 || pathBytes > 64 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
 		return packetMetadata{}, false
 	}
 	for offset := pathHeader + 1; offset < payloadOffset; offset += int(meta.HashSize) {
