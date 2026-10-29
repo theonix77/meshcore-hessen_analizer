@@ -20,7 +20,7 @@ export function ObserverNetworkExplorer(){
  const query=new URLSearchParams({hours:String(hours),search,role});
  void adminApi<Network>(`observer/network?${query}`).then(x=>{
   if(disposed)return;
-  if(!x||!Array.isArray(x.nodes)||!Array.isArray(x.edges)||!Array.isArray(x.collisions)||
+  if(!x||x.source!=="authorized_observer_public_metadata"||!Array.isArray(x.nodes)||!Array.isArray(x.edges)||!Array.isArray(x.collisions)||
    typeof x.truncated!=="boolean"||!x.status||typeof x.status.evidence!=="string"||
    typeof x.status.observations!=="number"||typeof x.status.observers!=="number"||
    typeof x.status.recent_observers_5m!=="number"||

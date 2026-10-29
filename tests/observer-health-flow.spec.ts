@@ -1,7 +1,7 @@
 import {expect,test}from "@playwright/test";
 
 const mockNetwork={
- source:"admin_observer_metadata",window_hours:24,nodes:[],edges:[],collisions:[],truncated:false,
+ source:"authorized_observer_public_metadata",window_hours:24,nodes:[],edges:[],collisions:[],truncated:false,
  status:{observations:0,observers:0,broker_sources:0,recent_observers_5m:0,
  recent_advert_nodes_30m:0,evidence:"Keine synthetischen Empfangsbeobachtungen."},
 };
