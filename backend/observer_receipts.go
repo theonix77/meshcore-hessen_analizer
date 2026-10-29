@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -38,7 +39,20 @@ type observerReceiptComparison struct {
 	Truncated        bool              `json:"truncated"`
 	Receipts         []observerReceipt `json:"receipts"`
 	Evidence         string            `json:"evidence"`
+	PacketVersion    *uint8            `json:"packet_version,omitempty"`
+	PacketType       *uint8            `json:"packet_type,omitempty"`
+	RouteType        *uint8            `json:"route_type,omitempty"`
+	TransportCode1   string            `json:"transport_code1,omitempty"`
+	TransportCode2   string            `json:"transport_code2,omitempty"`
+	ScopeState       string            `json:"scope_state"`
+	HashSize         *uint8            `json:"hash_size,omitempty"`
+	HopCount         *uint8            `json:"hop_count,omitempty"`
+	TraceTag         *uint32           `json:"trace_tag,omitempty"`
+	PathHashes       []string          `json:"path_hashes"`
+	AdvertNodeID     string            `json:"advert_node_id,omitempty"`
+	AdvertRole       *uint8            `json:"advert_role,omitempty"`
 }
+
 const observerReceiptWindow = 30
 const observerReceiptLimit = 250
 
@@ -79,16 +93,41 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		Receipts: []observerReceipt{},
 		Evidence: "Gleicher vollständiger Paketfingerabdruck bei verschiedenen Observern innerhalb von ±30 Sekunden. Dies beweist weder einen bestimmten Funkpfad noch eine erfolgreiche Weiterleitung oder Zustellung.",
 	}
-	var fingerprint []byte
+	var fingerprint, pathJSON []byte
 	var anchor time.Time
-	err := db.QueryRowContext(ctx, `SELECT packet_fingerprint,received_at
-		FROM observer_observations WHERE id=?`, anchorID).Scan(&fingerprint, &anchor)
-	if err != nil { return out, err }
+	var version, packetType, routeType, hashSize, hopCount, traceTag, advertRole sql.NullInt64
+	var code1, code2, advertID sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT packet_fingerprint,received_at,packet_version,packet_type,route_type,HEX(transport_code1),HEX(transport_code2),scope_state,hash_size,hop_count,trace_tag,path_hashes,HEX(advert_node_hash),advert_role FROM observer_observations WHERE id=?`, anchorID).Scan(&fingerprint, &anchor, &version, &packetType, &routeType, &code1, &code2, &out.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertID, &advertRole)
+	if err != nil {
+		return out, err
+	}
 	if len(fingerprint) != sha256.Size {
 		return out, errors.New("unerwartete Paketfingerabdruckgröße")
 	}
 	out.Fingerprint = hex.EncodeToString(fingerprint[:8])
 	out.AnchorReceivedAt = anchor.UTC().Format(time.RFC3339Nano)
+	out.PacketVersion = sqlByteOrNil(version)
+	out.PacketType = sqlByteOrNil(packetType)
+	out.RouteType = sqlByteOrNil(routeType)
+	out.HashSize = sqlByteOrNil(hashSize)
+	out.HopCount = sqlByteOrNil(hopCount)
+	out.AdvertRole = sqlByteOrNil(advertRole)
+	if code1.Valid {
+		out.TransportCode1 = strings.ToLower(code1.String)
+	}
+	if code2.Valid {
+		out.TransportCode2 = strings.ToLower(code2.String)
+	}
+	if advertID.Valid {
+		out.AdvertNodeID = strings.ToLower(advertID.String)
+	}
+	if traceTag.Valid {
+		v := uint32(traceTag.Int64)
+		out.TraceTag = &v
+	}
+	if json.Unmarshal(pathJSON, &out.PathHashes) != nil {
+		out.PathHashes = []string{}
+	}
 	start, end := anchor.Add(-observerReceiptWindow*time.Second), anchor.Add(observerReceiptWindow*time.Second)
 	if err = db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT observer_id)
 		FROM observer_observations
@@ -102,25 +141,31 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ?
 		ORDER BY received_at ASC,id ASC LIMIT ?`,
 		fingerprint, start, end, observerReceiptLimit)
-	if err != nil { return out, err }
+	if err != nil {
+		return out, err
+	}
 	defer rows.Close()
 	for rows.Next() {
 		var item observerReceipt
 		var received time.Time
 		var reported sql.NullTime
-		var rssi,snr sql.NullFloat64
-		if err := rows.Scan(&item.ID,&item.ObserverID,&item.Region,
-			&received,&reported,&rssi,&snr,&item.RawBytes); err != nil {
+		var rssi, snr sql.NullFloat64
+		if err := rows.Scan(&item.ID, &item.ObserverID, &item.Region,
+			&received, &reported, &rssi, &snr, &item.RawBytes); err != nil {
 			return out, err
 		}
 		item.ReceivedAt = received.UTC().Format(time.RFC3339Nano)
 		item.OffsetMs = received.Sub(anchor).Milliseconds()
-		if reported.Valid {item.ReportedAt=reported.Time.UTC().Format(time.RFC3339Nano)}
+		if reported.Valid {
+			item.ReportedAt = reported.Time.UTC().Format(time.RFC3339Nano)
+		}
 		item.RSSI = sqlFloatOrNil(rssi)
 		item.SNR = sqlFloatOrNil(snr)
-		out.Receipts=append(out.Receipts,item)
+		out.Receipts = append(out.Receipts, item)
 	}
-	if err := rows.Err(); err != nil {return out,err}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
 	out.Truncated = out.ReceiptCount > len(out.Receipts)
-	return out,nil
+	return out, nil
 }

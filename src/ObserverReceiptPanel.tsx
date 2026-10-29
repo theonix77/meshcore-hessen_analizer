@@ -10,6 +10,7 @@ type ReceiptComparison = {
   anchor_id:number;packet_fingerprint:string;anchor_received_at:string;
   time_window_seconds:number;observer_count:number;receipt_count:number;
   truncated:boolean;receipts:Receipt[];evidence:string;
+  packet_version?:number;packet_type?:number;route_type?:number;transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number;hop_count?:number;trace_tag?:number;path_hashes:string[];advert_node_id?:string;advert_role?:number;
 };
 const displaySignal=(n:number|undefined, unit:string) =>
   typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
@@ -54,6 +55,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
       <p>Gleicher Paketfingerabdruck <code>{result.packet_fingerprint}</code>:
         {" "}{result.receipt_count} Beobachtungen von {result.observer_count} Observern
         innerhalb von ±{result.time_window_seconds} Sekunden.</p>
+      <h5>Öffentliche Paketdetails</h5><dl><dt>Header</dt><dd>Version {result.packet_version??"?"} · Pakettyp {result.packet_type??"?"} · Route {result.route_type??"?"}</dd><dt>Routingpfad</dt><dd>{result.hop_count??"?"} Hop(s) mit {result.hash_size??"?"} Byte Hashbreite · {result.path_hashes?.length?result.path_hashes.join(" → "):"keine Hashfolge"}</dd><dt>Transport/Scope</dt><dd>{result.transport_code1?<><code>{result.transport_code1}/{result.transport_code2}</code> · {result.scope_state}</>:"nicht transportiert"}</dd>{result.trace_tag!==undefined&&<><dt>Trace-Tag</dt><dd><code>{result.trace_tag}</code></dd></>}{result.advert_node_id&&<><dt>ADVERT-Knoten</dt><dd><code>{result.advert_node_id}</code> · Rolle {result.advert_role??"?"}</dd></>}</dl>
       <p className="caption">{result.evidence}</p>
       <label><input type="checkbox" checked={showRepeats} onChange={event=>setShowRepeats(event.target.checked)}/> Wiederholte Empfangszeilen desselben Observers anzeigen</label>
       <p className="caption">Standardmäßig wird nach dem liteScope-Verfahren je Observer der stärkste Empfang gezeigt: höchste SNR, danach RSSI, danach neuester Zeitstempel. Die Gesamtzahlen bleiben unverändert.</p>
