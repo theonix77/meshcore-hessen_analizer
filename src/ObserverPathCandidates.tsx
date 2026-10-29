@@ -44,7 +44,7 @@ export function ObserverPathCandidates({observationId,anchorPath}:{observationId
  return <div className="panel" aria-label="Mögliche Paketpfadvarianten">
   <h5>Mögliche Pfadvarianten bei gleichem Paketinhalt</h5>
   <p className="caption">Der exakte Frame-Vergleich oben benötigt identische Rohpakete. Bei verändertem Routingpfad kann derselbe verschlüsselte Paketinhalt trotzdem vorkommen. Pfadkandidaten werden gesondert berechnet und sind kein Beweis einer Funkstrecke, Sendung oder Zustellung.</p>
-  <label><input type="checkbox" checked={onlyChanged} onChange={e=>{setOnlyChanged(e.target.checked);setData(null);setError("");}}/> Nur abweichende Funkframes anzeigen (serverseitig)</label>
+  <label><input type="checkbox" checked={onlyChanged} disabled={loading} onChange={e=>{setOnlyChanged(e.target.checked);setData(null);setError("");}}/> Nur abweichende Funkframes anzeigen (serverseitig)</label>
   <button type="button" disabled={loading} onClick={()=>void load()}>{loading?"Pfadvarianten werden geprüft":"Pfadvarianten aus geschützten Empfangsdaten prüfen"}</button>
   {error&&<p role="status">{error}</p>}
   {data&&<><p role="status">{data.available?data.candidate_count+" zusätzliche Paketbeobachtung(en) mit gleicher pfadunabhängiger Kennung innerhalb von ±"+data.window_seconds+" Sekunden.":"Für diese Beobachtung ist keine pfadunabhängige Kennung gespeichert."}</p>
