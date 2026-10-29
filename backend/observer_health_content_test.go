@@ -123,3 +123,15 @@ func TestHealthContentInputCannotSelectUnknownMode(t *testing.T){
   adminSession{id:adminID,role:"admin"})
  if w.Code!=400{t.Fatalf("unrecognized matching mode accepted: %d",w.Code)}
 }
+
+func TestHealthContentMigration019Applied(t *testing.T){
+ db,_:=fixture(t)
+ var count int
+ if err:=db.db.QueryRow("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='observer_health_checks' AND column_name IN ('packet_content_hash','match_mode')").Scan(&count);err!=nil||count!=2{
+  t.Fatalf("migration 019 missing content columns: %d %v",count,err)
+ }
+ var version int
+ if err:=db.db.QueryRow("SELECT MAX(version) FROM schema_version").Scan(&version);err!=nil||version<19{
+  t.Fatalf("migration 019 missing in version history: %v (%d)",err,version)
+ }
+}
