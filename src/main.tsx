@@ -324,7 +324,7 @@ function App() {
             </button>
           </div>
         )}
-        {page === "Administration" && <AdminPanel localTraces={node.tests.filter(t=>t.source==="Lokaler Companion"&&/^\d+$/.test(t.id)).map(t=>({id:t.id,at:t.at,status:t.status}))} />}
+        {page === "Administration" && <AdminPanel node={node} demo={demo} localTraces={node.tests.filter(t=>t.source==="Lokaler Companion"&&/^\d+$/.test(t.id)).map(t=>({id:t.id,at:t.at,status:t.status}))} />}
         {page === "Dashboard" && (
           <>
             <ConnectionStatus node={node} />

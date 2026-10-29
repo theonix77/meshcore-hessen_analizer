@@ -2,13 +2,14 @@ import {useEffect,useState,type FormEvent} from "react";
 import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
 import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
+import type {NodeClient} from "./node";
 
 type MHCReport=MHCExportReport;
 type MHCCreated={id:string;marker:string;ends_at:string;status:string};
 
 /** Session keys exist only while the admin enters them, and briefly inside
  * the TLS POST. The browser never keeps keys in localStorage or reports. */
-export function MHCSessionPanel({csrf}:{csrf:string}){
+export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeClient;demo?:boolean}){
  const[label,setLabel]=useState("MeshCore Hessen Test");
  const[secret,setSecret]=useState("");
  const[targets,setTargets]=useState("");
@@ -21,7 +22,30 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
  const[proofPassword,setProofPassword]=useState("");
  const[proofChallenge,setProofChallenge]=useState("");
  const[proofCode,setProofCode]=useState("");
+ const[localChannel,setLocalChannel]=useState("");
+ const[radioConfirm,setRadioConfirm]=useState(false);
+ const[devicePending,setDevicePending]=useState(false);
 
+ async function readDeviceChannels(){
+  if(!node||demo||devicePending||node.busy||!node.connected)return;
+  setDevicePending(true);setRadioConfirm(false);setLocalChannel("");
+  try{
+   const channels=await node.loadChannels();
+   setNotice(channels.length?"Lokale Companion-Kanäle gelesen, keine Geheimnisse übernommen.":"Der Companion meldet keine benannten Kanäle.");
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setDevicePending(false)}
+ }
+ async function sendMarker(){
+  if(!node||!active||demo||devicePending||node.busy||!node.connected||
+   !radioConfirm||!node.channels.some(c=>String(c.index)===localChannel&&c.name)||
+   Date.now()>=Date.parse(active.ends_at))return;
+  setDevicePending(true);setRadioConfirm(false);
+  try{
+   await node.sendChannelText(Number(localChannel),active.marker);
+   setNotice("MHC-Testkennung einmalig an den eigenen Companion übergeben. Ein Funkempfang ist erst durch die echten Observer-Receipts belegt.");
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setDevicePending(false)}
+ }
  function downloadReport(report:MHCReport){
   const blob=new Blob([mhcReportCSV(report)],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob);
@@ -135,6 +159,26 @@ export function MHCSessionPanel({csrf}:{csrf:string}){
   {active&&<div role="status"><p>Aktive, nur für diese Sitzung sichtbare Testkennung: <strong><code>{active.marker}</code></strong></p>
    <p className="caption">Diese Kennung kopieren und in „Lokale Kanäle und manueller Testversand“ als Nachricht auf dem gewählten eigenen Kanal senden. Ein Companion-OK bestätigt noch keine Funkzustellung. Die Kennung wird nach Neuladen der Seite nicht erneut angezeigt.</p>
    <button type="button" onClick={()=>void navigator.clipboard?.writeText(active.marker)}>Kennung kopieren</button>
+   {node?.connected&&!demo&&<>
+    <div className="admin-form">
+     <h5>Eigene Testkennung direkt mit dem lokalen Companion senden</h5>
+     <p className="caption">Nur der auf dem Companion wirklich konfigurierte eigene Testkanal ist erlaubt. Die Sender-Aktion erfolgt unabhängig vom Admin-Teststart und ausschließlich nach deiner ausdrücklichen Funkbestätigung. Ohne späteren realen MQTT-Empfang gibt es keinen Erfolgseintrag.</p>
+     <button type="button" disabled={devicePending||node.busy} onClick={()=>void readDeviceChannels()}>Kanäle lokal am Companion lesen</button>
+     {node.channels.length>0&&<>
+      <label>Eigener Testkanal
+       <select aria-label="MHC-Kanal für lokalen Versand" value={localChannel} onChange={e=>{setLocalChannel(e.target.value);setRadioConfirm(false);}}>
+        <option value="">Kanal auswählen</option>
+        {node.channels.filter(c=>c.name).map(c=><option key={c.index} value={c.index}>{c.index}: {c.name}</option>)}
+       </select>
+      </label>
+      <label><input type="checkbox" checked={radioConfirm} onChange={e=>setRadioConfirm(e.target.checked)}/>
+       Ich habe den eigenen Kanal geprüft und bestätige den einmaligen Funkversand dieser MHC-Kennung.
+      </label>
+      <button type="button" disabled={devicePending||node.busy||!localChannel||!radioConfirm||Date.now()>=Date.parse(active.ends_at)}
+       onClick={()=>void sendMarker()}>MHC-Kennung einmalig über meinen Node senden</button>
+     </>}
+    </div>
+   </>}
    <button type="button" disabled={busy} onClick={()=>void stop(active.id)}>Aktiven Test stoppen</button>
   </div>}
   {notice&&<p role="status">{notice}</p>}
