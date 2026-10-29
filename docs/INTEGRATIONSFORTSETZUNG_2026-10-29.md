@@ -22,6 +22,13 @@ als ausgeführt oder bestanden nachgewiesen**:
 
 **Testausführung:** Auf dem GitHub-Branch wurden Dateien und relative Modulpfade geprüft; ein vollständiger lokaler `npm test`, `npm run build`, Playwright- und Go-/MariaDB-Testdurchlauf ist in diesem connectorbasierten Bearbeitungsschritt nicht verfügbar und daher weiterhin **offen**. CI-Blockade vor Jobstart nicht als Codefehler umdeuten. `main`, Pi, Hessen-TestBot, produktive Datenbanken/Server unverändert.
 
+## Zusätzliche Arbeit: Quellidentität und Companion-Zeit (29.10.2026)
+
+- `48f8ad68` (`backend/observer_health.go`, `observer_health_selector_test.go`, `ObserverHealthChecks.tsx`): bei kombinierten SHA-256-Fingerprint- und TRACE-Tag-Selektoren müssen **beide** Identitäten für dieselben Empfangs- und Pfadzeilen zutreffen; ohne Selektor wird geschlossen abgebrochen. Bestehende einzelne Auswahlverfahren bleiben kompatibel. Die UI räumt beim Wechsel auf ein Trace-Tag einen alten Fingerprint weg und umgekehrt. Mit einem zusätzlichen MariaDB-Fixture-Test werden fremde Pakete mit gleichem Trace-Tag und Pakete mit gleichem Fingerprint, aber anderem Trace-Tag abgegrenzt. **Isolierten Go-Helfertest** lokal ohne Datenbank ausgeführt: `go test` PASS; der **volle MariaDB-Fixture-Test ist noch nicht ausgeführt**.
+- `7d54ec43` (`src/localCompanionClock.ts`, `node.ts`, `main.tsx`, `officialMeshCoreConstants.ts`): offizielle MIT-SDK-Funktion GET_DEVICE_TIME (Command 5 → CURR_TIME 9) als **nur auf Klick lesende** Browser-/Companion-Uhrzeitdiagnose. Anzeige von Gerätedatum, geschätztem Versatz zur Browseruhr und Mindestunsicherheit aus halbierter Roundtrip-Zeit plus 500 ms Sekundenauflösung; niemals SET_DEVICE_TIME oder Funktransmission. Neuer `localCompanionClock.test.ts` mit gültigem/ungültigem Frame, RTT-Grenze und gemocktem NodeClient-Transport. **TypeScript-, Vite-, Vitest- und Hardwaretests noch nicht ausgeführt.**
+
+Diese zwei Abschnitte dienen der Fehlzuordnungs-/SDK-Vervollständigung, **nicht** als Nachweis der kompletten sechs Quellen oder der automatischen MHC-GroupText-Testcode-Korrelation. Vor Abschluss sind die tatsächlichen GitHub-Dateien mit lokaler Go-/MariaDB-/Frontend-/Browserumgebung zu testen und CI-/Hardware-Gates separat zu protokollieren.
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
