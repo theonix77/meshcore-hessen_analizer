@@ -141,6 +141,10 @@ func (s *server) audit(ctx context.Context, id any, event string) {
 		_, _ = db.ExecContext(ctx, "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))", id, event)
 	}
 }
+func auditTx(ctx context.Context, tx *sql.Tx, id any, event string) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))", id, event)
+	return err
+}
 func (s *server) adminDB() *sql.DB {
 	db, ok := s.store.(*MariaDB)
 	if !ok {

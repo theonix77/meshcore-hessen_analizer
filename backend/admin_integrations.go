@@ -104,9 +104,8 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	}
 	// Audit is part of the same transaction as the settings and one-time
 	// step-up consumption. Failure must roll back the entire mutation.
-	if _, e = tx.ExecContext(r.Context(),
-		"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'integration_config_changed',UTC_TIMESTAMP(6))", sess.id); e != nil {
-		http.Error(w, "Sicherheitsprotokoll derzeit nicht verfügbar", 503)
+	if e = auditTx(r.Context(), tx, sess.id, "integration_config_changed"); e != nil {
+		http.Error(w, "Konfiguration konnte nicht revisionssicher gespeichert werden", 503)
 		return
 	}
 	if e = tx.Commit(); e != nil {

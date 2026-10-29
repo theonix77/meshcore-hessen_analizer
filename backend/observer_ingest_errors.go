@@ -1,5 +1,7 @@
 package main
 
+import "errors"
+
 // A bad topic/JSON/packet is permanently invalid and can be acknowledged to
 // avoid poison-message loops. Database/storage errors must NOT be acknowledged
 // at QoS 1, so the broker retains the opportunity for redelivery on reconnect.
@@ -7,6 +9,10 @@ package main
 func permanentObserverPayloadError(err error) bool {
 	if err == nil {
 		return false
+	}
+	var invalid invalidObservationError
+	if errors.As(err, &invalid) {
+		return true
 	}
 	switch err.Error() {
 	case "ungültige Observer-Kennung im MQTT-Topic",

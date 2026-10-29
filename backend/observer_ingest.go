@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"math"
 	"net/http"
 	"strconv"
@@ -27,19 +26,35 @@ type observerEnvelope struct {
 }
 
 type observerObservation struct {
-	ID          uint64   `json:"id"`
-	ObserverID  string   `json:"observer_id"`
-	Region      string   `json:"region"`
-	ReceivedAt  string   `json:"received_at"`
-	ReportedAt  string   `json:"reported_at,omitempty"`
-	Fingerprint string   `json:"packet_fingerprint"`
-	PacketType  *uint8   `json:"packet_type,omitempty"`
-	RouteType   *uint8   `json:"route_type,omitempty"`
-	RSSI        *float64 `json:"rssi,omitempty"`
-	SNR         *float64 `json:"snr,omitempty"`
-	RawBytes    int      `json:"raw_bytes"`
-	SeenBy      int      `json:"seen_by"`
+	ID            uint64   `json:"id"`
+	ObserverID    string   `json:"observer_id"`
+	Region        string   `json:"region"`
+	ReceivedAt    string   `json:"received_at"`
+	ReportedAt    string   `json:"reported_at,omitempty"`
+	Fingerprint   string   `json:"packet_fingerprint"`
+	PacketType    *uint8   `json:"packet_type,omitempty"`
+	RouteType     *uint8   `json:"route_type,omitempty"`
+	PacketVersion *uint8   `json:"packet_version,omitempty"`
+	HashSize      *uint8   `json:"hash_size,omitempty"`
+	HopCount      *uint8   `json:"hop_count,omitempty"`
+	RSSI          *float64 `json:"rssi,omitempty"`
+	SNR           *float64 `json:"snr,omitempty"`
+	RawBytes      int      `json:"raw_bytes"`
+	SeenBy        int      `json:"seen_by"`
 }
+
+type observerSeriesPoint struct {
+	Bucket      string   `json:"bucket"`
+	Packets     int      `json:"packets"`
+	Observers   int      `json:"observers"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR  *float64 `json:"average_snr,omitempty"`
+}
+
+type packetMetadata struct{ PacketType, RouteType, Version, HashSize, HopCount uint8 }
+type invalidObservationError struct{ message string }
+
+func (e invalidObservationError) Error() string { return e.message }
 
 func boundedSignal(raw json.RawMessage, minimum, maximum float64) *float64 {
 	if len(raw) == 0 {
@@ -85,17 +100,33 @@ func reportedTime(values ...json.RawMessage) *time.Time {
 	return nil
 }
 
-func topicIdentity(topic, fallback string) (region, observer string, ok bool) {
+func mqttTopicMatches(filter, topic string) bool {
+	fp, tp := strings.Split(filter, "/"), strings.Split(topic, "/")
+	for i, part := range fp {
+		if part == "#" {
+			return i == len(fp)-1
+		}
+		if i >= len(tp) || (part != "+" && part != tp[i]) {
+			return false
+		}
+	}
+	return len(fp) == len(tp)
+}
+
+func topicIdentity(topic, expectedObserver, allowedFilter string) (region, observer string, ok bool) {
 	if len(topic) == 0 || len(topic) > 512 {
 		return "", "", false
 	}
 	parts := strings.Split(topic, "/")
 	if len(parts) >= 4 && parts[0] == "meshcore" && parts[3] == "packets" {
 		region, observer = strings.TrimSpace(parts[1]), strings.TrimSpace(parts[2])
+	} else if len(parts) == 3 && parts[0] == "meshcore" && parts[2] == "packets" {
+		region, observer = strings.TrimSpace(parts[1]), strings.TrimSpace(expectedObserver)
 	} else {
-		observer = strings.TrimSpace(fallback)
+		return "", "", false
 	}
-	if observer == "" || len(observer) > 128 || len(region) > 32 {
+	expectedObserver = strings.TrimSpace(expectedObserver)
+	if observer == "" || observer != expectedObserver || !mqttTopicMatches(allowedFilter, topic) || len(observer) > 128 || len(region) > 32 {
 		return "", "", false
 	}
 	for _, value := range []string{region, observer} {
@@ -110,43 +141,43 @@ func topicIdentity(topic, fallback string) (region, observer string, ok bool) {
 // 26193c059fcd1d0524f1ad5b19fd88287ecc5c61 (MIT, Liam Cottle).
 // Only the public header and path bounds are inspected; payload bytes are not
 // returned or persisted.
-func packetHeaderMetadata(raw []byte) (packetType, routeType uint8, ok bool) {
+func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	if len(raw) < 2 || len(raw) > 254 {
-		return 0, 0, false
+		return packetMetadata{}, false
 	}
 	header := raw[0]
-	routeType = header & 0x03
-	packetType = (header >> 2) & 0x0f
+	meta := packetMetadata{RouteType: header & 0x03, PacketType: (header >> 2) & 0x0f, Version: (header >> 6) & 0x03}
 	pathHeader := 1
-	if routeType == 0 || routeType == 3 {
+	if meta.RouteType == 0 || meta.RouteType == 3 {
 		pathHeader += 4
 	}
 	if pathHeader >= len(raw) {
-		return 0, 0, false
+		return packetMetadata{}, false
 	}
 	pathLength := raw[pathHeader]
-	hashSize := int(pathLength>>6) + 1
-	pathBytes := hashSize * int(pathLength&0x3f)
+	meta.HashSize = (pathLength >> 6) + 1
+	meta.HopCount = pathLength & 0x3f
+	pathBytes := int(meta.HashSize) * int(meta.HopCount)
 	payloadOffset := pathHeader + 1 + pathBytes
-	if hashSize == 4 || pathBytes > 64 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
-		return 0, 0, false
+	if meta.HashSize > 3 || pathBytes > 189 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
+		return packetMetadata{}, false
 	}
-	return packetType, routeType, true
+	return meta, true
 }
 
-func (m *integrationManager) ingestObservation(ctx context.Context, topic string, payload []byte, fallbackObserver string) error {
-	region, observer, ok := topicIdentity(topic, fallbackObserver)
+func (m *integrationManager) ingestObservation(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string) error {
+	region, observer, ok := topicIdentity(topic, expectedObserver, allowedFilter)
 	if !ok {
-		return errors.New("ungültige Observer-Kennung im MQTT-Topic")
+		return invalidObservationError{"nicht autorisiertes MQTT-Topic oder Observer-Kennung"}
 	}
 	var envelope observerEnvelope
 	if err := json.Unmarshal(payload, &envelope); err != nil {
-		return errors.New("ungültiges MQTT-JSON")
+		return invalidObservationError{"ungültiges MQTT-JSON"}
 	}
 	decoded, err := hex.DecodeString(strings.TrimSpace(envelope.Raw))
-	packetType, routeType, validPacket := packetHeaderMetadata(decoded)
+	meta, validPacket := packetHeaderMetadata(decoded)
 	if err != nil || !validPacket {
-		return errors.New("ungültiges MeshCore-Raw-Hex")
+		return invalidObservationError{"ungültiges MeshCore-Raw-Hex"}
 	}
 	fingerprint := sha256.Sum256(decoded)
 	rssi := boundedSignal(envelope.RSSI, -180, 20)
@@ -162,16 +193,55 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 		reported = nil
 	}
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes)
- VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], packetType, routeType, rssi, snr, len(decoded))
+ (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,hash_size,hop_count,rssi,snr,raw_bytes)
+ VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.HashSize, meta.HopCount, rssi, snr, len(decoded))
 	return err
 }
 
 func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adminSession) {
+	q := r.URL.Query()
+	hours, err := strconv.Atoi(q.Get("hours"))
+	if err != nil || hours == 0 {
+		hours = 24
+	}
+	if hours < 1 || hours > 720 {
+		http.Error(w, "Zeitraum muss zwischen 1 und 720 Stunden liegen", 400)
+		return
+	}
+	conditions := []string{"o.received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? HOUR)"}
+	args := []any{hours}
+	addText := func(column, value string, limit int) bool {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return true
+		}
+		if len(value) > limit || strings.ContainsAny(value, "\x00\r\n\t") {
+			return false
+		}
+		conditions = append(conditions, column+"=?")
+		args = append(args, value)
+		return true
+	}
+	if !addText("o.observer_id", q.Get("observer"), 128) || !addText("o.region_code", q.Get("region"), 32) {
+		http.Error(w, "Ungültiger Filter", 400)
+		return
+	}
+	for _, filter := range []struct{ name, column string }{{"packet_type", "o.packet_type"}, {"route_type", "o.route_type"}} {
+		if value := q.Get(filter.name); value != "" {
+			n, e := strconv.Atoi(value)
+			if e != nil || n < 0 || n > 15 {
+				http.Error(w, "Ungültiger Filter", 400)
+				return
+			}
+			conditions = append(conditions, filter.column+"=?")
+			args = append(args, n)
+		}
+	}
+	where := " WHERE " + strings.Join(conditions, " AND ")
 	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.region_code,o.received_at,o.reported_at,
- HEX(o.packet_fingerprint),o.packet_type,o.route_type,o.rssi,o.snr,o.raw_bytes,
+	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,o.hash_size,o.hop_count,o.rssi,o.snr,o.raw_bytes,
  (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
- FROM observer_observations o ORDER BY o.received_at DESC LIMIT 200`)
+	 FROM observer_observations o`+where+` ORDER BY o.received_at DESC LIMIT 200`, args...)
 	if err != nil {
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
@@ -182,9 +252,9 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		var item observerObservation
 		var received time.Time
 		var reported sql.NullTime
-		var packetType, routeType sql.NullInt64
+		var version, packetType, routeType, hashSize, hopCount sql.NullInt64
 		var rssi, snr sql.NullFloat64
-		if err = rows.Scan(&item.ID, &item.ObserverID, &item.Region, &received, &reported, &item.Fingerprint, &packetType, &routeType, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
+		if err = rows.Scan(&item.ID, &item.ObserverID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &hashSize, &hopCount, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
@@ -200,6 +270,12 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 			value := uint8(routeType.Int64)
 			item.RouteType = &value
 		}
+		for source, target := range map[*sql.NullInt64]**uint8{&version: &item.PacketVersion, &hashSize: &item.HashSize, &hopCount: &item.HopCount} {
+			if source.Valid && source.Int64 <= 255 {
+				v := uint8(source.Int64)
+				*target = &v
+			}
+		}
 		if rssi.Valid {
 			item.RSSI = &rssi.Float64
 		}
@@ -213,5 +289,31 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 		return
 	}
-	writeJSON(w, map[string]any{"observations": items, "retention_days": 30, "limit": 200})
+	seriesRows, err := s.adminDB().QueryContext(r.Context(), `SELECT DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT o.observer_id),AVG(o.rssi),AVG(o.snr) FROM observer_observations o`+where+` GROUP BY 1 ORDER BY 1`, args...)
+	if err != nil {
+		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
+		return
+	}
+	defer seriesRows.Close()
+	series := make([]observerSeriesPoint, 0)
+	for seriesRows.Next() {
+		var p observerSeriesPoint
+		var ar, as sql.NullFloat64
+		if err = seriesRows.Scan(&p.Bucket, &p.Packets, &p.Observers, &ar, &as); err != nil {
+			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
+			return
+		}
+		if ar.Valid {
+			p.AverageRSSI = &ar.Float64
+		}
+		if as.Valid {
+			p.AverageSNR = &as.Float64
+		}
+		series = append(series, p)
+	}
+	if seriesRows.Err() != nil {
+		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
+		return
+	}
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type")}, "retention_days": 30, "limit": 200})
 }

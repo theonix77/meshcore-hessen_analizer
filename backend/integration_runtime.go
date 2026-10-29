@@ -23,12 +23,12 @@ type integrationRuntimeStatus struct {
 	UpdatedAt string `json:"updated_at"`
 }
 type integrationManager struct {
-	reloadMu sync.Mutex // serializes reload and shutdown; no competing MQTT clients
-	mu       sync.Mutex
-	db       *sql.DB
-	client   mqtt.Client
+	reloadMu   sync.Mutex // serializes reload and shutdown; no competing MQTT clients
+	mu         sync.Mutex
+	db         *sql.DB
+	client     mqtt.Client
 	generation uint64 // stale callbacks cannot change the new client's status
-	status   integrationRuntimeStatus
+	status     integrationRuntimeStatus
 }
 
 func newIntegrationManager(db *sql.DB) *integrationManager {
@@ -124,16 +124,20 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		m.setIfCurrent(generation, "getrennt", safeIntegrationError(err), false)
 	})
 	options.SetOnConnectHandler(func(client mqtt.Client) {
-		if !m.isCurrent(generation) { return }
+		if !m.isCurrent(generation) {
+			return
+		}
 		token := client.Subscribe(cfg.TopicFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
-			if !m.isCurrent(generation) { return }
+			if !m.isCurrent(generation) {
+				return
+			}
 			if len(msg.Payload()) > 262144 {
 				// Permanently invalid payload: acknowledge to avoid a poison loop.
 				msg.Ack()
 				return
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			err := m.ingestObservation(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID)
+			err := m.ingestObservation(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, cfg.TopicFilter)
 			cancel()
 			m.mu.Lock()
 			if m.generation != generation {
@@ -145,7 +149,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			} else if permanentObserverPayloadError(err) {
 				m.status.LastError = "MQTT-Nachricht verworfen: ungültiges oder nicht freigegebenes Beobachtungsformat"
 			} else {
-				m.status.LastError = "MQTT-Empfang konnte nicht in MariaDB gespeichert werden"
+				m.status.LastError = "MQTT-Beobachtung konnte nicht gespeichert werden; Broker-Zustellung bleibt unbestätigt"
 			}
 			m.status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 			m.mu.Unlock()

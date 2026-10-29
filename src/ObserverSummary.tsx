@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
 import { observerCsv } from "./observerCsv";
-import { observerCsv } from "./observerCsv";
 import "./ObserverSummary.css";
 
 type ObserverNode = {

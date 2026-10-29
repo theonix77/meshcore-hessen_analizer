@@ -29,7 +29,8 @@ type System = { status: string; database: string; uptime_seconds: number; record
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
 type ObserverObservation = { id:number; observer_id:string; region:string; received_at:string; reported_at?:string;
-  packet_fingerprint:string; packet_type?:number; route_type?:number; rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
+  packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; hash_size?:number; hop_count?:number; rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
+type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
 export function AdminPanel() {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
@@ -49,6 +50,8 @@ export function AdminPanel() {
   const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
+  const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
+  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",region:"",packet_type:"",route_type:""});
   const [observerNotice,setObserverNotice] = useState("");
   const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
@@ -110,7 +113,7 @@ export function AdminPanel() {
       setStepUpPhase("password");
       setSystem(undefined); setMetrics(undefined); setAudit([]);
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
-      setObserverObservations([]); setObserverNotice("");
+      setObserverObservations([]); setObserverSeries([]); setObserverNotice("");
       setSelectedReceiptId(null);
       setSessions([]); setBackupCatalog(undefined);
       setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
@@ -154,13 +157,14 @@ export function AdminPanel() {
   useEffect(()=>{
     if(phase!=="session" || active!=="integrations" || profileRole!=="admin") return;
     let cancelled=false;
-    const load=()=>void api<{observations:ObserverObservation[];retention_days:number}>("observer/observations")
-      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · maximal 200 neueste Beobachtungen · automatisch aktualisiert`);}})
+    const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
+    const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number}>("observer/observations?"+query)
+      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · maximal 200 gefilterte Beobachtungen · automatisch aktualisiert`);}})
       .catch(reportError);
     load();
     const interval=window.setInterval(load,10_000);
     return()=>{cancelled=true;window.clearInterval(interval);};
-  },[phase,active,profileRole]);
+  },[phase,active,profileRole,observerFilters]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
@@ -464,11 +468,19 @@ export function AdminPanel() {
         <ObserverSummary />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
+        <div className="admin-form" aria-label="Observer-Auswertung filtern">
+          <label>Zeitraum<select value={observerFilters.hours} onChange={e=>setObserverFilters(v=>({...v,hours:e.target.value}))}><option value="1">1 Stunde</option><option value="24">24 Stunden</option><option value="168">7 Tage</option><option value="720">30 Tage</option></select></label>
+          <label>Observer<input maxLength={128} value={observerFilters.observer} onChange={e=>setObserverFilters(v=>({...v,observer:e.target.value}))}/></label>
+          <label>Region<input maxLength={32} value={observerFilters.region} onChange={e=>setObserverFilters(v=>({...v,region:e.target.value}))}/></label>
+          <label>Pakettyp<input type="number" min="0" max="15" value={observerFilters.packet_type} onChange={e=>setObserverFilters(v=>({...v,packet_type:e.target.value}))}/></label>
+          <label>Routingtyp<select value={observerFilters.route_type} onChange={e=>setObserverFilters(v=>({...v,route_type:e.target.value}))}><option value="">Alle</option><option value="0">Transport Flood</option><option value="1">Flood</option><option value="2">Direct</option><option value="3">Transport Direct</option></select></label>
+        </div>
+        {observerSeries.length?<div className="table-wrap"><table aria-label="Observer-Aktivität nach Stunde"><thead><tr><th>Stunde</th><th>Pakete</th><th>Observer</th><th>Ø RSSI</th><th>Ø SNR</th></tr></thead><tbody>{observerSeries.map(point=><tr key={point.bucket}><td>{new Date(point.bucket).toLocaleString("de-DE")}</td><td>{point.packets}</td><td>{point.observers}</td><td>{point.average_rssi?.toFixed(1)??"—"} dBm</td><td>{point.average_snr?.toFixed(1)??"—"} dB</td></tr>)}</tbody></table></div>:null}
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
-          <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
+          <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
-            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
+            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B</td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
             <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
           </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}

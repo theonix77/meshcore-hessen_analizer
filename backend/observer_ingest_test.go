@@ -7,12 +7,18 @@ import (
 )
 
 func TestTopicIdentity(t *testing.T) {
-	region, observer, ok := topicIdentity("meshcore/HE/observer-1/packets", "fallback")
+	region, observer, ok := topicIdentity("meshcore/HE/observer-1/packets", "observer-1", "meshcore/+/observer-1/packets")
 	if !ok || region != "HE" || observer != "observer-1" {
 		t.Fatalf("gültiger Topic nicht erkannt: %q %q %v", region, observer, ok)
 	}
-	if _, _, ok = topicIdentity("foreign/topic", ""); ok {
+	if _, _, ok = topicIdentity("foreign/topic", "observer-1", "meshcore/+/observer-1/packets"); ok {
 		t.Fatal("Topic ohne Observer-Kennung akzeptiert")
+	}
+	if _, _, ok = topicIdentity("meshcore/HE/attacker/packets", "observer-1", "meshcore/+/+/packets"); ok {
+		t.Fatal("sender-controlled observer identity accepted")
+	}
+	if region, observer, ok = topicIdentity("meshcore/HE/packets", "observer-1", "meshcore/+/packets"); !ok || region != "HE" || observer != "observer-1" {
+		t.Fatal("configured observer identity was not applied to trusted three-part topic")
 	}
 }
 
@@ -31,14 +37,14 @@ func TestObserverHelpersRejectUntrustedValues(t *testing.T) {
 }
 
 func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
-	packetType, routeType, ok := packetHeaderMetadata([]byte{0x09, 0x00})
-	if !ok || packetType != 2 || routeType != 1 {
-		t.Fatalf("öffentlicher Header falsch gelesen: type=%d route=%d ok=%v", packetType, routeType, ok)
+	meta, ok := packetHeaderMetadata([]byte{0x49, 0x00})
+	if !ok || meta.PacketType != 2 || meta.RouteType != 1 || meta.Version != 1 || meta.HashSize != 1 || meta.HopCount != 0 {
+		t.Fatalf("öffentlicher Header falsch gelesen: %+v ok=%v", meta, ok)
 	}
-	if _, _, ok = packetHeaderMetadata([]byte{0x00, 0x00}); ok {
+	if _, ok = packetHeaderMetadata([]byte{0x00, 0x00}); ok {
 		t.Fatal("Transportpaket ohne Transportcodes akzeptiert")
 	}
-	if _, _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
+	if _, ok = packetHeaderMetadata([]byte{0x01, 0xc0}); ok {
 		t.Fatal("reservierte Hashbreite akzeptiert")
 	}
 }
@@ -47,14 +53,18 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	db, _ := fixture(t)
 	manager := newIntegrationManager(db.db)
 	payload := []byte(`{"raw":"0201aabb","origin":"nicht speichern","RSSI":-110,"snr":3.25,"text":"privat","key":"geheim"}`)
-	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", payload, ""); err != nil {
+	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", payload, "observer-2", "meshcore/+/observer-2/packets"); err != nil {
 		t.Fatal(err)
 	}
 	var observer, region string
 	var bytes int
 	var rssi, snr float64
-	if err := db.db.QueryRow("SELECT observer_id,region_code,raw_bytes,rssi,snr FROM observer_observations ORDER BY id DESC LIMIT 1").Scan(&observer, &region, &bytes, &rssi, &snr); err != nil {
+	var version, hashSize, hopCount int
+	if err := db.db.QueryRow("SELECT observer_id,region_code,raw_bytes,rssi,snr,packet_version,hash_size,hop_count FROM observer_observations ORDER BY id DESC LIMIT 1").Scan(&observer, &region, &bytes, &rssi, &snr, &version, &hashSize, &hopCount); err != nil {
 		t.Fatal(err)
+	}
+	if version != 0 || hashSize != 1 || hopCount != 1 {
+		t.Fatalf("decoder metadata %d/%d/%d", version, hashSize, hopCount)
 	}
 	if observer != "observer-2" || region != "HE" || bytes != 4 || rssi != -110 || snr != 3.25 {
 		t.Fatalf("unerwartete Metadaten: %q %q %d %.2f %.2f", observer, region, bytes, rssi, snr)
@@ -63,7 +73,7 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	if err := db.db.QueryRow(`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='observer_observations' AND column_name IN ('raw','payload','text','key')`).Scan(&columns); err != nil || columns != 0 {
 		t.Fatalf("sensitive Rohdatenspalte vorhanden: %d %v", columns, err)
 	}
-	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", []byte(`{"raw":"not-hex"}`), ""); err == nil {
+	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", []byte(`{"raw":"not-hex"}`), "observer-2", "meshcore/+/observer-2/packets"); err == nil {
 		t.Fatal("ungültiges Raw-Hex akzeptiert")
 	}
 }
