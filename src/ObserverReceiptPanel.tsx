@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "./adminApi";
+import { strongestReceiptPerObserver } from "./litescopeObserverReceipts";
 
 type Receipt = {
   id:number;observer_id:string;region:string;received_at:string;
@@ -17,6 +18,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
   observationId:number;onClose:()=>void;
 }) {
   const [result,setResult]=useState<ReceiptComparison>();
+  const [showRepeats,setShowRepeats]=useState(false);
   const [status,setStatus]=useState("Empfangsdaten werden zugeordnet.");
   useEffect(()=>{
     let cancelled=false;
@@ -41,6 +43,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
       });
     return()=>{cancelled=true;};
   },[observationId]);
+  const displayed=useMemo(()=>result?(showRepeats?result.receipts:strongestReceiptPerObserver(result.receipts)):[],[result,showRepeats]);
   return <section className="panel" aria-label="Paket-Empfangsvergleich">
     <div className="actions">
       <h4>Observer-Empfangsvergleich für Beobachtung #{observationId}</h4>
@@ -52,6 +55,8 @@ export function ObserverReceiptPanel({observationId,onClose}:{
         {" "}{result.receipt_count} Beobachtungen von {result.observer_count} Observern
         innerhalb von ±{result.time_window_seconds} Sekunden.</p>
       <p className="caption">{result.evidence}</p>
+      <label><input type="checkbox" checked={showRepeats} onChange={event=>setShowRepeats(event.target.checked)}/> Wiederholte Empfangszeilen desselben Observers anzeigen</label>
+      <p className="caption">Standardmäßig wird nach dem liteScope-Verfahren je Observer der stärkste Empfang gezeigt: höchste SNR, danach RSSI, danach neuester Zeitstempel. Die Gesamtzahlen bleiben unverändert.</p>
       {result.truncated && <p role="status">
         Nur die ersten {result.receipts.length} Empfangszeilen sichtbar.
         Die Observerzahl berücksichtigt alle zugehörigen Datenbankbeobachtungen.
@@ -62,7 +67,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
             <th>Observer</th><th>Region</th><th>Empfangen</th>
             <th>Zeitabweichung</th><th>RSSI</th><th>SNR</th>
           </tr></thead>
-          <tbody>{result.receipts.map(row=><tr key={row.id}>
+          <tbody>{displayed.map(row=><tr key={row.id}>
             <td>{row.observer_id}</td>
             <td>{row.region||"—"}</td>
             <td>{new Date(row.received_at).toLocaleString("de-DE")}</td>
