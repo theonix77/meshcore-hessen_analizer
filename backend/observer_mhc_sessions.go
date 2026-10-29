@@ -123,16 +123,22 @@ func (s *server) stopMHCTest(w http.ResponseWriter,r *http.Request,sess adminSes
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
  var in struct{ID string `json:"id"`}
  if readBody(r,&in)!=nil||!mhcPublicID.MatchString(in.ID){http.Error(w,"Ungültige Testsitzung",400);return}
+ tx,e:=s.adminDB().BeginTx(r.Context(),nil)
+ if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ defer tx.Rollback()
  var id uint64
- e:=s.adminDB().QueryRowContext(r.Context(),
-  "SELECT id FROM observer_mhc_sessions WHERE public_id=? AND created_by=?",in.ID,sess.id).Scan(&id)
+ e=tx.QueryRowContext(r.Context(),
+  "SELECT id FROM observer_mhc_sessions WHERE public_id=? AND created_by=? FOR UPDATE",in.ID,sess.id).Scan(&id)
  if errors.Is(e,sql.ErrNoRows){http.Error(w,"Test nicht gefunden",404);return}
  if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
- _,e=s.adminDB().ExecContext(r.Context(),
+ _,e=tx.ExecContext(r.Context(),
   "UPDATE observer_mhc_sessions SET ends_at=LEAST(ends_at,UTC_TIMESTAMP(6)) WHERE id=?",id)
  if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
+ if e=auditTx(r.Context(),tx,sess.id,"mhc_optin_test_stopped");e!=nil{
+  http.Error(w,"Test konnte nicht revisionssicher gestoppt werden",503);return
+ }
+ if e=tx.Commit();e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
  if s.integrations!=nil&&s.integrations.mhc!=nil{s.integrations.mhc.remove(id)}
- s.audit(r.Context(),sess.id,"mhc_optin_test_stopped")
  writeJSON(w,map[string]any{"stopped":true})
 }
 func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSession){
