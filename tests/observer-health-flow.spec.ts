@@ -1,5 +1,19 @@
 import {expect,test}from "@playwright/test";
 
+const mockNetwork={
+ source:"admin_observer_metadata",window_hours:24,nodes:[],edges:[],collisions:[],truncated:false,
+ status:{observations:0,observers:0,broker_sources:0,recent_observers_5m:0,
+ recent_advert_nodes_30m:0,evidence:"Keine synthetischen Empfangsbeobachtungen."},
+};
+const mockConfig={
+ smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
+ mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
+ observer_enabled:false,observer_identity_configured:false,
+ broker_url:"",client_id:"",observer_id:"",topic_filter:"",
+ username_configured:false,password_configured:false,managed_via:"admin_gui_2fa",
+ runtime:{state:"deaktiviert",connected:false,received:0,updated_at:"2026-10-29T12:00:00Z"},
+};
+
 test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Health-Check-Vorschlag dienen",async({page})=>{
  const hash="f".repeat(64);
  await page.route("**/api/admin/**",async route=>{
@@ -29,14 +43,8 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
    source:"admin_observer_metadata",window_hours:24,measured_until:new Date().toISOString(),
    total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],
   };
-  else if(path.endsWith("/config"))data={
-   smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
-   mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
-   observer_enabled:false,observer_identity_configured:false,
-   broker_url:"",client_id:"",observer_id:"",topic_filter:"",
-   username_configured:false,password_configured:false,managed_via:"admin_gui_2fa",
-   runtime:{state:"deaktiviert",connected:false,received:0,updated_at:new Date().toISOString()},
-  };
+  else if(path.endsWith("/config"))data=mockConfig;
+  else if(path.endsWith("/observer/network"))data=mockNetwork;
   await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
  });
  await page.goto("/#Administration");
@@ -62,6 +70,11 @@ test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten
   path.endsWith("/profile")?{email:"admin@example.invalid",role:"admin"}:
   path.endsWith("/observer/health-checks")?{}:
   path.endsWith("/observer/health-targets")?{}:
+  path.endsWith("/observer/network")?mockNetwork:
+  path.endsWith("/config")?mockConfig:
+  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[]}:
+  path.endsWith("/audit")?{events:[]}:path.endsWith("/accounts")?{accounts:[]}:path.endsWith("/invitations")?{invitations:[]}:
+  path.endsWith("/security-alerts")?{alerts:[]}:path.endsWith("/backups")?{status:"not_configured",backups:[]}:
   {status:"ok"};
   await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});
  });
