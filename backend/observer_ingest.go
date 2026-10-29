@@ -1,6 +1,7 @@
 package main
 
 import (
+ "database/sql"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -350,11 +351,39 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 		reported = nil
 	}
 	pathJSON, _ := json.Marshal(meta.PathHashes)
-	sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
-	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
+ sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
+ var matchedIDs []uint64
+ if m.mhc!=nil && len(contentIdentity)==32{
+  // Authentication and exact test marker matching occur exclusively in
+  // memory AFTER the broker topic/observer whitelist and frame validation.
+  matchedIDs=m.mhc.matchingSessions(decoded,meta,time.Now().UTC())
+ }
+ insertDB:=func(exec func(string,...any)(sql.Result,error))(sql.Result,error){
+  return exec(`INSERT INTO observer_observations
  (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
  VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
-	return err
+ }
+ if len(matchedIDs)==0{
+  _,err=insertDB(func(query string,args ...any)(sql.Result,error){return m.db.ExecContext(ctx,query,args...)})
+  return err
+ }
+ tx,err:=m.db.BeginTx(ctx,nil)
+ if err!=nil{return err}
+ defer tx.Rollback()
+ result,err:=insertDB(func(query string,args ...any)(sql.Result,error){return tx.ExecContext(ctx,query,args...)})
+ if err!=nil{return err}
+ observationID,err:=result.LastInsertId()
+ if err!=nil{return err}
+ for _,id:=range matchedIDs{
+  // The session may have been stopped concurrently. The database clock is
+  // authoritative and an ended session cannot gain new receipt rows.
+  _,err=tx.ExecContext(ctx,`INSERT INTO observer_mhc_receipts(session_id,observation_id,packet_content_hash,matched_at)
+   SELECT id,?,?,UTC_TIMESTAMP(6) FROM observer_mhc_sessions
+   WHERE id=? AND starts_at<=UTC_TIMESTAMP(6) AND ends_at>UTC_TIMESTAMP(6)`,
+   observationID,contentIdentity,id)
+  if err!=nil{return err}
+ }
+ return tx.Commit()
 }
 
 // QoS-1 redelivery is transport repetition, not a second radio reception.
