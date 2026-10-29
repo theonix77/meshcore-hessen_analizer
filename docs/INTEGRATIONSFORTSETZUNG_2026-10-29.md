@@ -1,3 +1,55 @@
+
+## Weitere Konsistenz- und Sicherheitskorrekturen (29.10.2026, Nachmittagsdurchlauf)
+
+Ausgangs-HEAD dieses Durchlaufs: `caee8b5b`. Nachfolgende Änderungen
+sind im bestehenden Draft-PR #7 gepusht, nicht in `main`:
+
+- **Versionsgebundener Parser:** `packetHeaderMetadata` wertet
+  TRACE-Tag, interne TRACE-Hashliste und ADVERT-Identität/Signatur/
+  Koordinaten nur noch für den dokumentierten v1-Payload aus. Öffentliche
+  Headerfelder zukünftiger Versionen bleiben erkennbar, aber ihre
+  Nutzdaten werden nicht als v1 interpretiert (`fba55f70`).
+- **MeshCore-Paketgrenzen:** Der offizielle `Packet::readFrom` verlangt
+  mindestens ein Payload-Byte. Go-MQTT-Parser und TypeScript-Paketlayout
+  lehnen nun einen bloßen Header/Pfad ohne Payload ab; die betreffenden
+  bisherigen Header-only-Testfixtures sind entsprechend korrigiert
+  (`87b459af`). Die 64-Byte-Pfadgrenze bleibt bestehen.
+- **Vollständige Kandidatenzählung:** Statt nur die limitierten
+  Kandidaten zu zählen, liefert die geschützte Pfadvarianten-API einen
+  separaten Datenbank-`COUNT(*)` ohne Anker, mit 250-Zeilen-Anzeigelimit.
+  Tests decken mehr als 250 Datenbankbeobachtungen ab (`2331007f`).
+- **SQL-Filter vor LIMIT:** Der opt-in-Filter
+  `changed_only=1` für abweichende Raw-Frames greift
+  **serverseitig** vor `COUNT` und `LIMIT`, nicht erst auf den ersten
+  250 Ergebnissen im Browser. Nicht erlaubte Filterwerte werden mit
+  400 zurückgewiesen; UI, CSV und Playwright-Fixture sind angepasst
+  (`8e1f3db4`, `1e4bdb30`, `6b06c2b0`).
+- **Observer-Zeitraumwechsel:** Ein Wechsel der Statistikstunden oder
+  angezeigten Observerliste invalidiert den früheren Zwei-Observer-
+  Vergleich und seine ausstehenden Ergebnisse. Die Antwort muss exakt
+  zum angefragten Modus, Observerpaar und Zeitfenster gehören; E2E-
+  Testfall ergänzt (`2acf3374`, `4a62fb5f`).
+- **Health-Check-Integrität:** Gespeicherte `expected_observers`
+  müssen ein gültiges, eindeutiges JSON-Stringarray sein.
+  JSON-`null`, ungültige Kennungen/Duplikate oder beschädigte Daten
+  verursachen einen Fehler statt einer fälschlich leeren Zielgruppe.
+  Fehler in `rows.Err()` und `Close()` bei Pfad- oder
+  Empfangsresultaten führen zur Fehlermeldung statt zu unvollständigen
+  Quoten. Zusätzlich Go-Unit- und MariaDB-Regressionstest
+  (`a4e44267`, `d4ff92e8`, `ddd728da`).
+- **UI-Race:** Der Filter für Pfadkandidaten ist während der laufenden
+  Datenbankabfrage gesperrt (`17767ba7`).
+
+**Noch keine Gesamtfreigabe:** Neue Tests befinden sich im Repository,
+sind hier aber nicht als ausgeführt/bestanden verifiziert.
+Unverändert ausstehend: vollständiger Go-/MariaDB-Lauf inklusive
+Migrationen 018 und 019, TypeScript/Vitest/Playwright-Build, konkrete
+XAMPP-/KeyHelp-Installationsabnahme, echte Funkhardware und die
+ausdrücklich genehmigte MHC-GroupText-Codekorrelation. Keine
+unbelegten Wege oder Zustellungen behaupten, keinen privaten
+Kanalinhalt entschlüsseln, `main`/Pi/TestBot unangetastet lassen.
+
+
 # Integrationsfortsetzung 29.10.2026 – tatsächlicher Code, keine Gesamtfreigabe
 
 Ausgangspunkt: PR #7 / `bf3b3050763fe35596d8274941bec5f22b58b983`.
