@@ -51,6 +51,10 @@ type observerReceiptComparison struct {
 	PathHashes       []string          `json:"path_hashes"`
 	AdvertNodeID     string            `json:"advert_node_id,omitempty"`
 	AdvertRole       *uint8            `json:"advert_role,omitempty"`
+	AdvertVerified   *bool             `json:"advert_verified,omitempty"`
+	AdvertName       string            `json:"advert_name,omitempty"`
+	AdvertLat        *float64          `json:"advert_lat,omitempty"`
+	AdvertLon        *float64          `json:"advert_lon,omitempty"`
 }
 
 const observerReceiptWindow = 30
@@ -96,8 +100,10 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	var fingerprint, pathJSON []byte
 	var anchor time.Time
 	var version, packetType, routeType, hashSize, hopCount, traceTag, advertRole sql.NullInt64
-	var code1, code2, advertID sql.NullString
-	err := db.QueryRowContext(ctx, `SELECT packet_fingerprint,received_at,packet_version,packet_type,route_type,HEX(transport_code1),HEX(transport_code2),scope_state,hash_size,hop_count,trace_tag,path_hashes,HEX(advert_node_hash),advert_role FROM observer_observations WHERE id=?`, anchorID).Scan(&fingerprint, &anchor, &version, &packetType, &routeType, &code1, &code2, &out.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertID, &advertRole)
+	var code1, code2, advertID, advertName sql.NullString
+	var advertVerified sql.NullBool
+	var advertLat, advertLon sql.NullFloat64
+	err := db.QueryRowContext(ctx, `SELECT packet_fingerprint,received_at,packet_version,packet_type,route_type,HEX(transport_code1),HEX(transport_code2),scope_state,hash_size,hop_count,trace_tag,path_hashes,HEX(advert_node_hash),advert_role,advert_verified,advert_name,advert_lat,advert_lon FROM observer_observations WHERE id=?`, anchorID).Scan(&fingerprint, &anchor, &version, &packetType, &routeType, &code1, &code2, &out.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertID, &advertRole, &advertVerified, &advertName, &advertLat, &advertLon)
 	if err != nil {
 		return out, err
 	}
@@ -112,6 +118,13 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	out.HashSize = sqlByteOrNil(hashSize)
 	out.HopCount = sqlByteOrNil(hopCount)
 	out.AdvertRole = sqlByteOrNil(advertRole)
+	if advertVerified.Valid {
+		value := advertVerified.Bool
+		out.AdvertVerified = &value
+	}
+	out.AdvertName = advertName.String
+	out.AdvertLat = sqlFloatOrNil(advertLat)
+	out.AdvertLon = sqlFloatOrNil(advertLon)
 	if code1.Valid {
 		out.TransportCode1 = strings.ToLower(code1.String)
 	}

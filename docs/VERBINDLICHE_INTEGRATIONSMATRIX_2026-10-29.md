@@ -52,7 +52,7 @@ wegen ungeklärter Vorlizenz außen vor.
 
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
-| Vollständige Paketansichten/-details | **Teilweise:** `MonitorPanel.tsx`, `litescopePacketSections.ts` | Zentrale Detailansichten mit Originalobserver-Perspektive, Paketfeldauflösung, Header-/Scope-/Pfadstruktur |
+| Vollständige Paketansichten/-details | **Vorhanden für freigegebene öffentliche Felder:** `MonitorPanel.tsx`, `litescopePacketSections.ts` und geschützter zentraler Paketdrilldown mit Observer-Perspektiven, Header, Version, Typ, Route, Transportcodes, Scope-Zustand, Hashbreite, Hopfolge, Trace-Tag sowie signaturgeprüften ADVERT-Feldern | Private Nachrichteninhalte und Schlüssel bleiben verbindlich ausgeschlossen |
 | Live-Feed/Empfangshistorie | **Teilweise:** lokal + Adminhistorie + geschützter PR-#7-WebSocket mit begrenztem Cursor-Backfill nach Wiederverbindung | Per-Observer-Ansicht, gesicherte Filterung und Pause/Wiederaufnahme |
 | Netzwerk-/Node-Statistik | **Teilweise:** lokale Kontakte und globale Adminaggregate | Verifizierbare Node-Details, RF-Profile und Last-Seen-Statistiken |
 | Observer-Auswertung | **Teilweise:** `observer_summary.go`, `ObserverSummary.tsx`; die MIT-Funktion `liteScope/utils/packets.ts::deduplicateObs` ist als stärkste Empfangsperspektive je Observer im Einzelpaketvergleich adaptiert; die Statistik enthält filterbare per-Observer-Paket-/Routingtypen mit RF-Mittelwerten | Längerer Einzelobserver-Verlauf und kryptografisch verifizierter Observerstatus jenseits der Broker-Anmeldung |
