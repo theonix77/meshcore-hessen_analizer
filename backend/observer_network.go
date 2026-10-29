@@ -37,6 +37,16 @@ type networkCollision struct {
 	Nodes   int      `json:"nodes"`
 	NodeIDs []string `json:"node_ids"`
 }
+type networkStatus struct {
+	Observations      int64  `json:"observations"`
+	Observers         int64  `json:"observers"`
+	BrokerSources     int64  `json:"broker_sources"`
+	RecentObservers5M int64  `json:"recent_observers_5m"`
+	RecentAdvertNodes int64  `json:"recent_advert_nodes_30m"`
+	FirstReception    string `json:"first_reception,omitempty"`
+	LastReception     string `json:"last_reception,omitempty"`
+	Evidence          string `json:"evidence"`
+}
 type networkResult struct {
 	Source      string             `json:"source"`
 	WindowHours int                `json:"window_hours"`
@@ -44,6 +54,7 @@ type networkResult struct {
 	Edges       []networkEdge      `json:"edges"`
 	Collisions  []networkCollision `json:"collisions"`
 	Truncated   bool               `json:"truncated"`
+	Status      networkStatus      `json:"status"`
 }
 
 func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ adminSession) {
@@ -72,6 +83,23 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Collisions: []networkCollision{}}
+	result.Status.Evidence = "Aktuelle Empfangsaktivität in MariaDB; kein Nachweis, dass ein Observer oder Node online ist."
+	var firstReception, lastReception sql.NullTime
+	recentAdvertSince := time.Now().UTC().Add(-30 * time.Minute)
+	if recentAdvertSince.Before(since) {
+		recentAdvertSince = since
+	}
+	e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(*),COUNT(DISTINCT observer_id),COUNT(DISTINCT COALESCE(source_id,'')),COUNT(DISTINCT CASE WHEN received_at>=? THEN observer_id END),COUNT(DISTINCT CASE WHEN received_at>=? AND advert_verified=TRUE THEN advert_node_hash END),MIN(received_at),MAX(received_at) FROM observer_observations WHERE received_at>=?`, time.Now().UTC().Add(-5*time.Minute), recentAdvertSince, since).Scan(&result.Status.Observations, &result.Status.Observers, &result.Status.BrokerSources, &result.Status.RecentObservers5M, &result.Status.RecentAdvertNodes, &firstReception, &lastReception)
+	if e != nil {
+		http.Error(w, "Netzstatus nicht verfügbar", 503)
+		return
+	}
+	if firstReception.Valid {
+		result.Status.FirstReception = firstReception.Time.UTC().Format(time.RFC3339Nano)
+	}
+	if lastReception.Valid {
+		result.Status.LastReception = lastReception.Time.UTC().Format(time.RFC3339Nano)
+	}
 	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
  (SELECT x.advert_name FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_name IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lat FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lat IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),

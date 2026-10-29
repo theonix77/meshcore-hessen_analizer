@@ -40,6 +40,9 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if len(result.Nodes) < 2 || len(result.Collisions) < 1 {
 		t.Fatalf("nodes=%d collisions=%d body=%s", len(result.Nodes), len(result.Collisions), w.Body.String())
 	}
+	if result.Status.Observations < 3 || result.Status.Observers != 1 || result.Status.RecentObservers5M != 1 || result.Status.BrokerSources != 1 {
+		t.Fatalf("missing network reception status: %+v", result.Status)
+	}
 	foundCollision := false
 	for _, collision := range result.Collisions {
 		if collision.Prefix == "aa" && collision.Nodes >= 2 {
