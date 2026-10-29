@@ -4,6 +4,8 @@ Ausgangspunkt: PR #7 / `bf3b3050763fe35596d8274941bec5f22b58b983`.
 Entwicklungsbranch: `assist/observer-complete-integration-20261028`.
 Die folgende Arbeit wurde direkt auf GitHub gespeichert. Sie ergänzt den früheren Stand und bedeutet **keinen vollständigen Funktionsparitäts- oder Release-Nachweis**.
 
+**Zusätzlicher Stand 29.10.2026:** Der PR hat inzwischen weitere lokale Companion-Kanal-/Statistikfunktionen aus einem parallelen Codex-Lauf erhalten. Diese sind separat gegen die offizielle SDK-Referenz und Hardware zu prüfen. Mit Commit `a7d908c` wurde außerdem die Mesh-Health-Zielauswahl erweitert: Statt pauschal zehn zuletzt aktive Observer zu übernehmen, kann der Betreiber nun bis zu zehn beliebige tatsächlich zuletzt beobachtete Observer per Checkbox ausdrücklich auswählen. Kein automatischer Versand, keine Änderung der Server-Persistenz und keine MHC-Code→GroupText-Korrelation. Ergänzender Frontendtest `src/observerHealthManualSelection.test.ts`; noch nicht ausgeführt.
+
 ## Neue Commits und Datenwege
 
 | Commit | Integration | Durchgängiger Codeweg |
