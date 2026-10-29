@@ -63,6 +63,7 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
  if !secureMHCRequest(r){http.Error(w,"Testkanalgeheimnis nur über HTTPS",403);return}
  if s.integrations==nil||s.integrations.mhc==nil{http.Error(w,"Observer-Dienst nicht verfügbar",503);return}
+ if !s.integrations.anyConnected(){http.Error(w,"Kein aktiver Observer-MQTT-Broker; Test kann keine Empfangsnachweise liefern",409);return}
  allowed,e:=s.limit(r.Context(),"mhc-test:"+clientIP(r),6,true)
  if adminRateLimitRejected(w,e,allowed,"MHC-Testlimit erreicht"){return}
  var in mhcCreateInput
@@ -103,12 +104,14 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_stepup_grants WHERE session_hash=?",sessionHash);e!=nil{
   http.Error(w,"MHC-Datenbank nicht verfügbar",503);return
  }
+ if e=auditTx(r.Context(),tx,sess.id,"mhc_optin_test_started");e!=nil{
+  http.Error(w,"MHC-Test konnte nicht revisionssicher aktiviert werden",503);return
+ }
  if e=tx.Commit();e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
  if e=s.integrations.mhc.add(uint64(id),in.Marker,key,expires,now);e!=nil{
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM observer_mhc_sessions WHERE id=?",id)
   http.Error(w,"Testkanal konnte nicht aktiviert werden",409);return
  }
- s.audit(r.Context(),sess.id,"mhc_optin_test_started")
  writeJSON(w,map[string]any{"id":publicID,"marker":in.Marker,"ends_at":expires.Format(time.RFC3339Nano),"status":"listening"})
 }
 func (s *server) stopMHCTest(w http.ResponseWriter,r *http.Request,sess adminSession){
