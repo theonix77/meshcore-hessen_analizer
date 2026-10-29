@@ -43,3 +43,33 @@ Ergänzte Tests:
 6. **Alle sechs Originalgruppen und das gesamte Pflichtenheft erst anschließend vollständig abnehmen.** PR #7 bleibt Draft und `main` unverändert; keine Produktiv-/Pi-/TestBot-Änderungen.
 
 Diese Datei ist eine Übergabe zur lückenlosen Fortsetzung des realen Integrationsauftrags, keine Abkürzung zu einer Abschlussmeldung.
+
+
+## Weitere Integration nach der letzten Übergabe (29.10.2026)
+
+### Offizielles MeshCore-SDK – lokale Kanäle und manuell bestätigter Versand
+Commit `064d9ef` und nachfolgende Testkorrektur `6999bb3`:
+- Offiziell dokumentierte Companion-Befehle `GET_CHANNEL=31`, `SEND_CHANNEL_TXT_MSG=3`, Antwort `CHANNEL_INFO=18` / Geräte-OK `0`.
+- `src/localChannels.ts`: exakte Kanalantwort mit 32-Byte-C-Name + 16-Byte-Geheimnis, letzteres nur flüchtig im empfangenen Rahmen und nicht im Ergebnis.
+- `src/node.ts`: Lesen nur am verbundenen eigenen Node; Textversand ausschließlich auf manuelle Bestätigung nach vorherigem Laden eines Kanals, 15-Sekunden-Abstand zu Sendetests, maximal 80 UTF-8-Bytes als eigene Sicherheitsgrenze.
+- `src/LocalChannelPanel.tsx`: separate lokale Anzeige, Kanalwahl, bestätigter Textversand und nicht personenbezogener Status; keine Server-/Historien-Speicherung des Nachrichtentextes.
+- `src/localChannels.test.ts`: Wire-Format, Geheimnis-Redaktion, Fehler, Nutzereingabe und simulierte lokale Sendung.
+
+### Offizielles MeshCore-SDK – Gerät/Funk/Pakete
+Commit `c4fda5c`:
+- `GET_STATS=56` / Antwort `24`, Typen 0/1/2 (Core/Radio/Packets) aus `meshcore.js@26193c0` verifiziert.
+- `src/localDeviceStats.ts` validiert Längen und Vorzeichen, `src/LocalDeviceStatsPanel.tsx` zeigt auf Klick ausschließlich Zähler des eigenen Geräts, keine externe Telemetrie.
+- `src/localDeviceStats.test.ts` bildet die dokumentierten Statistikfelder und ungültige Frames ab.
+
+### Mesh Health Check – ausschließlich lokaler Testtext vorbereitet
+Commit `8383ff0`:
+- `src/localTestMarker.ts` erzeugt zufällige Kennungen `MHC-...` (6–16 Hexstellen; UI aktuell 6).
+- `src/LocalChannelPanel.tsx` übernimmt den Text ausschließlich auf Nutzerklick ins nicht persistierte Eingabefeld. Ein anschließender Versand bedarf erneuter ausdrücklicher Zustimmung.
+- **Keine automatische GroupText-Matching-Sitzung**: Testcode ist nicht automatisch ein Paketfingerabdruck oder Trace-Tag. Das originale quellseitige Decrypt/Session-Matching bleibt offen und darf ohne aktiv freigegebenen Testkanal, verifizierten MAC und Privatsphärenprüfung nicht vorgetäuscht werden.
+
+### Prüfstand
+- Die neuen Quelländerungen sind auf dem bestehenden Draft-PR-Branch gepusht. Kein Merge nach `main`, kein Pi-/Bot-/Produktiveinsatz.
+- **Lokal tatsächlich durchgeführt:** isolierte strenge TypeScript-Übersetzung zweier entsprechend den Repository-Modulen rekonstruierter Decoder und drei Runtime-Assertions (Kanalname/Index ohne Schlüssel, Wire-Format des Kanalversands, vorzeichenbehaftete Radio-Statistik).
+- **Nicht durchgeführt:** vollständige `tsc -b`-/Vite-/Vitest-/Playwright-/Go-/MariaDB-Suite oder Hardwaretest. Die Repo-Testdateien sind eingecheckt, **nicht als bestanden zu bezeichnen**.
+- Der Quellcode von Mesh Health Check hat im geprüften Stand keine nachgewiesene Lizenz; daraus wurden keine Textblöcke übernommen. Originale MeshCore-SDK-Referenz ist MIT mit vorhandenen Fremdlizenzhinweisen.
+- Nächster Schritt: vollständige Tests, danach Priorität für die verbleibende, ausdrücklich autorisierte MHC-Kanalcode-/Gruppentext-Korrelation und die Restparität aller sechs Originalquellen.
