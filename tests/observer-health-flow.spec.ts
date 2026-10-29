@@ -100,3 +100,78 @@ test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten
  await expect(page.getByText("Unvollständige Observer-Zielliste vom Backend.")).toBeVisible();
  await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
 });
+
+
+test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer Stop",async({page})=>{
+ const secret="0123456789abcdef".repeat(4);
+ let started=false;
+ let stopped=false;
+ await page.route("**/api/admin/**",async route=>{
+  const req=route.request();
+  const path=new URL(req.url()).pathname;
+  let status=200;
+  let data:Record<string,unknown>={};
+  if(path.endsWith("/session"))status=401;
+  else if(path.endsWith("/login"))data={challenge:"a".repeat(64)};
+  else if(path.endsWith("/verify"))data={csrf:"c".repeat(64),role:"admin"};
+  else if(path.endsWith("/profile"))data={email:"admin@example.invalid",role:"admin"};
+  else if(path.endsWith("/system"))data={status:"ok",database:"MariaDB/MySQL",uptime_seconds:2,recorded_starts:1};
+  else if(path.endsWith("/metrics"))data={active_sessions:1,audit_events:0,service_starts:1,pending_login_codes:0,schema_version:20};
+  else if(path.endsWith("/audit"))data={events:[]};
+  else if(path.endsWith("/accounts"))data={accounts:[]};
+  else if(path.endsWith("/invitations"))data={invitations:[]};
+  else if(path.endsWith("/security-alerts"))data={alerts:[]};
+  else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
+  else if(path.endsWith("/step-up/request"))data={challenge:"d".repeat(64),status:"code_sent"};
+  else if(path.endsWith("/step-up/verify"))data={status:"confirmed"};
+  else if(path.endsWith("/observer/mhc-sessions")){
+   if(req.method()==="POST"){
+    const body=req.postDataJSON();
+    expect(body.channel_secret).toBe(secret);
+    expect(body.confirm_authorized).toBe(true);
+    expect(body.expected_observers).toEqual(["HE-A","HE-B"]);
+    expect(body.marker).toMatch(/^MHC-[0-9A-F]{10}$/);
+    started=true;
+    data={id:"e".repeat(32),marker:body.marker,status:"listening",ends_at:"2026-10-29T17:10:00Z"};
+   }else{
+    data={sessions:[]};
+   }
+  }
+  else if(path.endsWith("/observer/mhc-stop")){
+   stopped=true;
+   data={stopped:true};
+  }
+  else if(path.endsWith("/observer/health-checks"))data={health_checks:[]};
+  else if(path.endsWith("/observer/health-targets"))data={targets:[],window_hours:24,source:"admin_observer_metadata",interpretation:"Keine Beobachtung."};
+  else if(path.endsWith("/observer/observations"))data={observations:[],series:[],retention_days:30,has_more:false,next_cursor:0};
+  else if(path.endsWith("/observer/summary"))data={source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[]};
+  else if(path.endsWith("/observer/network"))data=mockNetwork;
+  else if(path.endsWith("/config"))data=mockConfig;
+  await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
+ });
+ await page.goto("/#Administration");
+ await page.getByLabel("E-Mail-Adresse").fill("admin@example.invalid");
+ await page.getByLabel("Passwort",{exact:true}).fill("dummy-password");
+ await page.getByRole("button",{name:"Code anfordern"}).click();
+ await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
+ await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
+ await page.getByRole("button",{name:"MQTT & Observer"}).click();
+ const widget=page.getByRole("region",{name:"Autorisierter Mesh Health Check"});
+ await expect(widget.getByRole("button",{name:"Autorisierte MHC-Testsitzung starten"})).toBeDisabled();
+ await widget.getByLabel("MHC-Admin-Passwort").fill("test-password");
+ await widget.getByRole("button",{name:"Bestätigungscode anfordern"}).click();
+ await widget.getByLabel("MHC-E-Mail-Einmalcode").fill("12345678");
+ await widget.getByRole("button",{name:"Einmalcode bestätigen"}).click();
+ await expect(widget).toContainText("Zusätzliche Sicherheitsbestätigung erteilt");
+ await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);
+ await widget.getByLabel("Ziel-Observer (kommagetrennt)").fill("HE-A,HE-B");
+ await widget.getByRole("checkbox",{name:/Ich verwalte diesen Testkanal/}).check();
+ await widget.getByRole("button",{name:"Autorisierte MHC-Testsitzung starten"}).click();
+ await expect(widget).toContainText("Aktive, nur für diese Sitzung sichtbare Testkennung");
+ await expect(widget.getByLabel("Eigenes MHC-Testkanalgeheimnis")).toHaveValue("");
+ expect(started).toBe(true);
+ // Explicit creation never sends any radio packet; it only authorizes reading.
+ await widget.getByRole("button",{name:"Aktiven Test stoppen"}).click();
+ await expect(widget).not.toContainText("Aktive, nur für diese Sitzung sichtbare Testkennung");
+ expect(stopped).toBe(true);
+});
