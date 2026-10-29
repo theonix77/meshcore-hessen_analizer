@@ -32,7 +32,7 @@ type mhcMatcher struct{
 const mhcMaxActive=4
 const mhcSessionLifetime=10*time.Minute
 
-func validMHCSecret(secret []byte)bool{return len(secret)==16||len(secret)==32}
+func validMHCSecret(secret []byte)bool{return len(secret)==32}
 func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,now time.Time)error{
  if m==nil||id==0||!mhcMarkerPattern.MatchString(code)||!validMHCSecret(secret)||
   !expires.After(now)||expires.After(now.Add(mhcSessionLifetime+time.Second)){
@@ -122,15 +122,15 @@ func mhcGroupTextMatches(raw []byte,meta packetMetadata,secret []byte,marker str
  digest:=mac.Sum(nil)
  if !hmac.Equal(payload[1:3],digest[:2]){return false}
  encrypted:=payload[3:]
- if len(encrypted)==0||len(encrypted)>184{return false}
+ if len(encrypted)==0||len(encrypted)>184||len(encrypted)%aes.BlockSize!=0{return false}
  cipherBlock,err:=aes.NewCipher(secret[:16])
  if err!=nil{return false}
- plain:=make([]byte,((len(encrypted)+15)/16)*16)
+ plain:=make([]byte,len(encrypted))
  copy(plain,encrypted)
  for i:=0;i<len(plain);i+=16{
   cipherBlock.Decrypt(plain[i:i+16],plain[i:i+16])
  }
- ok:=mhcMarkerInPlaintext(plain[:len(encrypted)],marker,now)
+ ok:=mhcMarkerInPlaintext(plain,marker,now)
  for i:=range plain{plain[i]=0}
  for i:=range hmacKey{hmacKey[i]=0}
  return ok

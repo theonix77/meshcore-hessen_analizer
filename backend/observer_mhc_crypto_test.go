@@ -20,7 +20,7 @@ func makeMHCFrame(t *testing.T,secret []byte,marker string,now time.Time)[]byte{
  padded:=make([]byte,((len(plaintext)+15)/16)*16)
  copy(padded,plaintext)
  for i:=0;i<len(padded);i+=16{cipherBlock.Encrypt(padded[i:i+16],padded[i:i+16])}
- encrypted:=padded[:len(plaintext)]
+ encrypted:=padded
  key:=make([]byte,32);copy(key,secret)
  mac:=hmac.New(sha256.New,key);mac.Write(encrypted)
  digest:=mac.Sum(nil)
@@ -29,7 +29,7 @@ func makeMHCFrame(t *testing.T,secret []byte,marker string,now time.Time)[]byte{
 }
 func TestMHCAuthenticatedGroupTextMatchesOnlyOwnExplicitTestMarker(t *testing.T){
  now:=time.Date(2026,time.October,29,16,0,0,0,time.UTC)
- secret:=[]byte("0123456789ABCDEF")
+ secret:=[]byte("0123456789ABCDEF0123456789ABCDEF")
  frame:=makeMHCFrame(t,secret,"MHC-123ABC",now)
  meta,ok:=packetHeaderMetadata(frame);if !ok{t.Fatal("synthetic GroupText rejected")}
  if !mhcGroupTextMatches(frame,meta,secret,"MHC-123ABC",now){t.Fatal("authenticated, correctly scoped own code not recognized")}
@@ -38,7 +38,7 @@ func TestMHCAuthenticatedGroupTextMatchesOnlyOwnExplicitTestMarker(t *testing.T)
  }
  badMAC:=append([]byte(nil),frame...);badMAC[3]^=0x80
  if mhcGroupTextMatches(badMAC,meta,secret,"MHC-123ABC",now){t.Fatal("tampered MAC falsely accepted")}
- if mhcGroupTextMatches(frame,meta,[]byte("ZZZZZZZZZZZZZZZZ"),"MHC-123ABC",now){t.Fatal("foreign channel secret matched")}
+ if mhcGroupTextMatches(frame,meta,[]byte("ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"),"MHC-123ABC",now){t.Fatal("foreign channel secret matched")}
  if mhcGroupTextMatches(frame,meta,secret,"MHC-123ABC",now.Add(6*time.Minute)){t.Fatal("expired test timestamp accepted")}
  future:=append([]byte(nil),frame...);future[0]|=0x40
  futureMeta,ok:=packetHeaderMetadata(future)
