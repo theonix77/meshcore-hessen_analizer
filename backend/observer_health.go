@@ -98,6 +98,7 @@ func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, er
 func (s *server) registerObserverHealthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/observer/health-checks", s.protected(s.createObserverHealthCheck, true))
 	mux.HandleFunc("GET /api/admin/observer/health-checks", s.protected(s.listObserverHealthChecks, false))
+	mux.HandleFunc("GET /api/admin/observer/health-targets", s.protected(s.observerHealthTargets, false))
 }
 func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Request, sess adminSession) {
 	var input healthCheckInput
