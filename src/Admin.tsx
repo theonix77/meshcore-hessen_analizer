@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
 import { ObserverReceiptPanel } from "./ObserverReceiptPanel";
+import { ObserverHealthChecks } from "./ObserverHealthChecks";
 import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
   endAdminSession, isStaleAdminRequest } from "./adminApi";
 
@@ -466,6 +467,7 @@ export function AdminPanel() {
         <h3>Interne Empfangsauswertung</h3>
         <ObserverLiveStream onObservation={onStreamObservation} />
         <ObserverSummary />
+        <ObserverHealthChecks csrf={csrf} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         <div className="admin-form" aria-label="Observer-Auswertung filtern">

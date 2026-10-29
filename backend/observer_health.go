@@ -1,0 +1,195 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+)
+
+type healthCheckInput struct {
+	Label             string   `json:"label"`
+	PacketFingerprint string   `json:"packet_fingerprint"`
+	StartsAt          string   `json:"starts_at"`
+	EndsAt            string   `json:"ends_at"`
+	ExpectedObservers []string `json:"expected_observers"`
+}
+type healthObserverResult struct {
+	ObserverID  string   `json:"observer_id"`
+	Status      string   `json:"status"`
+	Receipts    int      `json:"receipts"`
+	FirstSeen   string   `json:"first_seen,omitempty"`
+	LastSeen    string   `json:"last_seen,omitempty"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR  *float64 `json:"average_snr,omitempty"`
+}
+type healthCheckResult struct {
+	ID                string                 `json:"id"`
+	Label             string                 `json:"label"`
+	StartsAt          string                 `json:"starts_at"`
+	EndsAt            string                 `json:"ends_at"`
+	Status            string                 `json:"status"`
+	ExpectedObservers []string               `json:"expected_observers"`
+	Observers         []healthObserverResult `json:"observers"`
+	CreatedAt         string                 `json:"created_at"`
+}
+
+func normalizeExpectedObservers(values []string) ([]string, error) {
+	seen := map[string]bool{}
+	result := make([]string, 0, len(values))
+	if len(values) > 50 {
+		return nil, errors.New("höchstens 50 Ziel-Observer erlaubt")
+	}
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || len(value) > 128 || strings.ContainsAny(value, "\x00\r\n\t") {
+			return nil, errors.New("ungültige Observer-Kennung")
+		}
+		if !seen[value] {
+			seen[value] = true
+			result = append(result, value)
+		}
+	}
+	sort.Strings(result)
+	return result, nil
+}
+func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, error) {
+	start, e := time.Parse(time.RFC3339, input.StartsAt)
+	if e != nil {
+		return time.Time{}, time.Time{}, nil, errors.New("ungültiger Testbeginn")
+	}
+	end, e := time.Parse(time.RFC3339, input.EndsAt)
+	if e != nil {
+		return time.Time{}, time.Time{}, nil, errors.New("ungültiges Testende")
+	}
+	start = start.UTC()
+	end = end.UTC()
+	if !end.After(start) || end.Sub(start) > 30*time.Minute || start.Before(time.Now().Add(-30*24*time.Hour)) || end.After(time.Now().Add(10*time.Minute)) {
+		return time.Time{}, time.Time{}, nil, errors.New("Testfenster muss positiv, höchstens 30 Minuten und zeitnah sein")
+	}
+	fingerprint, e := hex.DecodeString(strings.TrimSpace(input.PacketFingerprint))
+	if e != nil || len(fingerprint) != 32 {
+		return time.Time{}, time.Time{}, nil, errors.New("vollständiger SHA-256-Paketfingerabdruck erforderlich")
+	}
+	return start, end, fingerprint, nil
+}
+func (s *server) registerObserverHealthRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/admin/observer/health-checks", s.protected(s.createObserverHealthCheck, true))
+	mux.HandleFunc("GET /api/admin/observer/health-checks", s.protected(s.listObserverHealthChecks, false))
+}
+func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Request, sess adminSession) {
+	var input healthCheckInput
+	if readBody(r, &input) != nil {
+		http.Error(w, "ungültiger Testlauf", 400)
+		return
+	}
+	input.Label = strings.TrimSpace(input.Label)
+	if input.Label == "" || len(input.Label) > 120 {
+		http.Error(w, "Bezeichnung erforderlich", 400)
+		return
+	}
+	start, end, fingerprint, e := parseHealthWindow(input)
+	if e != nil {
+		http.Error(w, e.Error(), 400)
+		return
+	}
+	observers, e := normalizeExpectedObservers(input.ExpectedObservers)
+	if e != nil {
+		http.Error(w, e.Error(), 400)
+		return
+	}
+	encoded, _ := json.Marshal(observers)
+	publicID, e := randomHex(16)
+	if e != nil {
+		http.Error(w, "Dienst nicht verfügbar", 503)
+		return
+	}
+	_, e = s.adminDB().ExecContext(r.Context(), "INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, input.Label, fingerprint, start, end, encoded, sess.id)
+	if e != nil {
+		http.Error(w, "Testlauf konnte nicht gespeichert werden", 503)
+		return
+	}
+	writeJSON(w, map[string]string{"id": publicID, "status": "created"})
+}
+func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request, _ adminSession) {
+	rows, e := s.adminDB().QueryContext(r.Context(), "SELECT public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_at FROM observer_health_checks ORDER BY id DESC LIMIT 100")
+	if e != nil {
+		http.Error(w, "Health-Checks nicht verfügbar", 503)
+		return
+	}
+	defer rows.Close()
+	result := make([]healthCheckResult, 0)
+	for rows.Next() {
+		var item healthCheckResult
+		var fp []byte
+		var start, end, created time.Time
+		var expected []byte
+		if e = rows.Scan(&item.ID, &item.Label, &fp, &start, &end, &expected, &created); e != nil {
+			http.Error(w, "Health-Checks nicht verfügbar", 503)
+			return
+		}
+		if json.Unmarshal(expected, &item.ExpectedObservers) != nil {
+			item.ExpectedObservers = []string{}
+		}
+		item.StartsAt = start.UTC().Format(time.RFC3339Nano)
+		item.EndsAt = end.UTC().Format(time.RFC3339Nano)
+		item.CreatedAt = created.UTC().Format(time.RFC3339Nano)
+		receipts, e := s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", fp, start, end)
+		if e != nil {
+			http.Error(w, "Health-Checks nicht verfügbar", 503)
+			return
+		}
+		found := map[string]bool{}
+		for receipts.Next() {
+			var x healthObserverResult
+			var first, last time.Time
+			var ar, as sql.NullFloat64
+			if e = receipts.Scan(&x.ObserverID, &x.Receipts, &first, &last, &ar, &as); e != nil {
+				receipts.Close()
+				http.Error(w, "Health-Checks nicht verfügbar", 503)
+				return
+			}
+			x.Status = "beobachtet"
+			x.FirstSeen = first.UTC().Format(time.RFC3339Nano)
+			x.LastSeen = last.UTC().Format(time.RFC3339Nano)
+			if ar.Valid {
+				x.AverageRSSI = &ar.Float64
+			}
+			if as.Valid {
+				x.AverageSNR = &as.Float64
+			}
+			found[x.ObserverID] = true
+			item.Observers = append(item.Observers, x)
+		}
+		receipts.Close()
+		for _, id := range item.ExpectedObservers {
+			if !found[id] {
+				status := "nicht beobachtet"
+				if time.Now().UTC().Before(end) {
+					status = "nicht bestimmbar"
+				}
+				item.Observers = append(item.Observers, healthObserverResult{ObserverID: id, Status: status})
+			}
+		}
+		item.Status = "nicht beobachtet"
+		if time.Now().UTC().Before(end) {
+			item.Status = "nicht bestimmbar"
+		}
+		for _, x := range item.Observers {
+			if x.Status == "beobachtet" {
+				item.Status = "beobachtet"
+				break
+			}
+		}
+		result = append(result, item)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "Health-Checks nicht verfügbar", 503)
+		return
+	}
+	writeJSON(w, map[string]any{"health_checks": result, "interpretation": "Ein Empfang belegt nur die Beobachtung dieses Pakets am jeweiligen Observer, nicht Zustellung oder Weiterleitung."})
+}

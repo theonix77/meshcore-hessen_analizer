@@ -94,10 +94,10 @@ Im geprüften Stand fehlt eine Open-Source-Lizenz; **nichts daraus kopiert**.
 
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
-| Testpaket-/Beobachtungszuordnung | **Teilweise:** vollständiger SHA-256 und ±30s im neuen `observer_receipts.go` | Einmalige, ablaufende Health-Check-Testläufe mit eindeutiger, privatsphärenfreundlicher Verknüpfung zum eigenen gesendeten Test |
-| Welche Observer empfingen dasselbe Paket? | **Teilweise:** geschützte `ObserverReceiptPanel.tsx` zeigt echte MariaDB-Empfangszeilen | pro konkretem Health-Test definierte Zielobserver und authentifizierte Quellen |
-| Empfangsqualität/Zeitvergleich | **Teilweise:** RSSI/SNR und Zeitversatz pro Beobachtung | Vergleich mehrerer Testläufe und Ergebnisberichte |
-| Fehlende Beobachtung vs. Fehler | **Vorhandene Sicherheitsregel:** kein fehlender Empfang als Funkfehler ausgegeben | explizite Ergebniszustände „nicht beobachtet“, „beobachtet“, „nicht bestimmbar“ je Test und Ziel |
+| Testpaket-/Beobachtungszuordnung | **Vorhanden im geschützten Adminbereich:** `observer_health.go`, MariaDB 009 und `ObserverHealthChecks.tsx` verknüpfen einen vollständigen SHA-256-Fingerabdruck mit einem eindeutigen Testlauf und einem höchstens 30-minütigen Fenster | Direkte Opt-in-Übergabe aus der lokalen Trace-Historie bleibt offen; ein Fingerabdruck ist kein Sendungs-/Zustellbeleg |
+| Welche Observer empfingen dasselbe Paket? | **Vorhanden:** Zielobserver und tatsächlich gespeicherte Empfangszeilen werden je Test getrennt ausgewertet | kryptografische Quellenidentität über die konfigurierte MQTT-Identität hinaus bleibt offen |
+| Empfangsqualität/Zeitvergleich | **Teilweise:** Testhistorie enthält Empfangszahl sowie mittlere RSSI/SNR-Werte je Observer und ist als JSON/CSV exportierbar | explizite Mehrtest-Gegenüberstellung in einer gemeinsamen Grafik bleibt offen |
+| Fehlende Beobachtung vs. Fehler | **Vorhanden:** je Test/Ziel werden „beobachtet“, „nicht beobachtet“ und während des laufenden Fensters „nicht bestimmbar“ ausgegeben | keine |
 | Weiterleitungsdiagnose | **Offen:** kein begründbarer Forwarding-Beleg allein aus einem Paketfingerabdruck | belegbare Pfad-/Scope-/Observer-Korrelation, keine Kausalitätsbehauptungen |
 
 ## 4.5 Offizielle MeshCore-Bibliotheken
@@ -164,4 +164,4 @@ nicht nur „später“ oder „zu aufwendig“.
 **Aktuelle Umsetzung im PR-#7-Branch:** Der Einzelpaket-Empfangsvergleich
 `backend/observer_receipts.go`, `src/ObserverReceiptPanel.tsx` und zugehörige
 Tests ergänzt den bisherigen globalen Mehrbeobachtervergleich.
-Der Inhalt ist ein weiterer Teilbaustein, **keine vollständige Health-Check-Integration**.
+Der Einzelpaketvergleich und die Health-Check-Testhistorie sind weitere integrierte Teilbausteine; die direkte datenschutzkonforme Verknüpfung mit einem lokalen Trace und eine belegbare Weiterleitungsdiagnose bleiben offen. Der Gesamtauftrag ist deshalb weiterhin nicht abgeschlossen.
