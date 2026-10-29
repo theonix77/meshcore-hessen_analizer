@@ -37,6 +37,10 @@ type observerObservation struct {
 	PacketVersion *uint8   `json:"packet_version,omitempty"`
 	HashSize      *uint8   `json:"hash_size,omitempty"`
 	HopCount      *uint8   `json:"hop_count,omitempty"`
+	TraceTag      *uint32  `json:"trace_tag,omitempty"`
+	PathHashes    []string `json:"path_hashes,omitempty"`
+	AdvertNodeID  string   `json:"advert_node_id,omitempty"`
+	AdvertRole    *uint8   `json:"advert_role,omitempty"`
 	RSSI          *float64 `json:"rssi,omitempty"`
 	SNR           *float64 `json:"snr,omitempty"`
 	RawBytes      int      `json:"raw_bytes"`
@@ -51,7 +55,14 @@ type observerSeriesPoint struct {
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 
-type packetMetadata struct{ PacketType, RouteType, Version, HashSize, HopCount uint8 }
+type packetMetadata struct {
+	PacketType, RouteType, Version, HashSize, HopCount uint8
+	TraceTag                                           *uint32
+	PathHashes                                         []string
+	AdvertNodeHash                                     []byte
+	AdvertPrefix                                       []byte
+	AdvertRole                                         *uint8
+}
 type invalidObservationError struct{ message string }
 
 func (e invalidObservationError) Error() string { return e.message }
@@ -162,6 +173,39 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	if meta.HashSize > 3 || pathBytes > 189 || payloadOffset > len(raw) || len(raw)-payloadOffset > 184 {
 		return packetMetadata{}, false
 	}
+	for offset := pathHeader + 1; offset < payloadOffset; offset += int(meta.HashSize) {
+		meta.PathHashes = append(meta.PathHashes, hex.EncodeToString(raw[offset:offset+int(meta.HashSize)]))
+	}
+	payload := raw[payloadOffset:]
+	if meta.PacketType == 9 {
+		if len(payload) < 9 {
+			return packetMetadata{}, false
+		}
+		tag := uint32(payload[0]) | uint32(payload[1])<<8 | uint32(payload[2])<<16 | uint32(payload[3])<<24
+		width := 1 << int(payload[8]&3)
+		tracePath := payload[9:]
+		if width > 4 || len(tracePath)%width != 0 || len(tracePath)/width > 63 {
+			return packetMetadata{}, false
+		}
+		meta.TraceTag = &tag
+		meta.HashSize = uint8(width)
+		meta.HopCount = uint8(len(tracePath) / width)
+		meta.PathHashes = meta.PathHashes[:0]
+		for offset := 0; offset < len(tracePath); offset += width {
+			meta.PathHashes = append(meta.PathHashes, hex.EncodeToString(tracePath[offset:offset+width]))
+		}
+	}
+	if meta.PacketType == 4 && len(payload) >= 101 {
+		node := sha256.Sum256(payload[:32])
+		meta.AdvertNodeHash = node[:]
+		prefixSize := int(meta.HashSize)
+		if prefixSize > 3 {
+			prefixSize = 3
+		}
+		meta.AdvertPrefix = append([]byte(nil), payload[:prefixSize]...)
+		role := payload[100] & 0x0f
+		meta.AdvertRole = &role
+	}
 	return meta, true
 }
 
@@ -192,9 +236,10 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 	if reported != nil && (reported.After(time.Now().Add(10*time.Minute)) || reported.Before(time.Now().AddDate(-1, 0, 0))) {
 		reported = nil
 	}
+	pathJSON, _ := json.Marshal(meta.PathHashes)
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,hash_size,hop_count,rssi,snr,raw_bytes)
- VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.HashSize, meta.HopCount, rssi, snr, len(decoded))
+ (observer_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,rssi,snr,raw_bytes)
+ VALUES(?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, rssi, snr, len(decoded))
 	return err
 }
 
@@ -239,7 +284,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
 	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.region_code,o.received_at,o.reported_at,
-	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,o.hash_size,o.hop_count,o.rssi,o.snr,o.raw_bytes,
+	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.rssi,o.snr,o.raw_bytes,
  (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
 	 FROM observer_observations o`+where+` ORDER BY o.received_at DESC LIMIT 200`, args...)
 	if err != nil {
@@ -252,9 +297,11 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		var item observerObservation
 		var received time.Time
 		var reported sql.NullTime
-		var version, packetType, routeType, hashSize, hopCount sql.NullInt64
+		var version, packetType, routeType, hashSize, hopCount, traceTag, advertRole sql.NullInt64
+		var pathJSON []byte
+		var advertHash sql.NullString
 		var rssi, snr sql.NullFloat64
-		if err = rows.Scan(&item.ID, &item.ObserverID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &hashSize, &hopCount, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
+		if err = rows.Scan(&item.ID, &item.ObserverID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
@@ -275,6 +322,18 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 				v := uint8(source.Int64)
 				*target = &v
 			}
+		}
+		if traceTag.Valid {
+			value := uint32(traceTag.Int64)
+			item.TraceTag = &value
+		}
+		_ = json.Unmarshal(pathJSON, &item.PathHashes)
+		if advertHash.Valid && len(advertHash.String) >= 16 {
+			item.AdvertNodeID = strings.ToLower(advertHash.String[:16])
+		}
+		if advertRole.Valid {
+			value := uint8(advertRole.Int64)
+			item.AdvertRole = &value
 		}
 		if rssi.Valid {
 			item.RSSI = &rssi.Float64

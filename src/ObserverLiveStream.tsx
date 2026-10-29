@@ -10,6 +10,7 @@ export type ObserverLiveMessage = {
   packet_fingerprint?: string;
   packet_type?: number;
   route_type?: number;
+  packet_version?:number;hash_size?:number;hop_count?:number;trace_tag?:number;path_hashes?:string[];
   rssi?: number;
   snr?: number;
   raw_bytes?: number;

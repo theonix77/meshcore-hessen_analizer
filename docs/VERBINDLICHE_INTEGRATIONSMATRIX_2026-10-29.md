@@ -32,11 +32,11 @@ Die folgenden Funktionsziele werden unter kompatibler Implementierung erfüllt:
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
 | MQTT-basierte Datenerfassung | **Teilweise:** Paho TLS, `backend/integration_runtime.go`, `observer_ingest.go` | Authentizität der Observer, robuste Multi-Broker-/Quellenzuordnung, neue Codex-008-Topic-Änderungen berücksichtigen |
-| Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` | Vollständiger öffentlicher serverseitiger Packet-/Route-/ADVERT-Decoder und geschützte paketbezogene Filter |
-| Routing-/Hashanalyse | **Teilweise:** `src/routeAnalysis.ts`, `src/litescopeHashMatrix.ts` | Eindeutige/mehrdeutige reale Observer-Pfadzuordnung und nachweisbarer Routing-/Scope-Audit |
-| Repeater-/Node-Informationen | **Teilweise:** lokale `src/node.ts`-Kontakte | Serverseitige öffentliche Node-Verzeichnisdaten und belastbare Repeater-Aggregate; keine erfundenen Standorte |
+| Paket- und Empfangsanalyse | **Teilweise:** `src/protocol.ts`, `backend/observer_ingest.go` dekodiert nun Version, Typ, Route, Hashbreite, TRACE-Tag, öffentliche Pfadfolge und datensparsame ADVERT-Identität | weitere versionsabhängige öffentliche Payloadfelder und Scope-Namensauflösung |
+| Routing-/Hashanalyse | **Teilweise:** lokale Analyse plus Migration 010, `observer_network.go` und `ObserverNetworkExplorer.tsx` mit beobachteten Pfadfolgen und echter Präfix-Mehrdeutigkeit | Scope-Audit und längere Pfad-/Zeitvergleiche |
+| Repeater-/Node-Informationen | **Teilweise:** zentraler pseudonymisierter ADVERT-Node-Explorer mit Rolle, Empfangsaktivität, Observerzahl, Signalwerten, Suche und CSV | signaturverifizierte Namen sowie nur ausdrücklich freigegebene Standortdaten |
 | Live-Aktivitäten | **Teilweise:** lokaler Monitor und PR-#7-Admin-WebSocket | Vollständig integrierter, autorisierter Live-Feed samt Detail-/Filter-/Backfill-Ansichten |
-| Karten/Netzwerkdarstellung | **Teilweise:** `src/Map.tsx` lokal | Beobachtete Topologie und Zeitverlauf nur aus nachweisbaren, freigegebenen Positionen; keine zweite Geländeplanung |
+| Karten/Netzwerkdarstellung | **Teilweise:** lokale Karte und geschützte belegbasierte Pfadtopologie ohne erfundene Koordinaten | geografische Observer-/Node-Karte erst mit nachweisbar freigegebenen Positionen |
 | Statistische Auswertungen | **Teilweise:** `ObserverSummary.tsx`, RSSI/SNR | Detaillierte Node-/Peer-/Heatmap-, Scope-/Route- und Zeitvergleichsanalysen |
 | Beobachtungs-/Verbindungsinformationen | **Teilweise:** MQTT-State, Observer-Empfangsmetadata | Observer-Erreichbarkeit / Staleness / Ausfallzustände mit verifizierter Herkunft |
 | Diagnose-/Filtermöglichkeiten | **Teilweise:** lokale Routing-/Monitorfilter, neue Adminzeitfenster | Durchgängige serverseitige Paket-, Node-, Route-, Observer-/Zeitfilter; fundierte Störungsdiagnostik |
@@ -94,7 +94,7 @@ Im geprüften Stand fehlt eine Open-Source-Lizenz; **nichts daraus kopiert**.
 
 | Verbindliche Funktion | Nachgewiesener Stand | Nachzuarbeitendes Delta |
 |---|---|---|
-| Testpaket-/Beobachtungszuordnung | **Vorhanden im geschützten Adminbereich:** `observer_health.go`, MariaDB 009 und `ObserverHealthChecks.tsx` verknüpfen einen vollständigen SHA-256-Fingerabdruck mit einem eindeutigen Testlauf und einem höchstens 30-minütigen Fenster | Direkte Opt-in-Übergabe aus der lokalen Trace-Historie bleibt offen; ein Fingerabdruck ist kein Sendungs-/Zustellbeleg |
+| Testpaket-/Beobachtungszuordnung | **Vorhanden im geschützten Adminbereich:** Migration 010 dekodiert den offiziellen öffentlichen TRACE-Tag; die lokale Trace-Historie kann ihn nach ausdrücklicher Auswahl mit einem höchstens 30-minütigen Health-Check-Fenster verbinden. Alternativ bleibt der vollständige SHA-256-Paketfingerabdruck möglich | reale externe Observer-/Hardwareabnahme; weder Tag noch Fingerabdruck sind Sendungs-/Zustellbelege |
 | Welche Observer empfingen dasselbe Paket? | **Vorhanden:** Zielobserver und tatsächlich gespeicherte Empfangszeilen werden je Test getrennt ausgewertet | kryptografische Quellenidentität über die konfigurierte MQTT-Identität hinaus bleibt offen |
 | Empfangsqualität/Zeitvergleich | **Teilweise:** Testhistorie enthält Empfangszahl sowie mittlere RSSI/SNR-Werte je Observer und ist als JSON/CSV exportierbar | explizite Mehrtest-Gegenüberstellung in einer gemeinsamen Grafik bleibt offen |
 | Fehlende Beobachtung vs. Fehler | **Vorhanden:** je Test/Ziel werden „beobachtet“, „nicht beobachtet“ und während des laufenden Fensters „nicht bestimmbar“ ausgegeben | keine |

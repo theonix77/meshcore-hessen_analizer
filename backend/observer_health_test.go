@@ -15,7 +15,7 @@ func TestHealthCheckValidation(t *testing.T) {
 	if _, e := normalizeExpectedObservers([]string{"bad\nobserver"}); e == nil {
 		t.Fatal("invalid observer accepted")
 	}
-	now := time.Now().UTC()
+	now := time.Now().UTC().Add(-30 * time.Second)
 	input := healthCheckInput{PacketFingerprint: string(bytes.Repeat([]byte{'a'}, 64)), StartsAt: now.Add(-time.Minute).Format(time.RFC3339), EndsAt: now.Add(time.Minute).Format(time.RFC3339)}
 	if _, _, fp, e := parseHealthWindow(input); e != nil || len(fp) != 32 {
 		t.Fatalf("valid health window rejected: %v", e)
@@ -23,6 +23,13 @@ func TestHealthCheckValidation(t *testing.T) {
 	input.EndsAt = now.Add(time.Hour).Format(time.RFC3339)
 	if _, _, _, e := parseHealthWindow(input); e == nil {
 		t.Fatal("oversized health window accepted")
+	}
+	tag := uint32(42)
+	input.PacketFingerprint = ""
+	input.TraceTag = &tag
+	input.EndsAt = now.Add(time.Minute).Format(time.RFC3339)
+	if _, _, fp, e := parseHealthWindow(input); e != nil || len(fp) != 0 {
+		t.Fatalf("trace-tag window rejected: %v", e)
 	}
 }
 
@@ -32,7 +39,8 @@ func TestObserverHealthCheckUsesActualReceipts(t *testing.T) {
 	if e := db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&adminID); e != nil {
 		t.Skip("no admin fixture available")
 	}
-	now := time.Now().UTC()
+	// Keep the real receipt inside an already completed health-check window.
+	now := time.Now().UTC().Add(-30 * time.Second)
 	fingerprint := bytes.Repeat([]byte{0x42}, 32)
 	if _, e := db.db.Exec("INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes) VALUES('health-observer','HE','meshcore/HE/health-observer/packets',?, ?,2)", now, fingerprint); e != nil {
 		t.Fatal(e)

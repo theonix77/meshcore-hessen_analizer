@@ -15,17 +15,22 @@ import (
 // metadata, never MQTT topic, raw packet, keys, coordinates or message text.
 // It is separate from the publicly accessible /ws/status endpoint.
 type observerStreamMessage struct {
-	Kind        string   `json:"kind"`
-	ID          uint64   `json:"id,omitempty"`
-	ObserverID  string   `json:"observer_id,omitempty"`
-	Region      string   `json:"region,omitempty"`
-	ReceivedAt  string   `json:"received_at,omitempty"`
-	Fingerprint string   `json:"packet_fingerprint,omitempty"`
-	PacketType  *uint8   `json:"packet_type,omitempty"`
-	RouteType   *uint8   `json:"route_type,omitempty"`
-	RSSI        *float64 `json:"rssi,omitempty"`
-	SNR         *float64 `json:"snr,omitempty"`
-	RawBytes    int      `json:"raw_bytes,omitempty"`
+	Kind          string   `json:"kind"`
+	ID            uint64   `json:"id,omitempty"`
+	ObserverID    string   `json:"observer_id,omitempty"`
+	Region        string   `json:"region,omitempty"`
+	ReceivedAt    string   `json:"received_at,omitempty"`
+	Fingerprint   string   `json:"packet_fingerprint,omitempty"`
+	PacketType    *uint8   `json:"packet_type,omitempty"`
+	RouteType     *uint8   `json:"route_type,omitempty"`
+	PacketVersion *uint8   `json:"packet_version,omitempty"`
+	HashSize      *uint8   `json:"hash_size,omitempty"`
+	HopCount      *uint8   `json:"hop_count,omitempty"`
+	TraceTag      *uint32  `json:"trace_tag,omitempty"`
+	PathHashes    []string `json:"path_hashes,omitempty"`
+	RSSI          *float64 `json:"rssi,omitempty"`
+	SNR           *float64 `json:"snr,omitempty"`
+	RawBytes      int      `json:"raw_bytes,omitempty"`
 }
 
 func (s *server) registerObserverStream(mux *http.ServeMux) {
@@ -133,7 +138,7 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		limit = 48
 	}
 	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
-		HEX(packet_fingerprint),packet_type,route_type,rssi,snr,raw_bytes
+		HEX(packet_fingerprint),packet_version,packet_type,route_type,hash_size,hop_count,trace_tag,path_hashes,rssi,snr,raw_bytes
 		FROM observer_observations WHERE id>? ORDER BY id ASC LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, err
@@ -144,10 +149,11 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		var msg observerStreamMessage
 		var at time.Time
 		var fingerprint string
-		var packetType, routeType sql.NullInt64
+		var version, packetType, routeType, hashSize, hopCount, traceTag sql.NullInt64
+		var pathJSON []byte
 		var rssi, snr sql.NullFloat64
 		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.Region,
-			&at, &fingerprint, &packetType, &routeType, &rssi, &snr, &msg.RawBytes); err != nil {
+			&at, &fingerprint, &version, &packetType, &routeType, &hashSize, &hopCount, &traceTag, &pathJSON, &rssi, &snr, &msg.RawBytes); err != nil {
 			return nil, err
 		}
 		msg.Kind = "observation"
@@ -164,6 +170,17 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 			v := uint8(routeType.Int64)
 			msg.RouteType = &v
 		}
+		for source, target := range map[*sql.NullInt64]**uint8{&version: &msg.PacketVersion, &hashSize: &msg.HashSize, &hopCount: &msg.HopCount} {
+			if source.Valid {
+				v := uint8(source.Int64)
+				*target = &v
+			}
+		}
+		if traceTag.Valid {
+			v := uint32(traceTag.Int64)
+			msg.TraceTag = &v
+		}
+		_ = json.Unmarshal(pathJSON, &msg.PathHashes)
 		if rssi.Valid {
 			v := rssi.Float64
 			msg.RSSI = &v

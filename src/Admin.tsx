@@ -3,6 +3,8 @@ import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStre
 import { ObserverSummary } from "./ObserverSummary";
 import { ObserverReceiptPanel } from "./ObserverReceiptPanel";
 import { ObserverHealthChecks } from "./ObserverHealthChecks";
+import type { LocalTraceCandidate } from "./ObserverHealthChecks";
+import { ObserverNetworkExplorer } from "./ObserverNetworkExplorer";
 import { ADMIN_SESSION_ENDED, adminApi as api, acceptAdminSession, beginAdminLogin,
   endAdminSession, isStaleAdminRequest } from "./adminApi";
 
@@ -30,9 +32,9 @@ type System = { status: string; database: string; uptime_seconds: number; record
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
 type ObserverObservation = { id:number; observer_id:string; region:string; received_at:string; reported_at?:string;
-  packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; hash_size?:number; hop_count?:number; rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
+  packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
-export function AdminPanel() {
+export function AdminPanel({localTraces=[]}:{localTraces?:LocalTraceCandidate[]}) {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -62,6 +64,7 @@ export function AdminPanel() {
       id:event.id, observer_id:event.observer_id, region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
       packet_type:event.packet_type, route_type:event.route_type,
+      packet_version:event.packet_version,hash_size:event.hash_size,hop_count:event.hop_count,trace_tag:event.trace_tag,path_hashes:event.path_hashes,
       rssi:event.rssi, snr:event.snr, raw_bytes:event.raw_bytes??0, seen_by:1,
     };
     setObserverObservations(items => {
@@ -467,7 +470,8 @@ export function AdminPanel() {
         <h3>Interne Empfangsauswertung</h3>
         <ObserverLiveStream onObservation={onStreamObservation} />
         <ObserverSummary />
-        <ObserverHealthChecks csrf={csrf} />
+        <ObserverNetworkExplorer />
+        <ObserverHealthChecks csrf={csrf} localTraces={localTraces} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, gekürzter Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Rohpakete, Nachrichteninhalte, Schlüssel und Koordinaten werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         <div className="admin-form" aria-label="Observer-Auswertung filtern">
@@ -482,7 +486,7 @@ export function AdminPanel() {
           <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
             <td>{new Date(item.received_at).toLocaleString("de-DE")}</td>
-            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B</td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
+            <td>{item.observer_id}{item.region?` · ${item.region}`:""}</td><td>v{item.packet_version??"?"} · Typ {item.packet_type??"?"} · Route {item.route_type??"?"} · {item.hop_count??"?"} Hop(s) à {item.hash_size??"?"} B{item.trace_tag!==undefined&&<> · Trace <code>{item.trace_tag}</code></>}{item.advert_node_id&&<> · Node <code>{item.advert_node_id}</code> · Rolle {item.advert_role??"?"}</>}<br/><small>Pfad: {item.path_hashes?.length?item.path_hashes.join(" → "):"keine Hashfolge"}</small></td><td><code>{item.packet_fingerprint}</code> · {item.raw_bytes} Byte</td>
             <td>RSSI {item.rssi??"—"} dBm · SNR {item.snr??"—"} dB</td><td>{item.seen_by} Observer</td>
             <td><button type="button" onClick={()=>setSelectedReceiptId(item.id)} aria-label={`Observer-Empfangsvergleich für #${item.id}`}>Empfangsvergleich</button></td>
           </tr>)}</tbody></table></div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}

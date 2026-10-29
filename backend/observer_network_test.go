@@ -1,0 +1,49 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *testing.T) {
+	db, s := fixture(t)
+	now := time.Now().UTC()
+	fingerprint := bytes.Repeat([]byte{0x31}, 32)
+	for index, nodeHash := range [][]byte{bytes.Repeat([]byte{0x11}, 32), bytes.Repeat([]byte{0x22}, 32)} {
+		_, err := db.db.Exec(`INSERT INTO observer_observations
+			(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role)
+			VALUES(?,?,?,?,?,4,?,?,101,?,?,2)`, "observer-a", "HE", "meshcore/HE/observer-a/packets", now.Add(time.Duration(index)*time.Millisecond), fingerprint, -80+index, 4+index, nodeHash, []byte{0xaa})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	path, _ := json.Marshal([]string{"aa", "bb", "cc"})
+	if _, err := db.db.Exec(`INSERT INTO observer_observations
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
+		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,9,12,?)`, now, fingerprint, path); err != nil {
+		t.Fatal(err)
+	}
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/api/admin/observer/network?hours=1", nil)
+	s.observerNetwork(w, r, adminSession{role: "admin"})
+	if w.Code != 200 {
+		t.Fatalf("status %d: %s", w.Code, w.Body.String())
+	}
+	var result networkResult
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Nodes) != 2 || len(result.Collisions) != 1 {
+		t.Fatalf("nodes=%d collisions=%d body=%s", len(result.Nodes), len(result.Collisions), w.Body.String())
+	}
+	if len(result.Nodes[0].ID) != 16 || result.Collisions[0].Prefix != "aa" {
+		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
+	}
+	if len(result.Edges) != 2 || result.Edges[0].Evidence == "" {
+		t.Fatalf("missing path evidence: %+v", result.Edges)
+	}
+}

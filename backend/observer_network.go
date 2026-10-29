@@ -1,0 +1,185 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type networkNode struct {
+	ID           string   `json:"id"`
+	Prefix       string   `json:"prefix"`
+	LastSeen     string   `json:"last_seen"`
+	Role         uint8    `json:"role"`
+	Observations int      `json:"observations"`
+	Observers    int      `json:"observers"`
+	AverageRSSI  *float64 `json:"average_rssi,omitempty"`
+	AverageSNR   *float64 `json:"average_snr,omitempty"`
+}
+type networkEdge struct {
+	From         string `json:"from"`
+	To           string `json:"to"`
+	Observations int    `json:"observations"`
+	LastSeen     string `json:"last_seen"`
+	Evidence     string `json:"evidence"`
+}
+type networkCollision struct {
+	Prefix  string   `json:"prefix"`
+	Nodes   int      `json:"nodes"`
+	NodeIDs []string `json:"node_ids"`
+}
+type networkResult struct {
+	Source      string             `json:"source"`
+	WindowHours int                `json:"window_hours"`
+	Nodes       []networkNode      `json:"nodes"`
+	Edges       []networkEdge      `json:"edges"`
+	Collisions  []networkCollision `json:"collisions"`
+	Truncated   bool               `json:"truncated"`
+}
+
+func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ adminSession) {
+	hours, e := strconv.Atoi(r.URL.Query().Get("hours"))
+	if e != nil || hours == 0 {
+		hours = 24
+	}
+	if hours < 1 || hours > 720 {
+		http.Error(w, "Zeitraum muss zwischen 1 und 720 Stunden liegen", 400)
+		return
+	}
+	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("search")))
+	if len(search) > 64 || strings.ContainsAny(search, "\x00\r\n\t") {
+		http.Error(w, "Ungültige Suche", 400)
+		return
+	}
+	role := -1
+	if raw := r.URL.Query().Get("role"); raw != "" {
+		role, e = strconv.Atoi(raw)
+		if e != nil || role < 0 || role > 15 {
+			http.Error(w, "Ungültige Rolle", 400)
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
+	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Collisions: []networkCollision{}}
+	query := `SELECT HEX(advert_node_hash),HEX(advert_prefix),advert_role,COUNT(*),COUNT(DISTINCT observer_id),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_node_hash IS NOT NULL`
+	args := []any{since}
+	if role >= 0 {
+		query += " AND advert_role=?"
+		args = append(args, role)
+	}
+	query += ` GROUP BY advert_node_hash,advert_prefix,advert_role ORDER BY MAX(received_at) DESC LIMIT 500`
+	rows, e := s.adminDB().QueryContext(ctx, query, args...)
+	if e != nil {
+		http.Error(w, "Netzanalyse nicht verfügbar", 503)
+		return
+	}
+	prefixNodes := map[string]map[string]bool{}
+	for rows.Next() {
+		var n networkNode
+		var last time.Time
+		var ar, as sql.NullFloat64
+		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as); e != nil {
+			break
+		}
+		if len(n.ID) < 16 {
+			e = sql.ErrNoRows
+			break
+		}
+		n.ID = strings.ToLower(n.ID[:16])
+		n.Prefix = strings.ToLower(n.Prefix)
+		if search != "" && !strings.Contains(n.ID, search) && !strings.Contains(n.Prefix, search) {
+			continue
+		}
+		n.LastSeen = last.UTC().Format(time.RFC3339Nano)
+		n.AverageRSSI = sqlFloatOrNil(ar)
+		n.AverageSNR = sqlFloatOrNil(as)
+		result.Nodes = append(result.Nodes, n)
+		if prefixNodes[n.Prefix] == nil {
+			prefixNodes[n.Prefix] = map[string]bool{}
+		}
+		prefixNodes[n.Prefix][n.ID] = true
+	}
+	scanErr := rows.Err()
+	rows.Close()
+	if e != nil || scanErr != nil {
+		http.Error(w, "Netzanalyse nicht verfügbar", 503)
+		return
+	}
+	for prefix, ids := range prefixNodes {
+		if len(ids) > 1 {
+			c := networkCollision{Prefix: prefix, Nodes: len(ids)}
+			for id := range ids {
+				c.NodeIDs = append(c.NodeIDs, id)
+			}
+			sort.Strings(c.NodeIDs)
+			result.Collisions = append(result.Collisions, c)
+		}
+	}
+	sort.Slice(result.Collisions, func(i, j int) bool { return result.Collisions[i].Prefix < result.Collisions[j].Prefix })
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC LIMIT 5000`, since)
+	if e != nil {
+		http.Error(w, "Netzanalyse nicht verfügbar", 503)
+		return
+	}
+	type edgeAgg struct {
+		count int
+		last  time.Time
+	}
+	edges := map[string]edgeAgg{}
+	count := 0
+	for rows.Next() {
+		var raw []byte
+		var at time.Time
+		if e = rows.Scan(&raw, &at); e != nil {
+			break
+		}
+		count++
+		var path []string
+		if json.Unmarshal(raw, &path) != nil {
+			continue
+		}
+		for i := 1; i < len(path); i++ {
+			from, to := strings.ToLower(path[i-1]), strings.ToLower(path[i])
+			if _, x := hex.DecodeString(from); x != nil {
+				continue
+			}
+			if _, x := hex.DecodeString(to); x != nil {
+				continue
+			}
+			key := from + ">" + to
+			a := edges[key]
+			a.count++
+			if at.After(a.last) {
+				a.last = at
+			}
+			edges[key] = a
+		}
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if e != nil || scanErr != nil {
+		http.Error(w, "Netzanalyse nicht verfügbar", 503)
+		return
+	}
+	for key, a := range edges {
+		parts := strings.SplitN(key, ">", 2)
+		result.Edges = append(result.Edges, networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; keine bestätigte direkte Funkverbindung"})
+	}
+	sort.Slice(result.Edges, func(i, j int) bool { return result.Edges[i].Observations > result.Edges[j].Observations })
+	if len(result.Edges) > 500 {
+		result.Edges = result.Edges[:500]
+		result.Truncated = true
+	}
+	if count == 5000 {
+		result.Truncated = true
+	}
+	writeJSON(w, result)
+}

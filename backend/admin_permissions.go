@@ -14,6 +14,7 @@ var auditorReadOnly = map[string]bool{
 	"GET /api/admin/sessions":               true,
 	"GET /api/admin/observer/observations":  true,
 	"GET /api/admin/observer/health-checks": true,
+	"GET /api/admin/observer/network":       true,
 	"POST /api/admin/logout":                true,
 }
 

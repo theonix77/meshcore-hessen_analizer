@@ -49,6 +49,23 @@ func TestPacketHeaderMetadataUsesPublicMeshCoreLayout(t *testing.T) {
 	}
 }
 
+func TestPacketMetadataDecodesTraceTagPathAndAdvertIdentity(t *testing.T) {
+	trace := []byte{0x26, 0x02, 0x1a, 0x0f, 0x78, 0x56, 0x34, 0x12, 0, 0, 0, 0, 0, 0xaa, 0xbb}
+	meta, ok := packetHeaderMetadata(trace)
+	if !ok || meta.TraceTag == nil || *meta.TraceTag != 0x12345678 || meta.HopCount != 2 || len(meta.PathHashes) != 2 || meta.PathHashes[0] != "aa" {
+		t.Fatalf("trace metadata: %+v %v", meta, ok)
+	}
+	advert := append([]byte{0x11, 0x00}, make([]byte, 101)...)
+	for i := 0; i < 32; i++ {
+		advert[2+i] = byte(i + 1)
+	}
+	advert[2+100] = 0x82
+	meta, ok = packetHeaderMetadata(advert)
+	if !ok || len(meta.AdvertNodeHash) != 32 || meta.AdvertRole == nil || *meta.AdvertRole != 2 || len(meta.AdvertPrefix) != 1 || meta.AdvertPrefix[0] != 1 {
+		t.Fatalf("advert metadata: %+v %v", meta, ok)
+	}
+}
+
 func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	db, _ := fixture(t)
 	manager := newIntegrationManager(db.db)

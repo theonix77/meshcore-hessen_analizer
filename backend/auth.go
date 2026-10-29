@@ -653,6 +653,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/config/integrations", s.protected(s.updateIntegrationSettings, true))
 	mux.HandleFunc("GET /api/admin/observer/observations", s.protected(s.observerAnalytics, false))
 	s.registerObserverHealthRoutes(mux)
+	mux.HandleFunc("GET /api/admin/observer/network", s.protected(s.observerNetwork, false))
 	mux.HandleFunc("POST /api/admin/smtp-test", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		allowed, e := s.limit(r.Context(), fmt.Sprintf("smtp-test:%d", sess.id), 3, true)
 		if adminRateLimitRejected(w, e, allowed, "SMTP-Testlimit erreicht") {

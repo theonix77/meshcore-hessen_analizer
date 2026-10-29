@@ -14,6 +14,7 @@ import (
 type healthCheckInput struct {
 	Label             string   `json:"label"`
 	PacketFingerprint string   `json:"packet_fingerprint"`
+	TraceTag          *uint32  `json:"trace_tag"`
 	StartsAt          string   `json:"starts_at"`
 	EndsAt            string   `json:"ends_at"`
 	ExpectedObservers []string `json:"expected_observers"`
@@ -36,6 +37,7 @@ type healthCheckResult struct {
 	ExpectedObservers []string               `json:"expected_observers"`
 	Observers         []healthObserverResult `json:"observers"`
 	CreatedAt         string                 `json:"created_at"`
+	TraceTag          *uint32                `json:"trace_tag,omitempty"`
 }
 
 func normalizeExpectedObservers(values []string) ([]string, error) {
@@ -71,9 +73,18 @@ func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, er
 	if !end.After(start) || end.Sub(start) > 30*time.Minute || start.Before(time.Now().Add(-30*24*time.Hour)) || end.After(time.Now().Add(10*time.Minute)) {
 		return time.Time{}, time.Time{}, nil, errors.New("Testfenster muss positiv, höchstens 30 Minuten und zeitnah sein")
 	}
-	fingerprint, e := hex.DecodeString(strings.TrimSpace(input.PacketFingerprint))
-	if e != nil || len(fingerprint) != 32 {
-		return time.Time{}, time.Time{}, nil, errors.New("vollständiger SHA-256-Paketfingerabdruck erforderlich")
+	var fingerprint []byte
+	if strings.TrimSpace(input.PacketFingerprint) != "" {
+		fingerprint, e = hex.DecodeString(strings.TrimSpace(input.PacketFingerprint))
+		if e != nil || len(fingerprint) != 32 {
+			return time.Time{}, time.Time{}, nil, errors.New("Paketfingerabdruck muss ein vollständiger SHA-256-Wert sein")
+		}
+	}
+	if len(fingerprint) == 0 && input.TraceTag == nil {
+		return time.Time{}, time.Time{}, nil, errors.New("Paketfingerabdruck oder lokale Trace-Testkennung erforderlich")
+	}
+	if input.TraceTag != nil && *input.TraceTag == 0 {
+		return time.Time{}, time.Time{}, nil, errors.New("Trace-Testkennung muss größer als null sein")
 	}
 	return start, end, fingerprint, nil
 }
@@ -108,7 +119,7 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Dienst nicht verfügbar", 503)
 		return
 	}
-	_, e = s.adminDB().ExecContext(r.Context(), "INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, input.Label, fingerprint, start, end, encoded, sess.id)
+	_, e = s.adminDB().ExecContext(r.Context(), "INSERT INTO observer_health_checks(public_id,label,packet_fingerprint,trace_tag,starts_at,ends_at,expected_observers,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))", publicID, input.Label, fingerprint, input.TraceTag, start, end, encoded, sess.id)
 	if e != nil {
 		http.Error(w, "Testlauf konnte nicht gespeichert werden", 503)
 		return
@@ -116,7 +127,7 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, map[string]string{"id": publicID, "status": "created"})
 }
 func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request, _ adminSession) {
-	rows, e := s.adminDB().QueryContext(r.Context(), "SELECT public_id,label,packet_fingerprint,starts_at,ends_at,expected_observers,created_at FROM observer_health_checks ORDER BY id DESC LIMIT 100")
+	rows, e := s.adminDB().QueryContext(r.Context(), "SELECT public_id,label,packet_fingerprint,trace_tag,starts_at,ends_at,expected_observers,created_at FROM observer_health_checks ORDER BY id DESC LIMIT 100")
 	if e != nil {
 		http.Error(w, "Health-Checks nicht verfügbar", 503)
 		return
@@ -126,9 +137,10 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 	for rows.Next() {
 		var item healthCheckResult
 		var fp []byte
+		var traceTag sql.NullInt64
 		var start, end, created time.Time
 		var expected []byte
-		if e = rows.Scan(&item.ID, &item.Label, &fp, &start, &end, &expected, &created); e != nil {
+		if e = rows.Scan(&item.ID, &item.Label, &fp, &traceTag, &start, &end, &expected, &created); e != nil {
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
 		}
@@ -138,7 +150,16 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 		item.StartsAt = start.UTC().Format(time.RFC3339Nano)
 		item.EndsAt = end.UTC().Format(time.RFC3339Nano)
 		item.CreatedAt = created.UTC().Format(time.RFC3339Nano)
-		receipts, e := s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", fp, start, end)
+		if traceTag.Valid {
+			value := uint32(traceTag.Int64)
+			item.TraceTag = &value
+		}
+		var receipts *sql.Rows
+		if traceTag.Valid {
+			receipts, e = s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE trace_tag=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", traceTag.Int64, start, end)
+		} else {
+			receipts, e = s.adminDB().QueryContext(r.Context(), "SELECT observer_id,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ? GROUP BY observer_id ORDER BY observer_id", fp, start, end)
+		}
 		if e != nil {
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
