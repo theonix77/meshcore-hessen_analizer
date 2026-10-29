@@ -15,7 +15,7 @@ export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}
   if(region)params.set("region",region);
   setData(null);setChecked([]);
   void adminApi<Catalog>("observer/health-targets?"+params.toString())
-   .then(x=>{if(active){setData(x);setError("");}})
+   .then(x=>{if(active){if(!Array.isArray(x?.targets)||!x.targets.every(row=>row&&typeof row.observer_id==="string"&&Number.isFinite(row.observations)&&typeof row.last_seen==="string")){setData(null);setError("Unvollständige Observer-Zielliste vom Backend.");return;}setData(x);setError("");}})
    .catch(e=>{if(active){setData(null);setError(e instanceof Error?e.message:String(e));}});
   return()=>{active=false};
  },[hours,region]);
