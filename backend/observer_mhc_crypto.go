@@ -139,6 +139,8 @@ func mhcGroupTextMatches(raw []byte,meta packetMetadata,secret []byte,marker str
  if payload[0]!=ch[0]{return false}
  hmacKey:=make([]byte,32)
  copy(hmacKey,secret)
+ // Clear temporary key material also on invalid-MAC and early-return paths.
+ defer func(){for i:=range hmacKey{hmacKey[i]=0}}()
  mac:=hmac.New(sha256.New,hmacKey)
  mac.Write(payload[3:])
  digest:=mac.Sum(nil)
@@ -154,7 +156,6 @@ func mhcGroupTextMatches(raw []byte,meta packetMetadata,secret []byte,marker str
  }
  ok:=mhcMarkerInPlaintext(plain,marker,now)
  for i:=range plain{plain[i]=0}
- for i:=range hmacKey{hmacKey[i]=0}
  return ok
 }
 func (m *mhcMatcher) matchingSessions(raw []byte,meta packetMetadata,now time.Time)[]uint64{
