@@ -84,7 +84,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
           </tr>)}</tbody>
         </table>
       </div>
-      <ObserverPathCandidates key={observationId} observationId={observationId}/>
+      <ObserverPathCandidates key={observationId} observationId={observationId} anchorPath={result.path_hashes??[]}/>
       {result.observer_count<2 && <p className="caption">
         Bisher wurde nur ein Observer im Vergleichszeitraum erfasst.
         Daraus lässt sich keine fehlgeschlagene Weiterleitung ableiten.

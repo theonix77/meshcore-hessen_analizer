@@ -1,5 +1,6 @@
 import {useState} from "react";
 import {adminApi} from "./adminApi";
+import {compareObservedPaths,observedPathCandidateCsv} from "./observedPathCandidates";
 
 type Candidate={
  id:number;observer_id:string;received_at:string;offset_ms:number;
@@ -12,10 +13,11 @@ type Result={
 
 /** Deliberately user-triggered. Only existing protected database metadata
  * is read. An unchanged payload across different paths is NOT a proven link. */
-export function ObserverPathCandidates({observationId}:{observationId:number}){
+export function ObserverPathCandidates({observationId,anchorPath}:{observationId:number;anchorPath:string[]}){
  const[data,setData]=useState<Result|null>(null);
  const[loading,setLoading]=useState(false);
  const[error,setError]=useState("");
+ const[onlyChanged,setOnlyChanged]=useState(false);
  async function load(){
   if(loading)return;
   setLoading(true);setError("");setData(null);
@@ -29,6 +31,15 @@ export function ObserverPathCandidates({observationId}:{observationId:number}){
   }catch(e){setError(e instanceof Error?e.message:String(e))}
   finally{setLoading(false)}
  }
+ const displayed=data?.candidates.filter(x=>!onlyChanged||!x.exact_frame)??[];
+ function exportCsv(){
+  if(!displayed.length)return;
+  const blob=new Blob([observedPathCandidateCsv(anchorPath,displayed)],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;link.download="observer-pfadkandidaten-"+observationId+".csv";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  return <div className="panel" aria-label="Mögliche Paketpfadvarianten">
   <h5>Mögliche Pfadvarianten bei gleichem Paketinhalt</h5>
   <p className="caption">Der exakte Frame-Vergleich oben benötigt identische Rohpakete. Bei verändertem Routingpfad kann derselbe verschlüsselte Paketinhalt trotzdem vorkommen. Pfadkandidaten werden gesondert berechnet und sind kein Beweis einer Funkstrecke, Sendung oder Zustellung.</p>
@@ -36,10 +47,12 @@ export function ObserverPathCandidates({observationId}:{observationId:number}){
   {error&&<p role="status">{error}</p>}
   {data&&<><p role="status">{data.available?data.candidate_count+" zusätzliche Paketbeobachtung(en) mit gleicher pfadunabhängiger Kennung innerhalb von ±"+data.window_seconds+" Sekunden.":"Für diese Beobachtung ist keine pfadunabhängige Kennung gespeichert."}</p>
    <p className="caption">{data.evidence}</p>
+   <label><input type="checkbox" checked={onlyChanged} onChange={e=>setOnlyChanged(e.target.checked)}/> Nur abweichende Funkframes anzeigen</label>
+   <button type="button" disabled={!displayed.length} onClick={exportCsv}>Angezeigte Pfadkandidaten als CSV exportieren</button>
    {data.truncated&&<p role="status">Nur die ersten {data.candidates.length} Kandidaten werden angezeigt. Die Suche ist serverseitig begrenzt.</p>}
-   {data.candidates.length>0&&<div className="table-wrap"><table aria-label="Beobachtete Pfadkandidaten">
-    <thead><tr><th>Observer</th><th>Empfangszeit</th><th>Zeitversatz zum Anker</th><th>Frame</th><th>Öffentliche Pfadfolge</th></tr></thead>
-    <tbody>{data.candidates.map(c=><tr key={c.id}><td>{c.observer_id}</td><td>{new Date(c.received_at).toLocaleString("de-DE")}</td><td>{c.offset_ms>0?"+":""}{c.offset_ms} ms</td><td>{c.exact_frame?"Exakter Frame":"Gleicher Inhalt, abweichender Frame"}</td><td>{c.path_hashes.length?c.path_hashes.join(" → "):"keine Hashfolge"}</td></tr>)}</tbody>
+   {displayed.length>0&&<div className="table-wrap"><table aria-label="Beobachtete Pfadkandidaten">
+    <thead><tr><th>Observer</th><th>Empfangszeit</th><th>Zeitversatz zum Anker</th><th>Frame</th><th>Öffentliche Pfadfolge</th><th>Pfadbezug zum Anker</th></tr></thead>
+    <tbody>{displayed.map(c=><tr key={c.id}><td>{c.observer_id}</td><td>{new Date(c.received_at).toLocaleString("de-DE")}</td><td>{c.offset_ms>0?"+":""}{c.offset_ms} ms</td><td>{c.exact_frame?"Exakter Frame":"Gleicher Inhalt, abweichender Frame"}</td><td>{c.path_hashes.length?c.path_hashes.join(" → "):"keine Hashfolge"}</td><td>{compareObservedPaths(anchorPath,c.path_hashes).description} · {compareObservedPaths(anchorPath,c.path_hashes).sharedPrefixHops} gemeinsame Präfixposition(en)</td></tr>)}</tbody>
    </table></div>}
   </>}
  </div>;
