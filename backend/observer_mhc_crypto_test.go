@@ -1,0 +1,60 @@
+package main
+
+import (
+ "crypto/aes"
+ "crypto/hmac"
+ "crypto/sha256"
+ "encoding/binary"
+ "testing"
+ "time"
+)
+
+// Synthetic authenticated GroupText encoded from the published v1 framing.
+// No live channel, node, secret or real message is used in this fixture.
+func makeMHCFrame(t *testing.T,secret []byte,marker string,now time.Time)[]byte{
+ t.Helper()
+ plaintext:=make([]byte,5)
+ binary.LittleEndian.PutUint32(plaintext, uint32(now.Unix()))
+ plaintext=append(plaintext,[]byte("Tester: "+marker)...)
+ cipherBlock,err:=aes.NewCipher(secret[:16]);if err!=nil{t.Fatal(err)}
+ padded:=make([]byte,((len(plaintext)+15)/16)*16)
+ copy(padded,plaintext)
+ for i:=0;i<len(padded);i+=16{cipherBlock.Encrypt(padded[i:i+16],padded[i:i+16])}
+ encrypted:=padded[:len(plaintext)]
+ key:=make([]byte,32);copy(key,secret)
+ mac:=hmac.New(sha256.New,key);mac.Write(encrypted)
+ digest:=mac.Sum(nil)
+ hash:=sha256.Sum256(secret)
+ return append([]byte{0x15,0x00,hash[0],digest[0],digest[1]},encrypted...)
+}
+func TestMHCAuthenticatedGroupTextMatchesOnlyOwnExplicitTestMarker(t *testing.T){
+ now:=time.Date(2026,time.October,29,16,0,0,0,time.UTC)
+ secret:=[]byte("0123456789ABCDEF")
+ frame:=makeMHCFrame(t,secret,"MHC-123ABC",now)
+ meta,ok:=packetHeaderMetadata(frame);if !ok{t.Fatal("synthetic GroupText rejected")}
+ if !mhcGroupTextMatches(frame,meta,secret,"MHC-123ABC",now){t.Fatal("authenticated, correctly scoped own code not recognized")}
+ for _,bad:=range []string{"MHC-123AB","MHC-123ABC0","MHC-ABC123","MHC-123abc"}{
+  if mhcGroupTextMatches(frame,meta,secret,bad,now){t.Fatalf("wrong marker %q matched",bad)}
+ }
+ badMAC:=append([]byte(nil),frame...);badMAC[3]^=0x80
+ if mhcGroupTextMatches(badMAC,meta,secret,"MHC-123ABC",now){t.Fatal("tampered MAC falsely accepted")}
+ if mhcGroupTextMatches(frame,meta,[]byte("ZZZZZZZZZZZZZZZZ"),"MHC-123ABC",now){t.Fatal("foreign channel secret matched")}
+ if mhcGroupTextMatches(frame,meta,secret,"MHC-123ABC",now.Add(6*time.Minute)){t.Fatal("expired test timestamp accepted")}
+ future:=append([]byte(nil),frame...);future[0]|=0x40
+ futureMeta,ok:=packetHeaderMetadata(future)
+ if !ok||mhcGroupTextMatches(future,futureMeta,secret,"MHC-123ABC",now){t.Fatal("unknown payload version accepted")}
+}
+func TestMHCSessionsExpireAndZeroizeChannelSecret(t *testing.T){
+ now:=time.Date(2026,time.October,29,16,0,0,0,time.UTC)
+ secret:=[]byte("0123456789ABCDEF")
+ m:=&mhcMatcher{}
+ if err:=m.add(1,"MHC-ABCDEF",secret,now.Add(5*time.Minute),now);err!=nil{t.Fatal(err)}
+ frame:=makeMHCFrame(t,secret,"MHC-ABCDEF",now)
+ meta,ok:=packetHeaderMetadata(frame);if !ok{t.Fatal("bad frame")}
+ if got:=m.matchingSessions(frame,meta,now);len(got)!=1||got[0]!=1{t.Fatalf("missing manual session: %v",got)}
+ if err:=m.add(2,"MHC-ABCDEF",secret,now.Add(time.Minute),now);err==nil{t.Fatal("duplicate code accepted")}
+ s:=m.active[1]
+ if got:=m.matchingSessions(frame,meta,now.Add(6*time.Minute));len(got)!=0{t.Fatalf("expired secret continued matching: %v",got)}
+ for _,b:=range s.secret{if b!=0{t.Fatal("expired channel secret not cleared")}}
+ if m.activeCount(now.Add(6*time.Minute))!=0{t.Fatal("expired session retained")}
+}
