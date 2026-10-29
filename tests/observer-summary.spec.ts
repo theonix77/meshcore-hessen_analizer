@@ -67,6 +67,26 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
       diagnostics:[],scope_profiles:[],observer_packet_profiles:[],
     };
+    else if(path.endsWith("/observer/network"))data={
+      source:"authorized_observer_public_metadata",window_hours:24,
+      nodes:[
+        {id:"ab"+"10".repeat(31),prefix:"ab",name:"Signierter Repeater A",role:2,
+         observations:2,observers:2,last_seen:"2026-10-29T15:00:00Z"},
+        {id:"ab"+"21".repeat(31),prefix:"ab",name:"Signierter Repeater B",role:2,
+         observations:1,observers:1,last_seen:"2026-10-29T15:01:00Z"},
+      ],
+      edges:[],collisions:[],truncated:false,
+      status:{observations:3,observers:2,broker_sources:1,
+       recent_observers_5m:2,recent_advert_nodes_30m:2,
+       evidence:"Nur signaturgeprüfte öffentliche ADVERT-Beobachtungen"},
+    };
+    else if(path.endsWith("/observer/node"))data={
+      id:"ab"+"10".repeat(31),name:"Signierter Repeater A",role:2,
+      source:"authorized_observer_public_metadata",
+      observations:2,observers:2,
+      timeseries:[],receptions:[],path_positions:[],
+      signal:{samples:[],avg_rssi:null,avg_snr:null},
+    };
     else if(path.endsWith("/config"))data={
       smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
       mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
@@ -103,11 +123,11 @@ test("Observer-Netzanalyse bleibt vor Anmeldung unsichtbar und ist danach filter
   await page.getByRole("button",{name:"Gefilterte Observer-Statistik lokal als CSV exportieren"}).click();
   const archive=await pending;
   const reader=await archive.createReadStream();
-  let exported="";
-  for await(const item of reader) exported+=item.toString();
-  expect(exported).toContain("HE-A");
-  expect(exported).not.toContain("RP-B");
-  expect(exported).not.toContain("raw_packet");
+  let initialCSV="";
+  for await(const item of reader) initialCSV+=item.toString();
+  expect(initialCSV).toContain("HE-A");
+  expect(initialCSV).not.toContain("RP-B");
+  expect(initialCSV).not.toContain("raw_packet");
   await page.getByLabel("Observer-Statistik-Suche").fill("he-a");
   await expect(page.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
   await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
@@ -188,4 +208,23 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await expect(comparison).not.toContainText("1 zeitlich klassifizierte Hash-Gruppen");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
+});
+
+test("liteScope Hashmatrix verbindet verifizierte Observer-ADVERTs mit dem Node-Drilldown",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const matrix=page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"});
+ await expect(matrix.getByRole("heading",{name:"Hash-Matrix signaturgeprüfter Observer-Nodes"})).toBeVisible();
+ await expect(matrix.getByLabel("Hashmatrix Statistik")).toContainText("2");
+ await matrix.getByRole("button",{name:/0xAB,/}).click();
+ await expect(matrix).toContainText("Signierter Repeater A");
+ await expect(matrix).toContainText("Signierter Repeater B");
+ await expect(matrix).toContainText("Mehrdeutige");
+ await matrix.getByRole("button",{name:"Signierter Repeater A im Observer-Verlauf öffnen"}).click();
+ await expect(page.getByText("Signierter Repeater A",{exact:false}).first()).toBeVisible();
+ await matrix.getByRole("button",{name:"2 Byte"}).click();
+ await matrix.getByRole("button",{name:/0xAB,/}).click();
+ await expect(matrix).toContainText("0xAB10");
+ await expect(matrix).toContainText("0xAB21");
+ await expect(matrix).toContainText("keine nachgewiesenen Funkkonflikte");
 });
