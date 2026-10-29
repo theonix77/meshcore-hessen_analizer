@@ -81,11 +81,13 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
        evidence:"Nur signaturgeprüfte öffentliche ADVERT-Beobachtungen"},
     };
     else if(path.endsWith("/observer/node"))data={
-      id:"ab"+"10".repeat(31),name:"Signierter Repeater A",role:2,
+      id:"ab"+"10".repeat(31),prefix:"ab",name:"Signierter Repeater A",role:2,
       source:"authorized_observer_public_metadata",
-      observations:2,observers:2,
-      timeseries:[],receptions:[],path_positions:[],
-      signal:{samples:[],avg_rssi:null,avg_snr:null},
+      first_seen:"2026-10-29T14:00:00Z",last_seen:"2026-10-29T15:00:00Z",
+      observations:2,observers:2,prefix_identities:2,
+      observer_perspectives:[],timeline:[],paths:[],uptime_heatmap:[],hop_distribution:[],
+      analytics:{observed_hours:1,window_hours:24,average_adverts_per_day:2,longest_silence_ms:0},
+      evidence:"Signierte ADVERT-Daten aus realen Observer-Empfängen; keine nachgewiesene Funkstrecke.",
     };
     else if(path.endsWith("/config"))data={
       smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
@@ -221,7 +223,10 @@ test("liteScope Hashmatrix verbindet verifizierte Observer-ADVERTs mit dem Node-
  await expect(matrix).toContainText("Signierter Repeater B");
  await expect(matrix).toContainText("Mehrdeutige");
  await matrix.getByRole("button",{name:"Signierter Repeater A im Observer-Verlauf öffnen"}).click();
- await expect(page.getByText("Signierter Repeater A",{exact:false}).first()).toBeVisible();
+ const detail=page.getByRole("region",{name:"Knotendetail "+("ab"+"10".repeat(31))});
+ await expect(detail.getByRole("heading",{name:/Knotendetail/})).toBeVisible();
+ await expect(detail).toContainText("ADVERT-Verfügbarkeit");
+ await expect(detail).toContainText("Signierter Repeater A");
  await matrix.getByRole("button",{name:"2 Byte"}).click();
  await matrix.getByRole("button",{name:/0xAB,/}).click();
  await expect(matrix).toContainText("0xAB10");
