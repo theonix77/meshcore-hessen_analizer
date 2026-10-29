@@ -284,6 +284,40 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	return meta, true
 }
 
+// packetContentIdentity adapts the public Packet::calculatePacketHash
+// algorithm from meshcore-dev/MeshCore/src/Packet.cpp: SHA-256 of the packet
+// payload type followed by the unchanged payload. TRACE also includes the
+// path_len descriptor because the official algorithm distinguishes it.
+// This is NOT a sender ID or a proof that a particular hop forwarded data.
+// The strict parser has already rejected malformed frames before this runs.
+func packetContentIdentity(raw []byte, meta packetMetadata) ([]byte, bool) {
+	if len(raw) < 2 || meta.Version != 0 {
+		// v1 on-wire layout only; unknown/future versions fail closed.
+		return nil, false
+	}
+	offset := 1
+	if meta.RouteType == 0 || meta.RouteType == 3 {
+		offset += 4
+	}
+	if offset >= len(raw) {
+		return nil, false
+	}
+	pathHeader := raw[offset]
+	pathBytes := int(pathHeader&63) * int((pathHeader>>6)+1)
+	payloadOffset := offset + 1 + pathBytes
+	if (pathHeader>>6) == 3 || pathBytes > 64 ||
+		payloadOffset >= len(raw) || len(raw)-payloadOffset > 184 {
+		return nil, false
+	}
+	hash := sha256.New()
+	hash.Write([]byte{meta.PacketType})
+	if meta.PacketType == 9 {
+		hash.Write([]byte{pathHeader})
+	}
+	hash.Write(raw[payloadOffset:])
+	return hash.Sum(nil), true
+}
+
 func (m *integrationManager) ingestObservation(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string) error {
 	region, observer, ok := topicIdentity(topic, expectedObserver, allowedFilter)
 	if !ok {
@@ -299,6 +333,7 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 		return invalidObservationError{"ungültiges MeshCore-Raw-Hex"}
 	}
 	fingerprint := sha256.Sum256(decoded)
+	contentIdentity, _ := packetContentIdentity(decoded, meta)
 	rssi := boundedSignal(envelope.RSSI, -180, 20)
 	if rssi == nil {
 		rssi = boundedSignal(envelope.RSSIUpper, -180, 20)
@@ -314,8 +349,8 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 	pathJSON, _ := json.Marshal(meta.PathHashes)
 	sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
 	_, err = m.db.ExecContext(ctx, `INSERT INTO observer_observations
- (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
- VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
+ (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
 	return err
 }
 
