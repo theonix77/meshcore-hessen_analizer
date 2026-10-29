@@ -46,7 +46,7 @@ func TestMHCAuthenticatedGroupTextMatchesOnlyOwnExplicitTestMarker(t *testing.T)
 }
 func TestMHCSessionsExpireAndZeroizeChannelSecret(t *testing.T){
  now:=time.Date(2026,time.October,29,16,0,0,0,time.UTC)
- secret:=[]byte("0123456789ABCDEF")
+ secret:=[]byte("0123456789ABCDEF0123456789ABCDEF")
  m:=&mhcMatcher{}
  if err:=m.add(1,"MHC-ABCDEF",secret,now.Add(5*time.Minute),now);err!=nil{t.Fatal(err)}
  frame:=makeMHCFrame(t,secret,"MHC-ABCDEF",now)
