@@ -77,3 +77,17 @@ func TestObserverHealthCheckUsesActualReceipts(t *testing.T) {
 		t.Fatalf("status=%s", got.Status)
 	}
 }
+
+func TestStoredHealthTargetsRejectCorruptionInsteadOfInventingCoverage(t *testing.T){
+ for _,raw:=range []string{`null`,`{}`,`["ok","ok"]`,`["ok", 123]`,`["bad\\nobserver"]`} {
+  if _,err:=decodeStoredExpectedObservers([]byte(raw));err==nil{
+   t.Fatalf("corrupted target group silently accepted: %q",raw)
+  }
+ }
+ accepted,err:=decodeStoredExpectedObservers([]byte(`["observer-b","observer-a"]`))
+ if err!=nil||len(accepted)!=2||accepted[0]!="observer-a"||accepted[1]!="observer-b"{
+  t.Fatalf("valid target group rejected: %+v %v",accepted,err)
+ }
+ empty,err:=decodeStoredExpectedObservers([]byte(`[]`))
+ if err!=nil||empty==nil||len(empty)!=0{t.Fatalf("valid empty group rejected: %+v %v",empty,err)}
+}

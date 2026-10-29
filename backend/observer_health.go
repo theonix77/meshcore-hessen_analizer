@@ -51,6 +51,21 @@ type healthPathEvidence struct {
 	Observers int      `json:"observers"`
 }
 
+// Stored checks must not silently lose their target group if database data is
+// malformed (or a JSON scalar). Otherwise an unrelated observer could make an
+// incomplete check appear successful.
+func decodeStoredExpectedObservers(raw []byte) ([]string, error) {
+ var values []string
+ if err:=json.Unmarshal(raw,&values);err!=nil||values==nil{
+  return nil,errors.New("ungültige gespeicherte Observer-Zielgruppe")
+ }
+ normalized,err:=normalizeExpectedObservers(values)
+ if err!=nil||len(normalized)!=len(values){
+  return nil,errors.New("ungültige gespeicherte Observer-Zielgruppe")
+ }
+ return normalized,nil
+}
+
 func normalizeExpectedObservers(values []string) ([]string, error) {
 	seen := map[string]bool{}
 	result := make([]string, 0, len(values))
@@ -248,9 +263,12 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 			http.Error(w, "Health-Checks nicht verfügbar", 503)
 			return
 		}
-		if json.Unmarshal(expected, &item.ExpectedObservers) != nil {
-			item.ExpectedObservers = []string{}
-		}
+		var targetErr error
+  item.ExpectedObservers,targetErr=decodeStoredExpectedObservers(expected)
+  if targetErr!=nil {
+   http.Error(w,"Gespeicherte Health-Check-Zielgruppe ungültig",http.StatusServiceUnavailable)
+   return
+  }
 		item.StartsAt = start.UTC().Format(time.RFC3339Nano)
 		item.EndsAt = end.UTC().Format(time.RFC3339Nano)
 		item.CreatedAt = created.UTC().Format(time.RFC3339Nano)
@@ -283,7 +301,12 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 				item.Paths = append(item.Paths, evidence)
 			}
 		}
-		pathRows.Close()
+		pathStreamErr:=pathRows.Err()
+  pathCloseErr:=pathRows.Close()
+  if pathStreamErr!=nil||pathCloseErr!=nil {
+   http.Error(w,"Health-Check-Pfade unvollständig",http.StatusServiceUnavailable)
+   return
+  }
 		item.RoutingEvidence = "Kein öffentlicher Pfad im Testfenster beobachtet; daraus folgt keine bestimmte Fehlerursache."
 		if item.MatchMode=="content" {item.RoutingEvidence="Inhaltsgleiche Pfadkandidaten sind nur zeitnahe Beobachtungen, kein Zustell- oder Weiterleitungsbeweis."}
 		for _, path := range item.Paths {
@@ -321,7 +344,12 @@ func (s *server) listObserverHealthChecks(w http.ResponseWriter, r *http.Request
 			found[x.ObserverID] = true
 			item.Observers = append(item.Observers, x)
 		}
-		receipts.Close()
+		receiptStreamErr:=receipts.Err()
+  receiptCloseErr:=receipts.Close()
+  if receiptStreamErr!=nil||receiptCloseErr!=nil {
+   http.Error(w,"Health-Check-Empfänge unvollständig",http.StatusServiceUnavailable)
+   return
+  }
 		for _, id := range item.ExpectedObservers {
 			if !found[id] {
 				status := "nicht beobachtet"
