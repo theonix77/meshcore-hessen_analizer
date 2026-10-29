@@ -84,3 +84,29 @@ func TestMHCMigration020ContainsOnlySecretFreeMetadata(t *testing.T){
   }
  }
 }
+
+func TestMHCSessionRetentionDeletesExpiredMetadataAndCascadesLinks(t *testing.T){
+ db,_:=fixture(t)
+ var adminID uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE LIMIT 1").Scan(&adminID);err!=nil{t.Skip("no admin fixture")}
+ publicID,_:=randomHex(16)
+ hash:=make([]byte,32);hash[0]=0x66
+ obs,err:=db.db.Exec("INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes) VALUES('mhc-retention','HE','meshcore/HE/mhc-retention/packets',UTC_TIMESTAMP(6),?,4)",hash)
+ if err!=nil{t.Fatal(err)}
+ observationID,err:=obs.LastInsertId();if err!=nil{t.Fatal(err)}
+ session,err:=db.db.Exec("INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'old MHC metadata','[]',DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 400 DAY),DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 399 DAY),?,DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 400 DAY))",publicID,adminID)
+ if err!=nil{t.Fatal(err)}
+ sessionID,err:=session.LastInsertId();if err!=nil{t.Fatal(err)}
+ if _,err=db.db.Exec("INSERT INTO observer_mhc_receipts(session_id,observation_id,packet_content_hash,matched_at) VALUES(?,?,?,UTC_TIMESTAMP(6))",sessionID,observationID,hash);err!=nil{t.Fatal(err)}
+ if err=db.start();err!=nil{t.Fatal(err)}
+ for _,table:=range []string{"observer_mhc_sessions","observer_mhc_receipts"}{
+  var n int
+  if err=db.db.QueryRow("SELECT COUNT(*) FROM "+table+" WHERE "+map[string]string{"observer_mhc_sessions":"id","observer_mhc_receipts":"session_id"}[table]+"=?",sessionID).Scan(&n);err!=nil||n!=0{
+   t.Fatalf("retention left %s metadata: count=%d err=%v",table,n,err)
+  }
+ }
+ var observations int
+ if err=db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE id=?",observationID).Scan(&observations);err!=nil||observations!=1{
+  t.Fatalf("newer unrelated receiver observation was incorrectly deleted: %d %v",observations,err)
+ }
+}
