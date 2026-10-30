@@ -22,6 +22,7 @@ import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from 
 import {decodeLocalChannelDatagram,type LocalChannelDatagram} from "./localChannelDatagram";
 import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 import {encodeLocalContactText} from "./localContactMessages";
+import {decodeLocalStatusResponse,encodeLocalStatusRequest,type LocalContactStatus} from "./localContactStatus";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -65,6 +66,7 @@ type Pending = {
   reject: (e: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 };
+type StatusPending={key:string;resolve:(value:LocalContactStatus)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 export class NodeClient {
   transport?: Transport;
   connected = false;
@@ -77,6 +79,7 @@ export class NodeClient {
   companionClock?:LocalCompanionClock;
   channels: LocalChannel[] = [];
   deviceStats: {at:string;stats:LocalCompanionStats}[] = [];
+  contactStatuses:{at:string;key:string;stats:LocalContactStatus}[]=[];
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -88,6 +91,7 @@ export class NodeClient {
   tests: Test[] = [];
   onChange = () => {};
   private pending?: Pending;
+  private statusPending?:StatusPending;
   private active?: Test;
   private traceTimer?: ReturnType<typeof setTimeout>;
   private lastSend = 0;
@@ -140,6 +144,7 @@ export class NodeClient {
       this.companionClock=undefined;
       this.channels = [];
       this.deviceStats = [];
+      this.contactStatuses=[];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -340,8 +345,21 @@ export class NodeClient {
         this.event("Pfadaktualisierung", "Der Companion meldet eine lokale Pfadänderung; Inhalte werden nicht als bestätigte Funkstrecke interpretiert.");
       if (b[0] === Official.PushCodes.RawData)
         this.event("Rohdaten", "Lokale Rohdatenbenachrichtigung empfangen; Payload wird nicht gespeichert.");
-      if (b[0] === Official.PushCodes.StatusResponse)
-        this.event("Statusantwort", "Statusantwort am eigenen Companion empfangen; ohne aktive Zuordnung kein Zustellbeleg.");
+      if (b[0] === Official.PushCodes.StatusResponse) {
+        const pending=this.statusPending;
+        if(pending && b.length>=8 && hex(b.slice(2,8))===pending.key.slice(0,12)){
+          const stats=decodeLocalStatusResponse(b,pending.key);
+          this.statusPending=undefined;clearTimeout(pending.timer);
+          this.contactStatuses=[
+            {at:new Date().toISOString(),key:pending.key,stats},
+            ...this.contactStatuses.filter(x=>x.key!==pending.key),
+          ].slice(0,50);
+          pending.resolve(stats);
+          this.event("Kontaktstatus","Statusdaten des ausdrücklich gewählten Kontakts empfangen; Momentaufnahme, kein Online- oder Zustellnachweis.");
+        }else{
+          this.event("Statusantwort","Nicht zugeordnete Statusantwort empfangen; Inhalte nicht als Kontaktstatus gespeichert.");
+        }
+      }
       if (b[0] === Official.PushCodes.TelemetryResponse)
         this.event("Telemetrieantwort", "Telemetrieantwort empfangen; sensible Payload wird nicht automatisch gespeichert.");
       if (b[0] === Official.PushCodes.BinaryResponse)
@@ -457,6 +475,52 @@ export class NodeClient {
     } finally {
       this.busy=false;this.emit();
     }
+  }
+
+  /** Explicit active radio request for one exact local repeater/room contact. */
+  async requestContactStatus(contactKey:string):Promise<LocalContactStatus>{
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Kontaktstatus benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy || this.active || this.pending || this.statusPending)
+      throw Error("Gerät ist beschäftigt; Statusanfrage nicht gestartet.");
+    const normalized=contactKey.trim().toLowerCase();
+    const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized&&(contact.type===2||contact.type===3));
+    if(matches.length!==1)
+      throw Error("Statusziel muss genau einem lokalen Repeater- oder Room-Kontakt entsprechen.");
+    if(Date.now()-this.lastSend<15000)
+      throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
+    const command=encodeLocalStatusRequest(normalized);
+    this.busy=true;this.lastSend=Date.now();this.emit();
+    let externalResolve!:(value:LocalContactStatus)=>void;
+    let externalReject!:(error:Error)=>void;
+    const result=new Promise<LocalContactStatus>((resolve,reject)=>{externalResolve=resolve;externalReject=reject;});
+    this.statusPending={key:normalized,resolve:externalResolve,reject:externalReject,timer:setTimeout(()=>{
+      if(this.statusPending?.key===normalized){
+        this.statusPending=undefined;
+        externalReject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
+      }
+    },120000)};
+    try{
+      const sent=await this.request(command,b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
+      const estimated=view(sent).getUint32(6,true);
+      const timeout=Math.min(120000,Math.max(10000,estimated+5000));
+      if(this.statusPending?.key===normalized){
+        clearTimeout(this.statusPending.timer);
+        this.statusPending.timer=setTimeout(()=>{
+          if(this.statusPending?.key===normalized){
+            this.statusPending=undefined;
+            externalReject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
+          }
+        },timeout);
+      }
+      return await result;
+    }catch(e){
+      if(this.statusPending?.key===normalized){
+        clearTimeout(this.statusPending.timer);this.statusPending=undefined;
+        externalReject(e instanceof Error?e:Error(String(e)));
+      }
+      throw e;
+    }finally{this.busy=false;this.emit();}
   }
 
   /** User-confirmed direct text to one exact local contact; never persisted. */
@@ -648,6 +712,11 @@ export class NodeClient {
     this.companionClock=undefined;
     this.channels=[];
     this.deviceStats=[];
+    this.contactStatuses=[];
+    if(this.statusPending){
+      const pending=this.statusPending;this.statusPending=undefined;clearTimeout(pending.timer);
+      pending.reject(Error("Verbindung während der Statusanfrage verloren."));
+    }
     this.connectionKind=undefined;
     this.currentConnectionId=undefined;
     this.lastDisconnectAt=new Date().toISOString();
