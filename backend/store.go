@@ -175,8 +175,8 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	// A later marker must not hide a missing earlier migration. Stop rather
 	// than incorrectly reporting an incomplete or manually damaged schema
 	// as up-to-date simply because MAX(version) is high enough.
-	if current!=installed {
-		return fmt.Errorf("MariaDB-Migrationshistorie hat Lücken (höchste Version %d, installierte Marker %d); Datenbank vor Fortsetzung prüfen",current,installed)
+	if err:=verifySchemaVersionContinuity(current,installed);err!=nil{
+		return err
 	}
 	for _, step := range []struct {
 		version int

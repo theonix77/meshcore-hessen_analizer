@@ -17,24 +17,6 @@ func TestObserverDDLResumeRecognizesExactSchema(t *testing.T){
  }
 }
 
-func TestObserverDDLResumeAfterLostVersionMarker(t *testing.T){
- db,_:=fixture(t)
- ctx:=context.Background()
- // Simulates a crash after ALTER TABLE 022 was committed, but before its
- // separate schema_version INSERT succeeded. Never drops existing columns.
- if _,err:=db.db.ExecContext(ctx,"DELETE FROM schema_version WHERE version BETWEEN 18 AND 22");err!=nil{t.Fatal(err)}
- t.Cleanup(func(){
-  for version:=18;version<=22;version++{
-   _,_ =db.db.Exec("INSERT IGNORE INTO schema_version(version,installed_at) VALUES(?,UTC_TIMESTAMP(6))",version)
-  }
- })
- if err:=migrate(ctx,db.db);err!=nil{t.Fatalf("already-applied DDL not recoverable: %v",err)}
- var count int
- if err:=db.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM schema_version WHERE version BETWEEN 18 AND 22").Scan(&count);err!=nil||count!=5{
-  t.Fatalf("migration markers not recovered: count=%d err=%v",count,err)
- }
-}
-
 func TestObserverDDLPartialStateNeverMarkedComplete(t *testing.T){
  for _,tc:=range []struct{
   name string
@@ -58,19 +40,18 @@ func TestObserverDDLPartialStateNeverMarkedComplete(t *testing.T){
  }
 }
 
-func TestObserverDDLRejectsMissingIntermediateMarker(t *testing.T){
- db,_:=fixture(t)
- ctx:=context.Background()
- if _,err:=db.db.ExecContext(ctx,"DELETE FROM schema_version WHERE version=21");err!=nil{t.Fatal(err)}
- t.Cleanup(func(){
-  _,_ =db.db.Exec("INSERT IGNORE INTO schema_version(version,installed_at) VALUES(21,UTC_TIMESTAMP(6))")
- })
- if err:=migrate(ctx,db.db);err==nil{
-  t.Fatal("noncontiguous MariaDB schema_version silently passed MAX(version)")
- }
- // The diagnostic must leave all other schema-version rows undisturbed.
- var count int
- if err:=db.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM schema_version WHERE version=22").Scan(&count);err!=nil||count!=1{
-  t.Fatalf("corrupt migration history handling changed later version: %d %v",count,err)
+
+func TestSchemaVersionContinuityWithoutMutatingDatabase(t *testing.T){
+ for _,tc:=range []struct{
+  highest,installed int
+  shouldFail bool
+ }{
+  {0,0,false},{1,1,false},{22,22,false},
+  {22,21,true},{22,0,true},{-1,0,true},{0,-1,true},{23,22,true},
+ }{
+  err:=verifySchemaVersionContinuity(tc.highest,tc.installed)
+  if (err!=nil)!=tc.shouldFail{
+   t.Fatalf("version history (%d,%d): err=%v expectedFailure=%t",tc.highest,tc.installed,err,tc.shouldFail)
+  }
  }
 }

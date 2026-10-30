@@ -99,3 +99,10 @@ func observerDDLState(found,total int)(bool,error){
  }
  return true,nil
 }
+
+func verifySchemaVersionContinuity(highest,installed int)error{
+ if highest<0||installed<0||highest!=installed{
+  return fmt.Errorf("MariaDB-Migrationshistorie hat Lücken oder unzulässige Versionen (höchste Version %d, installierte Marker %d); Datenbank vor Fortsetzung prüfen",highest,installed)
+ }
+ return nil
+}
