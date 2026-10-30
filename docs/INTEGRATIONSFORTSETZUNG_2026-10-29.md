@@ -1,3 +1,10 @@
+### Gegenprüfung: Kanaltext-Sendeantwort 0x00 vs. 0x06 (keine unbelegte Änderung)
+
+Die offizielle Companion-Webdokumentation nennt bei `SEND_CHANNEL_MESSAGE` `PACKET_MSG_SENT (0x06)`. Der ältere Companion-Radio-Protokolleintrag unterscheidet dagegen ausdrücklich Kanaltext (Erfolg `RESP_CODE_OK / 0x00`) von Direktnachrichten (`RESP_CODE_SENT / 0x06`). [GitHub-Issue #3221](https://github.com/meshcore-dev/MeshCore/issues/3221) dokumentiert diese Abweichung einschließlich Firmware-Code `writeOKFrame()` für Kanaltext. Der Analyzer wartet in `src/node.ts` beim ausdrücklich bestätigten Kanaltextversand bereits auf `0x00`; dies wurde **nicht** aufgrund der widersprechenden Dokumentationszeile geändert. Mit künftiger Firmware-/Geräteabnahme konkret erneut prüfen; kein angenommener Erfolgswert und keine automatische Mehrfachsendung.
+
+Quellen: [Companion Protocol](https://docs.meshcore.io/companion_protocol/), [Companion Radio Protocol](https://github.com/meshcore-dev/MeshCore/wiki/Companion-Radio-Protocol), [Issue #3221](https://github.com/meshcore-dev/MeshCore/issues/3221).
+
+
 ## 30.10.2026 – Offizieller Companion-Empfang 0x1B bis Filter, JSON, CSV und Reimport integriert
 
 **Neue tatsächliche Funktionsintegration:** Die offizielle MeshCore-Companion-Schnittstelle kennt `RESP_CODE_CHANNEL_DATA_RECV = 0x1B` für empfangene Kanal-Datagramme. Bisher enthielt der lokale Analyzer zwar die bekannten RX-Log-, TRACE-, ACK- und Statusereignisse, aber keinen eigenen 0x1B-Decoder und keine zugehörige datensparsame Darstellung. Neu integriert sind `src/localChannelDatagram.ts`, der Response-Code in `src/officialMeshCoreConstants.ts`, die echte Browser-Node-Ereignisverarbeitung in `src/node.ts`, der Monitor `src/MonitorPanel.tsx`, `src/monitorFilters.ts`, JSON/CSV in `src/privacy.ts`/`src/monitorExport.ts` und die streng validierte Metadaten-Wiedereinfuhr in `src/recordings.ts`. Der Pfad funktioniert sowohl bei tatsächlich vom Companion gelieferten BLE- als auch USB-Rahmen, ohne Serverregistrierung oder Funkübertragung.
