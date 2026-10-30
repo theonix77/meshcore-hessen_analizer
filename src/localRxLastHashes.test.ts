@@ -1,5 +1,5 @@
 import {describe,expect,it}from"vitest";
-import {localRxLastHashes}from"./localRxLastHashes";
+import {localRxLastHashes,localRxLastHashesCsv}from"./localRxLastHashes";
 import type {LocalEvent}from"./node";
 
 const now=Date.parse("2026-10-29T12:00:00Z");
@@ -27,6 +27,17 @@ describe("HopRadar-RX-Referenz: nur belegte lokale Pfad-Hashes",()=>{
   ],stations,now);
   expect(result).toHaveLength(1);
   expect(result[0].receptions).toBe(1);
+ });
+ it("respektiert den ausdrücklich gewählten RX-Zeitraum",()=>{
+  expect(localRxLastHashes([rx("2026-10-29T11:30:00Z")],stations,now,15*60_000)).toHaveLength(0);
+  expect(localRxLastHashes([rx("2026-10-29T11:30:00Z")],stations,now,60*60_000)).toHaveLength(1);
+ });
+ it("exportiert nur aggregierte sichtbare Hashgruppen und schützt CSV",()=>{
+  const rows=localRxLastHashes([rx()], [{key:"b0"+"1".repeat(62),name:"=FORMEL"}],now);
+  const csv=localRxLastHashesCsv(rows);
+  expect(csv).toContain("'=FORMEL");
+  expect(csv).not.toContain("Lokaler Companion");
+  expect(csv.split("\r\n")).toHaveLength(2);
  });
  it("ordnet bei genau einem Präfix nur einen möglichen Kontakt zu",()=>{
   const result=localRxLastHashes([rx()],stations.slice(0,1),now);
