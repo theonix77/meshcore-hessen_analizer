@@ -250,3 +250,70 @@ func TestMHCInterruptedOnTransientStorageFailure(t *testing.T) {
   })
  }
 }
+
+func TestMHCRequiresSUBACKFromEveryBroker(t *testing.T) {
+ db, _ := fixture(t)
+ caPEM, cert := mqttTestCertificate(t)
+ type localBroker struct {
+  address string
+  shutdown func()
+ }
+ startBroker := func(granted byte) localBroker {
+  t.Helper()
+  listener, err := tls.Listen("tcp", "127.0.0.1:0",
+   &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+  if err != nil { t.Fatal(err) }
+  done := make(chan struct{})
+  go func() {
+   conn, err := listener.Accept()
+   if err != nil { return }
+   defer conn.Close()
+   _ = conn.SetDeadline(time.Now().Add(8*time.Second))
+   reader := bufio.NewReader(conn)
+   kind, _, err := readMQTTPacket(reader)
+   if err != nil || kind != 0x10 { return }
+   if _, err = conn.Write([]byte{0x20, 0x02, 0x00, 0x00}); err != nil { return }
+   kind, body, err := readMQTTPacket(reader)
+   if err != nil || kind != 0x82 || len(body) < 2 { return }
+   _, _ = conn.Write([]byte{0x90, 0x03, body[0], body[1], granted})
+   <-done
+  }()
+  return localBroker{
+   address: "mqtts://" + listener.Addr().String(),
+   shutdown: func() { close(done); _ = listener.Close() },
+  }
+ }
+ good := startBroker(0x01)
+ lowQoS := startBroker(0x00) // SUBACK success, but QoS 0 is not requested QoS 1
+ defer good.shutdown()
+ defer lowQoS.shutdown()
+ key := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+ t.Setenv("ANALYZER_CONFIG_KEY", key)
+ _, err := db.db.Exec(`INSERT INTO integration_settings
+ (id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at)
+ VALUES(1,TRUE,TRUE,?,?,?,?,?,'','',UTC_TIMESTAMP(6))
+ ON DUPLICATE KEY UPDATE mqtt_enabled=TRUE,observer_enabled=TRUE,
+ broker_url=VALUES(broker_url),client_id=VALUES(client_id),
+ observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),
+ tls_ca_pem=VALUES(tls_ca_pem),username_cipher='',password_cipher=''`,
+  good.address+"\n"+lowQoS.address, "multi-suback", "observer-test", "meshcore/+/packets", caPEM)
+ if err != nil { t.Fatal(err) }
+ manager := newIntegrationManager(db.db)
+ defer manager.stop()
+ ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+ defer cancel()
+ if err := manager.reload(ctx); err != nil { t.Fatal(err) }
+ deadline := time.Now().Add(3*time.Second)
+ for time.Now().Before(deadline) {
+  manager.mu.Lock()
+  firstConfirmed := len(manager.subscriptionReady) == 2 && manager.subscriptionReady[0]
+  secondConfirmed := len(manager.subscriptionReady) == 2 && manager.subscriptionReady[1]
+  manager.mu.Unlock()
+  if manager.allObserverSubscriptionsReady() || secondConfirmed {
+   t.Fatal("a QoS 0 broker was accepted as complete MHC reception coverage")
+  }
+  if firstConfirmed && manager.snapshot().State == "fehler" { return }
+  time.Sleep(20*time.Millisecond)
+ }
+ t.Fatalf("no confirmed QoS1/failed QoS0 distinction: %+v", manager.snapshot())
+}
