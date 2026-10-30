@@ -385,32 +385,16 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
  return tx.Commit()
 }
 
-// QoS-1 redelivery is transport repetition, not a second radio reception.
-// Only broker messages explicitly marked DUP are collapsed, and only when the
-// same authorized observer/topic/fingerprint was already stored recently.
-func (m *integrationManager) ingestObservationDelivery(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string, duplicate bool) error {
-	if duplicate {
-		_, observer, ok := topicIdentity(topic, expectedObserver, allowedFilter)
-		if ok {
-			var envelope observerEnvelope
-			if json.Unmarshal(payload, &envelope) == nil {
-				if decoded, err := hex.DecodeString(strings.TrimSpace(envelope.Raw)); err == nil {
-					fingerprint := sha256.Sum256(decoded)
-					var exists int
-					// QoS-1 DUP only proves a retransmission on the same broker
-					// source. Two brokers may legitimately observe the same
-					// frame independently: never collapse their evidence.
-					sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
-					if err = m.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM observer_observations WHERE observer_id=? AND source_id=? AND topic=? AND packet_fingerprint=? AND received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY))`, observer, sourceID, topic, fingerprint[:]).Scan(&exists); err != nil {
-						return err
-					}
-					if exists == 1 {
-						return nil
-					}
-				}
-			}
-		}
-	}
+// MQTT 3.1.1 DUP is only a transport retry hint, NOT a stable reception ID.
+// A subscriber cannot assume that it has received the earlier PUBLISH (OASIS
+// 3.3.1.1). Nor does a matching frame fingerprint identify a single reception:
+// two legitimate RX events may contain identical frames even on one broker.
+// Persist every authorized delivery instead of silently losing RF evidence.
+// QoS 1 can therefore yield more than one stored delivery for a single
+// application message. Counts describe received MQTT records, not proven
+// distinct radio receptions. Exact dedup needs an authenticated, stable event
+// ID from the publisher or an appropriate persistent transport identity.
+func (m *integrationManager) ingestObservationDelivery(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string, _ bool) error {
 	return m.ingestObservation(ctx, topic, payload, expectedObserver, allowedFilter)
 }
 
