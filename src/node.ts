@@ -23,6 +23,7 @@ import {decodeLocalChannelDatagram,type LocalChannelDatagram} from "./localChann
 import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 import {encodeLocalContactText} from "./localContactMessages";
 import {decodeLocalStatusResponse,encodeLocalStatusRequest,type LocalContactStatus} from "./localContactStatus";
+import {decodeLocalTelemetryResponse,encodeLocalTelemetryRequest,type LocalTelemetry} from "./localTelemetry";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -67,6 +68,7 @@ type Pending = {
   timer: ReturnType<typeof setTimeout>;
 };
 type StatusPending={key:string;resolve:(value:LocalContactStatus)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
+type TelemetryPending={key:string;resolve:(value:LocalTelemetry)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 export class NodeClient {
   transport?: Transport;
   connected = false;
@@ -80,6 +82,7 @@ export class NodeClient {
   channels: LocalChannel[] = [];
   deviceStats: {at:string;stats:LocalCompanionStats}[] = [];
   contactStatuses:{at:string;key:string;stats:LocalContactStatus}[]=[];
+  contactTelemetry:{at:string;key:string;telemetry:LocalTelemetry}[]=[];
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -92,6 +95,7 @@ export class NodeClient {
   onChange = () => {};
   private pending?: Pending;
   private statusPending?:StatusPending;
+  private telemetryPending?:TelemetryPending;
   private active?: Test;
   private traceTimer?: ReturnType<typeof setTimeout>;
   private lastSend = 0;
@@ -145,6 +149,7 @@ export class NodeClient {
       this.channels = [];
       this.deviceStats = [];
       this.contactStatuses=[];
+      this.contactTelemetry=[];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -360,8 +365,16 @@ export class NodeClient {
           this.event("Statusantwort","Nicht zugeordnete Statusantwort empfangen; Inhalte nicht als Kontaktstatus gespeichert.");
         }
       }
-      if (b[0] === Official.PushCodes.TelemetryResponse)
-        this.event("Telemetrieantwort", "Telemetrieantwort empfangen; sensible Payload wird nicht automatisch gespeichert.");
+      if (b[0] === Official.PushCodes.TelemetryResponse) {
+        const pending=this.telemetryPending;
+        if(pending&&b.length>=8&&hex(b.slice(2,8))===pending.key.slice(0,12)){
+          const telemetry=decodeLocalTelemetryResponse(b,pending.key);
+          this.telemetryPending=undefined;clearTimeout(pending.timer);
+          this.contactTelemetry=[{at:new Date().toISOString(),key:pending.key,telemetry},...this.contactTelemetry.filter(x=>x.key!==pending.key)].slice(0,50);
+          pending.resolve(telemetry);
+          this.event("Kontakttelemetrie","Telemetrie des ausdrücklich gewählten Kontakts empfangen; Rohdaten nicht gespeichert, kein Online- oder Standortnachweis.");
+        }else this.event("Telemetrieantwort","Nicht zugeordnete Telemetrieantwort empfangen; Payload nicht gespeichert.");
+      }
       if (b[0] === Official.PushCodes.BinaryResponse)
         this.event("Binärantwort", "Binärantwort empfangen; Inhalte werden nicht automatisch gespeichert.");
       if (b[0] === Official.PushCodes.PathDiscoveryResponse)
@@ -473,6 +486,28 @@ export class NodeClient {
       this.channels=[];
       throw e;
     } finally {
+      this.busy=false;this.emit();
+    }
+  }
+
+  /** Explicit telemetry request; decoded values stay browser-local. */
+  async requestContactTelemetry(contactKey:string):Promise<LocalTelemetry>{
+    if(!this.connected||!this.transport||this.protocol<3)throw Error("Telemetrie benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy||this.active||this.pending||this.statusPending||this.telemetryPending)throw Error("Gerät ist beschäftigt; Telemetrieanfrage nicht gestartet.");
+    const normalized=contactKey.trim().toLowerCase();
+    if(this.stations.filter(x=>x.key.toLowerCase()===normalized).length!==1)throw Error("Telemetrieziel muss genau einem vollständigen lokalen Kontakt entsprechen.");
+    if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
+    this.busy=true;this.lastSend=Date.now();this.emit();
+    try{
+      const sent=await this.request(encodeLocalTelemetryRequest(normalized),b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
+      const timeout=Math.min(120000,Math.max(10000,view(sent).getUint32(6,true)+5000));
+      return await new Promise<LocalTelemetry>((resolve,reject)=>{
+        this.telemetryPending={key:normalized,resolve,reject,timer:setTimeout(()=>{
+          if(this.telemetryPending?.key===normalized){this.telemetryPending=undefined;reject(Error("Keine passende Telemetrieantwort im erwarteten Zeitfenster."));}
+        },timeout)};
+      });
+    }finally{
+      if(this.telemetryPending?.key===normalized){clearTimeout(this.telemetryPending.timer);this.telemetryPending=undefined;}
       this.busy=false;this.emit();
     }
   }
@@ -701,6 +736,11 @@ export class NodeClient {
     this.channels=[];
     this.deviceStats=[];
     this.contactStatuses=[];
+    this.contactTelemetry=[];
+    if(this.telemetryPending){
+      const pending=this.telemetryPending;this.telemetryPending=undefined;clearTimeout(pending.timer);
+      pending.reject(Error("Verbindung während der Telemetrieanfrage verloren."));
+    }
     if(this.statusPending){
       const pending=this.statusPending;this.statusPending=undefined;clearTimeout(pending.timer);
       pending.reject(Error("Verbindung während der Statusanfrage verloren."));
