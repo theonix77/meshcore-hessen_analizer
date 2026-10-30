@@ -13,6 +13,7 @@ describe("official meshcore.js transport constant integration",()=>{
     expect(Official.CommandCodes.DeviceQuery).toBe(22);
     expect(Official.CommandCodes.GetContacts).toBe(4);
     expect(Official.CommandCodes.SendTracePath).toBe(36);
+    expect(Official.ResponseCodes.ChannelDataRecv).toBe(0x1b);
     expect(Official.SerialFrameTypes.Incoming).toBe(0x3e);
     expect(Official.SerialFrameTypes.Outgoing).toBe(0x3c);
   });
