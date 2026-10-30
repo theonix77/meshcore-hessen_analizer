@@ -41,6 +41,11 @@ func observerMigrationExpected(version int)(observerMigrationShape,bool){
    {"observer_mhc_sessions","completed_at","datetime(6)","YES"},
    {"observer_mhc_sessions","interrupted_at","datetime(6)","YES"},
   }},true
+ case 23:
+  return observerMigrationShape{columns:[]migrationColumn{
+   {"observer_observations","advert_timestamp","bigint(20) unsigned","YES"},
+   {"observer_observations","advert_clock_drift_seconds","bigint(20)","YES"},
+  }},true
  default:
   return observerMigrationShape{},false
  }
