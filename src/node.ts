@@ -498,52 +498,57 @@ export class NodeClient {
     if(this.stations.filter(x=>x.key.toLowerCase()===normalized).length!==1)throw Error("Telemetrieziel muss genau einem vollständigen lokalen Kontakt entsprechen.");
     if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
     this.busy=true;this.lastSend=Date.now();this.emit();
+    let resolveResult!:(value:LocalTelemetry)=>void,rejectResult!:(error:Error)=>void;
+    const result=new Promise<LocalTelemetry>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
+    void result.catch(()=>{});
+    this.telemetryPending={key:normalized,resolve:resolveResult,reject:rejectResult,timer:setTimeout(()=>{
+      if(this.telemetryPending?.key===normalized){this.telemetryPending=undefined;rejectResult(Error("Keine passende Telemetrieantwort im erwarteten Zeitfenster."));}
+    },120000)};
     try{
       const sent=await this.request(encodeLocalTelemetryRequest(normalized),b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
-      const timeout=Math.min(120000,Math.max(10000,view(sent).getUint32(6,true)+5000));
-      return await new Promise<LocalTelemetry>((resolve,reject)=>{
-        this.telemetryPending={key:normalized,resolve,reject,timer:setTimeout(()=>{
-          if(this.telemetryPending?.key===normalized){this.telemetryPending=undefined;reject(Error("Keine passende Telemetrieantwort im erwarteten Zeitfenster."));}
-        },timeout)};
-      });
-    }finally{
-      if(this.telemetryPending?.key===normalized){clearTimeout(this.telemetryPending.timer);this.telemetryPending=undefined;}
-      this.busy=false;this.emit();
-    }
+      if(this.telemetryPending?.key===normalized){
+        clearTimeout(this.telemetryPending.timer);
+        const timeout=Math.min(120000,Math.max(10000,view(sent).getUint32(6,true)+5000));
+        this.telemetryPending.timer=setTimeout(()=>{
+          if(this.telemetryPending?.key===normalized){this.telemetryPending=undefined;rejectResult(Error("Keine passende Telemetrieantwort im erwarteten Zeitfenster."));}
+        },timeout);
+      }
+      return await result;
+    }catch(e){
+      if(this.telemetryPending?.key===normalized){clearTimeout(this.telemetryPending.timer);this.telemetryPending=undefined;rejectResult(e instanceof Error?e:Error(String(e)));}
+      throw e;
+    }finally{this.busy=false;this.emit();}
   }
 
   /** Explicit active radio request for one exact local repeater/room contact. */
   async requestContactStatus(contactKey:string):Promise<LocalContactStatus>{
-    if(!this.connected || !this.transport || this.protocol<3)
-      throw Error("Kontaktstatus benötigt einen kompatiblen verbundenen Companion.");
-    if(this.busy || this.active || this.pending || this.statusPending)
-      throw Error("Gerät ist beschäftigt; Statusanfrage nicht gestartet.");
+    if(!this.connected || !this.transport || this.protocol<3)throw Error("Kontaktstatus benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy || this.active || this.pending || this.statusPending || this.telemetryPending)throw Error("Gerät ist beschäftigt; Statusanfrage nicht gestartet.");
     const normalized=contactKey.trim().toLowerCase();
     const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized&&(contact.type===2||contact.type===3));
-    if(matches.length!==1)
-      throw Error("Statusziel muss genau einem lokalen Repeater- oder Room-Kontakt entsprechen.");
-    if(Date.now()-this.lastSend<15000)
-      throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
-    const command=encodeLocalStatusRequest(normalized);
+    if(matches.length!==1)throw Error("Statusziel muss genau einem lokalen Repeater- oder Room-Kontakt entsprechen.");
+    if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
     this.busy=true;this.lastSend=Date.now();this.emit();
+    let resolveResult!:(value:LocalContactStatus)=>void,rejectResult!:(error:Error)=>void;
+    const result=new Promise<LocalContactStatus>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
+    void result.catch(()=>{});
+    this.statusPending={key:normalized,resolve:resolveResult,reject:rejectResult,timer:setTimeout(()=>{
+      if(this.statusPending?.key===normalized){this.statusPending=undefined;rejectResult(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));}
+    },120000)};
     try{
-      const sent=await this.request(command,b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
-      const estimated=view(sent).getUint32(6,true);
-      const timeout=Math.min(120000,Math.max(10000,estimated+5000));
-      return await new Promise<LocalContactStatus>((resolve,reject)=>{
-        this.statusPending={key:normalized,resolve,reject,timer:setTimeout(()=>{
-          if(this.statusPending?.key===normalized){
-            this.statusPending=undefined;
-            reject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
-          }
-        },timeout)};
-      });
-    }finally{
+      const sent=await this.request(encodeLocalStatusRequest(normalized),b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
       if(this.statusPending?.key===normalized){
-        clearTimeout(this.statusPending.timer);this.statusPending=undefined;
+        clearTimeout(this.statusPending.timer);
+        const timeout=Math.min(120000,Math.max(10000,view(sent).getUint32(6,true)+5000));
+        this.statusPending.timer=setTimeout(()=>{
+          if(this.statusPending?.key===normalized){this.statusPending=undefined;rejectResult(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));}
+        },timeout);
       }
-      this.busy=false;this.emit();
-    }
+      return await result;
+    }catch(e){
+      if(this.statusPending?.key===normalized){clearTimeout(this.statusPending.timer);this.statusPending=undefined;rejectResult(e instanceof Error?e:Error(String(e)));}
+      throw e;
+    }finally{this.busy=false;this.emit();}
   }
 
   /** User-confirmed direct text to one exact local contact; never persisted. */
