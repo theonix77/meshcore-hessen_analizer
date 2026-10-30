@@ -321,3 +321,34 @@ func TestMHCCompletionRetriesUntilDatabaseEndTime(t *testing.T){
  }
  t.Fatal("MHC expiry did not retry the authoritative MariaDB completion time")
 }
+
+func TestMHCInterruptMarkerBlocksLateReceiptEvenWithFutureEnd(t *testing.T) {
+ db, _ := fixture(t)
+ var owner uint64
+ if err := db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner); err != nil {
+  t.Skip("admin fixture unavailable")
+ }
+ manager := newIntegrationManager(db.db)
+ now := time.Now().UTC().Truncate(time.Second)
+ key := []byte("0123456789ABCDEF0123456789ABCDEF")
+ publicID, err := randomHex(16)
+ if err != nil { t.Fatal(err) }
+ result, err := db.db.Exec(`INSERT INTO observer_mhc_sessions
+  (public_id,label,expected_observers,starts_at,ends_at,interrupted_at,created_by,created_at)
+  VALUES(?,'interrupted in database','["mhc-interrupted"]',?,?,UTC_TIMESTAMP(6),?,UTC_TIMESTAMP(6))`,
+  publicID, now.Add(-time.Minute), now.Add(5*time.Minute), owner)
+ if err != nil { t.Fatal(err) }
+ internal, err := result.LastInsertId()
+ if err != nil { t.Fatal(err) }
+ if err := manager.mhc.add(uint64(internal),"MHC-DEAD01",key,now.Add(5*time.Minute),now); err != nil { t.Fatal(err) }
+ defer manager.mhc.remove(uint64(internal))
+ frame := makeMHCFrame(t,key,"MHC-DEAD01",now)
+ payload, err := json.Marshal(map[string]any{"raw":hex.EncodeToString(frame),"rssi":-100})
+ if err != nil { t.Fatal(err) }
+ if err := manager.ingestObservation(t.Context(),"meshcore/HE/mhc-interrupted/packets",payload,"mhc-interrupted","meshcore/+/+/packets"); err != nil {
+  t.Fatal(err)
+ }
+ var receipts int
+ if err := db.db.QueryRow("SELECT COUNT(*) FROM observer_mhc_receipts WHERE session_id=?",internal).Scan(&receipts); err != nil { t.Fatal(err) }
+ if receipts != 0 { t.Fatalf("interrupted MHC test acquired %d late receipts",receipts) }
+}
