@@ -1,3 +1,13 @@
+## 30.10.2026 – MHC-Gesamtempfang: alle Broker und QoS-1-SUBACK müssen bestätigt sein
+
+**Neu in PR #7 implementiert:** Eine MHC-Testsitzung lässt sich nicht mehr schon bei einem einzigen verbundenen MQTT-Broker starten. Der Runtime-Manager hält pro konfiguriertem Broker und pro Verbindungsgeneration ein separates Bestätigungsflag; das Flag wird erst nach einem SUBACK mit tatsächlich gewährtem **QoS 1** gesetzt. Fehlgeschlagene/noch ausstehende Abonnements, ein Brokerverbindungsverlust, ein veralteter Callback oder fehlende Clientverbindungen führen zu **nicht bereit**, niemals zu einem vollständigen Messfenster. Neue Tests prüfen mehrere unterschiedlich bestätigte Broker, abweichende Verbindungsgenerationen und die bisher ungültige Einbroker-Testradio-Frame-Fixture.
+
+Der MHC-Start gibt bei unvollständigem Broker- und SUBACK-Status HTTP 409 zurück. Die Historie meldet eine noch laufende Sitzung nur bei bestätigter Gesamtbereitschaft. Jede nicht vollständig bestätigte Brokerkonfiguration darf daher keinen negativen Empfangsbefund allein aufgrund einer leeren Observerliste erzeugen. Ein auf Anwendungsebene ausgebliebener MQTT-Empfang bleibt grundsätzlich **kein Beweis**, dass das RF-Paket nicht gesendet oder weitergeleitet wurde.
+
+Die Version `github.com/eclipse/paho.mqtt.golang@v1.5.1` liefert `SubscribeToken.Result()` für den vom Broker gewährten QoS. Quellen: [Paho Go v1.5.1 Paketdokumentation](https://pkg.go.dev/github.com/eclipse/paho.mqtt.golang@v1.5.1) und [OASIS MQTT 3.1.1](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html).
+
+**Prüfgrenze:** Der vollständige Go-/MariaDB-/Frontend-/Playwright-Testlauf und die reale Mehrbroker-/Funkhardwareabnahme sind nach wie vor nicht ausgeführt; keine Produktivfreigabe.
+
 ## 30.10.2026 – Korrektur: kein verlustbehafteter MQTT-DUP-Fingerprintabgleich
 
 **Implementiert in PR #7:** Der bisherige Quasi-Deduplizierungspfad in `backend/observer_ingest.go` wird nicht mehr verwendet. Er verwarf jede mit DUP markierte MQTT-Zustellung, wenn innerhalb eines Tages schon eine Beobachtung mit gleicher Brokerquelle, Observerkennung, Topic und Frame-Hash gespeichert war. Das konnte echte wiederholte Funkempfänge derselben Quelle mit unterschiedlichem RSSI/SNR auslöschen. Der Nachweis der getrennten Brokeridentität allein genügte nicht.
