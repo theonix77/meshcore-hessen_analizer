@@ -1,3 +1,4 @@
+import {selectVerifiedLocalRepeater} from "./verifiedLocalRepeater";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NodeClient, type Test } from "./node";
@@ -134,6 +135,14 @@ function App() {
       location.hash = "Hop-Test";
     }
   }, []);
+  const chooseVerifiedObserverRepeater = useCallback((key:string)=>{
+    const station=selectVerifiedLocalRepeater(node.stations,key);
+    if(!station){
+      setError("Observer-Kennung ist nicht mit einem vollständigen, lokal bekannten Repeater-Public-Key identisch. Keine Hop-Route erstellt.");
+      return;
+    }
+    choose(station as Station);
+  },[choose,node]);
   const stations = node.stations.filter((s) =>
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
   ).sort((a,b)=>Number(favoriteStations.includes(b.key.toLowerCase()))-Number(favoriteStations.includes(a.key.toLowerCase())));
@@ -324,7 +333,7 @@ function App() {
             </button>
           </div>
         )}
-        {page === "Administration" && <AdminPanel node={node} demo={demo} localTraces={node.tests.filter(t=>t.source==="Lokaler Companion"&&/^\d+$/.test(t.id)).map(t=>({id:t.id,at:t.at,status:t.status}))} />}
+        {page === "Administration" && <AdminPanel node={node} demo={demo} onChooseObservedRepeater={chooseVerifiedObserverRepeater} localTraces={node.tests.filter(t=>t.source==="Lokaler Companion"&&/^\d+$/.test(t.id)).map(t=>({id:t.id,at:t.at,status:t.status}))} />}
         {page === "Dashboard" && (
           <>
             <ConnectionStatus node={node} />

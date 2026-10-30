@@ -23,10 +23,11 @@ function statusText(cell: Cell, bytes: MatrixWidth) {
 }
 
 /** Source: locally known contact public keys only. Never claims live coverage. */
-export function LiteScopeHashMatrix({stations,onChooseRepeater,onInspectNode,source="local",limited=false}:{
+export function LiteScopeHashMatrix({stations,onChooseRepeater,onInspectNode,canChooseRepeater,source="local",limited=false}:{
   stations:Pick<Station,"key"|"name"|"type">[];
   onChooseRepeater?:(key:string)=>void;
   onInspectNode?:(key:string)=>void;
+  canChooseRepeater?:(key:string)=>boolean;
   source?:"local"|"verified-observer";
   limited?:boolean;
 }) {
@@ -42,6 +43,7 @@ export function LiteScopeHashMatrix({stations,onChooseRepeater,onInspectNode,sou
        ?" Ausschließlich lokal bekannte Companion-Kontakte; keine automatischen Funkabfragen."
        :" Nur bereits über die geschützte Observer-API empfangene und Ed25519-verifizierte öffentliche ADVERT-Kennungen; keine weitere Funkabfrage."}
       Gleiche Hashpräfixe belegen weder eine Verbindung noch eine Weiterleitung.
+      {source==="verified-observer"?" Ein Hop-Test kann nur für exakt identische vollständige Public Keys gestartet werden, die auch als lokaler Repeater-Kontakt des eigenen Companion bekannt sind.":""}
     </p>
     <div className="hash-matrix-widths" role="group" aria-label="Hashlänge">
       {([1, 2, 4] as const).map(width =>
@@ -105,7 +107,7 @@ export function LiteScopeHashMatrix({stations,onChooseRepeater,onInspectNode,sou
                   onClick={()=>onInspectNode(n.pubKey)} aria-label={`${n.name || "Node"} im Observer-Verlauf öffnen`}>
                   Empfangsverlauf anzeigen
                 </button>}
-                {source==="local"&&n.role === "repeater" && onChooseRepeater && <button type="button"
+                {n.role==="repeater"&&onChooseRepeater&&(source==="local"||canChooseRepeater?.(n.pubKey))&&<button type="button"
                   className="hash-matrix-trace-link"
                   onClick={() => onChooseRepeater(n.pubKey)}
                   aria-label={`${n.name || "Repeater"} zum Hop-Test hinzufügen`}>

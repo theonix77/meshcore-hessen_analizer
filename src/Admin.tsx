@@ -36,7 +36,7 @@ type SessionRow = { current: boolean; created: string; seen: string; expires: st
 type ObserverObservation = { id:number; observer_id:string; source_id:string; region:string; received_at:string; reported_at?:string;
   packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
-export function AdminPanel({localTraces=[],node,demo=false}:{localTraces?:LocalTraceCandidate[];node?:NodeClient;demo?:boolean}) {
+export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepeater}:{localTraces?:LocalTraceCandidate[];node?:NodeClient;demo?:boolean;onChooseObservedRepeater?:(key:string)=>void}) {
   const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -497,7 +497,7 @@ export function AdminPanel({localTraces=[],node,demo=false}:{localTraces?:LocalT
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
         <ObserverSummary />
-        <ObserverNetworkExplorer />
+        <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} />
         <ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Öffentliche Namen und Koordinaten werden ausschließlich aus kryptografisch verifizierten ADVERTs übernommen. Rohpakete, Nachrichteninhalte und Schlüssel werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
