@@ -125,7 +125,7 @@ func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 			brokerDone <- e
 			return
 		}
-		_, e = conn.Write(mqttPublish("meshcore/test/packets", []byte(`{"raw":"0200","RSSI":-108,"SNR":"4.5"}`)))
+		_, e = conn.Write(mqttPublish("meshcore/test/packets", []byte(`{"raw":"0200aa","RSSI":-108,"SNR":"4.5"}`)))
 		if e == nil {
 			<-releaseBroker
 		}
@@ -147,9 +147,9 @@ func TestIntegrationRuntimeConnectsSubscribesAndReceivesOverTLS(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		status := manager.snapshot()
-		if status.Connected && status.Received == 1 {
+		if status.Connected && manager.allObserverSubscriptionsReady() && status.Received == 1 {
 			var stored int
-			if e = db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE observer_id='observer-test' AND raw_bytes=2").Scan(&stored); e != nil || stored != 1 {
+			if e = db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE observer_id='observer-test' AND raw_bytes=3").Scan(&stored); e != nil || stored != 1 {
 				t.Fatalf("Observer-Empfang nicht datensparsam gespeichert: count=%d err=%v", stored, e)
 			}
 			close(releaseBroker)
