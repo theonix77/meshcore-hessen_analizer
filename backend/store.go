@@ -167,10 +167,16 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, "CREATE TABLE IF NOT EXISTS schema_version (version INT NOT NULL PRIMARY KEY, installed_at DATETIME(6) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); err != nil {
 		return err
 	}
-	var current int
-	err := db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&current)
+	var current, installed int
+	err := db.QueryRowContext(ctx, "SELECT COALESCE(MAX(version),0),COUNT(*) FROM schema_version").Scan(&current,&installed)
 	if err != nil {
 		return err
+	}
+	// A later marker must not hide a missing earlier migration. Stop rather
+	// than incorrectly reporting an incomplete or manually damaged schema
+	// as up-to-date simply because MAX(version) is high enough.
+	if current!=installed {
+		return fmt.Errorf("MariaDB-Migrationshistorie hat Lücken (höchste Version %d, installierte Marker %d); Datenbank vor Fortsetzung prüfen",current,installed)
 	}
 	for _, step := range []struct {
 		version int
