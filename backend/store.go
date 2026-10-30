@@ -179,6 +179,13 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		if current >= step.version {
 			continue
 		}
+		// MariaDB DDL may commit before schema_version is recorded.
+		// Resume only if every expected column and index matches exactly.
+		alreadyApplied, verifyErr := observerMigrationAlreadyApplied(ctx, db, step.version)
+		if verifyErr != nil {
+			return fmt.Errorf("MariaDB-Migration %03d: %w", step.version, verifyErr)
+		}
+		if !alreadyApplied {
 		for _, query := range strings.Split(step.sql, ";") {
 			query = strings.TrimSpace(query)
 			if query == "" {
@@ -187,6 +194,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			if _, err := db.ExecContext(ctx, query); err != nil {
 				return fmt.Errorf("MariaDB-Migration %03d: %w", step.version, err)
 			}
+		}
 		}
 		if _, err := db.ExecContext(ctx, "INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))", step.version); err != nil {
 			return err

@@ -1,0 +1,81 @@
+package main
+
+import (
+ "context"
+ "database/sql"
+ "errors"
+ "fmt"
+ "strings"
+)
+
+// Observer migrations have schema_version markers committed separately from
+// MariaDB's implicit DDL commits. If the process crashes after ALTER TABLE
+// but before its marker, resume only if all columns and indexes were applied.
+// Partial/mismatching schemas fail closed: never record an incomplete version.
+type migrationColumn struct{
+ table, name, columnType, nullable string
+}
+type migrationIndex struct{
+ table, name, columns string
+}
+type observerMigrationShape struct{
+ columns []migrationColumn
+ indexes []migrationIndex
+}
+func observerMigrationExpected(version int)(observerMigrationShape,bool){
+ switch version{
+ case 18:
+  return observerMigrationShape{
+   columns:[]migrationColumn{{"observer_observations","packet_content_hash","binary(32)","YES"}},
+   indexes:[]migrationIndex{{"observer_observations","idx_observer_observations_content_time","packet_content_hash,received_at"}},
+  },true
+ case 19:
+  return observerMigrationShape{columns:[]migrationColumn{
+   {"observer_health_checks","packet_content_hash","binary(32)","YES"},
+   {"observer_health_checks","match_mode","varchar(12)","NO"},
+  }},true
+ case 21:
+  return observerMigrationShape{columns:[]migrationColumn{{"observer_mhc_sessions","stopped_at","datetime(6)","YES"}}},true
+ case 22:
+  return observerMigrationShape{columns:[]migrationColumn{
+   {"observer_mhc_sessions","completed_at","datetime(6)","YES"},
+   {"observer_mhc_sessions","interrupted_at","datetime(6)","YES"},
+  }},true
+ default:
+  return observerMigrationShape{},false
+ }
+}
+func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)(bool,error){
+ expected,ok:=observerMigrationExpected(version)
+ if !ok{return false,nil}
+ found:=0
+ for _,want:=range expected.columns{
+  var typ,nullable string
+  err:=db.QueryRowContext(ctx,`SELECT LOWER(COLUMN_TYPE),IS_NULLABLE
+   FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+   AND TABLE_NAME=? AND COLUMN_NAME=?`,want.table,want.name).Scan(&typ,&nullable)
+  if errors.Is(err,sql.ErrNoRows){continue}
+  if err!=nil{return false,err}
+  if strings.ToLower(typ)!=want.columnType||nullable!=want.nullable{
+   return false,fmt.Errorf("vorhandene Spalte %s.%s hat unerwarteten Typ/NULL-Status: %s %s",want.table,want.name,typ,nullable)
+  }
+  found++
+ }
+ for _,want:=range expected.indexes{
+  var columns sql.NullString
+  err:=db.QueryRowContext(ctx,`SELECT GROUP_CONCAT(LOWER(COLUMN_NAME) ORDER BY SEQ_IN_INDEX SEPARATOR ',')
+   FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+   AND TABLE_NAME=? AND INDEX_NAME=?`,want.table,want.name).Scan(&columns)
+  if err!=nil{return false,err}
+  if !columns.Valid{continue}
+  if columns.String!=want.columns{
+   return false,fmt.Errorf("vorhandener Index %s.%s hat unerwartete Spaltenfolge: %s",want.table,want.name,columns.String)
+  }
+  found++
+ }
+ total:=len(expected.columns)+len(expected.indexes)
+ if found!=0&&found!=total{
+  return false,fmt.Errorf("Schema nur teilweise vorhanden (%d von %d Strukturen); keine automatische Versionsfreigabe",found,total)
+ }
+ return found==total,nil
+}
