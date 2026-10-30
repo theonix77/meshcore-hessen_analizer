@@ -202,6 +202,14 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			}
 		}
 		}
+		// CREATE TABLE IF NOT EXISTS silently accepts a pre-existing table
+		// even when critical fields/FKs are missing. Verify both base MHC
+		// tables before recording migration 020 as successfully installed.
+		if step.version==20 {
+			if err:=validateMHCBaseTables(ctx,db);err!=nil{
+				return fmt.Errorf("MariaDB-Migration 020: %w",err)
+			}
+		}
 		if _, err := db.ExecContext(ctx, "INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))", step.version); err != nil {
 			return err
 		}
