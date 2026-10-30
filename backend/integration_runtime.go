@@ -293,9 +293,15 @@ func (m *integrationManager) reload(ctx context.Context) error {
 					msg.Ack()
 				}
 			})
-			if !token.WaitTimeout(10*time.Second) || token.Error() != nil {
-				m.setIfCurrent(generation, "fehler", "MQTT-Abonnement fehlgeschlagen", false)
-                go m.interruptMHCIfCurrent(generation)
+			// SUBACK can grant QoS 0 or reject with 0x80 even when a
+			// SubscribeToken completes. For this observer path, require the
+			// requested QoS 1; a mere TCP connection/returning token is not
+			// evidence of an operational subscription.
+			completed := token.WaitTimeout(10*time.Second)
+			subscription, isSubscribe := token.(*mqtt.SubscribeToken)
+			if !completed || token.Error() != nil || !isSubscribe || subscription.Result()[cfg.TopicFilter] != 1 {
+				m.setIfCurrent(generation, "fehler", "MQTT-Abonnement mit QoS 1 nicht bestätigt", false)
+				go m.interruptMHCIfCurrent(generation)
 				return
 			}
 			m.setSubscriptionReady(generation, index, true)
