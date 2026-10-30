@@ -1,3 +1,9 @@
+## 30.10.2026 – MHC-Receipt-SQL gegen verspätete Schreibvorgänge abgesichert
+
+**Zusätzlicher Endzustands-Guard:** `backend/observer_ingest.go` erlaubt die transaktionale MHC-Belegzuordnung nur noch bei einer zum Datenbankzeitpunkt wirklich laufenden Sitzung **ohne** `stopped_at`, `interrupted_at` und `completed_at`. Ein zuvor vom Matcher akzeptierter MHC-Frame darf bei einer verzögerten oder konkurrierenden SQL-Transaktion keine Quittung für eine bereits unterbrochene Sitzung erzeugen. Die Funk-Metadatenzeile wird weiterhin gespeichert; lediglich der unberechtigte MHC-Sitzungsbeleg wird unterdrückt. Ein neuer Go-/MariaDB-Fall reproduziert eine bereits gesetzte Unterbrechungsmarkierung bei weiterhin zukünftigem `ends_at`.
+
+Diese Absicherung ist im Entwicklungsbranch eingecheckt; ein tatsächlich ausgeführter MariaDB-Regressionslauf bleibt Voraussetzung für Freigabe.
+
 ## 30.10.2026 – MHC-Unterbrechung bei fehlgeschlagener Datenbankpersistenz
 
 **Zusätzliche Korrektur:** Bricht die Speicherung einer validierten Observer-MQTT-Zustellung durch einen temporären Datenbankfehler ab, muss ein aktiver MHC-Messzeitraum unterbrochen werden. Der Empfang kann sonst tatsächlich stattgefunden haben, ohne als Beobachterbeleg in MariaDB vorzuliegen; eine spätere leere Ergebnisliste wäre kein belastbarer negativer Empfangsbefund. `backend/integration_runtime.go` stößt deshalb in diesem Fall den vorhandenen generationsgebundenen Unterbrechungspfad an. Die QoS-1-Zustellung wird bei temporärem DB-Fehler weiterhin **nicht quittiert**; erst dauerhafte Speicherung oder ein dauerhaft ungültiger Payload erlaubt die Quittierung. Regression für erfolgreiche Verarbeitung, dauerhaft ungültigen JSON-Inhalt sowie temporären SQL-/Deadline-Fehler ergänzt.
