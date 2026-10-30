@@ -247,3 +247,40 @@ test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz"
  await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
  await expect(page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"})).toHaveCount(0);
 });
+
+test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrechung und Abbruch",async({page})=>{
+ await mockObserverAdmin(page);
+ const fixture=(id:string,label:string,status:string,targetStatus:string)=>({
+  id,label,starts_at:"2026-10-29T15:00:00Z",ends_at:"2026-10-29T15:10:00Z",
+  status,receipts:0,paths_truncated:false,paths:[],
+  expected_observers:["HE-A"],
+  observers:[{observer_id:"HE-A",receipts:0,status:targetStatus}],
+ });
+ await page.route("**/api/admin/observer/mhc-sessions",route=>route.fulfill({
+  contentType:"application/json",
+  body:JSON.stringify({
+   sessions:[
+    fixture("a".repeat(32),"Vollständiges Fenster","finished","not_observed"),
+    fixture("b".repeat(32),"MQTT-Unterbrechung","interrupted","undetermined"),
+    fixture("c".repeat(32),"Manueller Abbruch","stopped","undetermined"),
+   ],
+   has_more:false,next_cursor:"0",
+  }),
+ }));
+ await loginAsSyntheticAdmin(page);
+ const panel=page.getByRole("region",{name:"Autorisierter Mesh Health Check"});
+ const table=panel.getByRole("table",{name:"MHC-Testsitzungen"});
+ await expect(table).toContainText("Vollständiges Fenster");
+ await expect(table).toContainText("MQTT-Unterbrechung");
+ await expect(table).toContainText("Manueller Abbruch");
+ await expect(table).toContainText("Manuell abgebrochen");
+ const complete=table.getByRole("row").filter({hasText:"Vollständiges Fenster"});
+ await expect(complete).toContainText("0 %");
+ await expect(complete).toContainText("kein Empfang im abgeschlossenen Testfenster");
+ for(const label of ["MQTT-Unterbrechung","Manueller Abbruch"]){
+  const row=table.getByRole("row").filter({hasText:label});
+  await expect(row).toContainText("nicht abschließend bestimmbar");
+  await expect(row).toContainText("Nicht bestimmbar");
+  await expect(row).not.toContainText("0 %");
+ }
+});
