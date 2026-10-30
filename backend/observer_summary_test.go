@@ -29,11 +29,15 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	fixed := time.Now().UTC().Add(-2*time.Minute).Truncate(30*time.Second).Add(5*time.Second)
 	for _, observer := range []string{first,second} {
 		_,err:=db.db.Exec(`INSERT INTO observer_observations
-		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes)
-		VALUES(?, 'HE', ?, ?, ?, 2, 1, -99.5, 6.5, 12)`,
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,hash_size,hop_count,rssi,snr,raw_bytes)
+		VALUES(?, 'HE', ?, ?, ?, 2, 1, 2, 3, -99.5, 6.5, 12)`,
 			observer, "meshcore/HE/"+observer+"/packets", fixed, fp[:])
 		if err!=nil {t.Fatal(err)}
 	}
+	_,err:=db.db.Exec(`INSERT INTO observer_observations
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,hash_size,hop_count,rssi,snr,raw_bytes)
+		VALUES(?, 'HE', ?, ?, ?, 2, 1, 2, 3, -98.5, 6.0, 12)`, first, "meshcore/HE/"+first+"/packets", fixed.Add(time.Second), fp[:])
+	if err!=nil {t.Fatal(err)}
 	out,err:=loadObserverSummary(t.Context(),db.db,1)
 	if err!=nil {t.Fatal(err)}
 	if out.Source!="admin_observer_metadata" || out.WindowHours!=1 {
@@ -52,8 +56,11 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 		}
 	}
 	if !shared {t.Fatalf("missing multiple-receiver evidence: %+v",out.Shared)}
-	if len(out.Hourly)==0 || len(out.PacketTypes)==0 {
-		t.Fatal("timeline or packet-type aggregates missing")
+	if len(out.Hourly)==0 || len(out.PacketTypes)==0 || len(out.PathProfiles)==0 || len(out.RepeatCandidates)==0 {
+		t.Fatal("timeline, packet, path or repeat aggregates missing")
+	}
+	if out.PathProfiles[0].HashSize==nil || *out.PathProfiles[0].HashSize!=2 || out.PathProfiles[0].HopCount==nil || *out.PathProfiles[0].HopCount!=3 {
+		t.Fatalf("path/hash matrix missing: %+v",out.PathProfiles)
 	}
 }
 
