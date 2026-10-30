@@ -80,6 +80,7 @@ Der korrigierte Paketbauer protokolliert jeden Gate-Befehl und Exitcode, verlang
 - **Helles Design ist Standard**, mit persistentem manuellem Dunkelmodus. Das vorhandene MeshCore-Hessen-Logo wird nicht nachgezeichnet.
 - Browserlokale Node-/Trace-Funktionen stammen aus `codex/release-r1`; diagnostische Meldungen für gescheitertes Öffnen von USB-Ports wurden ergänzt. Reale Funkhardwaretests stehen weiterhin aus.
 - Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
+- **Neu im Draft-PR #7:** Offizieller Companion-Empfang für Kanal-Datagramme (`0x1B`) über das bestehende BLE-/USB-Ereignissystem, inklusive Kanalindex, Datentyp, Datenlänge, SNR, begrenzter Pfadbeschreibung, Monitorfilter und datensparsamem JSON-/CSV-Export/Import. Kanalnutzdaten und Schlüssel werden weder dekodiert noch gespeichert. Keine automatische Auslese wartender Nachrichten; reale Geräteabnahme noch offen.
 - Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
 - Umfangreiche **Admin-Implementierung**: Bootstrap, Passwort/OTP, Sessions, CSRF, Rollen/Step-up, Audit, Konten- und Backupfunktionen. Implementierung ist nicht gleich vollständige Sicherheits- und Datenbankabnahme.
 - Raspberry Pi und Hessen-TestBot bleiben unangetastet. MQTT/Observer starten standardmäßig nicht; der getrennte Serveradapter ist ausschließlich nach geschützter Admin-Aktivierung nutzbar.
