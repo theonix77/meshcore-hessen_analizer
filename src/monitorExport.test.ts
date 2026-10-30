@@ -23,7 +23,7 @@ it("RX-06: manipulierte Paket-Metadaten gelangen nicht in den CSV-Export",()=>{
  const text=exportMonitorCsv([bad]);
  expect(text).not.toContain("PRIVATE_PACKET_BYTES");
  expect(text).not.toContain("Trace (TRACE)");
- expect(text.split("\r\n")[1].split(";")).toHaveLength(15);
+ expect(text.split("\r\n")[1].split(";")).toHaveLength(20);
 });
 it("RX-06: importierte Ereignisse werden nicht als Live-Empfang ausgegeben",()=>{
  const event:LocalEvent={...receive,type:"Import",source:"=HYPERLINK(secret)",
@@ -32,4 +32,16 @@ it("RX-06: importierte Ereignisse werden nicht als Live-Empfang ausgegeben",()=>
  expect(text).toContain("Importierte Aufzeichnung (nicht live verifiziert)");
  expect(text).toContain("Herkunft nicht verifiziert");
  expect(text).not.toContain("HYPERLINK");
+});
+
+it("0x1B: CSV enthält Kanal-Datagramm-Metadaten, aber niemals Payload",()=>{
+ const event:LocalEvent={...receive,packet:undefined,type:"Kanal-Datagramm",
+  datagram:{channelIndex:2,dataType:0x1234,payloadBytes:3,route:"flood",
+   pathHashBytes:2,pathHops:1},
+  detail:"PRIVATE_OPAQUE_DATAGRAM_PAYLOAD",
+ };
+ const csv=exportMonitorCsv([event]);
+ expect(csv).toContain(';"2";"0x1234";"3";"flood";"1 Hashpositionen x 2 Byte"');
+ expect(csv).not.toContain("PRIVATE_OPAQUE_DATAGRAM_PAYLOAD");
+ expect(csv.split("\r\n")[1].split(";")).toHaveLength(20);
 });
