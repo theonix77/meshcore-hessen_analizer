@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"strings"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/hex"
@@ -197,4 +199,36 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	if err := manager.ingestObservation(t.Context(), "meshcore/HE/observer-2/packets", []byte(`{"raw":"not-hex"}`), "observer-2", "meshcore/+/observer-2/packets"); err == nil {
 		t.Fatal("ungültiges Raw-Hex akzeptiert")
 	}
+}
+
+func TestObserverQoS1DupIsScopedToBrokerSource(t *testing.T){
+ db,_:=fixture(t)
+ manager:=newIntegrationManager(db.db)
+ suffix,err:=randomHex(6)
+ if err!=nil{t.Fatal(err)}
+ observer:="multibroker-"+suffix
+ topic:="meshcore/HE/"+observer+"/packets"
+ data:=[]byte(`{"raw":"0201aabb","rssi":-95}`)
+ sources:=[]string{strings.Repeat("a",32),strings.Repeat("b",32)}
+ for _,source:=range sources{
+  ctx:=context.WithValue(context.Background(),observerSourceContextKey{},source)
+  // The first broker publishes normally. The second broker may set MQTT DUP
+  // on its first delivery after a reconnect: this is NOT a duplicate of A.
+  if err:=manager.ingestObservationDelivery(ctx,topic,data,observer,"meshcore/+/+/packets",source==sources[1]);err!=nil{t.Fatal(err)}
+  if err:=manager.ingestObservationDelivery(ctx,topic,data,observer,"meshcore/+/+/packets",true);err!=nil{t.Fatal(err)}
+ }
+ rows,err:=db.db.Query("SELECT source_id,COUNT(*) FROM observer_observations WHERE observer_id=? GROUP BY source_id",observer)
+ if err!=nil{t.Fatal(err)}
+ defer rows.Close()
+ observed:=map[string]int{}
+ for rows.Next(){
+  var source string
+  var count int
+  if err:=rows.Scan(&source,&count);err!=nil{t.Fatal(err)}
+  observed[source]=count
+ }
+ if err:=rows.Err();err!=nil{t.Fatal(err)}
+ if len(observed)!=2||observed[sources[0]]!=1||observed[sources[1]]!=1{
+  t.Fatalf("independent MQTT brokers merged or duplicated their receipts: %#v",observed)
+ }
 }

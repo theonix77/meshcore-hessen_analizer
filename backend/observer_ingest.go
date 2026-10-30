@@ -397,7 +397,11 @@ func (m *integrationManager) ingestObservationDelivery(ctx context.Context, topi
 				if decoded, err := hex.DecodeString(strings.TrimSpace(envelope.Raw)); err == nil {
 					fingerprint := sha256.Sum256(decoded)
 					var exists int
-					if err = m.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM observer_observations WHERE observer_id=? AND topic=? AND packet_fingerprint=? AND received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY))`, observer, topic, fingerprint[:]).Scan(&exists); err != nil {
+					// QoS-1 DUP only proves a retransmission on the same broker
+					// source. Two brokers may legitimately observe the same
+					// frame independently: never collapse their evidence.
+					sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
+					if err = m.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM observer_observations WHERE observer_id=? AND source_id=? AND topic=? AND packet_fingerprint=? AND received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 DAY))`, observer, sourceID, topic, fingerprint[:]).Scan(&exists); err != nil {
 						return err
 					}
 					if exists == 1 {
