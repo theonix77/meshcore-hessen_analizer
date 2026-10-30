@@ -8,7 +8,7 @@ const make=()=>({
   status:"finished",receipts:1,paths_truncated:false,
   expected_observers:["HE-A"],observers:[{observer_id:"HE-A",status:"observed",receipts:1,
    average_rssi:-90.5,average_snr:6,first_seen:"2026-10-29T15:03:00Z"}],
-  paths:[{path:["aa","1234"],receipts:1,observers:1}],
+  paths:[{path:["aa","1234","123456","12345678"],receipts:1,observers:1}],
  }],has_more:false,next_cursor:"0",
 });
 describe("Geschützte MHC-Historie",()=>{

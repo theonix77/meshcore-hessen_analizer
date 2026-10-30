@@ -24,7 +24,7 @@ function validObserver(v:unknown):boolean{
 }
 function validPath(v:unknown):boolean{
  return object(v)&&Array.isArray(v.path)&&v.path.length<=64&&
-  v.path.every(x=>typeof x==="string"&&/^(?:[0-9a-f]{2}|[0-9a-f]{4}|[0-9a-f]{8})$/i.test(x))&&
+  v.path.every(x=>typeof x==="string"&&/^(?:[0-9a-f]{2}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(x))&&
   count(v.receipts)&&count(v.observers);
 }
 function validSession(v:unknown):boolean{
