@@ -3,6 +3,8 @@ package main
 import (
  "encoding/hex"
  "fmt"
+ "bytes"
+ "database/sql"
  "encoding/json"
  "net/http/httptest"
  "testing"
@@ -140,4 +142,47 @@ func TestMHCHistoryExplicitlyReportsServerLimits(t *testing.T){
  bad:=httptest.NewRecorder()
  s.listMHCTests(bad,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions?before=1%20OR%201=1",nil),adminSession{id:owner,role:"admin"})
  if bad.Code!=400{t.Fatalf("non-numeric SQL cursor accepted: %d",bad.Code)}
+}
+
+func TestMHCManualStopDoesNotBecomeCompletedNegativeTest(t *testing.T){
+ db,s:=fixture(t)
+ var adminID uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&adminID);err!=nil{t.Skip("no admin fixture")}
+ publicID,_:=randomHex(16)
+ _,err:=db.db.Exec(
+  "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'cancelled health','[\"HE-A\",\"HE-B\"]',DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 MINUTE),DATE_ADD(UTC_TIMESTAMP(6),INTERVAL 8 MINUTE),?,UTC_TIMESTAMP(6))",
+  publicID,adminID)
+ if err!=nil{t.Fatal(err)}
+ requestBody,_:=json.Marshal(map[string]string{"id":publicID})
+ w:=httptest.NewRecorder()
+ s.stopMHCTest(w,httptest.NewRequest("POST","/api/admin/observer/mhc-stop",bytes.NewReader(requestBody)),
+  adminSession{id:adminID,role:"admin"})
+ if w.Code!=200{t.Fatalf("manual stop failed: %d %s",w.Code,w.Body.String())}
+ var stopped sql.NullTime
+ if err:=db.db.QueryRow("SELECT stopped_at FROM observer_mhc_sessions WHERE public_id=?",publicID).Scan(&stopped);err!=nil||!stopped.Valid{
+  t.Fatalf("stop timestamp missing: %v %+v",err,stopped)
+ }
+ status:=httptest.NewRecorder()
+ s.listMHCTests(status,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions",nil),
+  adminSession{id:adminID,role:"admin"})
+ if status.Code!=200{t.Fatalf("history failed: %d %s",status.Code,status.Body.String())}
+ var report struct{Sessions []mhcReport `json:"sessions"`}
+ if err:=json.Unmarshal(status.Body.Bytes(),&report);err!=nil{t.Fatal(err)}
+ found:=false
+ for _,item:=range report.Sessions{
+  if item.ID!=publicID{continue}
+  found=true
+  if item.Status!="stopped"{t.Fatalf("user stop incorrectly marked %q",item.Status)}
+  if len(item.Observers)!=2{t.Fatalf("missing target observer records: %+v",item)}
+  for _,observer:=range item.Observers{
+   if observer.Status!="undetermined"{
+    t.Fatalf("stopped observer %q incorrectly classified as %q",observer.ObserverID,observer.Status)
+   }
+  }
+ }
+ if !found{t.Fatal("manually stopped MHC test missing")}
+ var count int
+ if err:=db.db.QueryRow("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='observer_mhc_sessions' AND column_name='stopped_at'").Scan(&count);err!=nil||count!=1{
+  t.Fatalf("migration 021 absent: %d %v",count,err)
+ }
 }
