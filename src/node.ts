@@ -19,6 +19,7 @@ import { readBatteryMilliVolts } from "./meshcoreBattery";
 import {measureCompanionClock,type LocalCompanionClock} from "./localCompanionClock";
 import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./localChannels";
 import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from "./localDeviceStats";
+import {decodeLocalChannelDatagram,type LocalChannelDatagram} from "./localChannelDatagram";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -37,6 +38,7 @@ export interface LocalEvent {
   /** A received TRACE_DATA packet is not itself a confirmed hop measurement. */
   traceMatch?: "matched" | "unmatched" | "invalid-auth" | "path-mismatch" | "unsupported-width";
   packet?: Packet;
+  datagram?: Omit<LocalChannelDatagram, "snr">;
   detail: string;
 }
 export interface Test {
@@ -244,6 +246,18 @@ export class NodeClient {
           packet: packet(b.slice(3)),
         });
       }
+      if (b[0] === Official.ResponseCodes.ChannelDataRecv) {
+        // MeshCore 0x1B contains opaque channel data. The Analyzer only
+        // retains the documented header fields and on-node SNR.
+        const {snr, ...datagram} = decodeLocalChannelDatagram(b);
+        this.event("Kanal-Datagramm",
+          "Empfangenes Kanal-Datagramm: Kanal " + datagram.channelIndex +
+          ", Datentyp 0x" + datagram.dataType.toString(16).padStart(4,"0") +
+          ", " + datagram.payloadBytes + " Nutzdatenbytes; Empfang " +
+          (datagram.route==="direct"?"direkt":"per Flood") +
+          ". Kein Inhalt, Absender oder bestätigter Pfad gespeichert.",
+          {snr, datagram});
+      }
       if (b[0] === Official.PushCodes.MessagesWaiting)
         this.event(
           "Nachricht",
@@ -326,7 +340,7 @@ export class NodeClient {
         this.event("Kontaktgrenze", "Der Companion meldet eine volle Kontaktliste.");
       // Only a successfully parsed frame from the current transport updates
       // this timestamp; import and historical recordings never touch it.
-      if ([Official.ResponseCodes.Contact,Official.ResponseCodes.EndOfContacts,Official.ResponseCodes.SelfInfo,Official.ResponseCodes.DeviceInfo,...Object.values(Official.PushCodes)].some(code=>code===b[0]))
+      if ([Official.ResponseCodes.Contact,Official.ResponseCodes.EndOfContacts,Official.ResponseCodes.SelfInfo,Official.ResponseCodes.DeviceInfo,Official.ResponseCodes.ChannelDataRecv,...Object.values(Official.PushCodes)].some(code=>code===b[0]))
         this.lastReceivedAt=new Date().toISOString();
     } catch (e) {
       this.event("Protokollfehler", String(e));
