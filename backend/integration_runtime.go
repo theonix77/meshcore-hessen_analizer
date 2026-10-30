@@ -289,7 +289,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				// A failed database write means an owned MHC test may have lost
 				// its reception evidence. Invalidate its complete-window result;
 				// leave the MQTT delivery unacknowledged for redelivery.
-				if err != nil && !permanentObserverPayloadError(err) {
+				if shouldInterruptMHCOnIngestError(err) {
 					go m.interruptMHCIfCurrent(generation)
 				}
 				// A QoS 1 packet is acknowledged only after durable DB insert,
@@ -336,6 +336,12 @@ func (m *integrationManager) reload(ctx context.Context) error {
 	}
 	return nil
 }
+// Keep MHC results conservative on transient storage failures. Poison
+// payloads are rejected deliberately and do not imply a failed SQL write.
+func shouldInterruptMHCOnIngestError(err error) bool {
+ return err != nil && !permanentObserverPayloadError(err)
+}
+
 func brokerSourceID(brokerURL string) string {
 	sum := sha256.Sum256([]byte(brokerURL))
 	return hex.EncodeToString(sum[:16])
