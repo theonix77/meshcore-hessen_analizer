@@ -259,6 +259,14 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			if !m.isCurrent(generation) {
 				return
 			}
+			// The MQTT transport may be enabled independently for connection
+			// health. Passive RF collection requires separate, deliberate
+			// observer_enabled authorization. No SUBSCRIBE, no ingest in
+			// MQTT-only mode; only server-side admin can enable it.
+			if !cfg.ObserverEnabled {
+				m.setIfCurrent(generation, "mqtt_verbunden_observer_aus", "", m.anyConnected())
+				return
+			}
 			token := client.Subscribe(cfg.TopicFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
 				if !m.isCurrent(generation) {
 					return
