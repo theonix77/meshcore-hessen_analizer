@@ -51,25 +51,35 @@ func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)
  found:=0
  for _,want:=range expected.columns{
   var typ,nullable string
-  err:=db.QueryRowContext(ctx,`SELECT LOWER(COLUMN_TYPE),IS_NULLABLE
+  var defaultValue sql.NullString
+  err:=db.QueryRowContext(ctx,`SELECT LOWER(COLUMN_TYPE),IS_NULLABLE,COLUMN_DEFAULT
    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
-   AND TABLE_NAME=? AND COLUMN_NAME=?`,want.table,want.name).Scan(&typ,&nullable)
+   AND TABLE_NAME=? AND COLUMN_NAME=?`,want.table,want.name).Scan(&typ,&nullable,&defaultValue)
   if errors.Is(err,sql.ErrNoRows){continue}
   if err!=nil{return false,err}
   if strings.ToLower(typ)!=want.columnType||nullable!=want.nullable{
    return false,fmt.Errorf("vorhandene Spalte %s.%s hat unerwarteten Typ/NULL-Status: %s %s",want.table,want.name,typ,nullable)
   }
+  // MariaDB 10.x quotes literal defaults in INFORMATION_SCHEMA. A wrong
+  // default would misclassify legacy health checks after an interrupted DDL.
+  if version==19&&want.name=="match_mode"&&
+   (!defaultValue.Valid||strings.Trim(defaultValue.String,"'")!="frame"){
+   return false,fmt.Errorf("vorhandene Spalte %s.%s hat nicht den erwarteten Standardwert frame",want.table,want.name)
+  }
   found++
  }
  for _,want:=range expected.indexes{
   var columns sql.NullString
-  err:=db.QueryRowContext(ctx,`SELECT GROUP_CONCAT(LOWER(COLUMN_NAME) ORDER BY SEQ_IN_INDEX SEPARATOR ',')
+  var nonUnique,partial sql.NullInt64
+  err:=db.QueryRowContext(ctx,`SELECT GROUP_CONCAT(LOWER(COLUMN_NAME) ORDER BY SEQ_IN_INDEX SEPARATOR ','),
+       MIN(NON_UNIQUE),SUM(SUB_PART IS NOT NULL)
    FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
-   AND TABLE_NAME=? AND INDEX_NAME=?`,want.table,want.name).Scan(&columns)
+   AND TABLE_NAME=? AND INDEX_NAME=?`,want.table,want.name).Scan(&columns,&nonUnique,&partial)
   if err!=nil{return false,err}
   if !columns.Valid{continue}
-  if columns.String!=want.columns{
-   return false,fmt.Errorf("vorhandener Index %s.%s hat unerwartete Spaltenfolge: %s",want.table,want.name,columns.String)
+  if columns.String!=want.columns||!nonUnique.Valid||nonUnique.Int64!=1||
+   !partial.Valid||partial.Int64!=0{
+   return false,fmt.Errorf("vorhandener Index %s.%s entspricht nicht dem erwarteten vollständigen, nicht-eindeutigen Index",want.table,want.name)
   }
   found++
  }
