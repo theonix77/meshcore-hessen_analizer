@@ -18,6 +18,8 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[active,setActive]=useState<MHCCreated|null>(null);
  const[items,setItems]=useState<MHCReport[]>([]);
  const[historyTruncated,setHistoryTruncated]=useState(false);
+ const[historyCursor,setHistoryCursor]=useState(0);
+ const[historyExpanded,setHistoryExpanded]=useState(false);
  const[busy,setBusy]=useState(false);
  const[notice,setNotice]=useState("");
  const[proofPhase,setProofPhase]=useState<"password"|"code"|"ready">("password");
@@ -70,16 +72,44 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   const a=document.createElement("a");a.href=url;a.download="mhc-bericht-"+report.id+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function refresh(){
-  return adminApi<{sessions:MHCReport[];has_more:boolean}>("observer/mhc-sessions").then(x=>{
-   if(typeof x?.has_more!=="boolean"||!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
-    Array.isArray(item.observers)&&Array.isArray(item.expected_observers) &&Array.isArray(item.paths) &&
+ type HistoryPage={sessions:MHCReport[];has_more:boolean;next_cursor:number};
+ function checkHistoryPage(page:HistoryPage){
+  if(typeof page?.has_more!=="boolean"||!Number.isSafeInteger(page.next_cursor)||
+   page.next_cursor<0||!Array.isArray(page.sessions)||!page.sessions.every(item=>item&&
+    typeof item.id==="string"&&Array.isArray(item.observers)&&
+    Array.isArray(item.expected_observers)&&Array.isArray(item.paths)&&
+    typeof item.paths_truncated==="boolean"&&
     ["listening","interrupted","finished"].includes(item.status)))
-     throw Error("MHC-Testhistorie ist unvollständig.");
-   setItems(x.sessions);setHistoryTruncated(x.has_more);
+   throw Error("MHC-Testhistorie ist unvollständig.");
+  if(page.has_more&&page.next_cursor===0)throw Error("MHC-Historiencursor fehlt.");
+  return page;
+ }
+ function refresh(){
+  return adminApi<HistoryPage>("observer/mhc-sessions").then(checkHistoryPage).then(page=>{
+   setItems(page.sessions);setHistoryTruncated(page.has_more);
+   setHistoryCursor(page.next_cursor);setHistoryExpanded(false);
   }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
  }
- useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),10000);return()=>clearInterval(timer)},[]);
+ async function loadOlder(){
+  if(busy||!historyTruncated||historyCursor===0)return;
+  setBusy(true);
+  try{
+   const page=checkHistoryPage(await adminApi<HistoryPage>("observer/mhc-sessions?before="+historyCursor));
+   setItems(previous=>{
+    const known=new Set(previous.map(x=>x.id));
+    return [...previous,...page.sessions.filter(x=>!known.has(x.id))];
+   });
+   setHistoryTruncated(page.has_more);setHistoryCursor(page.next_cursor);
+   setHistoryExpanded(true);
+  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  finally{setBusy(false)}
+ }
+ useEffect(()=>{
+  if(historyExpanded)return;
+  void refresh();
+  const timer=setInterval(()=>void refresh(),10000);
+  return()=>clearInterval(timer);
+ },[historyExpanded]);
  async function requestStepUp(){
   if(busy||!proofPassword)return;
   setBusy(true);setNotice("");
@@ -204,7 +234,9 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   </div>}
   {notice&&<p role="status">{notice}</p>}
   {items.length>0&&<><h5>Gespeicherte Empfangsnachweise</h5>
-   {historyTruncated&&<p className="caption" role="status">Die Liste zeigt nur die 30 neuesten MHC-Testsitzungen innerhalb der Aufbewahrung. Weitere ältere Sitzungen sind vorhanden und werden nicht als ausgewertet dargestellt.</p>}
+   {historyTruncated&&<p className="caption" role="status">Weitere ältere Testsitzungen vorhanden. Die aktuelle Seite enthält maximal 30 vollständig ausgewertete Testberichte.</p>}
+   {historyTruncated&&<button type="button" disabled={busy} onClick={()=>void loadOlder()}>Ältere MHC-Tests laden</button>}
+   {historyExpanded&&<button type="button" disabled={busy} onClick={()=>void refresh()}>Zur neuesten MHC-Testübersicht</button>}
    <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppen-Empfang</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>

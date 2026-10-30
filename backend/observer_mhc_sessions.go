@@ -10,6 +10,7 @@ import (
  "net/http"
  "regexp"
  "sort"
+ "strconv"
  "strings"
  "time"
 )
@@ -150,8 +151,21 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   http.Error(w,"Observer-Aufbewahrung nicht verfügbar",503);return
  }
  if retention<1||retention>365{retention=30}
- rows,e:=s.adminDB().QueryContext(ctx,`SELECT id,public_id,label,expected_observers,starts_at,ends_at FROM observer_mhc_sessions
- WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY) ORDER BY id DESC LIMIT 31`,sess.id,retention)
+ before:=uint64(0)
+ if raw:=r.URL.Query().Get("before");raw!=""{
+  value,parseErr:=strconv.ParseUint(raw,10,64)
+  if parseErr!=nil||value==0{http.Error(w,"Ungültiger MHC-Seitencursor",400);return}
+  before=value
+ }
+ sqlQuery:=`SELECT id,public_id,label,expected_observers,starts_at,ends_at FROM observer_mhc_sessions
+ WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)`
+ sqlArgs:=[]any{sess.id,retention}
+ if before>0{
+  sqlQuery+=" AND id<?"
+  sqlArgs=append(sqlArgs,before)
+ }
+ sqlQuery+=" ORDER BY id DESC LIMIT 31"
+ rows,e:=s.adminDB().QueryContext(ctx,sqlQuery,sqlArgs...)
  if e!=nil{http.Error(w,"MHC-Tests nicht verfügbar",503);return}
  type item struct{internal uint64;report mhcReport;start,end time.Time}
  all:=[]item{}
@@ -171,6 +185,8 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  if e!=nil||closeErr!=nil{http.Error(w,"MHC-Tests unvollständig",503);return}
  historyHasMore:=len(all)>30
  if historyHasMore{all=all[:30]}
+ nextCursor:=uint64(0)
+ if historyHasMore&&len(all)>0{nextCursor=all[len(all)-1].internal}
  now:=time.Now().UTC()
  for i:=range all{
   value:=&all[i]
@@ -224,5 +240,5 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
 
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
- writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
+ writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"next_cursor":nextCursor,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
 }
