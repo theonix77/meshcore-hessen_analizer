@@ -38,12 +38,23 @@ func newIntegrationManager(db *sql.DB) *integrationManager {
 	matcher:=&mhcMatcher{}
  if db!=nil{
   matcher.onComplete=func(id uint64){
-   ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second)
-   defer cancel()
-   _,_ = db.ExecContext(ctx,`UPDATE observer_mhc_sessions
-     SET completed_at=COALESCE(completed_at,UTC_TIMESTAMP(6))
-     WHERE id=? AND stopped_at IS NULL AND interrupted_at IS NULL
-       AND ends_at<=UTC_TIMESTAMP(6)`,id)
+   // The process and the MariaDB server may have slightly different clocks,
+   // or the DB can transiently reject a write at expiry. Retry a bounded
+   // number of times. Any interrupted/stopped session is excluded by SQL,
+   // and an unconfirmed marker is NEVER treated as completed by the UI.
+   for attempt:=0;attempt<8;attempt++{
+    ctx,cancel:=context.WithTimeout(context.Background(),2*time.Second)
+    result,err:=db.ExecContext(ctx,`UPDATE observer_mhc_sessions
+      SET completed_at=COALESCE(completed_at,UTC_TIMESTAMP(6))
+      WHERE id=? AND stopped_at IS NULL AND interrupted_at IS NULL
+        AND ends_at<=UTC_TIMESTAMP(6)`,id)
+    cancel()
+    if err==nil{
+     changed,rowsErr:=result.RowsAffected()
+     if rowsErr==nil&&changed>0{return}
+    }
+    if attempt<7{time.Sleep(400*time.Millisecond)}
+   }
   }
  }
  return &integrationManager{db: db, mhc: matcher, status: integrationRuntimeStatus{State: "deaktiviert", UpdatedAt: time.Now().UTC().Format(time.RFC3339)}}

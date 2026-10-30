@@ -294,3 +294,30 @@ func TestMHCExpiryRecordsCompletedWindowBeforeNegativeEvidence(t *testing.T){
  }
  t.Fatal("finished test missing from session history")
 }
+
+func TestMHCCompletionRetriesUntilDatabaseEndTime(t *testing.T){
+ db,_:=fixture(t)
+ var owner uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner);err!=nil{t.Skip("no admin fixture")}
+ publicID,_:=randomHex(16)
+ now:=time.Now().UTC()
+ // Simulate a small bounded application/database expiry skew. The DB's
+ // authoritative deadline is later than the in-memory matcher deadline.
+ dbEnd:=now.Add(1400*time.Millisecond)
+ memoryEnd:=now.Add(400*time.Millisecond)
+ result,err:=db.db.Exec(
+  "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'completion retry','[\"HE-A\"]',?,?,?,UTC_TIMESTAMP(6))",
+  publicID,now,dbEnd,owner)
+ if err!=nil{t.Fatal(err)}
+ internal,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
+ manager:=newIntegrationManager(db.db)
+ if err:=manager.mhc.add(uint64(internal),"MHC-ABC123",[]byte("0123456789ABCDEF"),memoryEnd,now);err!=nil{t.Fatal(err)}
+ until:=time.Now().Add(7*time.Second)
+ for time.Now().Before(until){
+  var finished sql.NullTime
+  if err:=db.db.QueryRow("SELECT completed_at FROM observer_mhc_sessions WHERE id=?",internal).Scan(&finished);err!=nil{t.Fatal(err)}
+  if finished.Valid{return}
+  time.Sleep(40*time.Millisecond)
+ }
+ t.Fatal("MHC expiry did not retry the authoritative MariaDB completion time")
+}
