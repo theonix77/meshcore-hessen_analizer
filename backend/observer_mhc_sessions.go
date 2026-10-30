@@ -53,6 +53,7 @@ type mhcReport struct{
  ExpectedObservers []string `json:"expected_observers"`
  Observers []mhcObserverStatus `json:"observers"`
  Paths []mhcPathEvidence `json:"paths"`
+ PathsTruncated bool `json:"paths_truncated"`
 }
 func (s *server) registerMHCRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/observer/mhc-sessions",s.protected(s.startMHCTest,true))
@@ -150,7 +151,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  }
  if retention<1||retention>365{retention=30}
  rows,e:=s.adminDB().QueryContext(ctx,`SELECT id,public_id,label,expected_observers,starts_at,ends_at FROM observer_mhc_sessions
- WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY) ORDER BY id DESC LIMIT 30`,sess.id,retention)
+ WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY) ORDER BY id DESC LIMIT 31`,sess.id,retention)
  if e!=nil{http.Error(w,"MHC-Tests nicht verfügbar",503);return}
  type item struct{internal uint64;report mhcReport;start,end time.Time}
  all:=[]item{}
@@ -168,6 +169,8 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  if e==nil{e=rows.Err()}
  closeErr:=rows.Close()
  if e!=nil||closeErr!=nil{http.Error(w,"MHC-Tests unvollständig",503);return}
+ historyHasMore:=len(all)>30
+ if historyHasMore{all=all[:30]}
  now:=time.Now().UTC()
  for i:=range all{
   value:=&all[i]
@@ -205,13 +208,14 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   pathRows,pathErr:=s.adminDB().QueryContext(ctx,`SELECT o.path_hashes,COUNT(*),COUNT(DISTINCT o.observer_id)
  FROM observer_mhc_receipts r JOIN observer_observations o ON o.id=r.observation_id
  WHERE r.session_id=? AND o.path_hashes IS NOT NULL
- GROUP BY o.path_hashes ORDER BY COUNT(*) DESC LIMIT 50`,value.internal)
+ GROUP BY o.path_hashes ORDER BY COUNT(*) DESC LIMIT 51`,value.internal)
   if pathErr!=nil{http.Error(w,"MHC-Pfadbelege nicht verfügbar",503);return}
   for pathRows.Next(){
    var raw []byte
    var evidence mhcPathEvidence
    if pathErr=pathRows.Scan(&raw,&evidence.Receipts,&evidence.Observers);pathErr!=nil{break}
    if json.Unmarshal(raw,&evidence.Path)!=nil{pathErr=errors.New("ungültige MHC-Pfadbelege");break}
+   if len(value.report.Paths)>=50{value.report.PathsTruncated=true;continue}
    if len(evidence.Path)>0{value.report.Paths=append(value.report.Paths,evidence)}
   }
   if pathErr==nil{pathErr=pathRows.Err()}
@@ -220,5 +224,5 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
 
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
- writeJSON(w,map[string]any{"retention_days":retention,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
+ writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
 }

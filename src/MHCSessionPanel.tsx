@@ -17,6 +17,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[authorized,setAuthorized]=useState(false);
  const[active,setActive]=useState<MHCCreated|null>(null);
  const[items,setItems]=useState<MHCReport[]>([]);
+ const[historyTruncated,setHistoryTruncated]=useState(false);
  const[busy,setBusy]=useState(false);
  const[notice,setNotice]=useState("");
  const[proofPhase,setProofPhase]=useState<"password"|"code"|"ready">("password");
@@ -70,12 +71,12 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function refresh(){
-  return adminApi<{sessions:MHCReport[]}>("observer/mhc-sessions").then(x=>{
-   if(!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
+  return adminApi<{sessions:MHCReport[];has_more:boolean}>("observer/mhc-sessions").then(x=>{
+   if(typeof x?.has_more!=="boolean"||!Array.isArray(x?.sessions)||!x.sessions.every(item=>item&&
     Array.isArray(item.observers)&&Array.isArray(item.expected_observers) &&Array.isArray(item.paths) &&
     ["listening","interrupted","finished"].includes(item.status)))
      throw Error("MHC-Testhistorie ist unvollständig.");
-   setItems(x.sessions);
+   setItems(x.sessions);setHistoryTruncated(x.has_more);
   }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
  }
  useEffect(()=>{void refresh();const timer=setInterval(()=>void refresh(),10000);return()=>clearInterval(timer)},[]);
@@ -203,6 +204,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   </div>}
   {notice&&<p role="status">{notice}</p>}
   {items.length>0&&<><h5>Gespeicherte Empfangsnachweise</h5>
+   {historyTruncated&&<p className="caption" role="status">Die Liste zeigt nur die 30 neuesten MHC-Testsitzungen innerhalb der Aufbewahrung. Weitere ältere Sitzungen sind vorhanden und werden nicht als ausgewertet dargestellt.</p>}
    <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppen-Empfang</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
@@ -215,7 +217,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
     <td>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Test unterbrochen; nicht bestimmbar":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
-    <td>{item.paths.length?item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>):"Kein öffentlicher Pfadbeleg"}</td>
+    <td>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</td>
     <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>

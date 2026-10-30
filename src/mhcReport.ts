@@ -10,7 +10,7 @@ export type MHCReportPath={path:string[];receipts:number;observers:number};
 export type MHCExportReport={
  id:string;label:string;starts_at:string;ends_at:string;status:string;
  receipts:number;expected_observers:string[];observers:MHCReportObserver[];
- paths:MHCReportPath[];
+ paths:MHCReportPath[];paths_truncated?:boolean;
 };
 
 export function mhcReportCSV(report:MHCExportReport):string{
@@ -25,6 +25,7 @@ export function mhcReportCSV(report:MHCExportReport):string{
   ])),
   "",
   fields(["public_hash_path","packet_receipts","observer_count","evidence"]),
+  ...(report.paths_truncated?[fields(["Hinweis","Öffentliche Pfadliste serverseitig auf 50 Gruppen begrenzt","Keine Vollständigkeitsbehauptung"])]:[]),
   ...(report.paths??[]).map(item=>fields([
    item.path.join(" → "),item.receipts,item.observers,
    "Observer-Hopfingerprints; kein gesicherter Funkweg oder Zustellnachweis",

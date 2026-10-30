@@ -2,6 +2,7 @@ package main
 
 import (
  "encoding/hex"
+ "fmt"
  "encoding/json"
  "net/http/httptest"
  "testing"
@@ -109,4 +110,21 @@ func TestMHCSessionRetentionDeletesExpiredMetadataAndCascadesLinks(t *testing.T)
  if err=db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE id=?",observationID).Scan(&observations);err!=nil||observations!=1{
   t.Fatalf("newer unrelated receiver observation was incorrectly deleted: %d %v",observations,err)
  }
+}
+
+func TestMHCHistoryExplicitlyReportsServerLimits(t *testing.T){
+ db,s:=fixture(t)
+ var owner uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner);err!=nil{t.Skip("no admin fixture")}
+ for i:=0;i<32;i++{
+  id:=fmt.Sprintf("%032x",i+1)
+  _,err:=db.db.Exec("INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,?,'[\"HE-A\"]',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),?,UTC_TIMESTAMP(6))",id,"limit-test",owner)
+  if err!=nil{t.Fatal(err)}
+ }
+ response:=httptest.NewRecorder()
+ s.listMHCTests(response,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions",nil),adminSession{id:owner,role:"admin"})
+ if response.Code!=200{t.Fatalf("history failed: %d %s",response.Code,response.Body.String())}
+ var parsed struct{Sessions []mhcReport `json:"sessions"`;HasMore bool `json:"has_more"`}
+ if err:=json.Unmarshal(response.Body.Bytes(),&parsed);err!=nil{t.Fatal(err)}
+ if len(parsed.Sessions)!=30||!parsed.HasMore{t.Fatalf("silent truncation returned %d sessions, has_more=%v",len(parsed.Sessions),parsed.HasMore)}
 }
