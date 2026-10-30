@@ -218,6 +218,9 @@ test("liteScope Hashmatrix verbindet verifizierte Observer-ADVERTs mit dem Node-
  const matrix=page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"});
  await expect(matrix.getByRole("heading",{name:"Hash-Matrix signaturgeprüfter Observer-Nodes"})).toBeVisible();
  await expect(matrix.getByLabel("Hashmatrix Statistik")).toContainText("2");
+ // No locally connected Companion has the exact 256-bit repeater key.
+ // Verified remote ADVERTs must not silently become a HopRadar route.
+ await expect(matrix.getByRole("button",{name:/zum Hop-Test hinzufügen/})).toHaveCount(0);
  await matrix.getByRole("button",{name:/0xAB,/}).click();
  await expect(matrix).toContainText("Signierter Repeater A");
  await expect(matrix).toContainText("Signierter Repeater B");
