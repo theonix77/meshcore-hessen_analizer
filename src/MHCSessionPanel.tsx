@@ -18,7 +18,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[active,setActive]=useState<MHCCreated|null>(null);
  const[items,setItems]=useState<MHCReport[]>([]);
  const[historyTruncated,setHistoryTruncated]=useState(false);
- const[historyCursor,setHistoryCursor]=useState(0);
+ const[historyCursor,setHistoryCursor]=useState("0");
  const[historyExpanded,setHistoryExpanded]=useState(false);
  const[busy,setBusy]=useState(false);
  const[notice,setNotice]=useState("");
@@ -72,16 +72,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   const a=document.createElement("a");a.href=url;a.download="mhc-bericht-"+report.id+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- type HistoryPage={sessions:MHCReport[];has_more:boolean;next_cursor:number};
+ type HistoryPage={sessions:MHCReport[];has_more:boolean;next_cursor:string};
  function checkHistoryPage(page:HistoryPage){
-  if(typeof page?.has_more!=="boolean"||!Number.isSafeInteger(page.next_cursor)||
-   page.next_cursor<0||!Array.isArray(page.sessions)||!page.sessions.every(item=>item&&
+  if(typeof page?.has_more!=="boolean"||typeof page.next_cursor!=="string"||! /^(0|[1-9][0-9]*)$/.test(page.next_cursor)||!Array.isArray(page.sessions)||!page.sessions.every(item=>item&&
     typeof item.id==="string"&&Array.isArray(item.observers)&&
     Array.isArray(item.expected_observers)&&Array.isArray(item.paths)&&
     typeof item.paths_truncated==="boolean"&&
     ["listening","interrupted","finished"].includes(item.status)))
    throw Error("MHC-Testhistorie ist unvollständig.");
-  if(page.has_more&&page.next_cursor===0)throw Error("MHC-Historiencursor fehlt.");
+  if(page.has_more&&page.next_cursor==="0")throw Error("MHC-Historiencursor fehlt.");
   return page;
  }
  function refresh(){
@@ -91,7 +90,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
  }
  async function loadOlder(){
-  if(busy||!historyTruncated||historyCursor===0)return;
+  if(busy||!historyTruncated||historyCursor==="0")return;
   setBusy(true);
   try{
    const page=checkHistoryPage(await adminApi<HistoryPage>("observer/mhc-sessions?before="+historyCursor));

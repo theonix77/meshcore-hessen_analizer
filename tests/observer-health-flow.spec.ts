@@ -139,7 +139,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
     started=true;
     data={id:"e".repeat(32),marker:body.marker,status:"listening",ends_at:"2026-10-29T17:10:00Z"};
    }else{
-    data={sessions:[]};
+    data={sessions:[],has_more:false,next_cursor:"0"};
    }
   }
   else if(path.endsWith("/observer/mhc-stop")){

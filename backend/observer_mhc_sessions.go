@@ -240,5 +240,5 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
 
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
- writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"next_cursor":nextCursor,"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
+ writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"next_cursor":strconv.FormatUint(nextCursor,10),"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})
 }

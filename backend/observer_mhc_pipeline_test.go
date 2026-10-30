@@ -127,12 +127,12 @@ func TestMHCHistoryExplicitlyReportsServerLimits(t *testing.T){
  var parsed struct{Sessions []mhcReport `json:"sessions"`;HasMore bool `json:"has_more"`}
  if err:=json.Unmarshal(response.Body.Bytes(),&parsed);err!=nil{t.Fatal(err)}
  if len(parsed.Sessions)!=30||!parsed.HasMore{t.Fatalf("silent truncation returned %d sessions, has_more=%v",len(parsed.Sessions),parsed.HasMore)}
- var pointer struct{NextCursor uint64 `json:"next_cursor"`}
- if err:=json.Unmarshal(response.Body.Bytes(),&pointer);err!=nil||pointer.NextCursor==0{
+ var pointer struct{NextCursor string `json:"next_cursor"`}
+ if err:=json.Unmarshal(response.Body.Bytes(),&pointer);err!=nil||pointer.NextCursor=="0"||pointer.NextCursor==""{
   t.Fatalf("missing next_cursor after 30 results: %+v %v",pointer,err)
  }
  next:=httptest.NewRecorder()
- s.listMHCTests(next,httptest.NewRequest("GET",fmt.Sprintf("/api/admin/observer/mhc-sessions?before=%d",pointer.NextCursor),nil),adminSession{id:owner,role:"admin"})
+ s.listMHCTests(next,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions?before="+pointer.NextCursor,nil),adminSession{id:owner,role:"admin"})
  if next.Code!=200{t.Fatalf("next page failed: %d %s",next.Code,next.Body.String())}
  var older struct{Sessions []mhcReport `json:"sessions"`;HasMore bool `json:"has_more"`}
  if err:=json.Unmarshal(next.Body.Bytes(),&older);err!=nil{t.Fatal(err)}
