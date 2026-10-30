@@ -14,6 +14,7 @@ export const officialMeshCoreConstants = {
     CharacteristicUuidTx: "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
   },
   StatsTypes: { Core:0, Radio:1, Packets:2 },
+  BinaryRequestTypes: { GetNeighbours:0x06 },
   CommandCodes: {
     AppStart: 1,
     SendTxtMsg: 2,
@@ -25,6 +26,7 @@ export const officialMeshCoreConstants = {
     SendStatusReq: 27,
     GetChannel: 31,
     SendTelemetryReq: 39,
+    SendBinaryReq: 50,
     GetStats: 56,
     SendChannelTxtMsg: 3,
     SendTracePath: 36,
