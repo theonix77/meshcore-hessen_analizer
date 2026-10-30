@@ -120,6 +120,10 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
        <dl>{meaning&&<><dt>Pakettyp und Version</dt><dd>{meaning.label} · Payload-Version {safe.packet!.version}. {meaning.note}</dd></>}
          <dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>
          <dt>Herkunft</dt><dd>{monitorOriginName[eventOrigin(e)]}</dd>
+         {safe.datagram && <>
+           <dt>Kanal-Datagramm (Companion)</dt>
+           <dd>Kanal {safe.datagram.channelIndex}, Datentyp 0x{safe.datagram.dataType.toString(16).padStart(4,"0")}, {safe.datagram.payloadBytes} Datenbytes, {safe.datagram.route==="direct"?"direkt":"Flood"}{safe.datagram.route==="flood" ? ", kodierte Pfadlänge: "+safe.datagram.pathHops+" Hashpositionen mit "+safe.datagram.pathHashBytes+" Byte" : ""}. Kein Absender- oder Weiterleitungsbeleg.</dd>
+         </>}
          <dt>Mess-/Beobachtungszeit</dt><dd>{e.at} ({e.timeBasis??"Zeitbasis nicht dokumentiert"})</dd>
          {safe.type==="Trace"&&<><dt>Trace-Zuordnung</dt><dd>{({
            matched:"Passende Antwort zum eigenen Test (keine aktuelle Erreichbarkeitsgarantie)",
