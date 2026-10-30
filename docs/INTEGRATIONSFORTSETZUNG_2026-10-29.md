@@ -393,3 +393,11 @@ Commit `8383ff0`:
 - Eine `SENT`-Antwort des Geräts wird ausdrücklich nicht als Funkzustellung oder Empfang durch den Kontakt ausgegeben.
 - Wire-Format- und Negativregressionen sind eingecheckt; vollständige GitHub-Actions- und reale BLE-/USB-/Funkabnahme bleiben offen.
 
+## Offizielles MeshCore-SDK / HopRadar-Referenz – Kontaktstatus (30.10.2026)
+
+- `SEND_STATUS_REQ=27` und `STATUS_RESPONSE=0x87` sind über den vorhandenen lokalen BLE-/USB-`NodeClient` verbunden.
+- Die Funkanfrage ist ausschließlich nach Auswahl eines vollständigen, lokal geladenen Repeater-/Room-Kontakts und ausdrücklicher Bestätigung möglich. Sie nutzt die gemeinsame 15-Sekunden-Sperre für aktive Sendetests.
+- Antworten werden nur bei passendem 6-Byte-Kennungspräfix dem aktiven Ziel zugeordnet. Der Parser deckt die dokumentierten Batterie-, Queue-, RF-, Paket-, Laufzeit-, Airtime-, Fehler- und Duplikatzähler inklusive optionaler neuerer Felder ab.
+- Oberfläche und bewusste JSON-/CSV-Exporte kennzeichnen alle Werte als lokale Momentaufnahme. Eine Antwort ist kein dauerhafter Online-, Standort-, Weiterleitungs- oder Zustellnachweis.
+- Reine Parser-, Eigentums-, Zielrollen- und Node-Korrelationsregressionen sind eingecheckt. Ohne tatsächlich ausgeführte GitHub Actions oder reale Companion-/Funkhardware wird kein Testerfolg behauptet.
+
