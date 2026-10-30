@@ -70,7 +70,7 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  // late request could add a key after the old connection was removed.
  s.integrations.reloadMu.Lock()
  defer s.integrations.reloadMu.Unlock()
- if !s.integrations.anyConnected(){http.Error(w,"Kein aktiver Observer-MQTT-Broker; Test kann keine Empfangsnachweise liefern",409);return}
+ if !s.integrations.allObserverSubscriptionsReady(){http.Error(w,"MHC-Test benötigt bestätigte MQTT-Abonnements auf allen konfigurierten Brokern",409);return}
  var observerEnabled bool
  if err:=s.adminDB().QueryRowContext(r.Context(),"SELECT observer_enabled FROM integration_settings WHERE id=1").Scan(&observerEnabled);err!=nil{
   http.Error(w,"Observer-Konfiguration nicht verfügbar",503);return
@@ -195,7 +195,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  now:=time.Now().UTC()
  for i:=range all{
   value:=&all[i]
-  listening:=s.integrations!=nil&&s.integrations.anyConnected()&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
+  listening:=s.integrations!=nil&&s.integrations.allObserverSubscriptionsReady()&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
   if value.stopped.Valid{value.report.Status="stopped"}else if value.interrupted.Valid{value.report.Status="interrupted"}else if value.completed.Valid{value.report.Status="finished"}else if listening&&value.end.After(now){value.report.Status="listening"}else{value.report.Status="interrupted"}
   observerData:=map[string]mhcObserverStatus{}
   for _,target:=range value.report.ExpectedObservers{
