@@ -385,3 +385,11 @@ Commit `8383ff0`:
 - Kanal-Datagramme verwenden weiterhin den bereits integrierten, ebenfalls inhaltsfreien 0x1B-Pfad. Ein leeres Warteschlangenende erzeugt kein scheinbares Empfangsereignis.
 - Parser-, Privacy- und Node-Regressionen sind im Branch vorhanden. Sie sind ausschließlich für GitHub Actions vorgesehen und bis zu einem tatsächlich gestarteten grünen Lauf nicht als bestanden zu bezeichnen. Eine reale BLE-/USB-Geräteabnahme bleibt offen; ein manueller Abruf kann den jeweiligen Geräteeintrag als gelesen behandeln.
 
+## Offizielles MeshCore-SDK / HopRadar-Referenz – manueller Direkttext (30.10.2026)
+
+- `SEND_TXT_MSG=2` ist nach dem dokumentierten `meshcore.js@26193c0`-Wire-Format integriert: Plain-Text-Typ, erster Versuch, uint32-LE-Senderzeit, sechs Bytes Kontaktpräfix und begrenzter UTF-8-Text.
+- Das Ziel muss exakt einem bereits vom eigenen Companion geladenen vollständigen 32-Byte-Kontakt entsprechen. Auswahl, Text und gesonderte Bestätigung erfolgen browserlokal.
+- Der aktive Einzelversand teilt sich die 15-Sekunden-Sperre mit Kanaltext und Trace. Text wird weder als `LocalEvent` noch in Historie, Export oder Backend gespeichert. Nur der inhaltsfreie Status „an Companion übergeben“ gelangt in den lokalen Monitor.
+- Eine `SENT`-Antwort des Geräts wird ausdrücklich nicht als Funkzustellung oder Empfang durch den Kontakt ausgegeben.
+- Wire-Format- und Negativregressionen sind eingecheckt; vollständige GitHub-Actions- und reale BLE-/USB-/Funkabnahme bleiben offen.
+
