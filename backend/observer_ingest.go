@@ -70,6 +70,7 @@ type packetMetadata struct {
 	AdvertNodeHash                                     []byte
 	AdvertPrefix                                       []byte
 	AdvertRole                                         *uint8
+	AdvertTimestamp                                    *uint32
 	AdvertVerified                                     *bool
 	AdvertName                                         string
 	AdvertLat, AdvertLon                               *float64
@@ -252,6 +253,8 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 			prefixSize = 3
 		}
 		meta.AdvertPrefix = append([]byte(nil), payload[:prefixSize]...)
+		timestamp := binary.LittleEndian.Uint32(payload[32:36])
+		meta.AdvertTimestamp = &timestamp
 		role := payload[100] & 0x0f
 		meta.AdvertRole = &role
 		appData := payload[100:]
@@ -346,6 +349,11 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
 		snr = boundedSignal(envelope.SNRUpper, -80, 80)
 	}
 	reported := reportedTime(envelope.Timestamp, envelope.RXTime)
+	var advertDrift *int64
+	if meta.AdvertVerified != nil && *meta.AdvertVerified && meta.AdvertTimestamp != nil {
+		value := time.Now().UTC().Unix() - int64(*meta.AdvertTimestamp)
+		advertDrift = &value
+	}
 	if reported != nil && (reported.After(time.Now().Add(10*time.Minute)) || reported.Before(time.Now().AddDate(-1, 0, 0))) {
 		reported = nil
 	}
@@ -359,8 +367,8 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
  }
  insertDB:=func(exec func(string,...any)(sql.Result,error))(sql.Result,error){
   return exec(`INSERT INTO observer_observations
- (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,rssi,snr,raw_bytes)
- VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, rssi, snr, len(decoded))
+ (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,advert_timestamp,advert_clock_drift_seconds,rssi,snr,raw_bytes)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, meta.AdvertTimestamp, advertDrift, rssi, snr, len(decoded))
  }
  if len(matchedIDs)==0{
   _,err=insertDB(func(query string,args ...any)(sql.Result,error){return m.db.ExecContext(ctx,query,args...)})
