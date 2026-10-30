@@ -467,7 +467,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
             <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
             <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
             <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
-            <dt>Laufzeitstatus</dt><dd>{config.runtime?.state || "Deaktiviert"}{config.runtime?.connected ? " · verbunden" : ""}</dd>
+            <dt>Laufzeitstatus</dt><dd>{config.runtime?.state === "mqtt_verbunden_observer_aus" ? "MQTT verbunden, Observer deaktiviert" : (config.runtime?.state || "Deaktiviert")}{config.runtime?.connected && config.runtime?.state !== "mqtt_verbunden_observer_aus" ? " · verbunden" : ""}</dd>
             <dt>Empfangene MQTT-Nachrichten</dt><dd>{config.runtime?.received ?? 0}</dd>
             <dt>Verwaltung</dt><dd>{config.managed_via === "admin_gui_2fa" ? "Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung" : "Nicht verfügbar"}</dd>
           </dl> : <p>Dienststatus wird geladen.</p>}
