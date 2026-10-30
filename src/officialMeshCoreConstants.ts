@@ -16,6 +16,7 @@ export const officialMeshCoreConstants = {
   StatsTypes: { Core:0, Radio:1, Packets:2 },
   CommandCodes: {
     AppStart: 1,
+    SendTxtMsg: 2,
     GetContacts: 4,
     GetDeviceTime: 5,
     SyncNextMessage: 10,
