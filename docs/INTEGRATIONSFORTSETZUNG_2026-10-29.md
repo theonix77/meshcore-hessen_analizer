@@ -376,3 +376,12 @@ Commit `8383ff0`:
 - **Nicht durchgeführt:** vollständige `tsc -b`-/Vite-/Vitest-/Playwright-/Go-/MariaDB-Suite oder Hardwaretest. Die Repo-Testdateien sind eingecheckt, **nicht als bestanden zu bezeichnen**.
 - Der Quellcode von Mesh Health Check hat im geprüften Stand keine nachgewiesene Lizenz; daraus wurden keine Textblöcke übernommen. Originale MeshCore-SDK-Referenz ist MIT mit vorhandenen Fremdlizenzhinweisen.
 - Nächster Schritt: vollständige Tests, danach Priorität für die verbleibende, ausdrücklich autorisierte MHC-Kanalcode-/Gruppentext-Korrelation und die Restparität aller sechs Originalquellen.
+
+## Offizielles MeshCore-SDK – manueller, inhaltsfreier Warteschlangenabruf (30.10.2026)
+
+- Der offizielle MIT-SDK-Datenweg `SYNC_NEXT_MESSAGE=10` sowie die Antwortcodes 7/8/10/16/17 sind in den bestehenden `NodeClient` integriert.
+- Die Oberfläche ruft nach ausdrücklichem Nutzerklick **genau einen** Warteschlangeneintrag ab. Es gibt kein automatisches Leeren und keinen Hintergrundabruf.
+- `localMessageMetadata.ts` verarbeitet ausschließlich Format, Kontakt-/Kanalart, Texttyp, Bytezahl, direkte/Flood-Routingangabe, Senderzeit und – bei V3 – SNR. Nachrichtentext und Kontaktpräfix werden nicht dekodiert, zurückgegeben, gespeichert oder exportiert.
+- Kanal-Datagramme verwenden weiterhin den bereits integrierten, ebenfalls inhaltsfreien 0x1B-Pfad. Ein leeres Warteschlangenende erzeugt kein scheinbares Empfangsereignis.
+- Parser-, Privacy- und Node-Regressionen sind im Branch vorhanden. Sie sind ausschließlich für GitHub Actions vorgesehen und bis zu einem tatsächlich gestarteten grünen Lauf nicht als bestanden zu bezeichnen. Eine reale BLE-/USB-Geräteabnahme bleibt offen; ein manueller Abruf kann den jeweiligen Geräteeintrag als gelesen behandeln.
+
