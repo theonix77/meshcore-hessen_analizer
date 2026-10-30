@@ -29,6 +29,7 @@ type mhcActiveSession struct{
 type mhcMatcher struct{
  mu sync.Mutex
  active map[uint64]*mhcActiveSession
+ onComplete func(uint64)
 }
 const mhcMaxActive=4
 const mhcSessionLifetime=10*time.Minute
@@ -72,19 +73,27 @@ func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,n
  m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires}
  // The expiry timer wipes the key even if no MQTT packet, admin poll or
  // subsequent request ever touches the matcher again. No extra service.
- time.AfterFunc(time.Until(expires),func(){m.remove(id)})
+ time.AfterFunc(time.Until(expires),func(){
+  m.mu.Lock()
+  m.clearExpiredLocked(time.Now())
+  m.mu.Unlock()
+ })
  return nil
 }
 // Configuration reloads, shutdown and explicitly stopped listeners must not
 // keep an old channel decryption key alive.
-func (m *mhcMatcher) clear(){
- if m==nil{return}
+func (m *mhcMatcher) clear()[]uint64{
+ if m==nil{return nil}
  m.mu.Lock()
  defer m.mu.Unlock()
+ m.clearExpiredLocked(time.Now())
+ ids:=make([]uint64,0,len(m.active))
  for id,s:=range m.active{
+  ids=append(ids,id)
   for i:=range s.secret{s.secret[i]=0}
   delete(m.active,id)
  }
+ return ids
 }
 
 func (m *mhcMatcher) remove(id uint64){
@@ -100,6 +109,9 @@ func (m *mhcMatcher) clearExpiredLocked(now time.Time){
   if !s.expires.After(now){
    for i:=range s.secret{s.secret[i]=0}
    delete(m.active,id)
+   // A completed measurement MUST be durably recorded. If the database
+   // cannot confirm completion, history reports interrupted, not failure.
+   if m.onComplete!=nil{go m.onComplete(id)}
   }
  }
 }

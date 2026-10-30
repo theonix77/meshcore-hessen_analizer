@@ -162,7 +162,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   if parseErr!=nil||value==0{http.Error(w,"Ungültiger MHC-Seitencursor",400);return}
   before=value
  }
- sqlQuery:=`SELECT id,public_id,label,expected_observers,starts_at,ends_at,stopped_at FROM observer_mhc_sessions
+ sqlQuery:=`SELECT id,public_id,label,expected_observers,starts_at,ends_at,stopped_at,completed_at,interrupted_at FROM observer_mhc_sessions
  WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)`
  sqlArgs:=[]any{sess.id,retention}
  if before>0{
@@ -172,12 +172,12 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  sqlQuery+=" ORDER BY id DESC LIMIT 31"
  rows,e:=s.adminDB().QueryContext(ctx,sqlQuery,sqlArgs...)
  if e!=nil{http.Error(w,"MHC-Tests nicht verfügbar",503);return}
- type item struct{internal uint64;report mhcReport;start,end time.Time;stopped sql.NullTime}
+ type item struct{internal uint64;report mhcReport;start,end time.Time;stopped,completed,interrupted sql.NullTime}
  all:=[]item{}
  for rows.Next(){
   var value item
   var targets []byte
-  if e=rows.Scan(&value.internal,&value.report.ID,&value.report.Label,&targets,&value.start,&value.end,&value.stopped);e!=nil{break}
+  if e=rows.Scan(&value.internal,&value.report.ID,&value.report.Label,&targets,&value.start,&value.end,&value.stopped,&value.completed,&value.interrupted);e!=nil{break}
   value.report.ExpectedObservers,e=decodeStoredExpectedObservers(targets)
   if e!=nil{break}
   value.report.StartsAt=value.start.UTC().Format(time.RFC3339Nano)
@@ -196,7 +196,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  for i:=range all{
   value:=&all[i]
   listening:=s.integrations!=nil&&s.integrations.anyConnected()&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
-  if value.stopped.Valid{value.report.Status="stopped"}else if listening&&value.end.After(now){value.report.Status="listening"}else if value.end.After(now){value.report.Status="interrupted"}else{value.report.Status="finished"}
+  if value.stopped.Valid{value.report.Status="stopped"}else if value.interrupted.Valid{value.report.Status="interrupted"}else if value.completed.Valid{value.report.Status="finished"}else if listening&&value.end.After(now){value.report.Status="listening"}else{value.report.Status="interrupted"}
   observerData:=map[string]mhcObserverStatus{}
   for _,target:=range value.report.ExpectedObservers{
    status:="not_observed"

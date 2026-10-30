@@ -35,7 +35,18 @@ type integrationManager struct {
 }
 
 func newIntegrationManager(db *sql.DB) *integrationManager {
-	return &integrationManager{db: db, mhc: &mhcMatcher{}, status: integrationRuntimeStatus{State: "deaktiviert", UpdatedAt: time.Now().UTC().Format(time.RFC3339)}}
+	matcher:=&mhcMatcher{}
+ if db!=nil{
+  matcher.onComplete=func(id uint64){
+   ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second)
+   defer cancel()
+   _,_ = db.ExecContext(ctx,`UPDATE observer_mhc_sessions
+     SET completed_at=COALESCE(completed_at,UTC_TIMESTAMP(6))
+     WHERE id=? AND stopped_at IS NULL AND interrupted_at IS NULL
+       AND ends_at<=UTC_TIMESTAMP(6)`,id)
+  }
+ }
+ return &integrationManager{db: db, mhc: matcher, status: integrationRuntimeStatus{State: "deaktiviert", UpdatedAt: time.Now().UTC().Format(time.RFC3339)}}
 }
 func (s *server) integrationStatus() integrationRuntimeStatus {
 	if s.integrations == nil {
@@ -63,8 +74,21 @@ func (m *integrationManager) stop() {
 	m.set("deaktiviert", "", false)
 }
 func (m *integrationManager) stopClients() uint64 {
-	// Explicit opt-in decrypt authorization is cancelled on any MQTT reload.
-	if m.mhc!=nil{m.mhc.clear()}
+	// A reload invalidates all active channel decryption authorizations.
+ // Mark only actually active sessions as INTERRUPTED, not as completed.
+ if m.mhc!=nil{
+  ids:=m.mhc.clear()
+  if m.db!=nil{
+   for _,id:=range ids{
+    ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second)
+    _,_ = m.db.ExecContext(ctx,`UPDATE observer_mhc_sessions
+      SET interrupted_at=COALESCE(interrupted_at,UTC_TIMESTAMP(6)),
+          ends_at=LEAST(ends_at,UTC_TIMESTAMP(6))
+      WHERE id=? AND stopped_at IS NULL AND completed_at IS NULL`,id)
+    cancel()
+   }
+  }
+ }
 	m.mu.Lock()
 	old := m.clients
 	m.clients = nil
