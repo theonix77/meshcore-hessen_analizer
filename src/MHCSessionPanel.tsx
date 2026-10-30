@@ -1,4 +1,4 @@
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
 import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
@@ -21,6 +21,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[historyTruncated,setHistoryTruncated]=useState(false);
  const[historyCursor,setHistoryCursor]=useState("0");
  const[historyExpanded,setHistoryExpanded]=useState(false);
+ const historyRequest=useRef(0);
  const[busy,setBusy]=useState(false);
  const[notice,setNotice]=useState("");
  const[proofPhase,setProofPhase]=useState<"password"|"code"|"ready">("password");
@@ -74,30 +75,41 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  function refresh(){
+  const request=++historyRequest.current;
   return adminApi<unknown>("observer/mhc-sessions").then(validateMHCPage).then(page=>{
+   // An older refresh must never replace explicitly paginated evidence.
+   if(request!==historyRequest.current)return;
    setItems(page.sessions);setHistoryTruncated(page.has_more);
    setHistoryCursor(page.next_cursor);setHistoryExpanded(false);
-  }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
+  }).catch(e=>{
+   if(request===historyRequest.current)setNotice(e instanceof Error?e.message:String(e));
+  });
  }
  async function loadOlder(){
   if(busy||!historyTruncated||historyCursor==="0")return;
+  // Invalidates any outstanding periodic refresh BEFORE it can overwrite
+  // the append-only paginated history state.
+  const request=++historyRequest.current;
   setBusy(true);
   try{
    const page=validateMHCPage(await adminApi<unknown>("observer/mhc-sessions?before="+historyCursor));
+   if(request!==historyRequest.current)return;
    setItems(previous=>{
     const known=new Set(previous.map(x=>x.id));
     return [...previous,...page.sessions.filter(x=>!known.has(x.id))];
    });
    setHistoryTruncated(page.has_more);setHistoryCursor(page.next_cursor);
    setHistoryExpanded(true);
-  }catch(e){setNotice(e instanceof Error?e.message:String(e))}
+  }catch(e){
+   if(request===historyRequest.current)setNotice(e instanceof Error?e.message:String(e));
+  }
   finally{setBusy(false)}
  }
  useEffect(()=>{
   if(historyExpanded)return;
   void refresh();
   const timer=setInterval(()=>void refresh(),10000);
-  return()=>clearInterval(timer);
+  return()=>{clearInterval(timer);historyRequest.current++};
  },[historyExpanded]);
  async function requestStepUp(){
   if(busy||!proofPassword)return;
