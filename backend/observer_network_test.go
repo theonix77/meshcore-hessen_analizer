@@ -14,8 +14,8 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	fingerprint := bytes.Repeat([]byte{0x31}, 32)
 	for index, nodeHash := range [][]byte{bytes.Repeat([]byte{0x11}, 32), bytes.Repeat([]byte{0x22}, 32)} {
 		_, err := db.db.Exec(`INSERT INTO observer_observations
-			(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_timestamp,advert_clock_drift_seconds)
-			VALUES(?,?,?,?,?,4,?,?,101,?,?,2,TRUE,?,?)`, "observer-a", "HE", "meshcore/HE/observer-a/packets", now.Add(time.Duration(index)*time.Millisecond), fingerprint, -80+index, 4+index, nodeHash, []byte{0xaa}, 1_700_000_000+index, 42+index)
+			(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_timestamp,advert_clock_drift_seconds)
+			VALUES(?,?,?,?,?,4,?,?,?,101,?,?,2,TRUE,?,?)`, "observer-a", "HE", "meshcore/HE/observer-a/packets", now.Add(time.Duration(index)*time.Millisecond), fingerprint, index+1, -80+index, 4+index, nodeHash, []byte{0xaa}, 1_700_000_000+index, 42+index)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,17 +45,21 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	}
 	foundCollision := false
 	foundClockEvidence := false
+	foundFloodAdvert := false
+	foundDirectAdvert := false
 	for _, node := range result.Nodes {
 		if node.Role == 2 && node.ClockDriftSeconds != nil && node.ClockCheckedAt != "" {
 			foundClockEvidence = true
 		}
+		foundFloodAdvert = foundFloodAdvert || node.FloodAdverts == 1
+		foundDirectAdvert = foundDirectAdvert || node.DirectAdverts == 1
 	}
 	for _, collision := range result.Collisions {
 		if collision.Prefix == "aa" && collision.Nodes >= 2 {
 			foundCollision = true
 		}
 	}
-	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence {
+	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence || !foundFloodAdvert || !foundDirectAdvert {
 		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
 	}
 	if len(result.Edges) != 2 || result.Edges[0].Evidence == "" {
