@@ -1,0 +1,141 @@
+# Vollinventar und verbindliche Restlücken der sechs Referenzbereiche
+
+**Stand:** 30.10.2026  
+**Arbeitsbranch:** `assist/observer-complete-integration-20261028` / Draft-PR #7  
+**Zweck:** Quellbaumgestütztes Arbeitsinventar vor der weiteren Programmierung. Dieses Dokument ist kein Fertigstellungs- oder Testnachweis.
+
+## Methode und feste Grenzen
+
+Die Funktionsgruppen wurden direkt aus den GitHub-Bäumen der unten genannten, festgehaltenen Commits, ihren Routerdateien, Frontend-Routen und Protokollmodulen ermittelt. Eine Funktion gilt im Analyzer nur dann als abgedeckt, wenn Quelle, Parser/Adapter, Modell, lokale Verarbeitung oder REST/WebSocket, Oberfläche und erforderlicher Export/Regressionstest verbunden sind.
+
+Nicht übernommen werden private Kanaltexte oder Schlüssel, Serverentschlüsselung, erfundene Funkstrecken/Onlinezustände, Gerätekonfiguration ohne ausdrücklichen lokalen Bedienvorgang, produktive Observer-Aktivierung sowie GPL-/AGPL-/unlizenzierter Originalcode. Diese Grenzen entfernen keine zulässige Analysefunktion; sie bestimmen nur eine unabhängige, metadatensparsame Implementierung.
+
+## 1. CoreScope
+
+Quelle: `Kpa-clawbot/CoreScope@660cbbf5ff22177dd37b81de227a04f1977655f1`, GPL-3.0-or-later. Kein Originalcode wird in das MIT-Projekt kopiert.
+
+### Tatsächliche relevante Module und Oberflächen
+
+| Gruppe | Upstream-Module/Oberflächen | Upstream-API | Analyzerstand | Verbindliches Delta |
+|---|---|---|---|---|
+| Ingest/MQTT | `cmd/ingestor/{decoder,ingest_buffer,mqtt_watchdog,source_status,observer_fields,client_reception}.go` | `/api/mqtt/status`, WebSocket | TLS-MQTT, Mehrbroker, Allowlist, Status und geschützter Livefeed vorhanden | reale Laufzeitabnahme extern; kein neuer Codepfad nötig |
+| Pakete/Decoder | `decoder.go`, `packets.js`, `packet-filter.js`, `packet-helpers.js`, `path-inspector.js` | `GET /api/packets`, `GET /api/packets/{id}`, `POST /api/decode`, `POST /api/packets/observations`, `POST /api/paths/inspect` | öffentlicher Header, Typ/Route/Scope/Hashbreite/Pfad, Detail, Filter, Backfill, Beobachterperspektiven und Pfadkandidaten vorhanden | gemeinsame serverseitige Verteilungen für Pfadlänge/Hashbreite und Wiederholungskandidaten fehlen |
+| Nodes | `nodes.js`, `node-analytics.js`, `node-hop-analytics.js`, `reported-nodes.js` | `/api/nodes[/search]`, `/{pubkey}`, `/health`, `/paths`, `/analytics`, `/hop_analytics`, `/battery`, `/clock-skew`, `/reported` | verifizierte ADVERT-Nodes, Suche, Rollen, Verlauf, Heatmap, Observerperspektiven, Pfade/Hopposition und ADVERT-Uhrdrift vorhanden | serverseitige Batterie/Reported-Nodes ausgeschlossen, weil dafür keine freigegebenen öffentlichen Daten gespeichert werden; zulässige Reach-/Coverage-Zusammenfassung fehlt |
+| Nachbarn/Reach/Topologie | `neighbor_{builder,graph,api}.go`, `node-reach.go`, `node-reach*.js`, `hop-resolver.js` | `/api/nodes/{pubkey}/neighbors`, `/reach`, `/api/analytics/neighbor-graph`, `/api/resolve-hops` | belegbasierte Pfadkanten, Präfixkollisionen und Node-Pfadposition vorhanden | per Node zusammengefasste Empfangsreichweite zu Observern/Regionen sowie eindeutige/mehrdeutige Nachbarauflösung fehlen |
+| RX-Abdeckung | `rx_coverage.go`, `rx_coverage_gaps.go`, `rx-coverage.js` | `/api/rx-coverage`, `/api/nodes/{pubkey}/rx-coverage`, `/api/rx-leaderboard` | signierte Standortpunkte und Observerperspektiven vorhanden | belegbasierte Abdeckungs-/Lückenansicht ohne Flächen- oder Reichweitensimulation fehlt |
+| Analyse | `analytics.js`, `scope-audit.js`, `rf-params.js`, `observer-airtime.js`, `compare.js` | `/api/stats`, `/api/scope-stats`, `/api/scope-audit`, `/api/analytics/{roles,rf,topology,distance,hash-sizes,hash-collisions,subpaths,neighbor-graph,relay-airtime-share,retransmissions}`, `/api/rf-params` | Typ/Route/Scope/RSSI/SNR, Topologie, Kollisionen, Zeitreihen, Observervergleich vorhanden | Hash-/Pfadlängenmatrix, konservativer Wiederholungsdruck und zusammenhängender Scope-Audit-Export fehlen. Airtime/RF-Parameter sind ohne vertrauenswürdige Funkparameter nicht berechenbar und dürfen nicht erfunden werden |
+| Observer | `observers.js`, `observer-detail.js`, `observer-airtime.js` | `/api/observers`, `/{id}`, `/{id}/analytics`, `/{id}/metrics`, `/metrics/summary`, `/clock-skew` | Liste, Suche, Detail, Typ/Route/RF/Zeitreihe, Clock-Offset, Brokerquelle und Vergleich vorhanden | Coverage-/Reach-Kennzahlen pro Observer fehlen |
+| Karte | `map.js`, `route-view.js`, `map-estimated.js` | Nodes, Pfade, Reach/Coverage | reale ADVERT-Punkte, lokale Tracekarte und abstrakte Pfadtopologie vorhanden | keine geschätzten Standorte übernehmen; zulässige Empfangs-Coverage an bestätigten Punkten fehlt |
+| Kanäle/Audio/Account | `channels.js`, `channel-decrypt.js`, `audio*.js`, Account-/Benutzerverwaltung | Channel-, Audio-, Account-Endpunkte | lokale bewusste Kanaltexte; eigener sicherer Adminbereich | Serverentschlüsselung/private Texte und Audio-Lab fachlich/datenschutzrechtlich ausgeschlossen; fremde Accountverwaltung wird nicht dupliziert |
+
+## 2. liteScope
+
+Quelle: `RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, MIT. Adaptionen behalten den Lizenzhinweis.
+
+### Vollständige relevante Router- und Seitenliste
+
+Backend: `/ws`; `/api/packets`, `/packets/{hash}`; `/nodes`, `/nodes/{pubkey}`, `/packets`, `/rf`, `/overview`, `/clock-health`; `/observers`, `/observers/{id}`, `/{id}/analytics`; `/iatas`; `/decode`; Analytics `overview`, `packets-by-type`, `rf`, `activity`, `nodes-top`, `observers-top`, `snr-by-type`, `hashes`, `scope`, `scope-regions`, `map-heat`, `direct-links`, `channels`, `distance`, `clock-health`.
+
+Frontend: `Home`, `Packets`, `PacketTrace`, `Nodes`, `NodePage`, `Observers`, `Analytics`, `MapView`, `LiveMap`, `Decoder`, `Channels`, Spotlight-Suche; Detailpanels, HashMatrix, Regionsfilter und WebSocket-Stream.
+
+| Funktionsgruppe | Analyzerstand | Delta |
+|---|---|---|
+| Paketliste, Detail, Trace, Decoder, Suche/Filter, Livefeed | vorhanden | gemeinsame Hash-/Pfadlängen-/Wiederholungsanalyse ergänzen |
+| Nodes, RF, Übersicht, Clock-Health | vorhanden, inklusive signierter ADVERT-Uhr | Reach/Coverage-Zusammenfassung ergänzen |
+| Observer und Observeranalyse | vorhanden | Coverage-/Reach-Kennzahlen ergänzen |
+| Analytics Typ/RF/Aktivität/Toplisten/SNR/Hashes/Scope/Map-Heat | überwiegend vorhanden | ein zusammenhängender, exportierbarer Auditdatensatz für Hash/Pfad/Scope/Wiederholungen fehlt |
+| Direct links/Distance | direkte Funkverbindung und Distanz nicht aus vorhandenen Daten beweisbar | nicht erfinden; nur beobachtete Pfadfolge bzw. signierte Punkte anzeigen |
+| Channels | private Serverinhalte ausgeschlossen | kein Delta innerhalb der Freigabe |
+| Spotlight/Navigation | gemeinsame React-Navigation und Suche je Fachansicht vorhanden | kein zweiter Router/keine zweite App |
+
+## 3. MeshCore Beacon Server und Web
+
+Quellen: `MeshCore-Beacon/beacon-server@942115117bc3a08b45f8354d7712e7a6e53ba95d` und `beacon-web@e9b570bc...`, AGPL-3.0. Funktionalität wird unabhängig implementiert.
+
+### Tatsächliche API-Familien
+
+- Packets: Liste, Backfill, Detail.
+- Nodes: Liste, Detail, Beobachtungen, Nachbarn.
+- Brokers: Statusliste.
+- Observers: Liste, Directory, Detail, ADVERTs, Telemetrie, Aktivität.
+- IATA/Regions: Verzeichnis, Einzelregion, Border.
+- Routes: bekannte Routen, Cross-Region-Suche, Routensuche, Route Evidence.
+- Scopes: Liste und Detail.
+- Stats: Series, Overview, Observations, Signal, Paths, Observer Comparison, Payload Breakdown, Top Nodes/Observers/Advertisers/Talkers, Clock Drift, Radio Presets, Scopes, Node Types.
+- Traces: Tagliste und Detail.
+- WebSocket und Info.
+- Channels/Messages existieren upstream, bleiben für private Inhalte ausgeschlossen.
+
+### Tatsächliche Web-Oberflächen
+
+Packetliste/-detail/-investigation, Node-Tabelle/-detail, Observerseite/-vergleich, Kartenansicht/Packet-Flow, Route-Tabelle/-detail, Trace-Liste/-detail sowie Statistik-Tabs `Traffic`, `Paths`, `Scopes`, `Signal`, `Mesh`, `Observer`, `ClockDrift`, `CompareObservers`, `NeighbourGraph`, `Talkers`.
+
+| Gruppe | Analyzerstand | Delta |
+|---|---|---|
+| Packet/Backfill/Detail/Investigation | vorhanden | kein eigener zweiter Packet-Viewer |
+| Node/Observer/Compare/Broker | vorhanden | Reach/Coverage-Kennzahlen fehlen |
+| Routes/Paths/Traces | Pfadfolgen, Paketdrilldown, Trace-Tags und Health-Korrelation vorhanden | katalogisierte serverseitige Pfad-/Hashbreitenverteilung fehlt |
+| Stats Traffic/Signal/Scope/Mesh/Clock | Zeitreihe, RF, Typ/Route, Scope, Topologie und Clock vorhanden | konsolidierter Audit-/Exportdatensatz und konservativer Wiederholungsdruck fehlen |
+| Top advertisers | ADVERT-Empfänge und Flood/Direkt-Aufteilung vorhanden | kein Delta |
+| Top talkers | benötigt private/dekodierte Kanalnachrichten | ausgeschlossen |
+| Radio presets | keine vertrauenswürdigen Observer-Radioparameter gespeichert | keine Werte erfinden |
+| Borders/IATA | bestehende Hessen-Netzplanung nicht duplizieren | nur vorhandene Regioncodes und signierte Punkte verwenden |
+
+## 4. Mesh Health Check
+
+Quelle: `yellowcooln/meshcore-health-check@8ac330b8206c94d2c5d5d0836939cf30207a283e`; kein Lizenztext, daher keine Codeübernahme.
+
+Relevante Kernfunktionen: Code-/Schlüsselnormalisierung, Kanalhashprüfung, Observernamen, Pfadhashbreite/-kodierung; Sessions erstellen/abrufen/retargeten; erwartete Observer; Empfangsbelege, Signal-/Latenzbewertung, Timeline, Verlauf, Share-Ansicht; Region-/Observerauswahl; nächste Observer aus Browserstandort; Observerkarte; WebSocket-Aktualisierung und PWA.
+
+| Funktion | Analyzerstand | Delta/Entscheidung |
+|---|---|---|
+| Testsitzung, manuelle Testkennung, HMAC-geprüfte Zuordnung | geschützt vorhanden | keine öffentliche Sitzung |
+| Zielobserver, empfangen/nicht empfangen/nicht bestimmbar | vorhanden | kein Delta |
+| RSSI/SNR, Zeiten/Latenz, Pfade, Historie, CSV/HTML-Bericht | vorhanden | kein Delta |
+| lokale Trace-Verknüpfung und gespeicherter Paketanker | vorhanden | kein Delta |
+| Region-/Observerauswahl | vorhanden | Coverage-/Reach-Kennzahlen unterstützen Auswahl noch nicht |
+| Browserstandort/nächste Observer | Observerstandorte sind nicht verlässlich vorhanden; Observer öffentlich verborgen | aus Sicherheits-/Evidenzgründen ausgeschlossen, bis ausdrücklich verifizierte Observerkoordinaten existieren |
+| öffentliche Share-/PWA-Sitzung | widerspricht verborgenem Observer/Adminbereich | ausgeschlossen |
+| private Kanaldecodierung | nur kurzlebig in ausdrücklich autorisierter Admin-Testsitzung, kein Klartext gespeichert | vorhanden innerhalb der engeren Freigabe |
+
+## 5. Offizielle MeshCore-SDKs und Protokolle
+
+Quellen: `meshcore-dev/meshcore.js@26193c059fcd1d0524f1ad5b19fd88287ecc5c61`, `meshcore-dev/meshcore_py@105f407b85b19709ffff8616d3bf1e83b79c0b9a`, MIT.
+
+| SDK-Familie | Analyzerstand | Delta/Entscheidung |
+|---|---|---|
+| BLE/WebSerial, Framing, Lifecycle | vorhanden | Hardwareabnahme extern |
+| Geräteinfo, Batterie, Uhr, Stats | vorhanden | kein Delta |
+| Kontakte, ADVERT/Änderung/Löschung | vorhanden | mutierende Kontaktverwaltung nicht Teil des Analyzers |
+| Trace | vorhanden mit Tag/Auth/Hashbreite/Pfad/SNR | Hardwareabnahme extern |
+| Status/Telemetrie | manuell, zielgebunden, browserlokal vorhanden | Hardwareabnahme extern |
+| Nachrichten/Kanaldatagramme | Metadaten und bewusster Einzelabruf; bewusster Textversand | keine private Historien-/Schlüsselspeicherung |
+| Binary Request `GetNeighbours` | Parser, Tagkorrelation und UI auf PR #7 implementiert, noch nicht abgenommen | Ergebnis mit Hashkollision/Route verbinden |
+| Signieren, Private-Key-Export/Import | nicht für Analyzerdiagnose erforderlich; Geheimnisrisiko | ausgeschlossen |
+| Radio-, TX-, Zeit-, Kanal-, Flood-Scope- und Firmwaremutation | automatische Änderung ausdrücklich verboten | nicht implementieren |
+| TCP/Node.js/Python-Transport | Browserprodukt nutzt BLE/Serial; Serverobserver nutzt MQTT | keine zusätzliche Laufzeitpflicht |
+
+## 6. HopRadar
+
+Keine bestätigte GitHub-Codebasis/Lizenz. Deshalb ausschließlich Funktionsreferenz, keine Quellcodeübernahme.
+
+| Öffentliche Funktionsgruppe | Analyzerstand | Delta |
+|---|---|---|
+| eigener Node BLE/USB | vorhanden | Hardwareabnahme |
+| Kontakt-/Repeaterwahl und frei geordnete Route | vorhanden | SDK-Nachbarpräfixe eindeutig/mehrdeutig mit lokalen Kontakten verbinden |
+| manueller Trace, Timeout, Hop-/End-SNR | vorhanden | Hardwareabnahme |
+| RX-Monitor/Pfadradar | vorhanden | kein Delta |
+| Karte | reale Kontakte/Tracewerte vorhanden | keine Planung/erfundene Strecke |
+| Historie, Vergleich, Export, Diagnosebericht | vorhanden | kein Delta |
+
+## Verbindliche Implementierungspakete aus diesem Inventar
+
+Die folgenden Pakete werden in dieser Reihenfolge abgearbeitet; kleine Einzelwidgets gelten nicht als Abschluss:
+
+1. **Gemeinsame Paket-/Routing-Auditdaten:** Hashbreiten- und Pfadlängenmatrix, Paket-/Routenverteilung, konservative Wiederholungskandidaten, Scope-Audit, Zeitfenster, REST, GUI, CSV/JSON und Tests.
+2. **Reach-/Coverage-/Nachbar-Evidenz:** pro verifiziertem Node und Observer tatsächliche Empfangsregionen/-stationen, belegte Zeitfenster, Pfadnachbarschaften, Mehrdeutigkeit, Karte/Tabelle und Export; keine Reichweitensimulation.
+3. **Quellenübergreifende Verknüpfung:** Paketdetail → Pfad/Node/Observer/Health; Node → Paket/Pfad/Reach; SDK-`GetNeighbours` → lokale Kontakt-/Hashkollision → freiwillige Hoproute.
+4. **UI-/Filter-/Export-Parität:** einheitliche Zeit-, Typ-, Route-, Scope-, Observer-, Node- und Hashfilter sowie sichere Exporte für die neuen Datenwege.
+5. **Abschließender Funktionsabgleich:** alle oben aufgeführten zulässigen Gruppen gegen Codepfade und Regressionstests; externe Hardware-, SMTP-, Hosting- und produktive MQTT-Abnahme bleiben getrennt offen.
+
+Nicht programmierbare Punkte sind oben mit konkreter Daten-, Sicherheits- oder Lizenzursache festgelegt; sie werden nicht durch Fantasiedaten ersetzt.
