@@ -1,4 +1,5 @@
 import { packet, signed, unhex } from "./protocol";
+import {publicDatagramMetadata} from "./privacy";
 import type { LocalEvent } from "./node";
 // Only RX_LOG frames are accepted. Import can never complete a pending live trace.
 export function importRecording(input: string): LocalEvent[] {
@@ -48,6 +49,8 @@ export function importRecording(input: string): LocalEvent[] {
       if (e.uncertainty!==undefined &&
           (typeof e.uncertainty!=="string"||e.uncertainty.length>300))
         throw Error("Ungültige Messunsicherheit.");
+      const datagram = e.datagram === undefined ? undefined : publicDatagramMetadata(e.datagram);
+      if (e.datagram !== undefined && datagram === undefined) throw Error("Ungültige Kanal-Datagramm-Metadaten.");
       const snr = e.snr, rssi=e.rssi;
       // Companion RX_LOG represents SNR as a signed quarter-dB byte and
       // RSSI as a signed byte. Imports may not claim physically unencodable
@@ -69,7 +72,8 @@ export function importRecording(input: string): LocalEvent[] {
           "Historische Datei; Herkunft und ursprünglicher Zeitpunkt nicht unabhängig verifiziert.",
         ...(snr!==undefined?{snr:snr as number}:{}),
         ...(rssi!==undefined?{rssi:rssi as number}:{}),
-        ...(parsedPacket?{packet:parsedPacket}:{})
+        ...(parsedPacket?{packet:parsedPacket}:{}),
+        ...(datagram?{datagram}:{})
       };
     });
   }
