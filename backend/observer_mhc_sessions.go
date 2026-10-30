@@ -65,6 +65,11 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
  if !secureMHCRequest(r){http.Error(w,"Testkanalgeheimnis nur über HTTPS",403);return}
  if s.integrations==nil||s.integrations.mhc==nil{http.Error(w,"Observer-Dienst nicht verfügbar",503);return}
+ // Serialize the authorization+DB commit+ephemeral key install with MQTT
+ // reload/shutdown: otherwise a restart could clear sessions first, then a
+ // late request could add a key after the old connection was removed.
+ s.integrations.reloadMu.Lock()
+ defer s.integrations.reloadMu.Unlock()
  if !s.integrations.anyConnected(){http.Error(w,"Kein aktiver Observer-MQTT-Broker; Test kann keine Empfangsnachweise liefern",409);return}
  var observerEnabled bool
  if err:=s.adminDB().QueryRowContext(r.Context(),"SELECT observer_enabled FROM integration_settings WHERE id=1").Scan(&observerEnabled);err!=nil{
