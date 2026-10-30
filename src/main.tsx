@@ -141,7 +141,7 @@ function App() {
       setError("Observer-Kennung ist nicht mit einem vollständigen, lokal bekannten Repeater-Public-Key identisch. Keine Hop-Route erstellt.");
       return;
     }
-    choose(station as Station);
+    choose(station);
   },[choose,node]);
   const stations = node.stations.filter((s) =>
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
