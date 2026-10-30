@@ -59,7 +59,7 @@ func mhcChannelHashKey(secret []byte)[]byte{
 }
 func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,now time.Time)error{
  if m==nil||id==0||!mhcMarkerPattern.MatchString(code)||!validMHCSecret(secret)||
-  !expires.After(now)||expires.After(now.Add(mhcSessionLifetime+time.Second)){
+  !expires.After(now)||expires.After(now.Add(mhcSessionLifetime+time.Second))||!expires.After(time.Now()){
   return errors.New("ungültige oder abgelaufene Testkanal-Sitzung")
  }
  m.mu.Lock()
@@ -72,7 +72,7 @@ func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,n
  m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires}
  // The expiry timer wipes the key even if no MQTT packet, admin poll or
  // subsequent request ever touches the matcher again. No extra service.
- time.AfterFunc(expires.Sub(now),func(){m.remove(id)})
+ time.AfterFunc(time.Until(expires),func(){m.remove(id)})
  return nil
 }
 // Configuration reloads, shutdown and explicitly stopped listeners must not

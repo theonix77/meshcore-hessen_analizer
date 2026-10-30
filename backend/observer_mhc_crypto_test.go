@@ -46,7 +46,7 @@ func TestMHCAuthenticatedGroupTextMatchesOnlyOwnExplicitTestMarker(t *testing.T)
  if !ok||mhcGroupTextMatches(future,futureMeta,secret,"MHC-123ABC",now){t.Fatal("unknown payload version accepted")}
 }
 func TestMHCSessionsExpireAndZeroizeChannelSecret(t *testing.T){
- now:=time.Date(2026,time.October,29,16,0,0,0,time.UTC)
+ now:=time.Now().UTC()
  secret:=[]byte("0123456789ABCDEF0123456789ABCDEF")
  m:=&mhcMatcher{}
  if err:=m.add(1,"MHC-ABCDEF",secret,now.Add(5*time.Minute),now);err!=nil{t.Fatal(err)}
@@ -123,4 +123,14 @@ func TestMHCGroupTextAgainstIndependentNodeCryptoGoldenVector(t *testing.T){
  if mhcGroupTextMatches(shortened,meta,key,"MHC-A1B2C3",now){
   t.Fatal("non-aligned truncated AES ciphertext accepted")
  }
+}
+
+func TestMHCRejectsExpiredWallClockSessionEvenWhenStaleClockClaimed(t *testing.T){
+ now:=time.Now().UTC()
+ key:=[]byte("0123456789ABCDEF")
+ m:=&mhcMatcher{}
+ if err:=m.add(11,"MHC-123456",key,now.Add(-time.Second),now.Add(-5*time.Minute));err==nil{
+  t.Fatal("already expired session was activated by stale caller time")
+ }
+ if m.activeCount(now)!=0{t.Fatal("expired session stored key")}
 }
