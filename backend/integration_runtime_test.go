@@ -254,6 +254,9 @@ func TestMHCInterruptedOnTransientStorageFailure(t *testing.T) {
 func TestMHCRequiresSUBACKFromEveryBroker(t *testing.T) {
  db, _ := fixture(t)
  caPEM, cert := mqttTestCertificate(t)
+ allowLowQoS := make(chan struct{})
+ var releaseLowQoS sync.Once
+ defer releaseLowQoS.Do(func(){close(allowLowQoS)})
  type localBroker struct {
   address string
   shutdown func()
@@ -275,6 +278,7 @@ func TestMHCRequiresSUBACKFromEveryBroker(t *testing.T) {
    if _, err = conn.Write([]byte{0x20, 0x02, 0x00, 0x00}); err != nil { return }
    kind, body, err := readMQTTPacket(reader)
    if err != nil || kind != 0x82 || len(body) < 2 { return }
+   if granted == 0x00 { <-allowLowQoS } // wait until the first broker is confirmed
    _, _ = conn.Write([]byte{0x90, 0x03, body[0], body[1], granted})
    <-done
   }()
@@ -304,16 +308,28 @@ func TestMHCRequiresSUBACKFromEveryBroker(t *testing.T) {
  defer cancel()
  if err := manager.reload(ctx); err != nil { t.Fatal(err) }
  deadline := time.Now().Add(3*time.Second)
+ firstConfirmed := false
  for time.Now().Before(deadline) {
   manager.mu.Lock()
-  firstConfirmed := len(manager.subscriptionReady) == 2 && manager.subscriptionReady[0]
+  firstConfirmed = len(manager.subscriptionReady) == 2 && manager.subscriptionReady[0]
+  manager.mu.Unlock()
+  if firstConfirmed { break }
+  time.Sleep(20*time.Millisecond)
+ }
+ if !firstConfirmed { t.Fatal("first broker did not confirm QoS 1 subscription") }
+ // Now the second broker replies with QoS 0. This ordering avoids races
+ // between the two OnConnect callbacks overwriting their status strings.
+ releaseLowQoS.Do(func(){close(allowLowQoS)})
+ deadline = time.Now().Add(3*time.Second)
+ for time.Now().Before(deadline) {
+  manager.mu.Lock()
   secondConfirmed := len(manager.subscriptionReady) == 2 && manager.subscriptionReady[1]
   manager.mu.Unlock()
   if manager.allObserverSubscriptionsReady() || secondConfirmed {
    t.Fatal("a QoS 0 broker was accepted as complete MHC reception coverage")
   }
-  if firstConfirmed && manager.snapshot().State == "fehler" { return }
+  if manager.snapshot().State == "fehler" { return }
   time.Sleep(20*time.Millisecond)
  }
- t.Fatalf("no confirmed QoS1/failed QoS0 distinction: %+v", manager.snapshot())
+ t.Fatalf("QoS 0 SUBACK not rejected: %+v", manager.snapshot())
 }
