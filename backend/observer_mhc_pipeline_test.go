@@ -186,3 +186,19 @@ func TestMHCManualStopDoesNotBecomeCompletedNegativeTest(t *testing.T){
   t.Fatalf("migration 021 absent: %d %v",count,err)
  }
 }
+
+func TestMQTTReloadRevokesEveryEphemeralMHCChannelSecret(t *testing.T){
+ manager:=newIntegrationManager(nil)
+ now:=time.Now().UTC()
+ key:=[]byte("0123456789ABCDEF")
+ if err:=manager.mhc.add(123,"MHC-123ABC",key,now.Add(time.Minute),now);err!=nil{t.Fatal(err)}
+ manager.mhc.mu.Lock()
+ entry:=manager.mhc.active[123]
+ manager.mhc.mu.Unlock()
+ if entry==nil{t.Fatal("missing active test key")}
+ manager.reloadMu.Lock()
+ manager.stopClients()
+ manager.reloadMu.Unlock()
+ if manager.mhc.activeCount(now)!=0{t.Fatal("MQTT reconfiguration retained active group decrypt sessions")}
+ for _,b:=range entry.secret{if b!=0{t.Fatal("MQTT reconfiguration failed to zeroize key material")}}
+}
