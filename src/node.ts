@@ -20,6 +20,7 @@ import {measureCompanionClock,type LocalCompanionClock} from "./localCompanionCl
 import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./localChannels";
 import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from "./localDeviceStats";
 import {decodeLocalChannelDatagram,type LocalChannelDatagram} from "./localChannelDatagram";
+import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -258,6 +259,22 @@ export class NodeClient {
           ". Kein Inhalt, Absender oder bestätigter Pfad gespeichert.",
           {snr, datagram});
       }
+      if ([
+        Official.ResponseCodes.ContactMsgRecv,
+        Official.ResponseCodes.ChannelMsgRecv,
+        Official.ResponseCodes.ContactMsgRecvV3,
+        Official.ResponseCodes.ChannelMsgRecvV3,
+      ].includes(b[0] as never)) {
+        const metadata=decodeLocalMessageMetadata(b);
+        const route=metadata.route==="direct"?"direkt":metadata.pathHops+" Hop(s) laut Companion";
+        this.event(
+          metadata.kind==="contact"?"Kontakt-Nachrichtenmetadaten":"Kanal-Nachrichtenmetadaten",
+          "Manuell abgerufene Nachricht: "+metadata.textBytes+
+          " Inhaltsbyte(s) verworfen, Typ "+metadata.textType+", "+route+
+          ", Senderzeit "+metadata.senderTimestamp+". Kein Text oder Kontaktpräfix gespeichert.",
+          metadata.snr===undefined?{}:{snr:metadata.snr},
+        );
+      }
       if (b[0] === Official.PushCodes.MessagesWaiting)
         this.event(
           "Nachricht",
@@ -340,7 +357,7 @@ export class NodeClient {
         this.event("Kontaktgrenze", "Der Companion meldet eine volle Kontaktliste.");
       // Only a successfully parsed frame from the current transport updates
       // this timestamp; import and historical recordings never touch it.
-      if ([Official.ResponseCodes.Contact,Official.ResponseCodes.EndOfContacts,Official.ResponseCodes.SelfInfo,Official.ResponseCodes.DeviceInfo,Official.ResponseCodes.ChannelDataRecv,...Object.values(Official.PushCodes)].some(code=>code===b[0]))
+      if ([Official.ResponseCodes.Contact,Official.ResponseCodes.EndOfContacts,Official.ResponseCodes.SelfInfo,Official.ResponseCodes.DeviceInfo,Official.ResponseCodes.ContactMsgRecv,Official.ResponseCodes.ChannelMsgRecv,Official.ResponseCodes.NoMoreMessages,Official.ResponseCodes.ContactMsgRecvV3,Official.ResponseCodes.ChannelMsgRecvV3,Official.ResponseCodes.ChannelDataRecv,...Object.values(Official.PushCodes)].some(code=>code===b[0]))
         this.lastReceivedAt=new Date().toISOString();
     } catch (e) {
       this.event("Protokollfehler", String(e));
@@ -355,6 +372,32 @@ export class NodeClient {
   }
   traceCapabilities() { return traceCapabilities(this.deviceInfo); }
   supportsMultibyte() { return this.traceCapabilities().confirmedMultibyte; }
+  /** Manually fetch exactly one queued item. Message text and contact prefix are discarded. */
+  async readNextMessageMetadata():Promise<"empty"|"message"|"datagram">{
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Nachrichtenmetadaten nur mit kompatiblem verbundenen Companion lesbar.");
+    if(this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; keine Nachricht abgerufen.");
+    this.busy=true;this.emit();
+    try{
+      const accepted=[
+        Official.ResponseCodes.ContactMsgRecv,
+        Official.ResponseCodes.ChannelMsgRecv,
+        Official.ResponseCodes.NoMoreMessages,
+        Official.ResponseCodes.ContactMsgRecvV3,
+        Official.ResponseCodes.ChannelMsgRecvV3,
+        Official.ResponseCodes.ChannelDataRecv,
+      ] as number[];
+      const frame=await this.request(
+        new Uint8Array([Official.CommandCodes.SyncNextMessage]),
+        b=>accepted.includes(b[0]),
+      );
+      if(frame[0]===Official.ResponseCodes.NoMoreMessages)return "empty";
+      if(frame[0]===Official.ResponseCodes.ChannelDataRecv)return "datagram";
+      return "message";
+    }finally{this.busy=false;this.emit();}
+  }
+
   /** Official GET_STATS: local-only counters, no radio command. */
   async readDeviceStats(type:StatsType):Promise<LocalCompanionStats>{
     if(!this.connected || !this.transport || this.protocol<3)
