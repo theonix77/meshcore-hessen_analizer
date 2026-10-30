@@ -264,7 +264,7 @@ export class NodeClient {
         Official.ResponseCodes.ChannelMsgRecv,
         Official.ResponseCodes.ContactMsgRecvV3,
         Official.ResponseCodes.ChannelMsgRecvV3,
-      ].includes(b[0] as never)) {
+      ].some(code=>code===b[0])) {
         const metadata=decodeLocalMessageMetadata(b);
         const route=metadata.route==="direct"?"direkt":metadata.pathHops+" Hop(s) laut Companion";
         this.event(
