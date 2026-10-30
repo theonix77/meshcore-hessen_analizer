@@ -45,7 +45,7 @@ it("zeigt Kanal-Datagramm-Metadaten ohne Rohdaten in derselben Monitoroberfläch
  expect(html).toContain("Datentyp 0x");
  expect(html).toContain("1234");
  expect(html).toContain("kodierte Pfadlänge");
- expect(html).toContain("kein Absender- oder Weiterleitungsbeleg");
+ expect(html).toContain("Kein Absender- oder Weiterleitungsbeleg.");
  expect(html).not.toContain("PRIVATE_CHANNEL_PAYLOAD");
  expect(html).not.toContain('aria-label="Öffentliche Paketabschnitte"');
 });
