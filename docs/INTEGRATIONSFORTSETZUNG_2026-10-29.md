@@ -1,3 +1,13 @@
+## 30.10.2026 – Korrektur: kein verlustbehafteter MQTT-DUP-Fingerprintabgleich
+
+**Implementiert in PR #7:** Der bisherige Quasi-Deduplizierungspfad in `backend/observer_ingest.go` wird nicht mehr verwendet. Er verwarf jede mit DUP markierte MQTT-Zustellung, wenn innerhalb eines Tages schon eine Beobachtung mit gleicher Brokerquelle, Observerkennung, Topic und Frame-Hash gespeichert war. Das konnte echte wiederholte Funkempfänge derselben Quelle mit unterschiedlichem RSSI/SNR auslöschen. Der Nachweis der getrennten Brokeridentität allein genügte nicht.
+
+Gemäß **OASIS MQTT 3.1.1 §3.3.1.1** darf ein Empfänger aus DUP=1 nicht schließen, dass er die vorherige Kopie tatsächlich erhalten hat. Eine wiederkehrende Frame-Hashfolge ist ebenfalls keine eindeutige Empfangsereignis-ID. Daher wird aktuell jede autorisierte und validierte MQTT-Zustellung persistiert, auch bei DUP=1. Dies ist bewusst **at-least-once**, nicht „genau einmal pro Funkempfang“. Zählungen von MQTT-Beobachtungszeilen dürfen nicht als beweisbar einmalige Funkempfänge interpretiert werden. In einem Folgeausbau ist eine dauerhafte, vom Publisher belegbar stabile Ereignis-ID oder ein geeignet gesicherter Sitzungs-/Transportbezug für exakte Deduplizierung nötig. Keine erfundene Genau-einmal-Garantie.
+
+Die neuen Go-/MariaDB-Regressionen prüfen getrennte Broker, wiederholte gleiche Frame-Daten mit unterschiedlichen Empfangssignalen und konsequente Ablehnung ungültiger DUP-Zustellungen. **Nicht als ausgeführt behauptet:** kompletter Go-/MariaDB-Durchlauf, End-to-End-MQTT/Companion-Hardwareabnahme.
+
+Quellen: [OASIS MQTT 3.1.1 §3.3.1.1](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html#_Toc398718039).
+
 ## 30.10.2026 – Fortsetzung R1: MariaDB-Migrationswiederanlauf und isolierte Mehrbroker-Empfänge
 
 **Neu auf PR #7 implementiert (nach `e3618f48`):**
