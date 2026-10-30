@@ -24,6 +24,8 @@ type networkNode struct {
 	Name         string   `json:"name,omitempty"`
 	Latitude     *float64 `json:"latitude,omitempty"`
 	Longitude    *float64 `json:"longitude,omitempty"`
+	ClockDriftSeconds *int64 `json:"clock_drift_seconds,omitempty"`
+	ClockCheckedAt string `json:"clock_checked_at,omitempty"`
 }
 type networkEdge struct {
 	From         string `json:"from"`
@@ -103,7 +105,9 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
  (SELECT x.advert_name FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_name IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lat FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lat IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
- (SELECT x.advert_lon FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lon IS NOT NULL ORDER BY x.received_at DESC LIMIT 1)
+ (SELECT x.advert_lon FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lon IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
+ (SELECT x.advert_clock_drift_seconds FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_clock_drift_seconds IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
+ (SELECT x.received_at FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_clock_drift_seconds IS NOT NULL ORDER BY x.received_at DESC LIMIT 1)
  FROM observer_observations o WHERE o.received_at>=? AND o.advert_node_hash IS NOT NULL AND o.advert_verified=TRUE`
 	args := []any{since}
 	if role >= 0 {
@@ -123,7 +127,9 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		var ar, as sql.NullFloat64
 		var name sql.NullString
 		var lat, lon sql.NullFloat64
-		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as, &name, &lat, &lon); e != nil {
+		var drift sql.NullInt64
+		var clockChecked sql.NullTime
+		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as, &name, &lat, &lon, &drift, &clockChecked); e != nil {
 			break
 		}
 		if len(n.ID) != 64 {
@@ -141,6 +147,8 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		n.AverageSNR = sqlFloatOrNil(as)
 		n.Latitude = sqlFloatOrNil(lat)
 		n.Longitude = sqlFloatOrNil(lon)
+		if drift.Valid { value:=drift.Int64; n.ClockDriftSeconds=&value }
+		if clockChecked.Valid { n.ClockCheckedAt=clockChecked.Time.UTC().Format(time.RFC3339Nano) }
 		result.Nodes = append(result.Nodes, n)
 		if prefixNodes[n.Prefix] == nil {
 			prefixNodes[n.Prefix] = map[string]bool{}
