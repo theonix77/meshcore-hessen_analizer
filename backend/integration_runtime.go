@@ -29,6 +29,7 @@ type integrationManager struct {
 	mu         sync.Mutex
 	db         *sql.DB
 	clients    []mqtt.Client
+	subscriptionReady []bool // one confirmed QoS1 subscription per configured broker
 	generation uint64 // stale callbacks cannot change the new client's status
 	status     integrationRuntimeStatus
  mhc        *mhcMatcher
@@ -110,6 +111,7 @@ func (m *integrationManager) stopClients() uint64 {
 	m.mu.Lock()
 	old := m.clients
 	m.clients = nil
+	m.subscriptionReady = nil
 	m.generation++
 	current := m.generation
 	m.mu.Unlock()
@@ -135,6 +137,50 @@ func (m *integrationManager) anyConnected() bool {
 	}
 	return false
 }
+// Empty or partially subscribed broker sets are NEVER sufficient for a
+// negative MHC reception measurement. MQTT Connect() success is insufficient:
+// its QoS1 SUBACK must also have been received on every configured broker.
+func allSubscriptionFlagsReady(flags []bool) bool {
+ if len(flags) == 0 { return false }
+ for _, ok := range flags { if !ok { return false } }
+ return true
+}
+
+func (m *integrationManager) allObserverSubscriptionsReady() bool {
+ m.mu.Lock()
+ defer m.mu.Unlock()
+ if len(m.subscriptionReady) != len(m.clients) || !allSubscriptionFlagsReady(m.subscriptionReady) { return false }
+ for _, client := range m.clients {
+  if client == nil || !client.IsConnected() { return false }
+ }
+ return true
+}
+
+// Applied only by a handler for the current MQTT generation. No other
+// broker's successful SUBACK can conceal an unconfirmed subscription.
+func (m *integrationManager) setSubscriptionReady(generation uint64, index int, ready bool) bool {
+ m.mu.Lock()
+ defer m.mu.Unlock()
+ if m.generation != generation || index < 0 || index >= len(m.subscriptionReady) { return false }
+ wasReady := m.subscriptionReady[index]
+ m.subscriptionReady[index] = ready
+ fullyReady := len(m.clients) == len(m.subscriptionReady) && allSubscriptionFlagsReady(m.subscriptionReady)
+ anyConnected := false
+ for _, client := range m.clients {
+  if client != nil && client.IsConnected() { anyConnected = true } else { fullyReady = false }
+ }
+ m.status.Connected = anyConnected
+ if fullyReady {
+  m.status.State = "verbunden"
+  m.status.LastError = ""
+ } else {
+  m.status.State = "teilweise_verbunden"
+  m.status.LastError = "Nicht alle konfigurierten MQTT-Broker haben ein bestätigtes Abonnement"
+ }
+ m.status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+ return wasReady && !ready
+}
+
 func (m *integrationManager) setIfCurrent(generation uint64, state, problem string, connected bool) {
 	m.mu.Lock()
 	if m.generation == generation {
@@ -176,6 +222,9 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		return errors.New("keine gültige MQTT-Brokeradresse")
 	}
 	m.setIfCurrent(generation, "verbindet", "", false)
+	m.mu.Lock()
+	if m.generation == generation { m.subscriptionReady = make([]bool, len(brokers)) }
+	m.mu.Unlock()
 	connected := 0
 	for index, broker := range brokers {
 		broker, index := broker, index
@@ -196,6 +245,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			options.SetPassword(cfg.Password)
 		}
 		options.SetConnectionLostHandler(func(_ mqtt.Client, err error) {
+			m.setSubscriptionReady(generation, index, false)
 			m.setIfCurrent(generation, "teilweise_getrennt", safeIntegrationError(err), m.anyConnected())
             // Do not block the MQTT callback on a database transaction.
             // Once any configured broker drops, a complete MHC test is no
@@ -203,6 +253,9 @@ func (m *integrationManager) reload(ctx context.Context) error {
             go m.interruptMHCIfCurrent(generation)
 		})
 		options.SetOnConnectHandler(func(client mqtt.Client) {
+			if m.setSubscriptionReady(generation, index, false) {
+				go m.interruptMHCIfCurrent(generation)
+			}
 			if !m.isCurrent(generation) {
 				return
 			}
@@ -245,7 +298,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
                 go m.interruptMHCIfCurrent(generation)
 				return
 			}
-			m.setIfCurrent(generation, "verbunden", "", true)
+			m.setSubscriptionReady(generation, index, true)
 		})
 		client := mqtt.NewClient(options)
 		m.mu.Lock()
