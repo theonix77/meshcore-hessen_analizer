@@ -25,6 +25,7 @@ import { LocalRxRadar } from "./LocalRxRadar";
 import { LocalChannelPanel } from "./LocalChannelPanel";
 import { LocalContactMessagePanel } from "./LocalContactMessagePanel";
 import { LocalContactStatusPanel } from "./LocalContactStatusPanel";
+import { LocalTelemetryPanel } from "./LocalTelemetryPanel";
 import { LocalDeviceStatsPanel } from "./LocalDeviceStatsPanel";
 import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
 import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
@@ -484,6 +485,7 @@ function App() {
             <LocalChannelPanel node={node} demo={demo}/>
             <LocalContactMessagePanel node={node} demo={demo}/>
             <LocalContactStatusPanel node={node} demo={demo}/>
+            <LocalTelemetryPanel node={node} demo={demo}/>
             <article className="panel">
               <h2>Lokale Einstellungen sichern</h2>
               <p className="caption">Exportiert ausschließlich öffentliche Stationskennungen und gespeicherte Routen. Keine Nachrichten, Schlüssel, Empfangslogs oder Kontakteinträge mit persönlichen Namen.</p>
