@@ -254,3 +254,43 @@ func TestMHCRestartNeverConvertsMissingReceiptsIntoCompletedFailure(t *testing.T
  }
  if !seenInterrupted||!seenCompleted{t.Fatalf("missing MHC test states: interrupted=%v finished=%v",seenInterrupted,seenCompleted)}
 }
+
+func TestMHCExpiryRecordsCompletedWindowBeforeNegativeEvidence(t *testing.T){
+ db,srv:=fixture(t)
+ var owner uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner);err!=nil{t.Skip("no admin fixture")}
+ id,_:=randomHex(16)
+ now:=time.Now().UTC()
+ end:=now.Add(300*time.Millisecond)
+ result,err:=db.db.Exec(
+  "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'complete duration','[\"HE-A\"]',?,?,?,UTC_TIMESTAMP(6))",
+  id,now,end,owner)
+ if err!=nil{t.Fatal(err)}
+ internal,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
+ manager:=newIntegrationManager(db.db)
+ if err:=manager.mhc.add(uint64(internal),"MHC-123ABC",[]byte("0123456789ABCDEF"),end,now);err!=nil{t.Fatal(err)}
+ deadline:=time.Now().Add(5*time.Second)
+ completed:=false
+ for time.Now().Before(deadline){
+  var finished sql.NullTime
+  if err:=db.db.QueryRow("SELECT completed_at FROM observer_mhc_sessions WHERE id=?",internal).Scan(&finished);err!=nil{t.Fatal(err)}
+  if finished.Valid{completed=true;break}
+  time.Sleep(25*time.Millisecond)
+ }
+ if !completed{t.Fatal("naturally finished test did not record completion in MariaDB")}
+ if manager.mhc.activeCount(time.Now().UTC())!=0{t.Fatal("expired key retained")}
+ report:=httptest.NewRecorder()
+ srv.listMHCTests(report,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions",nil),
+  adminSession{id:owner,role:"admin"})
+ if report.Code!=200{t.Fatalf("health report failed: %d %s",report.Code,report.Body.String())}
+ var resultList struct{Sessions []mhcReport `json:"sessions"`}
+ if err:=json.Unmarshal(report.Body.Bytes(),&resultList);err!=nil{t.Fatal(err)}
+ for _,item:=range resultList.Sessions{
+  if item.ID!=id{continue}
+  if item.Status!="finished"||len(item.Observers)!=1||item.Observers[0].Status!="not_observed"{
+   t.Fatalf("completed test needs explicit finished marker: %+v",item)
+  }
+  return
+ }
+ t.Fatal("finished test missing from session history")
+}
