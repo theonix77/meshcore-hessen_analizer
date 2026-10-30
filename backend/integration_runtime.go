@@ -73,22 +73,29 @@ func (m *integrationManager) stop() {
 	m.stopClients()
 	m.set("deaktiviert", "", false)
 }
-func (m *integrationManager) stopClients() uint64 {
-	// A reload invalidates all active channel decryption authorizations.
- // Mark only actually active sessions as INTERRUPTED, not as completed.
- if m.mhc!=nil{
-  ids:=m.mhc.clear()
-  if m.db!=nil{
-   for _,id:=range ids{
-    ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second)
-    _,_ = m.db.ExecContext(ctx,`UPDATE observer_mhc_sessions
+// The caller must hold reloadMu. A single lost broker or a failed
+// resubscription invalidates complete-window measurements, even if other
+// configured MQTT brokers remain connected.
+func (m *integrationManager) interruptActiveMHC(){
+ if m.mhc==nil{return}
+ ids:=m.mhc.clear()
+ if m.db==nil{return}
+ for _,id:=range ids{
+  ctx,cancel:=context.WithTimeout(context.Background(),3*time.Second)
+  _,_ = m.db.ExecContext(ctx,`UPDATE observer_mhc_sessions
       SET interrupted_at=COALESCE(interrupted_at,UTC_TIMESTAMP(6)),
           ends_at=LEAST(ends_at,UTC_TIMESTAMP(6))
       WHERE id=? AND stopped_at IS NULL AND completed_at IS NULL`,id)
-    cancel()
-   }
-  }
+  cancel()
  }
+}
+func (m *integrationManager) interruptMHCIfCurrent(generation uint64){
+ m.reloadMu.Lock()
+ defer m.reloadMu.Unlock()
+ if m.isCurrent(generation){m.interruptActiveMHC()}
+}
+func (m *integrationManager) stopClients() uint64 {
+ m.interruptActiveMHC()
 	m.mu.Lock()
 	old := m.clients
 	m.clients = nil
@@ -179,6 +186,10 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		}
 		options.SetConnectionLostHandler(func(_ mqtt.Client, err error) {
 			m.setIfCurrent(generation, "teilweise_getrennt", safeIntegrationError(err), m.anyConnected())
+            // Do not block the MQTT callback on a database transaction.
+            // Once any configured broker drops, a complete MHC test is no
+            // longer a defensible negative-reception measurement.
+            go m.interruptMHCIfCurrent(generation)
 		})
 		options.SetOnConnectHandler(func(client mqtt.Client) {
 			if !m.isCurrent(generation) {
@@ -220,6 +231,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			})
 			if !token.WaitTimeout(10*time.Second) || token.Error() != nil {
 				m.setIfCurrent(generation, "fehler", "MQTT-Abonnement fehlgeschlagen", false)
+                go m.interruptMHCIfCurrent(generation)
 				return
 			}
 			m.setIfCurrent(generation, "verbunden", "", true)
