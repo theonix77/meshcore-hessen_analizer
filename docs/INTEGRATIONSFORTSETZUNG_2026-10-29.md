@@ -401,3 +401,10 @@ Commit `8383ff0`:
 - Oberfläche und bewusste JSON-/CSV-Exporte kennzeichnen alle Werte als lokale Momentaufnahme. Eine Antwort ist kein dauerhafter Online-, Standort-, Weiterleitungs- oder Zustellnachweis.
 - Reine Parser-, Eigentums-, Zielrollen- und Node-Korrelationsregressionen sind eingecheckt. Ohne tatsächlich ausgeführte GitHub Actions oder reale Companion-/Funkhardware wird kein Testerfolg behauptet.
 
+## Offizielles MeshCore-SDK / HopRadar-Referenz – Kontakttelemetrie (30.10.2026)
+
+- `SEND_TELEMETRY_REQ=39` und `TELEMETRY_RESPONSE=0x8B` sind mit vollständiger Zielauswahl, Companion-ACK, Kennungspräfix-Korrelation, Antwortzeitfenster und lokaler UI verbunden.
+- Der Cayenne-LPP-Parser entspricht dem vom geprüften MIT-`meshcore.js@26193c0` tatsächlich unterstützten Teilumfang. Unbekannte Typen stoppen die Auswertung sichtbar; Rohpayload wird nicht persistiert.
+- Werte bleiben browserlokal und können bewusst als JSON/CSV exportiert werden. Gemeldete GPS-Daten sind nur eine Telemetrie-Momentaufnahme und kein bestätigter aktueller Standort.
+- Die Anfrage ist aktiv, einzeln bestätigt und nutzt dieselbe 15-Sekunden-Sendesperre. Ohne reale Funk- und ausgeführte GitHub-Actions-Abnahme wird kein Erfolg behauptet.
+
