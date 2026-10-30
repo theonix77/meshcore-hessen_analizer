@@ -1,3 +1,9 @@
+## 30.10.2026 – Unabhängige MQTT-/Observer-Schalter ohne unbeabsichtigten Mitschnitt
+
+**Zusätzliche Schutzkorrektur:** Die verbindliche Betreiberfreigabe erlaubt die ausdrücklich aktive **MQTT-Transportverbindung ohne aktivierten Observer**. Zuvor wurde auch in dieser Konstellation automatisch ein Observer-Paketabonnement eingerichtet und Funkempfangsmetadaten wurden in MariaDB geschrieben. `backend/integration_runtime.go` trennt diese Fälle jetzt: Mit `mqtt_enabled=true`, aber `observer_enabled=false`, darf der TLS-MQTT-Transport verbinden, es wird jedoch **kein** `SUBSCRIBE` auf Funkpaket-Topics ausgeführt und kein Observer-Mitschnitt gestartet. Der nur administrative Status lautet `mqtt_verbunden_observer_aus`; MHC-Tests bleiben ohne Observer-Abonnement technisch blockiert.
+
+Ein neuer TLS-Mockbroker-Test kontrolliert die tatsächlich gesendeten MQTT-Pakete: Auf erfolgreiches CONNECT darf bei ausgeschaltetem Observer kein SUBSCRIBE folgen. **Noch kein bestätigter nativer Testlauf**, keine produktive Änderung.
+
 ## 30.10.2026 – MHC-Receipt-SQL gegen verspätete Schreibvorgänge abgesichert
 
 **Zusätzlicher Endzustands-Guard:** `backend/observer_ingest.go` erlaubt die transaktionale MHC-Belegzuordnung nur noch bei einer zum Datenbankzeitpunkt wirklich laufenden Sitzung **ohne** `stopped_at`, `interrupted_at` und `completed_at`. Ein zuvor vom Matcher akzeptierter MHC-Frame darf bei einer verzögerten oder konkurrierenden SQL-Transaktion keine Quittung für eine bereits unterbrochene Sitzung erzeugen. Die Funk-Metadatenzeile wird weiterhin gespeichert; lediglich der unberechtigte MHC-Sitzungsbeleg wird unterdrückt. Ein neuer Go-/MariaDB-Fall reproduziert eine bereits gesetzte Unterbrechungsmarkierung bei weiterhin zukünftigem `ends_at`.
