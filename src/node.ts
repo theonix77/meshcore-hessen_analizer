@@ -21,6 +21,7 @@ import {parseLocalChannelInfo,encodeLocalChannelText,type LocalChannel} from "./
 import {decodeLocalCompanionStats,type LocalCompanionStats,type StatsType} from "./localDeviceStats";
 import {decodeLocalChannelDatagram,type LocalChannelDatagram} from "./localChannelDatagram";
 import {decodeLocalMessageMetadata} from "./localMessageMetadata";
+import {encodeLocalContactText} from "./localContactMessages";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -456,6 +457,26 @@ export class NodeClient {
     } finally {
       this.busy=false;this.emit();
     }
+  }
+
+  /** User-confirmed direct text to one exact local contact; never persisted. */
+  async sendContactText(contactKey:string,text:string):Promise<void>{
+    if(!this.connected || !this.transport || this.protocol<3)
+      throw Error("Direktnachricht benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy || this.active || this.pending)
+      throw Error("Gerät ist beschäftigt; Direktnachricht nicht versendet.");
+    const normalized=contactKey.trim().toLowerCase();
+    const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized);
+    if(matches.length!==1)
+      throw Error("Ziel muss genau einem vollständigen lokalen Kontakt entsprechen.");
+    if(Date.now()-this.lastSend<15000)
+      throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
+    const command=encodeLocalContactText(normalized,text,Math.floor(Date.now()/1000));
+    this.busy=true;this.lastSend=Date.now();this.emit();
+    try{
+      await this.request(command,b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
+      this.event("Nachricht","Direkttext an Companion übergeben; keine Funkzustellung bestätigt.");
+    }finally{this.busy=false;this.emit();}
   }
 
   /** User-confirmed channel text: a device OK is NOT an RF delivery receipt. */
