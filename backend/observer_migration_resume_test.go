@@ -22,29 +22,38 @@ func TestObserverDDLResumeAfterLostVersionMarker(t *testing.T){
  ctx:=context.Background()
  // Simulates a crash after ALTER TABLE 022 was committed, but before its
  // separate schema_version INSERT succeeded. Never drops existing columns.
- if _,err:=db.db.ExecContext(ctx,"DELETE FROM schema_version WHERE version=22");err!=nil{t.Fatal(err)}
+ if _,err:=db.db.ExecContext(ctx,"DELETE FROM schema_version WHERE version BETWEEN 18 AND 22");err!=nil{t.Fatal(err)}
  t.Cleanup(func(){
-  _,_ =db.db.Exec("INSERT IGNORE INTO schema_version(version,installed_at) VALUES(22,UTC_TIMESTAMP(6))")
+  for version:=18;version<=22;version++{
+   _,_ =db.db.Exec("INSERT IGNORE INTO schema_version(version,installed_at) VALUES(?,UTC_TIMESTAMP(6))",version)
+  }
  })
  if err:=migrate(ctx,db.db);err!=nil{t.Fatalf("already-applied DDL not recoverable: %v",err)}
  var count int
- if err:=db.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM schema_version WHERE version=22").Scan(&count);err!=nil||count!=1{
-  t.Fatalf("migration marker not recovered: count=%d err=%v",count,err)
+ if err:=db.db.QueryRowContext(ctx,"SELECT COUNT(*) FROM schema_version WHERE version BETWEEN 18 AND 22").Scan(&count);err!=nil||count!=5{
+  t.Fatalf("migration markers not recovered: count=%d err=%v",count,err)
  }
 }
 
 func TestObserverDDLPartialStateNeverMarkedComplete(t *testing.T){
- db,_:=fixture(t)
- ctx:=context.Background()
- // A synthetic migration shape with just one known pre-existing column
- // and one intentionally absent, without modifying the real test schema.
- shape,_:=observerMigrationExpected(22)
- if len(shape.columns)!=2{t.Fatal("required MHC completion columns changed")}
- if shape.columns[0].name!="completed_at"||shape.columns[1].name!="interrupted_at"{
-  t.Fatalf("unexpected migration layout: %+v",shape)
+ for _,tc:=range []struct{
+  name string
+  found,total int
+  applied,wantError bool
+ }{
+  {"none",0,3,false,false},
+  {"one_of_three",1,3,false,true},
+  {"two_of_three",2,3,false,true},
+  {"complete",3,3,true,false},
+  {"overflow",4,3,false,true},
+  {"negative",-1,3,false,true},
+  {"zero_total",0,0,false,true},
+ }{
+  t.Run(tc.name,func(t *testing.T){
+   applied,err:=observerDDLState(tc.found,tc.total)
+   if applied!=tc.applied||(err!=nil)!=tc.wantError{
+    t.Fatalf("observerDDLState(%d,%d)=%t,%v; want %t, error=%t",tc.found,tc.total,applied,err,tc.applied,tc.wantError)
+   }
+  })
  }
- // Wrong pre-existing column types and unexpected index ordering are checked
- // by observerMigrationAlreadyApplied using INFORMATION_SCHEMA.
- applied,err:=observerMigrationAlreadyApplied(ctx,db.db,22)
- if err!=nil||!applied{t.Fatalf("complete migration marked partial: %v, %t",err,applied)}
 }

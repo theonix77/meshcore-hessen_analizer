@@ -74,8 +74,18 @@ func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)
   found++
  }
  total:=len(expected.columns)+len(expected.indexes)
- if found!=0&&found!=total{
+ return observerDDLState(found,total)
+}
+
+// Pure, testable final guard. Any partially installed DDL must be surfaced
+// as an actionable repair state; do not retry ALTER TABLE or write a marker.
+func observerDDLState(found,total int)(bool,error){
+ if total<1||found<0||found>total{
+  return false,fmt.Errorf("ungültige Observer-DDL-Strukturzählung: %d/%d",found,total)
+ }
+ if found==0{return false,nil}
+ if found!=total{
   return false,fmt.Errorf("Schema nur teilweise vorhanden (%d von %d Strukturen); keine automatische Versionsfreigabe",found,total)
  }
- return found==total,nil
+ return true,nil
 }
