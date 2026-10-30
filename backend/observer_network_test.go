@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -20,7 +21,7 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 			t.Fatal(err)
 		}
 	}
-	path, _ := json.Marshal([]string{"aa", "bb", "cc"})
+	path, _ := json.Marshal([]string{"11", "bb", "cc"})
 	if _, err := db.db.Exec(`INSERT INTO observer_observations
 		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
 		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,9,12,?)`, now, fingerprint, path); err != nil {
@@ -62,7 +63,16 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence || !foundFloodAdvert || !foundDirectAdvert {
 		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
 	}
-	if len(result.Edges) != 2 || result.Edges[0].Evidence == "" {
+	if len(result.Edges) != 2 {
 		t.Fatalf("missing path evidence: %+v", result.Edges)
+	}
+	resolved := false
+	for _, edge := range result.Edges {
+		if edge.From == "11" && edge.FromNodeID == strings.Repeat("11", 32) && !edge.FromAmbiguous && edge.Evidence != "" {
+			resolved = true
+		}
+	}
+	if !resolved {
+		t.Fatalf("unique path prefix was not linked conservatively: %+v", result.Edges)
 	}
 }
