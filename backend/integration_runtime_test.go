@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/pem"
+	"errors"
 	"io"
 	"math/big"
 	"net"
@@ -227,5 +228,25 @@ func TestMQTTSubscriptionReadinessIsAllOrNothing(t *testing.T) {
  manager.setSubscriptionReady(9, 1, true)
  if manager.allObserverSubscriptionsReady() {
   t.Fatal("confirmed flags without broker clients accepted as live")
+ }
+}
+
+func TestMHCInterruptedOnTransientStorageFailure(t *testing.T) {
+ tests := []struct {
+  label string
+  err error
+  interrupt bool
+ } {
+  {"success", nil, false},
+  {"poison_json", errors.New("ungültiges MQTT-JSON"), false},
+  {"database_unavailable", errors.New("SQL connection reset"), true},
+  {"deadline", context.DeadlineExceeded, true},
+ }
+ for _, sample := range tests {
+  t.Run(sample.label, func(t *testing.T) {
+   if got := shouldInterruptMHCOnIngestError(sample.err); got != sample.interrupt {
+    t.Fatalf("interruption decision %v, want %v", got, sample.interrupt)
+   }
+  })
  }
 }
