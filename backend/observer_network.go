@@ -19,6 +19,8 @@ type networkNode struct {
 	Role         uint8    `json:"role"`
 	Observations int      `json:"observations"`
 	Observers    int      `json:"observers"`
+	FloodAdverts  int      `json:"flood_adverts"`
+	DirectAdverts int      `json:"direct_adverts"`
 	AverageRSSI  *float64 `json:"average_rssi,omitempty"`
 	AverageSNR   *float64 `json:"average_snr,omitempty"`
 	Name         string   `json:"name,omitempty"`
@@ -102,7 +104,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	if lastReception.Valid {
 		result.Status.LastReception = lastReception.Time.UTC().Format(time.RFC3339Nano)
 	}
-	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
+	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),SUM(CASE WHEN o.route_type IN (0,1) THEN 1 ELSE 0 END),SUM(CASE WHEN o.route_type IN (2,3) THEN 1 ELSE 0 END),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
  (SELECT x.advert_name FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_name IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lat FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lat IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lon FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lon IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
@@ -129,7 +131,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		var lat, lon sql.NullFloat64
 		var drift sql.NullInt64
 		var clockChecked sql.NullTime
-		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &last, &ar, &as, &name, &lat, &lon, &drift, &clockChecked); e != nil {
+		if e = rows.Scan(&n.ID, &n.Prefix, &n.Role, &n.Observations, &n.Observers, &n.FloodAdverts, &n.DirectAdverts, &last, &ar, &as, &name, &lat, &lon, &drift, &clockChecked); e != nil {
 			break
 		}
 		if len(n.ID) != 64 {
