@@ -137,7 +137,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
     expect(body.expected_observers).toEqual(["HE-A","HE-B"]);
     expect(body.marker).toMatch(/^MHC-[0-9A-F]{10}$/);
     started=true;
-    data={id:"e".repeat(32),marker:body.marker,status:"listening",ends_at:"2026-10-29T17:10:00Z"};
+    data={id:"e".repeat(32),marker:body.marker,status:"listening",ends_at:new Date(Date.now()+10*60_000).toISOString()};
    }else{
     data={sessions:[],has_more:false,next_cursor:"0"};
    }
