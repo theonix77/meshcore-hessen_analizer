@@ -47,3 +47,12 @@ export function decodeLocalNeighbours(frame:Uint8Array,expectedTag:number,prefix
  }
  return{total,prefixBytes,neighbours};
 }
+
+export function resolveLocalNeighbour(prefix:string,contacts:{key:string;name:string;type:number}[]){
+ const normalized=prefix.toLowerCase();
+ if(!/^[0-9a-f]{8,32}$/.test(normalized))return{state:"invalid" as const,matches:[]};
+ const matches=contacts.filter(contact=>contact.key.toLowerCase().startsWith(normalized));
+ if(matches.length===1)return{state:"unique" as const,matches};
+ if(matches.length>1)return{state:"ambiguous" as const,matches};
+ return{state:"unknown" as const,matches};
+}
