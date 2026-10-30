@@ -408,3 +408,10 @@ Commit `8383ff0`:
 - Werte bleiben browserlokal und können bewusst als JSON/CSV exportiert werden. Gemeldete GPS-Daten sind nur eine Telemetrie-Momentaufnahme und kein bestätigter aktueller Standort.
 - Die Anfrage ist aktiv, einzeln bestätigt und nutzt dieselbe 15-Sekunden-Sendesperre. Ohne reale Funk- und ausgeführte GitHub-Actions-Abnahme wird kein Erfolg behauptet.
 
+## HopRadar-Referenz – RX-Pfadradar Zeitfilter und Export (30.10.2026)
+
+- Der vorhandene browserlokale RX-Pfadradar besitzt jetzt wählbare Zeitfenster von 15/60 Minuten sowie 6/24 Stunden.
+- Weiterhin zählen ausschließlich echte lokale `LogRxData`-Ereignisse; Import- und Demodaten bleiben ausgeschlossen.
+- Der bewusste CSV-Export enthält ausschließlich die aktuell sichtbaren aggregierten Hashgruppen und ist gegen Tabellenformeln abgesichert.
+- Letzte Pfadhashes und lokale Präfixkandidaten bleiben ausdrücklich mögliche Zuordnungen, keine Identifikation eines Senders oder Beweis einer Funkstrecke.
+
