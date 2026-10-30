@@ -7,9 +7,9 @@ import { csvField } from "./storage";
 /** Uses only validated header metadata, never raw payloads or untrusted free text. */
 export function exportMonitorCsv(events: readonly LocalEvent[]): string {
   const rows=[
-    "Zeit;Ereignistyp;MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;DeviceInfo-Format (Legacy);Unsicherheit",
+    "Zeit;Ereignistyp;MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes;Herkunft;Quelle/Kennung;SNR;RSSI;Hinweis;Zeitbasis;Firmware;DeviceInfo-Format (Legacy);Unsicherheit;Datagramm-Kanal;Datagramm-Datentyp;Datagramm-Datenbytes;Datagramm-Empfang;Datagramm-Pfadbeschreibung",
     ...events.map(e=>{
-      const safe=publicEventMetadata(e),p=safe.packet;
+      const safe=publicEventMetadata(e),p=safe.packet,d=safe.datagram;
       const uncertainty=safe.timeBasis==="browser-receipt"
         ? "Browser-Empfangszeit, nicht unabhängig verifiziert"
         : "Aufzeichnungszeit oder Herkunft nicht unabhängig verifiziert";
@@ -20,7 +20,10 @@ export function exportMonitorCsv(events: readonly LocalEvent[]): string {
         safe.snr===undefined?"":String(safe.snr),
         safe.rssi===undefined?"":String(safe.rssi),safe.detail,
         safe.timeBasis,safe.firmware??"",
-        safe.protocolVersion===undefined?"":String(safe.protocolVersion),uncertainty
+        safe.protocolVersion===undefined?"":String(safe.protocolVersion),uncertainty,
+        d?String(d.channelIndex):"",d?"0x"+d.dataType.toString(16).padStart(4,"0"):"",
+        d?String(d.payloadBytes):"",d?d.route:"",
+        d?.route==="flood"?d.pathHops+" Hashpositionen x "+d.pathHashBytes+" Byte":""
       ];
       // Only SNR/RSSI are bypassed: publicEventMetadata has already verified
       // these are finite, in-range numeric measurements. A leading minus is
