@@ -1,6 +1,7 @@
 import type {LocalEvent} from "./node";
 import type {Station} from "./protocol";
 import {publicPacketMetadata} from "./privacy";
+import {csvField} from "./storage";
 
 export type LastHashObservation={
  hash:string;
@@ -43,4 +44,11 @@ export function localRxLastHashes(
  }
  return [...summary.values()].sort((a,b)=>b.receptions-a.receptions||
   b.lastReceivedAt.localeCompare(a.lastReceivedAt)||a.hash.localeCompare(b.hash));
+}
+
+
+export function localRxLastHashesCsv(rows:readonly LastHashObservation[]):string{
+ return ["hash;width_bytes;receptions;last_received_at;assignment;candidates",
+  ...rows.map(row=>[row.hash,row.width,row.receptions,row.lastReceivedAt,row.assignment,row.candidates.join(" | ")].map(value=>csvField(String(value))).join(";"))
+ ].join("\r\n");
 }
