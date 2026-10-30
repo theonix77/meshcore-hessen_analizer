@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -332,4 +333,57 @@ func TestMHCRequiresSUBACKFromEveryBroker(t *testing.T) {
   time.Sleep(20*time.Millisecond)
  }
  t.Fatalf("QoS 0 SUBACK not rejected: %+v", manager.snapshot())
+}
+
+func TestMQTTOnlyNeverSubscribesToObserverPackets(t *testing.T) {
+ db, _ := fixture(t)
+ caPEM, cert := mqttTestCertificate(t)
+ listener, err := tls.Listen("tcp", "127.0.0.1:0",
+  &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12})
+ if err != nil { t.Fatal(err) }
+ defer listener.Close()
+ done := make(chan error, 1)
+ go func() {
+  conn, err := listener.Accept()
+  if err != nil { done <- err; return }
+  defer conn.Close()
+  reader := bufio.NewReader(conn)
+  kind, _, err := readMQTTPacket(reader)
+  if err != nil || kind != 0x10 { done <- fmt.Errorf("CONNECT missing: kind=%02x err=%v", kind, err); return }
+  if _, err = conn.Write([]byte{0x20, 0x02, 0x00, 0x00}); err != nil { done <- err; return }
+  _ = conn.SetReadDeadline(time.Now().Add(900*time.Millisecond))
+  kind, _, err = readMQTTPacket(reader)
+  if err == nil {
+   done <- fmt.Errorf("MQTT-only mode unexpectedly sent packet type %02x", kind)
+   return
+  }
+  var networkError net.Error
+  if !errors.As(err, &networkError) || !networkError.Timeout() {
+   done <- fmt.Errorf("unexpected MQTT transport read error: %w", err)
+   return
+  }
+  done <- nil
+ }()
+ key := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+ t.Setenv("ANALYZER_CONFIG_KEY", key)
+ _, err = db.db.Exec(`INSERT INTO integration_settings
+ (id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at)
+ VALUES(1,TRUE,FALSE,?,?,?,?,?,'','',UTC_TIMESTAMP(6))
+ ON DUPLICATE KEY UPDATE mqtt_enabled=TRUE,observer_enabled=FALSE,
+ broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),
+ topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher='',password_cipher=''`,
+  "mqtts://"+listener.Addr().String(),"mqtt-only-client","observer-test","meshcore/+/packets",caPEM)
+ if err != nil { t.Fatal(err) }
+ manager := newIntegrationManager(db.db)
+ defer manager.stop()
+ ctx, cancel := context.WithTimeout(context.Background(),4*time.Second)
+ defer cancel()
+ if err := manager.reload(ctx); err != nil { t.Fatal(err) }
+ if err := <-done; err != nil { t.Fatal(err) }
+ if manager.allObserverSubscriptionsReady() {
+  t.Fatal("MQTT-only connection falsely marked Observer capture as ready")
+ }
+ if status := manager.snapshot(); status.State != "mqtt_verbunden_observer_aus" {
+  t.Fatalf("MQTT-only transport status was not distinguished: %+v", status)
+ }
 }
