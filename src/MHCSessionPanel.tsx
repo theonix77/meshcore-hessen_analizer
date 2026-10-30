@@ -229,15 +229,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppen-Empfang</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
-    <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
+    <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="stopped"?"Manuell abgebrochen":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
     <td>{item.receipts}</td>
     <td>{(()=>{const score=mhcCoverage(item);return <span>{score.observed}/{score.total} ausgewählte Ziel-Observer
       {score.percent===null?" · noch nicht abschließend bestimmbar":" · "+score.percent+" %"}
-      {score.interrupted?" · Test unterbrochen":score.provisional?" · laufende Messung":""}
+      {score.cancelled?" · manuell abgebrochen":score.interrupted?" · Test unterbrochen":score.provisional?" · laufende Messung":""}
     </span>})()}</td>
     <td>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
-     :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Test unterbrochen; nicht bestimmbar":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
+     :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
     <td>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</td>
     <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
    </tr>)}</tbody></table></div>

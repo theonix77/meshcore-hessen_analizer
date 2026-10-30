@@ -11,5 +11,5 @@ export function mhcCoverage(report:Pick<MHCExportReport,"expected_observers"|"ob
    x.status==="pending"||x.status==="undetermined"?"nicht bestimmbar":"nicht beobachtet",
  }));
  const result=observerHealthCoverage(report.expected_observers,receipts);
- return {...result,provisional:report.status==="listening",interrupted:report.status==="interrupted"};
+ return {...result,provisional:report.status==="listening",interrupted:report.status==="interrupted",cancelled:report.status==="stopped"};
 }

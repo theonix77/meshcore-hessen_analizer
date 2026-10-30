@@ -32,7 +32,7 @@ function validSession(v:unknown):boolean{
   typeof v.label==="string"&&v.label.length>0&&v.label.length<=120&&
   typeof v.starts_at==="string"&&Number.isFinite(Date.parse(v.starts_at))&&
   typeof v.ends_at==="string"&&Number.isFinite(Date.parse(v.ends_at))&&
-  ["listening","interrupted","finished"].includes(String(v.status))&&
+  ["listening","interrupted","stopped","finished"].includes(String(v.status))&&
   count(v.receipts)&&
   Array.isArray(v.expected_observers)&&v.expected_observers.every(x=>typeof x==="string"&&x.length>0)&&
   Array.isArray(v.observers)&&v.observers.every(validObserver)&&

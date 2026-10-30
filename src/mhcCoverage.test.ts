@@ -13,6 +13,11 @@ describe("MHC: echte Ziel-Observer statt bloßer MQTT-Treffer zählen",()=>{
   });
   expect(score).toMatchObject({total:2,observed:1,pending:0,percent:50,provisional:false});
  });
+ it("erklärt manuell abgebrochene Zielgruppen nicht zu abgeschlossenen Negativmessungen",()=>{
+  expect(mhcCoverage({status:"stopped",expected_observers:["HE-A"],
+    observers:[{observer_id:"HE-A",status:"undetermined",receipts:0}]}))
+   .toMatchObject({pending:1,percent:null,cancelled:true});
+ });
  it("erklärt offene/unterbrochene Zielgruppen nicht zu bestätigten Fehltests",()=>{
   expect(mhcCoverage({
    status:"listening",expected_observers:["HE-A","HE-B"],
