@@ -202,3 +202,55 @@ func TestMQTTReloadRevokesEveryEphemeralMHCChannelSecret(t *testing.T){
  if manager.mhc.activeCount(now)!=0{t.Fatal("MQTT reconfiguration retained active group decrypt sessions")}
  for _,b:=range entry.secret{if b!=0{t.Fatal("MQTT reconfiguration failed to zeroize key material")}}
 }
+
+func TestMHCRestartNeverConvertsMissingReceiptsIntoCompletedFailure(t *testing.T){
+ db,srv:=fixture(t)
+ var owner uint64
+ if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner);err!=nil{t.Skip("no admin fixture")}
+ manager:=newIntegrationManager(db.db)
+ now:=time.Now().UTC()
+ key:=[]byte("0123456789ABCDEF")
+ activeID,_:=randomHex(16)
+ expires:=now.Add(time.Minute)
+ result,err:=db.db.Exec(
+  "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'restart case','[\"HE-A\"]',?,?,?,UTC_TIMESTAMP(6))",
+  activeID,now,expires,owner)
+ if err!=nil{t.Fatal(err)}
+ internal,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
+ if err=manager.mhc.add(uint64(internal),"MHC-ABC123",key,expires,now);err!=nil{t.Fatal(err)}
+ manager.reloadMu.Lock()
+ manager.stopClients()
+ manager.reloadMu.Unlock()
+ var interrupted,completed sql.NullTime
+ err=db.db.QueryRow("SELECT interrupted_at,completed_at FROM observer_mhc_sessions WHERE id=?",internal).Scan(&interrupted,&completed)
+ if err!=nil||!interrupted.Valid||completed.Valid{
+  t.Fatalf("restart must durably interrupt without completing measurement: %+v %+v %v",interrupted,completed,err)
+ }
+ completedID,_:=randomHex(16)
+ _,err=db.db.Exec(
+  "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,completed_at,created_by,created_at) VALUES(?,'normal completion','[\"HE-B\"]',DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 2 MINUTE),DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 MINUTE),DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 1 MINUTE),?,UTC_TIMESTAMP(6))",
+  completedID,owner)
+ if err!=nil{t.Fatal(err)}
+ response:=httptest.NewRecorder()
+ srv.listMHCTests(response,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions",nil),
+  adminSession{id:owner,role:"admin"})
+ if response.Code!=200{t.Fatalf("history failed: %d %s",response.Code,response.Body.String())}
+ var history struct{Sessions []mhcReport `json:"sessions"`}
+ if err:=json.Unmarshal(response.Body.Bytes(),&history);err!=nil{t.Fatal(err)}
+ seenInterrupted,seenCompleted:=false,false
+ for _,item:=range history.Sessions{
+  switch item.ID{
+  case activeID:
+   seenInterrupted=true
+   if item.Status!="interrupted"||len(item.Observers)!=1||item.Observers[0].Status!="undetermined"{
+    t.Fatalf("MQTT reload fabricated negative observation: %+v",item)
+   }
+  case completedID:
+   seenCompleted=true
+   if item.Status!="finished"||len(item.Observers)!=1||item.Observers[0].Status!="not_observed"{
+    t.Fatalf("verified completion not reflected: %+v",item)
+   }
+  }
+ }
+ if !seenInterrupted||!seenCompleted{t.Fatalf("missing MHC test states: interrupted=%v finished=%v",seenInterrupted,seenCompleted)}
+}
