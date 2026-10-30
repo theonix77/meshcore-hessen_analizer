@@ -142,7 +142,7 @@ kompatiblen Komponenten im **selben** Analyzer abgedeckt.
 | Manuelle Hop-Route/Reihenfolge | **Vorhanden:** `routeValidation.ts`, `main.tsx` | gleiche funktionale Grenzen und Feedback nachweisen |
 | Trace über eigenen Node | **Vorhanden:** `traceCommand`, `node.ts` | echte Funkantwort-/Timeout-Abnahme |
 | Echte Hop-SNR | **Vorhandene Auswertung:** `hopEvidence.ts` | nur zugehörige echte Antworten gelten; Hardwareabnahme |
-| Empfangsmonitor | **Vorhanden:** `MonitorPanel.tsx`, integrierte Datagramm-Metadatenfilter, datensparsame JSON-/CSV-Spalten und validierter Metadatenimport | Parität bei Filter und Zeitbezug |
+| Empfangsmonitor | **Vorhanden:** `MonitorPanel.tsx`, integrierte Datagramm-Metadatenfilter, datensparsame JSON-/CSV-Spalten und validierter Metadatenimport. Der lokale RX-Pfadradar verarbeitet ausschließlich echte browserlokale RX-Logs, bietet 15-/60-Minuten- sowie 6-/24-Stunden-Zeitfenster und exportiert nur die sichtbaren aggregierten Hashgruppen formelinjektionsgeschützt als CSV | Reale BLE-/USB-/Funkabnahme; letzter Pfadhash bleibt ausdrücklich kein Sender- oder Funkstreckennachweis |
 | Kartenvisualisierung | **Vorhanden:** `Map.tsx`, `traceMapLabels.ts` | reales Signal vs. geplante Route eindeutig unterscheiden |
 | Timeout-Diagnose | **Vorhanden:** `traceDiagnosis.ts` | Verbindungs- und Funkursachen nicht unbewiesen behaupten |
 | Testhistorie | **Vorhanden:** `storage.ts`, `main.tsx` | Persistenz-/Importregression |
