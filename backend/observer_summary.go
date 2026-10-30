@@ -27,6 +27,25 @@ type observerSummary struct {
 	Diagnostics     []observerDiagnostic     `json:"diagnostics"`
 	ScopeProfiles   []observerScopeProfile   `json:"scope_profiles"`
 	ObserverPackets []observerPacketProfile  `json:"observer_packet_profiles"`
+	PathProfiles    []observerPathProfile    `json:"path_profiles"`
+	RepeatCandidates []observerRepeatCandidate `json:"repeat_candidates"`
+}
+type observerPathProfile struct {
+	HashSize   *uint8 `json:"hash_size,omitempty"`
+	HopCount   *uint8 `json:"hop_count,omitempty"`
+	PacketType *uint8 `json:"packet_type,omitempty"`
+	RouteType  *uint8 `json:"route_type,omitempty"`
+	Count      int64  `json:"count"`
+	Observers  int64  `json:"observers"`
+}
+type observerRepeatCandidate struct {
+	ObserverID  string   `json:"observer_id"`
+	Fingerprint string   `json:"packet_fingerprint"`
+	FirstSeen   string   `json:"first_seen"`
+	LastSeen    string   `json:"last_seen"`
+	Receipts    int64    `json:"receipts"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 type observerPacketProfile struct {
 	ObserverID  string   `json:"observer_id"`
@@ -143,7 +162,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
 		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
 		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{}, ScopeProfiles: []observerScopeProfile{},
-		ObserverPackets: []observerPacketProfile{},
+		ObserverPackets: []observerPacketProfile{}, PathProfiles: []observerPathProfile{}, RepeatCandidates: []observerRepeatCandidate{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
@@ -242,6 +261,66 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if scanErr != nil {
 		return res, scanErr
 	}
+
+	rows, err = db.QueryContext(ctx, `SELECT hash_size,hop_count,packet_type,route_type,COUNT(*),COUNT(DISTINCT observer_id)
+		FROM observer_observations WHERE received_at>=?
+		GROUP BY hash_size,hop_count,packet_type,route_type
+		ORDER BY COUNT(*) DESC LIMIT 256`, since)
+	if err != nil {
+		return res, err
+	}
+	for rows.Next() {
+		var x observerPathProfile
+		var hashSize, hopCount, packetType, routeType sql.NullInt64
+		if err = rows.Scan(&hashSize, &hopCount, &packetType, &routeType, &x.Count, &x.Observers); err != nil {
+			break
+		}
+		x.HashSize = sqlByteOrNil(hashSize)
+		x.HopCount = sqlByteOrNil(hopCount)
+		x.PacketType = sqlByteOrNil(packetType)
+		x.RouteType = sqlByteOrNil(routeType)
+		res.PathProfiles = append(res.PathProfiles, x)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
+
+	// Repeated full-frame fingerprints at one observer in the same 30-second
+	// bucket are reception/retry candidates only. They do not prove that a
+	// repeater retransmitted a frame or that two rows are one RF event.
+	rows, err = db.QueryContext(ctx, `SELECT observer_id,LEFT(LOWER(HEX(packet_fingerprint)),16),
+		DATE_FORMAT(MIN(received_at),'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT(MAX(received_at),'%Y-%m-%dT%H:%i:%sZ'),
+		COUNT(*),AVG(rssi),AVG(snr)
+		FROM observer_observations WHERE received_at>=?
+		GROUP BY observer_id,packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
+		HAVING COUNT(*)>1 ORDER BY MAX(received_at) DESC LIMIT 100`, since)
+	if err != nil {
+		return res, err
+	}
+	for rows.Next() {
+		var x observerRepeatCandidate
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ObserverID, &x.Fingerprint, &x.FirstSeen, &x.LastSeen, &x.Receipts, &ar, &as); err != nil {
+			break
+		}
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		res.RepeatCandidates = append(res.RepeatCandidates, x)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if err != nil {
+		return res, err
+	}
+	if scanErr != nil {
+		return res, scanErr
+	}
+
 	rows, err = db.QueryContext(ctx, `SELECT observer_id,region_code,packet_type,route_type,COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY observer_id,region_code,packet_type,route_type ORDER BY observer_id,COUNT(*) DESC LIMIT 1000`, since)
 	if err != nil {
 		return res, err
