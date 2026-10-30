@@ -160,7 +160,7 @@ func TestPacketMetadataDecodesTraceTagPathAndAdvertIdentity(t *testing.T) {
 	copy(payload[36:100], ed25519.Sign(priv, signed))
 	advert := append([]byte{0x11, 0x00}, payload...)
 	meta, ok = packetHeaderMetadata(advert)
-	if !ok || len(meta.AdvertNodeHash) != 32 || meta.AdvertRole == nil || *meta.AdvertRole != 2 || len(meta.AdvertPrefix) != 1 || meta.AdvertPrefix[0] != pub[0] || meta.AdvertVerified == nil || !*meta.AdvertVerified {
+	if !ok || len(meta.AdvertNodeHash) != 32 || meta.AdvertRole == nil || *meta.AdvertRole != 2 || len(meta.AdvertPrefix) != 1 || meta.AdvertPrefix[0] != pub[0] || meta.AdvertVerified == nil || !*meta.AdvertVerified || meta.AdvertTimestamp == nil || *meta.AdvertTimestamp != 1 {
 		t.Fatalf("advert metadata: %+v %v", meta, ok)
 	}
 	advert[2+36] ^= 1
