@@ -31,3 +31,21 @@ it("zeigt bei Empfangsereignissen ohne dekodiertes Paket keine leere Abschnittst
   }]} onImport={async () => {}} />);
   expect(html).not.toContain('aria-label="Öffentliche Paketabschnitte"');
 });
+
+it("zeigt Kanal-Datagramm-Metadaten ohne Rohdaten in derselben Monitoroberfläche",()=>{
+ const event:LocalEvent={
+  id:"0x1b",at:"2026-10-30T10:00:00Z",type:"Kanal-Datagramm",
+  source:"Lokaler Companion",provenance:"local",snr:-6,
+  detail:"Kanal-Datagramm am eigenen Companion ohne Nutzdaten gespeichert.",
+  datagram:{channelIndex:2,dataType:0x1234,payloadBytes:3,route:"flood",
+   pathHashBytes:2,pathHops:1},
+ };
+ const html=renderToStaticMarkup(<MonitorPanel events={[event]} onImport={async()=>{}}/>);
+ expect(html).toContain("Kanal-Datagramm (Companion)");
+ expect(html).toContain("Datentyp 0x");
+ expect(html).toContain("1234");
+ expect(html).toContain("kodierte Pfadlänge");
+ expect(html).toContain("kein Absender- oder Weiterleitungsbeleg");
+ expect(html).not.toContain("PRIVATE_CHANNEL_PAYLOAD");
+ expect(html).not.toContain('aria-label="Öffentliche Paketabschnitte"');
+});
