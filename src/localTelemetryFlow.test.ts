@@ -6,7 +6,7 @@ it("korreliert Telemetrie nur mit dem ausdrücklich gewählten lokalen Kontakt",
  const node=new NodeClient();node.connected=true;node.protocol=3;node.stations=[{key,name:"Sensor",type:1,seen:0,source:"Lokal"}];
  node.transport={close:async()=>{},send:vi.fn(async frame=>queueMicrotask(()=>{
   const ack=new Uint8Array(10);ack[0]=Official.ResponseCodes.MessageSent;new DataView(ack.buffer).setUint32(6,100,true);node.receive(ack);
-  setTimeout(()=>node.receive(new Uint8Array([Official.PushCodes.TelemetryResponse,0,0,0x11,0x22,0x33,0x44,0x55,1,103,0,200])),0);
+  node.receive(new Uint8Array([Official.PushCodes.TelemetryResponse,0,0,0x11,0x22,0x33,0x44,0x55,1,103,0,200]));
  }))};
  const result=await node.requestContactTelemetry(key);
  expect(result.values[0].value).toBe(20);
