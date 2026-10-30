@@ -378,7 +378,8 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
   // authoritative and an ended session cannot gain new receipt rows.
   _,err=tx.ExecContext(ctx,`INSERT INTO observer_mhc_receipts(session_id,observation_id,packet_content_hash,matched_at)
    SELECT id,?,?,UTC_TIMESTAMP(6) FROM observer_mhc_sessions
-   WHERE id=? AND starts_at<=UTC_TIMESTAMP(6) AND ends_at>UTC_TIMESTAMP(6)`,
+   WHERE id=? AND starts_at<=UTC_TIMESTAMP(6) AND ends_at>UTC_TIMESTAMP(6)
+     AND stopped_at IS NULL AND interrupted_at IS NULL AND completed_at IS NULL`,
    observationID,contentIdentity,id)
   if err!=nil{return err}
  }
