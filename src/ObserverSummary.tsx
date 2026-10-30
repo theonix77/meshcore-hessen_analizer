@@ -3,6 +3,7 @@ import { adminApi } from "./adminApi";
 import { observerCsv } from "./observerCsv";
 import { ObserverDetail } from "./ObserverDetail";
 import {ObserverComparison}from"./ObserverComparison";
+import{observerAuditCsv,type AuditPathProfile,type AuditRepeatCandidate}from"./observerAuditCsv";
 import "./ObserverSummary.css";
 
 type ObserverNode = {
@@ -25,7 +26,7 @@ type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -54,7 +55,8 @@ export function ObserverSummary() {
             !Array.isArray(next.observers) || !Array.isArray(next.hourly) ||
             !Array.isArray(next.packet_types) || !Array.isArray(next.shared_observations) ||
             !Array.isArray(next.diagnostics) || !Array.isArray(next.scope_profiles) ||
-            !Array.isArray(next.observer_packet_profiles) ||
+            !Array.isArray(next.observer_packet_profiles) || !Array.isArray(next.path_profiles) ||
+            !Array.isArray(next.repeat_candidates) ||
             typeof next.total_observations!=="number" ||
             typeof next.unique_observers!=="number") {
           throw new Error("Unvollständige Observer-Statistik vom Backend.");
@@ -100,6 +102,13 @@ export function ObserverSummary() {
     link.download = "observer-aggregate-" + hours + "h.csv";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url),1000);
+  };
+  const downloadAuditCsv = () => {
+    if (!summary) return;
+    const csv=observerAuditCsv(summary);
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=`observer-routing-audit-${hours}h.csv`;link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   return <section className="observer-summary panel" aria-label="Observer-Netzwerkanalyse">
     <h3>Observer-Netzwerkanalyse</h3>
@@ -177,6 +186,14 @@ export function ObserverSummary() {
         </tr>)}</tbody>
       </table></div>
       <h4>Route-/Scope-Profile</h4><p className="caption">Transportcodes sind öffentliche Paketmetadaten. „Nicht aufgelöst“ bedeutet nicht fehlerhaft, sondern dass ohne freigegebene Regionsschlüssel keine eindeutige Bezeichnung möglich ist.</p><div className="table-wrap"><table aria-label="Route- und Scope-Profile"><thead><tr><th>Scope-Zustand</th><th>Transportcode</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.scope_profiles.map((row,i)=><tr key={`${row.scope_state}-${row.transport_code1}-${row.route_type}-${i}`}><td>{row.scope_state}</td><td><code>{row.transport_code1||"—"}</code></td><td>{row.route_type}</td><td>{row.count}</td><td>{row.observers}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
+      <h4>Paketpfad-, Hashbreiten- und Scope-Audit</h4>
+      <p className="caption">Die Matrix zählt ausschließlich gespeicherte öffentliche Header- und Pfadmetadaten. Hopzahl und Hashbreite beschreiben den empfangenen Rahmen; sie belegen keine Weiterleitung.</p>
+      <button type="button" onClick={downloadAuditCsv}>Routing-Audit als CSV exportieren</button>
+      <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th></tr></thead><tbody>{summary.path_profiles.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td></tr>)}</tbody></table></div>
+      <h4>Konservative Wiederholungskandidaten</h4>
+      <p className="caption">Gleicher vollständiger Frame-Fingerabdruck beim selben Observer im selben 30-Sekunden-Fenster. Das kann Wiederempfang, Brokerwiederholung oder Retransmission sein und ist kein Beweis für eine erneute Funksendung.</p>
+      <div className="table-wrap"><table aria-label="Wiederholungskandidaten"><thead><tr><th>Observer</th><th>Fingerabdruck</th><th>Erster/letzter Empfang</th><th>Empfänge</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.repeat_candidates.map((row,i)=><tr key={row.observer_id+row.packet_fingerprint+row.first_seen+i}><td>{row.observer_id}</td><td><code>{row.packet_fingerprint}</code></td><td>{safeTime(row.first_seen)} / {safeTime(row.last_seen)}</td><td>{row.receipts}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
+      {!summary.repeat_candidates.length&&<p className="empty">Keine Wiederholungskandidaten im gewählten Zeitraum.</p>}
       <h4>Mehrbeobachter-Vergleiche</h4>
       <p className="caption">Nur übereinstimmende vollständige Paketfingerabdrücke im selben
         konservativen 30-Sekunden-Zeitfenster werden zusammengefasst.
