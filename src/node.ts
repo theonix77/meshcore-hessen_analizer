@@ -24,6 +24,7 @@ import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 import {encodeLocalContactText} from "./localContactMessages";
 import {decodeLocalStatusResponse,encodeLocalStatusRequest,type LocalContactStatus} from "./localContactStatus";
 import {decodeLocalTelemetryResponse,encodeLocalTelemetryRequest,type LocalTelemetry} from "./localTelemetry";
+import {binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,type LocalNeighbours}from"./localNeighbours";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -69,6 +70,7 @@ type Pending = {
 };
 type StatusPending={key:string;resolve:(value:LocalContactStatus)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 type TelemetryPending={key:string;resolve:(value:LocalTelemetry)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
+type NeighbourPending={key:string;tag?:number;resolve:(value:LocalNeighbours)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 export class NodeClient {
   transport?: Transport;
   connected = false;
@@ -83,6 +85,7 @@ export class NodeClient {
   deviceStats: {at:string;stats:LocalCompanionStats}[] = [];
   contactStatuses:{at:string;key:string;stats:LocalContactStatus}[]=[];
   contactTelemetry:{at:string;key:string;telemetry:LocalTelemetry}[]=[];
+  contactNeighbours:{at:string;key:string;result:LocalNeighbours}[]=[];
   protocol = 0;
   connectionKind?: "ble" | "serial";
   currentConnectionId?: number;
@@ -96,6 +99,7 @@ export class NodeClient {
   private pending?: Pending;
   private statusPending?:StatusPending;
   private telemetryPending?:TelemetryPending;
+  private neighbourPending?:NeighbourPending;
   private active?: Test;
   private traceTimer?: ReturnType<typeof setTimeout>;
   private lastSend = 0;
@@ -150,6 +154,7 @@ export class NodeClient {
       this.deviceStats = [];
       this.contactStatuses=[];
       this.contactTelemetry=[];
+      this.contactNeighbours=[];
       const opened = await (kind === "ble" ? openBLE : openSerial)(
         (b) => { if (generation === this.connectionGeneration) this.receive(b); },
         () => { if (generation === this.connectionGeneration) void this.lost(); },
@@ -375,8 +380,16 @@ export class NodeClient {
           this.event("Kontakttelemetrie","Telemetrie des ausdrücklich gewählten Kontakts empfangen; Rohdaten nicht gespeichert, kein Online- oder Standortnachweis.");
         }else this.event("Telemetrieantwort","Nicht zugeordnete Telemetrieantwort empfangen; Payload nicht gespeichert.");
       }
-      if (b[0] === Official.PushCodes.BinaryResponse)
-        this.event("Binärantwort", "Binärantwort empfangen; Inhalte werden nicht automatisch gespeichert.");
+      if (b[0] === Official.PushCodes.BinaryResponse) {
+        const pending=this.neighbourPending;
+        if(pending&&pending.tag!==undefined&&binaryResponseTag(b)===pending.tag){
+          const result=decodeLocalNeighbours(b,pending.tag);
+          this.neighbourPending=undefined;clearTimeout(pending.timer);
+          this.contactNeighbours=[{at:new Date().toISOString(),key:pending.key,result},...this.contactNeighbours.filter(x=>x.key!==pending.key)].slice(0,50);
+          pending.resolve(result);
+          this.event("Repeater-Nachbarn","Getaggte Nachbarantwort des ausdrücklich gewählten Repeaters ausgewertet; kein direkter Link- oder Online-Nachweis.");
+        }else this.event("Binärantwort", "Nicht zugeordnete Binärantwort empfangen; Inhalte werden nicht gespeichert.");
+      }
       if (b[0] === Official.PushCodes.PathDiscoveryResponse)
         this.event("Pfadsuche", "Antwort einer Pfadsuche empfangen; ohne explizite Anfragezuordnung kein bestätigter Pfad.");
       if (b[0] === Official.PushCodes.ContactDeleted) {
@@ -488,6 +501,38 @@ export class NodeClient {
     } finally {
       this.busy=false;this.emit();
     }
+  }
+
+
+  /** Explicit meshcore.js GET_NEIGHBOURS request to one exact local repeater. */
+  async requestRepeaterNeighbours(contactKey:string):Promise<LocalNeighbours>{
+    if(!this.connected||!this.transport||this.protocol<3)throw Error("Nachbarabfrage benötigt einen kompatiblen verbundenen Companion.");
+    if(this.busy||this.active||this.pending||this.statusPending||this.telemetryPending||this.neighbourPending)throw Error("Gerät ist beschäftigt; Nachbarabfrage nicht gestartet.");
+    const normalized=contactKey.trim().toLowerCase();
+    const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized&&contact.type===2);
+    if(matches.length!==1)throw Error("Nachbarziel muss genau einem vollständigen lokalen Repeaterkontakt entsprechen.");
+    if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
+    const command=encodeLocalNeighbourRequest(normalized);
+    this.busy=true;this.lastSend=Date.now();this.emit();
+    let resolveResult!:(value:LocalNeighbours)=>void,rejectResult!:(error:Error)=>void;
+    const result=new Promise<LocalNeighbours>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
+    void result.catch(()=>{});
+    this.neighbourPending={key:normalized,resolve:resolveResult,reject:rejectResult,timer:setTimeout(()=>{
+      if(this.neighbourPending?.key===normalized){this.neighbourPending=undefined;rejectResult(Error("Keine passende Nachbarantwort im erwarteten Zeitfenster."));}
+    },120000)};
+    try{
+      const sent=await this.request(command,b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
+      const pending=this.neighbourPending;
+      if(pending?.key===normalized){
+        pending.tag=view(sent).getUint32(2,true);clearTimeout(pending.timer);
+        const timeout=Math.min(120000,Math.max(10000,view(sent).getUint32(6,true)+5000));
+        pending.timer=setTimeout(()=>{if(this.neighbourPending?.key===normalized){this.neighbourPending=undefined;rejectResult(Error("Keine passende Nachbarantwort im erwarteten Zeitfenster."));}},timeout);
+      }
+      return await result;
+    }catch(e){
+      if(this.neighbourPending?.key===normalized){clearTimeout(this.neighbourPending.timer);this.neighbourPending=undefined;rejectResult(e instanceof Error?e:Error(String(e)));}
+      throw e;
+    }finally{this.busy=false;this.emit();}
   }
 
   /** Explicit telemetry request; decoded values stay browser-local. */
@@ -742,6 +787,11 @@ export class NodeClient {
     this.deviceStats=[];
     this.contactStatuses=[];
     this.contactTelemetry=[];
+    this.contactNeighbours=[];
+    if(this.neighbourPending){
+      const pending=this.neighbourPending;this.neighbourPending=undefined;clearTimeout(pending.timer);
+      pending.reject(Error("Verbindung während der Nachbaranfrage verloren."));
+    }
     if(this.telemetryPending){
       const pending=this.telemetryPending;this.telemetryPending=undefined;clearTimeout(pending.timer);
       pending.reject(Error("Verbindung während der Telemetrieanfrage verloren."));
