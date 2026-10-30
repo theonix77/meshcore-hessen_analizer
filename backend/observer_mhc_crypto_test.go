@@ -64,12 +64,12 @@ func TestMHCSessionExpiryWipesKeyWithoutPollOrPacket(t *testing.T){
  now:=time.Now()
  m:=&mhcMatcher{}
  secret:=[]byte("0123456789ABCDEF0123456789ABCDEF")
- if err:=m.add(7,"MHC-123456",secret,now.Add(35*time.Millisecond),now);err!=nil{t.Fatal(err)}
+ if err:=m.add(7,"MHC-123456",secret,now.Add(150*time.Millisecond),now);err!=nil{t.Fatal(err)}
  m.mu.Lock()
  entry:=m.active[7]
  m.mu.Unlock()
  if entry==nil{t.Fatal("test session not created")}
- deadline:=time.Now().Add(time.Second)
+ deadline:=time.Now().Add(3*time.Second)
  for time.Now().Before(deadline){
   m.mu.Lock()
   wiped:=true

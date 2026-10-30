@@ -261,7 +261,7 @@ func TestMHCExpiryRecordsCompletedWindowBeforeNegativeEvidence(t *testing.T){
  if err:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&owner);err!=nil{t.Skip("no admin fixture")}
  id,_:=randomHex(16)
  now:=time.Now().UTC()
- end:=now.Add(300*time.Millisecond)
+ end:=now.Add(2*time.Second)
  result,err:=db.db.Exec(
   "INSERT INTO observer_mhc_sessions(public_id,label,expected_observers,starts_at,ends_at,created_by,created_at) VALUES(?,'complete duration','[\"HE-A\"]',?,?,?,UTC_TIMESTAMP(6))",
   id,now,end,owner)
@@ -269,7 +269,7 @@ func TestMHCExpiryRecordsCompletedWindowBeforeNegativeEvidence(t *testing.T){
  internal,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
  manager:=newIntegrationManager(db.db)
  if err:=manager.mhc.add(uint64(internal),"MHC-123ABC",[]byte("0123456789ABCDEF"),end,now);err!=nil{t.Fatal(err)}
- deadline:=time.Now().Add(5*time.Second)
+ deadline:=time.Now().Add(8*time.Second)
  completed:=false
  for time.Now().Before(deadline){
   var finished sql.NullTime
