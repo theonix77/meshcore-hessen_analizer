@@ -24,6 +24,18 @@ export function LocalChannelPanel({node,demo}:{node:NodeClient;demo:boolean}){
   }catch(e){setNotice(e instanceof Error?e.message:"Kanalabfrage fehlgeschlagen.")}
   finally{setPending(false)}
  }
+ async function readQueued(){
+  setPending(true);setNotice("");
+  try{
+   const result=await node.readNextMessageMetadata();
+   setNotice(result==="empty"
+    ?"Der Companion meldet keine weitere wartende Nachricht."
+    :result==="datagram"
+     ?"Ein Kanal-Datagramm wurde ausschließlich als Metadaten in den lokalen Monitor übernommen."
+     :"Eine wartende Nachricht wurde ausschließlich als Metadaten in den lokalen Monitor übernommen. Text und Kontaktpräfix wurden verworfen.");
+  }catch(e){setNotice(e instanceof Error?e.message:"Nachrichtenmetadaten konnten nicht gelesen werden.")}
+  finally{setPending(false)}
+ }
  async function send(){
   if(!canSend||!current)return;
   setPending(true);setNotice("");
@@ -41,7 +53,11 @@ export function LocalChannelPanel({node,demo}:{node:NodeClient;demo:boolean}){
    <button type="button" disabled={demo||!node.connected||node.busy||pending} onClick={()=>void read()}>
     Kanäle am Gerät lesen
    </button>
+   <button type="button" disabled={demo||!node.connected||node.busy||pending} onClick={()=>void readQueued()}>
+    Nächste wartende Nachricht nur als Metadaten abrufen
+   </button>
   </div>
+  <p className="caption">Der zweite Knopf ruft bewusst genau einen Warteschlangeneintrag ab. Nachrichtentext und Kontaktpräfix werden sofort verworfen; nur Typ, Byteanzahl, Routingangabe, Senderzeit und vorhandenes SNR erscheinen browserlokal im Paketmonitor.</p>
   {node.connected&&channels.length>0&&<>
    <label>Kanal für den manuellen Versand
     <select aria-label="Kanal für Testnachricht" value={selected} onChange={e=>{
