@@ -34,7 +34,11 @@ type networkEdge struct {
 	To           string `json:"to"`
 	Observations int    `json:"observations"`
 	LastSeen     string `json:"last_seen"`
-	Evidence     string `json:"evidence"`
+	Evidence      string `json:"evidence"`
+	FromNodeID    string `json:"from_node_id,omitempty"`
+	ToNodeID      string `json:"to_node_id,omitempty"`
+	FromAmbiguous bool   `json:"from_ambiguous"`
+	ToAmbiguous   bool   `json:"to_ambiguous"`
 }
 type networkCollision struct {
 	Prefix  string   `json:"prefix"`
@@ -226,7 +230,27 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	}
 	for key, a := range edges {
 		parts := strings.SplitN(key, ">", 2)
-		result.Edges = append(result.Edges, networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; keine bestätigte direkte Funkverbindung"})
+		edge := networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; keine bestätigte direkte Funkverbindung"}
+		fromMatches, toMatches := []string{}, []string{}
+		for _, node := range result.Nodes {
+			if strings.HasPrefix(node.ID, edge.From) {
+				fromMatches = append(fromMatches, node.ID)
+			}
+			if strings.HasPrefix(node.ID, edge.To) {
+				toMatches = append(toMatches, node.ID)
+			}
+		}
+		if len(fromMatches) == 1 {
+			edge.FromNodeID = fromMatches[0]
+		} else if len(fromMatches) > 1 {
+			edge.FromAmbiguous = true
+		}
+		if len(toMatches) == 1 {
+			edge.ToNodeID = toMatches[0]
+		} else if len(toMatches) > 1 {
+			edge.ToAmbiguous = true
+		}
+		result.Edges = append(result.Edges, edge)
 	}
 	sort.Slice(result.Edges, func(i, j int) bool { return result.Edges[i].Observations > result.Edges[j].Observations })
 	if len(result.Edges) > 500 {
