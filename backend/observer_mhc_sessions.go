@@ -134,7 +134,7 @@ func (s *server) stopMHCTest(w http.ResponseWriter,r *http.Request,sess adminSes
  if errors.Is(e,sql.ErrNoRows){http.Error(w,"Test nicht gefunden",404);return}
  if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
  _,e=tx.ExecContext(r.Context(),
-  "UPDATE observer_mhc_sessions SET ends_at=LEAST(ends_at,UTC_TIMESTAMP(6)) WHERE id=?",id)
+  "UPDATE observer_mhc_sessions SET stopped_at=IF(ends_at>UTC_TIMESTAMP(6),COALESCE(stopped_at,UTC_TIMESTAMP(6)),stopped_at), ends_at=LEAST(ends_at,UTC_TIMESTAMP(6)) WHERE id=?",id)
  if e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
  if e=auditTx(r.Context(),tx,sess.id,"mhc_optin_test_stopped");e!=nil{
   http.Error(w,"Test konnte nicht revisionssicher gestoppt werden",503);return
@@ -157,7 +157,7 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   if parseErr!=nil||value==0{http.Error(w,"Ungültiger MHC-Seitencursor",400);return}
   before=value
  }
- sqlQuery:=`SELECT id,public_id,label,expected_observers,starts_at,ends_at FROM observer_mhc_sessions
+ sqlQuery:=`SELECT id,public_id,label,expected_observers,starts_at,ends_at,stopped_at FROM observer_mhc_sessions
  WHERE created_by=? AND created_at>DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? DAY)`
  sqlArgs:=[]any{sess.id,retention}
  if before>0{
@@ -167,12 +167,12 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  sqlQuery+=" ORDER BY id DESC LIMIT 31"
  rows,e:=s.adminDB().QueryContext(ctx,sqlQuery,sqlArgs...)
  if e!=nil{http.Error(w,"MHC-Tests nicht verfügbar",503);return}
- type item struct{internal uint64;report mhcReport;start,end time.Time}
+ type item struct{internal uint64;report mhcReport;start,end time.Time;stopped sql.NullTime}
  all:=[]item{}
  for rows.Next(){
   var value item
   var targets []byte
-  if e=rows.Scan(&value.internal,&value.report.ID,&value.report.Label,&targets,&value.start,&value.end);e!=nil{break}
+  if e=rows.Scan(&value.internal,&value.report.ID,&value.report.Label,&targets,&value.start,&value.end,&value.stopped);e!=nil{break}
   value.report.ExpectedObservers,e=decodeStoredExpectedObservers(targets)
   if e!=nil{break}
   value.report.StartsAt=value.start.UTC().Format(time.RFC3339Nano)
@@ -191,11 +191,11 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
  for i:=range all{
   value:=&all[i]
   listening:=s.integrations!=nil&&s.integrations.anyConnected()&&s.integrations.mhc!=nil&&s.integrations.mhc.isListening(value.internal,now)
-  if listening&&value.end.After(now){value.report.Status="listening"}else if value.end.After(now){value.report.Status="interrupted"}else{value.report.Status="finished"}
+  if value.stopped.Valid{value.report.Status="stopped"}else if listening&&value.end.After(now){value.report.Status="listening"}else if value.end.After(now){value.report.Status="interrupted"}else{value.report.Status="finished"}
   observerData:=map[string]mhcObserverStatus{}
   for _,target:=range value.report.ExpectedObservers{
    status:="not_observed"
-   if value.report.Status=="listening"{status="pending"}else if value.report.Status=="interrupted"{status="undetermined"}
+   if value.report.Status=="listening"{status="pending"}else if value.report.Status=="interrupted"||value.report.Status=="stopped"{status="undetermined"}
    observerData[target]=mhcObserverStatus{ObserverID:target,Status:status}
   }
   received,err:=s.adminDB().QueryContext(ctx,`SELECT o.observer_id,COUNT(*),MIN(o.received_at),MAX(o.received_at),AVG(o.rssi),AVG(o.snr)
