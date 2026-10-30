@@ -3,6 +3,7 @@ import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
 import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
 import {mhcCoverage} from "./mhcCoverage";
+import {validateMHCPage} from "./mhcHistoryPage";
 import type {NodeClient} from "./node";
 
 type MHCReport=MHCExportReport;
@@ -72,19 +73,8 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   const a=document.createElement("a");a.href=url;a.download="mhc-bericht-"+report.id+".csv";a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- type HistoryPage={sessions:MHCReport[];has_more:boolean;next_cursor:string};
- function checkHistoryPage(page:HistoryPage){
-  if(typeof page?.has_more!=="boolean"||typeof page.next_cursor!=="string"||! /^(0|[1-9][0-9]*)$/.test(page.next_cursor)||!Array.isArray(page.sessions)||!page.sessions.every(item=>item&&
-    typeof item.id==="string"&&Array.isArray(item.observers)&&
-    Array.isArray(item.expected_observers)&&Array.isArray(item.paths)&&
-    typeof item.paths_truncated==="boolean"&&
-    ["listening","interrupted","finished"].includes(item.status)))
-   throw Error("MHC-Testhistorie ist unvollständig.");
-  if(page.has_more&&page.next_cursor==="0")throw Error("MHC-Historiencursor fehlt.");
-  return page;
- }
  function refresh(){
-  return adminApi<HistoryPage>("observer/mhc-sessions").then(checkHistoryPage).then(page=>{
+  return adminApi<unknown>("observer/mhc-sessions").then(validateMHCPage).then(page=>{
    setItems(page.sessions);setHistoryTruncated(page.has_more);
    setHistoryCursor(page.next_cursor);setHistoryExpanded(false);
   }).catch(e=>setNotice(e instanceof Error?e.message:String(e)));
@@ -93,7 +83,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   if(busy||!historyTruncated||historyCursor==="0")return;
   setBusy(true);
   try{
-   const page=checkHistoryPage(await adminApi<HistoryPage>("observer/mhc-sessions?before="+historyCursor));
+   const page=validateMHCPage(await adminApi<unknown>("observer/mhc-sessions?before="+historyCursor));
    setItems(previous=>{
     const known=new Set(previous.map(x=>x.id));
     return [...previous,...page.sessions.filter(x=>!known.has(x.id))];
