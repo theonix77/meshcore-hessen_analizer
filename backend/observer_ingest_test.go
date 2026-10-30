@@ -201,34 +201,66 @@ func TestObserverIngestStoresMetadataWithoutRawPayload(t *testing.T) {
 	}
 }
 
-func TestObserverQoS1DupIsScopedToBrokerSource(t *testing.T){
- db,_:=fixture(t)
- manager:=newIntegrationManager(db.db)
- suffix,err:=randomHex(6)
- if err!=nil{t.Fatal(err)}
- observer:="multibroker-"+suffix
- topic:="meshcore/HE/"+observer+"/packets"
- data:=[]byte(`{"raw":"0201aabb","rssi":-95}`)
- sources:=[]string{strings.Repeat("a",32),strings.Repeat("b",32)}
- for _,source:=range sources{
-  ctx:=context.WithValue(context.Background(),observerSourceContextKey{},source)
-  // The first broker publishes normally. The second broker may set MQTT DUP
-  // on its first delivery after a reconnect: this is NOT a duplicate of A.
-  if err:=manager.ingestObservationDelivery(ctx,topic,data,observer,"meshcore/+/+/packets",source==sources[1]);err!=nil{t.Fatal(err)}
-  if err:=manager.ingestObservationDelivery(ctx,topic,data,observer,"meshcore/+/+/packets",true);err!=nil{t.Fatal(err)}
+// DUP=1 alone cannot establish that this process has already stored the
+// earlier PUBLISH. The same frame can also be received twice with distinct
+// RSSI observations on a single source. Preserve both records.
+func TestObserverMQTTDupNeverSuppressesUnprovenReception(t *testing.T) {
+ db, _ := fixture(t)
+ manager := newIntegrationManager(db.db)
+ suffix, err := randomHex(6)
+ if err != nil { t.Fatal(err) }
+ observer := "multibroker-" + suffix
+ topic := "meshcore/HE/" + observer + "/packets"
+ filter := "meshcore/+/+/packets"
+ sources := []string{strings.Repeat("a", 32), strings.Repeat("b", 32)}
+ for _, source := range sources {
+  ctx := context.WithValue(context.Background(), observerSourceContextKey{}, source)
+  first := []byte(`{"raw":"0201aabb","rssi":-95}`)
+  second := []byte(`{"raw":"0201aabb","rssi":-105}`)
+  // A DUP-marked first delivery is legal after reconnect. A later
+  // delivery of the same frame need not be a repeat of that application event.
+  for _, delivery := range []struct{payload []byte; duplicate bool}{
+   {first, source == sources[1]},
+   {second, true},
+  } {
+   if err := manager.ingestObservationDelivery(ctx, topic, delivery.payload, observer, filter, delivery.duplicate); err != nil { t.Fatal(err) }
+  }
  }
- rows,err:=db.db.Query("SELECT source_id,COUNT(*) FROM observer_observations WHERE observer_id=? GROUP BY source_id",observer)
- if err!=nil{t.Fatal(err)}
+ rows, err := db.db.Query(`SELECT source_id, COUNT(*), MIN(rssi), MAX(rssi)
+   FROM observer_observations WHERE observer_id=? GROUP BY source_id`, observer)
+ if err != nil { t.Fatal(err) }
  defer rows.Close()
- observed:=map[string]int{}
- for rows.Next(){
+ observed := map[string]int{}
+ for rows.Next() {
   var source string
   var count int
-  if err:=rows.Scan(&source,&count);err!=nil{t.Fatal(err)}
-  observed[source]=count
+  var minRSSI, maxRSSI float64
+  if err := rows.Scan(&source, &count, &minRSSI, &maxRSSI); err != nil { t.Fatal(err) }
+  if minRSSI != -105 || maxRSSI != -95 { t.Fatalf("loss of distinct reception metadata for %s: %v %v", source, minRSSI, maxRSSI) }
+  observed[source] = count
  }
- if err:=rows.Err();err!=nil{t.Fatal(err)}
- if len(observed)!=2||observed[sources[0]]!=1||observed[sources[1]]!=1{
-  t.Fatalf("independent MQTT brokers merged or duplicated their receipts: %#v",observed)
+ if err := rows.Err(); err != nil { t.Fatal(err) }
+ if len(observed) != 2 || observed[sources[0]] != 2 || observed[sources[1]] != 2 {
+  t.Fatalf("independent or repeated observations suppressed: %#v", observed)
  }
+}
+
+func TestObserverMQTTDupDoesNotBypassValidation(t *testing.T) {
+ db, _ := fixture(t)
+ manager := newIntegrationManager(db.db)
+ observer := "dup-invalid"
+ topic := "meshcore/HE/" + observer + "/packets"
+ ctx := context.WithValue(context.Background(), observerSourceContextKey{}, strings.Repeat("c", 32))
+ for _, sample := range []struct{topic string; raw []byte}{
+  {"meshcore/HE/other/packets", []byte(`{"raw":"0201aabb"}`)},
+  {topic, []byte(`{"raw":"not-hex"}`)},
+  {topic, []byte(`{"raw":`)},
+ } {
+  if err := manager.ingestObservationDelivery(ctx, sample.topic, sample.raw, observer, "meshcore/+/+/packets", true); err == nil {
+   t.Fatalf("invalid MQTT DUP delivery accepted: %s", sample.topic)
+  }
+ }
+ var count int
+ if err := db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE observer_id=?", observer).Scan(&count); err != nil { t.Fatal(err) }
+ if count != 0 { t.Fatalf("invalid MQTT DUP delivery persisted %d rows", count) }
 }
