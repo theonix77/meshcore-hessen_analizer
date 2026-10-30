@@ -25,7 +25,7 @@ describe("Kontaktstatus-Ende-zu-Ende",()=>{
    queueMicrotask(()=>{
     const ack=new Uint8Array(10);ack[0]=Official.ResponseCodes.MessageSent;
     new DataView(ack.buffer).setUint32(6,100,true);node.receive(ack);
-    setTimeout(()=>node.receive(statusFrame()),0);
+    node.receive(statusFrame());
    });
   })};
   const result=await node.requestContactStatus(key);
