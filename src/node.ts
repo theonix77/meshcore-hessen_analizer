@@ -491,36 +491,24 @@ export class NodeClient {
       throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
     const command=encodeLocalStatusRequest(normalized);
     this.busy=true;this.lastSend=Date.now();this.emit();
-    let externalResolve!:(value:LocalContactStatus)=>void;
-    let externalReject!:(error:Error)=>void;
-    const result=new Promise<LocalContactStatus>((resolve,reject)=>{externalResolve=resolve;externalReject=reject;});
-    this.statusPending={key:normalized,resolve:externalResolve,reject:externalReject,timer:setTimeout(()=>{
-      if(this.statusPending?.key===normalized){
-        this.statusPending=undefined;
-        externalReject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
-      }
-    },120000)};
     try{
       const sent=await this.request(command,b=>b[0]===Official.ResponseCodes.MessageSent&&b.length>=10);
       const estimated=view(sent).getUint32(6,true);
       const timeout=Math.min(120000,Math.max(10000,estimated+5000));
-      if(this.statusPending?.key===normalized){
-        clearTimeout(this.statusPending.timer);
-        this.statusPending.timer=setTimeout(()=>{
+      return await new Promise<LocalContactStatus>((resolve,reject)=>{
+        this.statusPending={key:normalized,resolve,reject,timer:setTimeout(()=>{
           if(this.statusPending?.key===normalized){
             this.statusPending=undefined;
-            externalReject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
+            reject(Error("Keine passende Statusantwort im erwarteten Zeitfenster."));
           }
-        },timeout);
-      }
-      return await result;
-    }catch(e){
+        },timeout)};
+      });
+    }finally{
       if(this.statusPending?.key===normalized){
         clearTimeout(this.statusPending.timer);this.statusPending=undefined;
-        externalReject(e instanceof Error?e:Error(String(e)));
       }
-      throw e;
-    }finally{this.busy=false;this.emit();}
+      this.busy=false;this.emit();
+    }
   }
 
   /** User-confirmed direct text to one exact local contact; never persisted. */
