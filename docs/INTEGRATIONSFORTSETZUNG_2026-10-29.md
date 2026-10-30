@@ -1,3 +1,9 @@
+## 30.10.2026 – MHC-Unterbrechung bei fehlgeschlagener Datenbankpersistenz
+
+**Zusätzliche Korrektur:** Bricht die Speicherung einer validierten Observer-MQTT-Zustellung durch einen temporären Datenbankfehler ab, muss ein aktiver MHC-Messzeitraum unterbrochen werden. Der Empfang kann sonst tatsächlich stattgefunden haben, ohne als Beobachterbeleg in MariaDB vorzuliegen; eine spätere leere Ergebnisliste wäre kein belastbarer negativer Empfangsbefund. `backend/integration_runtime.go` stößt deshalb in diesem Fall den vorhandenen generationsgebundenen Unterbrechungspfad an. Die QoS-1-Zustellung wird bei temporärem DB-Fehler weiterhin **nicht quittiert**; erst dauerhafte Speicherung oder ein dauerhaft ungültiger Payload erlaubt die Quittierung. Regression für erfolgreiche Verarbeitung, dauerhaft ungültigen JSON-Inhalt sowie temporären SQL-/Deadline-Fehler ergänzt.
+
+Auch hier gilt: Die neue Regression wurde eingecheckt, aber ein vollständiger nativer Go-/MariaDB- und realer MQTT-Durchlauf ist noch offen.
+
 ## 30.10.2026 – MHC-Gesamtempfang: alle Broker und QoS-1-SUBACK müssen bestätigt sein
 
 **Neu in PR #7 implementiert:** Eine MHC-Testsitzung lässt sich nicht mehr schon bei einem einzigen verbundenen MQTT-Broker starten. Der Runtime-Manager hält pro konfiguriertem Broker und pro Verbindungsgeneration ein separates Bestätigungsflag; das Flag wird erst nach einem SUBACK mit tatsächlich gewährtem **QoS 1** gesetzt. Fehlgeschlagene/noch ausstehende Abonnements, ein Brokerverbindungsverlust, ein veralteter Callback oder fehlende Clientverbindungen führen zu **nicht bereit**, niemals zu einem vollständigen Messfenster. Neue Tests prüfen mehrere unterschiedlich bestätigte Broker, abweichende Verbindungsgenerationen und die bisher ungültige Einbroker-Testradio-Frame-Fixture.
