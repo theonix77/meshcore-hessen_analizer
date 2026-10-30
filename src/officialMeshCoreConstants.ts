@@ -24,6 +24,7 @@ export const officialMeshCoreConstants = {
     GetBatteryVoltage: 20,
     SendStatusReq: 27,
     GetChannel: 31,
+    SendTelemetryReq: 39,
     GetStats: 56,
     SendChannelTxtMsg: 3,
     SendTracePath: 36,
