@@ -286,6 +286,12 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				}
 				m.status.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 				m.mu.Unlock()
+				// A failed database write means an owned MHC test may have lost
+				// its reception evidence. Invalidate its complete-window result;
+				// leave the MQTT delivery unacknowledged for redelivery.
+				if err != nil && !permanentObserverPayloadError(err) {
+					go m.interruptMHCIfCurrent(generation)
+				}
 				// A QoS 1 packet is acknowledged only after durable DB insert,
 				// or when its content was permanently rejected by validation.
 				// Transient DB failures must not silently count as processed.
