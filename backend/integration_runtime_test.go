@@ -185,3 +185,47 @@ func TestIntegrationManagerConcurrentDisabledReloadAndStop(t *testing.T) {
 		t.Fatalf("disabled MQTT unexpectedly active: %+v",state)
 	}
 }
+
+
+func TestMQTTSubscriptionReadinessIsAllOrNothing(t *testing.T) {
+ for _, sample := range []struct {
+  name string
+  flags []bool
+  ready bool
+ } {
+  {"none", nil, false},
+  {"only_one", []bool{true}, true},
+  {"two_confirmed", []bool{true, true}, true},
+  {"one_missing", []bool{true, false}, false},
+  {"four_with_one_missing", []bool{true, true, false, true}, false},
+ } {
+  t.Run(sample.name, func(t *testing.T) {
+   if actual := allSubscriptionFlagsReady(sample.flags); actual != sample.ready {
+    t.Fatalf("subscription flags %v: ready %v, want %v", sample.flags, actual, sample.ready)
+   }
+  })
+ }
+ // Even all-true flags are insufficient if the corresponding live clients
+ // are not attached and connected; no synthetic MQTT completion evidence.
+ manager := newIntegrationManager(nil)
+ manager.mu.Lock()
+ manager.generation = 9
+ manager.subscriptionReady = []bool{true, true}
+ manager.mu.Unlock()
+ if manager.allObserverSubscriptionsReady() {
+  t.Fatal("missing live brokers accepted as confirmed MHC receivers")
+ }
+ manager.setSubscriptionReady(9, 1, false)
+ if manager.allObserverSubscriptionsReady() {
+  t.Fatal("partially subscribed brokers accepted as complete")
+ }
+ manager.setSubscriptionReady(8, 1, true) // old generation must be ignored
+ manager.mu.Lock()
+ staleChanged := manager.subscriptionReady[1]
+ manager.mu.Unlock()
+ if staleChanged { t.Fatal("stale MQTT connection changed current subscription state") }
+ manager.setSubscriptionReady(9, 1, true)
+ if manager.allObserverSubscriptionsReady() {
+  t.Fatal("confirmed flags without broker clients accepted as live")
+ }
+}
