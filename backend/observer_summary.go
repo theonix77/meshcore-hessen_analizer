@@ -109,6 +109,7 @@ type observerSummaryPacket struct {
 	Count      int64  `json:"count"`
 }
 type observerSharedEvidence struct {
+	LatestObservationID string `json:"latest_observation_id"`
 	Fingerprint string `json:"packet_fingerprint"`
 	TimeBucket  string `json:"time_bucket"`
 	Observers   int64  `json:"observers"`
@@ -393,7 +394,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	// multiple observers claim receipt, NOT that any station forwarded it.
 	rows, err = db.QueryContext(ctx, `SELECT LEFT(HEX(packet_fingerprint),16),
 		DATE_FORMAT(MIN(received_at),'%Y-%m-%dT%H:%i:%sZ'),
-		COUNT(DISTINCT observer_id),COUNT(*)
+		COUNT(DISTINCT observer_id),COUNT(*),MAX(id)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
 		HAVING COUNT(DISTINCT observer_id)>1
@@ -403,10 +404,12 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	}
 	for rows.Next() {
 		var v observerSharedEvidence
-		if err = rows.Scan(&v.Fingerprint, &v.TimeBucket, &v.Observers, &v.Receipts); err != nil {
+		var latestReceiptID uint64
+		if err = rows.Scan(&v.Fingerprint, &v.TimeBucket, &v.Observers, &v.Receipts, &latestReceiptID); err != nil {
 			break
 		}
 		v.Fingerprint = strings.ToLower(v.Fingerprint)
+		v.LatestObservationID = strconv.FormatUint(latestReceiptID,10)
 		res.Shared = append(res.Shared, v)
 	}
 	scanErr = rows.Err()
