@@ -205,6 +205,16 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			}
 		}
 		}
+		// Migration 011 contains a DML backfill AFTER the implicit-commit
+		// ALTER TABLE. A crash between the ALTER and UPDATE leaves correct
+		// columns but old transport packets marked 'unscoped'. The DDL
+		// structural check alone cannot prove that the UPDATE ran.
+		// Replay the idempotent UPDATE before writing schema_version.
+		if alreadyApplied && step.version==11 {
+			if _, err:=db.ExecContext(ctx,observerScopeMigrationBackfill());err!=nil {
+				return fmt.Errorf("MariaDB-Migration 011: fehlender Scope-Backfill: %w",err)
+			}
+		}
 		// CREATE TABLE IF NOT EXISTS silently accepts a pre-existing table
 		// even when critical fields/FKs are missing. Verify both base MHC
 		// tables before recording migration 020 as successfully installed.
