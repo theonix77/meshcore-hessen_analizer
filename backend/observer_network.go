@@ -206,14 +206,28 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	}
 	nodeCatalogTruncated := nodeRowsRead > 500
 	if nodeCatalogTruncated { result.Truncated = true }
-	for prefix, ids := range prefixNodes {
-		if len(ids) > 1 {
-			c := networkCollision{Prefix: prefix, Nodes: len(ids)}
-			for id := range ids {
-				c.NodeIDs = append(c.NodeIDs, id)
+	// A 1-byte verified ADVERT prefix also overlaps every verified
+	// 2-/3-byte prefix extending it. Exact-key grouping silently missed
+	// those candidates and understated public routing-hash ambiguity.
+	for prefix := range prefixNodes {
+		shadowedByShorter := false
+		for other := range prefixNodes {
+			if len(other)<len(prefix) && verifiedPathPrefixMatch(prefix,other){
+				shadowedByShorter=true
+				break
 			}
+		}
+		if shadowedByShorter {continue}
+		ids := map[string]bool{}
+		for other, observedIDs := range prefixNodes {
+			if !verifiedPathPrefixMatch(prefix,other)&&!verifiedPathPrefixMatch(other,prefix){continue}
+			for id := range observedIDs {ids[id]=true}
+		}
+		if len(ids)>1 {
+			c:=networkCollision{Prefix:prefix,Nodes:len(ids)}
+			for id:=range ids {c.NodeIDs=append(c.NodeIDs,id)}
 			sort.Strings(c.NodeIDs)
-			result.Collisions = append(result.Collisions, c)
+			result.Collisions=append(result.Collisions,c)
 		}
 	}
 	sort.Slice(result.Collisions, func(i, j int) bool { return result.Collisions[i].Prefix < result.Collisions[j].Prefix })
