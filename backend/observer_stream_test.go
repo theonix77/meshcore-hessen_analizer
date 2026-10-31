@@ -150,3 +150,20 @@ func TestObserverStreamBatchIsBoundedAndContainsNoRawPacket(t *testing.T) {
 		t.Fatalf("unknown session authorized: %v %v", ok, err)
 	}
 }
+
+func TestObserverBackfillStartUsesPersistedRowsNotNumericIDDistance(t *testing.T) {
+ const high uint64=18446744073709551600
+ for _,tc:=range []struct{requested,first,want uint64}{
+  {80,100,99},  // Old ID subtraction would silently discard sparse rows.
+  {99,100,99},
+  {110,100,110},
+  {1,0,1},     // Fewer than 5,000 persisted rows: no replay clamp.
+  {0,1,0},
+  {1,high,high-1},
+  {high,high,high},
+ }{
+  if got:=observerBackfillStart(tc.requested,tc.first);got!=tc.want{
+   t.Errorf("observerBackfillStart(%d,%d)=%d; want %d",tc.requested,tc.first,got,tc.want)
+  }
+ }
+}
