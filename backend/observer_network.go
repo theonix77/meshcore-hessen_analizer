@@ -127,10 +127,10 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		result.Status.LastReception = lastReception.Time.UTC().Format(time.RFC3339Nano)
 	}
 	query := `SELECT HEX(o.advert_node_hash),
- (SELECT HEX(x.advert_prefix) FROM observer_observations x
+ COALESCE((SELECT HEX(x.advert_prefix) FROM observer_observations x
   WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE
   AND x.advert_prefix IS NOT NULL AND x.received_at>=?
-  ORDER BY OCTET_LENGTH(x.advert_prefix) DESC,x.received_at DESC LIMIT 1),
+  ORDER BY OCTET_LENGTH(x.advert_prefix) DESC,x.received_at DESC LIMIT 1),''),
  (SELECT x.advert_role FROM observer_observations x
   WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE
   AND x.received_at>=? ORDER BY x.received_at DESC LIMIT 1),
@@ -211,7 +211,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		// itself verified; derive only these shorter values, never bytes
 		// beyond the authenticated ADVERT data. This keeps 1-byte collision
 		// warnings accurate when all nodes announced with 2/3-byte paths.
-		for width:=2;width<=len(n.Prefix);width+=2 {
+		for width:=2;width<=len(n.Prefix) && width<=6;width+=2 {
 			prefix:=n.Prefix[:width]
 			if prefixNodes[prefix]==nil {prefixNodes[prefix]=map[string]bool{}}
 			prefixNodes[prefix][n.ID]=true
@@ -226,7 +226,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	nodeCatalogTruncated := nodeRowsRead > 500
 	if nodeCatalogTruncated { result.Truncated = true }
 	result.Collisions = observedPrefixCollisionGroups(prefixNodes)
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at,hash_size,packet_type,route_type,observer_id FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC LIMIT 5000`, since)
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at,hash_size,packet_type,route_type,observer_id FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC,id DESC LIMIT 5001`, since)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
@@ -254,6 +254,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 			break
 		}
 		count++
+		if count>5000 { continue } // The extra row is only a truncation sentinel.
 		var path []string
 		if json.Unmarshal(raw, &path) != nil {
 			continue
@@ -334,7 +335,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		result.Edges = result.Edges[:500]
 		result.Truncated = true
 	}
-	if count == 5000 {
+	if count > 5000 {
 		result.Truncated = true
 	}
 	writeJSON(w, result)
