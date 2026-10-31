@@ -24,7 +24,7 @@ import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 import {encodeLocalContactText} from "./localContactMessages";
 import {decodeLocalStatusResponse,encodeLocalStatusRequest,type LocalContactStatus} from "./localContactStatus";
 import {decodeLocalTelemetryResponse,encodeLocalTelemetryRequest,type LocalTelemetry} from "./localTelemetry";
-import {binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,type LocalNeighbours}from"./localNeighbours";
+import {binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,resolveLocalNeighbour,type LocalNeighbours}from"./localNeighbours";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -541,6 +541,7 @@ export class NodeClient {
     if(this.busy||this.active||this.pending||this.statusPending||this.telemetryPending)throw Error("Gerät ist beschäftigt; Telemetrieanfrage nicht gestartet.");
     const normalized=contactKey.trim().toLowerCase();
     if(this.stations.filter(x=>x.key.toLowerCase()===normalized).length!==1)throw Error("Telemetrieziel muss genau einem vollständigen lokalen Kontakt entsprechen.");
+    if(resolveLocalNeighbour(normalized.slice(0,12),this.stations).state!=="unique")throw Error("Das 6-Byte-Antwortpräfix des Telemetrieziels ist in der lokalen Kontaktliste nicht eindeutig. Keine Funkanfrage gesendet.");
     if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
     this.busy=true;this.lastSend=Date.now();this.emit();
     let resolveResult!:(value:LocalTelemetry)=>void,rejectResult!:(error:Error)=>void;
@@ -572,6 +573,7 @@ export class NodeClient {
     const normalized=contactKey.trim().toLowerCase();
     const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized&&(contact.type===2||contact.type===3));
     if(matches.length!==1)throw Error("Statusziel muss genau einem lokalen Repeater- oder Room-Kontakt entsprechen.");
+    if(resolveLocalNeighbour(normalized.slice(0,12),this.stations).state!=="unique")throw Error("Das 6-Byte-Antwortpräfix des Statusziels ist in der lokalen Kontaktliste nicht eindeutig. Keine Funkanfrage gesendet.");
     if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
     this.busy=true;this.lastSend=Date.now();this.emit();
     let resolveResult!:(value:LocalContactStatus)=>void,rejectResult!:(error:Error)=>void;
