@@ -50,9 +50,33 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	if out.Observers != 2 || out.PrefixIdentities != 3 || len(out.Perspectives) != 2 || len(out.ReachRegions) != 1 || out.ReachRegions[0].Observers != 2 || len(out.RecentPackets) != 2 || len(out.Timeline) != 1 {
 		t.Fatalf("unexpected detail: %+v", out)
 	}
+	if out.Analytics.ObservedHours!=1 || len(out.Heatmap)!=1 {
+  t.Fatalf("Node detail calculated uptime before loading the recorded timeline: analytics=%+v heat=%+v",out.Analytics,out.Heatmap)
+ }
 	if out.RecentPackets[0].ID == "" || out.RecentPackets[0].Fingerprint != hex.EncodeToString(fp) {
 		t.Fatalf("missing bounded packet evidence: %+v", out.RecentPackets)
 	}
+}
+
+func TestObserverNodeDetailVerifiedAdvertWithoutRoutingPrefix(t *testing.T){
+ db,s:=fixture(t)
+ id:=sha256.Sum256([]byte("signed-no-route-prefix-"+t.Name()))
+ packet:=sha256.Sum256([]byte("packet-no-route-prefix-"+t.Name()))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_role,advert_verified,rssi,snr)
+   VALUES('no-prefix-observer','HE','internal',UTC_TIMESTAMP(6),?,4,101,?,2,TRUE,-95,7)`,
+  packet[:],id[:])
+ if err!=nil{t.Fatal(err)}
+ w:=httptest.NewRecorder()
+ s.observerNodeDetail(w,httptest.NewRequest("GET","/api/admin/observer/node?id="+hex.EncodeToString(id[:])+"&hours=1",nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("verified Node without routing hash must retain reception profile: HTTP %d: %s",w.Code,w.Body.String())}
+ var out observerNodeDetail
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ if out.Prefix!="" || out.Observations!=1 || out.Observers!=1 || len(out.Timeline)!=1 ||
+  out.Analytics.ObservedHours!=1 || len(out.Heatmap)!=1 || len(out.Paths)!=0 ||
+  len(out.HopDistribution)!=0 || out.PrefixIdentities!=0{
+  t.Fatalf("no-prefix Node invented route evidence or lost hourly ADVERT data: %+v",out)
+ }
 }
 
 func TestBuildNodeAdvertAnalyticsKeepsAvailabilityEvidenceBounded(t *testing.T) {
