@@ -20,8 +20,8 @@ type ReceiptComparison = {
 const displaySignal=(n:number|undefined, unit:string) =>
   typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
 
-export function ObserverReceiptPanel({observationId,onClose,hours=24}:{
-  observationId:number;onClose:()=>void;hours?:number;
+export function ObserverReceiptPanel({observationId,onClose,hours=24,onOpenObservation}:{
+  observationId:number;onClose:()=>void;hours?:number;onOpenObservation?:(id:number)=>void;
 }) {
   const [result,setResult]=useState<ReceiptComparison>();
   const [showRepeats,setShowRepeats]=useState(false);
@@ -90,7 +90,7 @@ export function ObserverReceiptPanel({observationId,onClose,hours=24}:{
         </table>
       </div>
       <ObserverPathCandidates key={observationId} observationId={observationId} anchorPath={result.path_hashes??[]}/>
-      {selectedNode&&<ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(null)}/>}
+      {selectedNode&&<ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(null)} onOpenObservation={onOpenObservation}/>}
       {selectedObserver&&<ObserverDetail observerId={selectedObserver.observerId} region={selectedObserver.region} hours={hours} onClose={()=>setSelectedObserver(null)}/>}
       {result.observer_count<2 && <p className="caption">
         Bisher wurde nur ein Observer im Vergleichszeitraum erfasst.
