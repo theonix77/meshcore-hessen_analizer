@@ -3,7 +3,7 @@ import { endAdminSession } from "./adminApi";
 
 export type ObserverLiveMessage = {
   kind: "connected" | "observation";
-  id?: number;
+  id?: string;
   observer_id?: string;
   source_id?: string;
   region?: string;
@@ -18,9 +18,9 @@ export type ObserverLiveMessage = {
   raw_bytes?: number;
 };
 
-function streamUrl(after?: number): string {
+function streamUrl(after?: string): string {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-  const cursor = after && Number.isSafeInteger(after) ? `?after=${after}` : "";
+  const cursor = after && /^[1-9][0-9]{0,19}$/.test(after) ? `?after=${encodeURIComponent(after)}` : "";
   return `${scheme}//${location.host}${import.meta.env.BASE_URL}api/admin/observer/stream${cursor}`;
 }
 
@@ -46,7 +46,7 @@ export function ObserverLiveStream({
     let socket: WebSocket | null = null;
     let retry: number | undefined;
     let attempts = 0;
-    let lastID: number | undefined;
+    let lastID: string | undefined;
     const connect = () => {
       if (stopped) return;
       if (typeof WebSocket === "undefined") {
@@ -63,7 +63,7 @@ export function ObserverLiveStream({
         try {
           const item: ObserverLiveMessage = JSON.parse(event.data);
           if (item.kind !== "observation") return;
-          if (!Number.isSafeInteger(item.id) || !item.id ||
+          if (typeof item.id!=="string" || !/^[1-9][0-9]{0,19}$/.test(item.id) ||
               typeof item.observer_id !== "string" ||
               typeof item.received_at !== "string" ||
               typeof item.packet_fingerprint !== "string") return;
