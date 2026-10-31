@@ -191,7 +191,7 @@ func TestObserverNetworkSearchDoesNotInterpretWildcards(t *testing.T){
   {"%5Fonly",0},
  }{
   query:=tc.query
-  if tc.query=="literal-marker-"{query=strings.TrimSuffix(name,"%only")}
+  if tc.query=="literal-marker-"{query=strings.TrimSuffix(name,"%only")[:50]}
   out:=httptest.NewRecorder()
   server.observerNetwork(out,httptest.NewRequest("GET","/api/admin/observer/network?hours=1&search="+query,nil),adminSession{role:"admin"})
   if out.Code!=200{t.Fatalf("search %q: HTTP %d: %s",query,out.Code,out.Body.String())}
