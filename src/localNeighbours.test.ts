@@ -1,5 +1,5 @@
 import{describe,expect,it,vi}from"vitest";
-import{binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest}from"./localNeighbours";
+import{binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,resolveLocalNeighbour}from"./localNeighbours";
 
 describe("offizielle Repeater-Nachbarabfrage",()=>{
  it("kodiert nur vollständige lokale Zielkennungen",()=>{
@@ -19,5 +19,10 @@ describe("offizielle Repeater-Nachbarabfrage",()=>{
   expect(decodeLocalNeighbours(frame,0x12345678)).toEqual({total:3,prefixBytes:8,neighbours:[{publicKeyPrefix:"0102030405060708",heardSecondsAgo:90,snr:-4}]});
   expect(()=>decodeLocalNeighbours(frame,1)).toThrow();
   expect(()=>decodeLocalNeighbours(frame.slice(0,-1),0x12345678)).toThrow();
+ }); it("kennzeichnet lokale Präfixauflösung eindeutig oder mehrdeutig",()=>{
+  const contacts=[{key:"aabbccdd"+"11".repeat(28),name:"A",type:2},{key:"aabbccdd"+"22".repeat(28),name:"B",type:2},{key:"11223344"+"33".repeat(28),name:"C",type:2}];
+  expect(resolveLocalNeighbour("11223344",contacts).state).toBe("unique");
+  expect(resolveLocalNeighbour("aabbccdd",contacts).state).toBe("ambiguous");
+  expect(resolveLocalNeighbour("deadbeef",contacts).state).toBe("unknown");
  });
 });
