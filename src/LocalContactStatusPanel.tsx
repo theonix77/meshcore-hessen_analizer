@@ -1,6 +1,7 @@
 import {useState} from "react";
 import type {NodeClient} from "./node";
 import {csvField,download} from "./storage";
+import {resolveLocalNeighbour} from "./localNeighbours";
 
 export function LocalContactStatusPanel({node,demo}:{node:NodeClient;demo:boolean}){
  const [target,setTarget]=useState("");
@@ -11,6 +12,7 @@ export function LocalContactStatusPanel({node,demo}:{node:NodeClient;demo:boolea
   .filter((x,i,all)=>all.findIndex(y=>y.key.toLowerCase()===x.key.toLowerCase())===i)
   .sort((a,b)=>a.name.localeCompare(b.name,"de"));
  const current=contacts.find(x=>x.key===target);
+ const responseIdentity=current?resolveLocalNeighbour(current.key.slice(0,12),node.stations):undefined;
  const sample=node.contactStatuses.find(x=>x.key===target);
  async function request(){
   if(!current||!confirmed)return;
@@ -48,7 +50,8 @@ export function LocalContactStatusPanel({node,demo}:{node:NodeClient;demo:boolea
     <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>
      Ich möchte diese einzelne aktive Statusanfrage jetzt über meinen Node senden.
     </label>
-    <div className="actions"><button type="button" disabled={!current||!confirmed||demo||node.busy||pending} onClick={()=>void request()}>Kontaktstatus einmalig abfragen</button></div>
+    <div className="actions"><button type="button" disabled={!current||responseIdentity?.state!=="unique"||!confirmed||demo||node.busy||pending} onClick={()=>void request()}>Kontaktstatus einmalig abfragen</button></div>
+    {current&&responseIdentity?.state!=="unique"&&<p className="warning" role="status">Das 6-Byte-Antwortpräfix dieses Kontakts ist nicht eindeutig. Statusabfrage und Zuordnung bleiben gesperrt.</p>}
    </>}
   {notice&&<p role="status">{notice}</p>}
   {current&&sample&&<>
