@@ -25,6 +25,12 @@ describe("Observer ADVERT prefixes are NOT SHA-256 pseudonym prefixes",()=>{
   expect(groups.groups).toEqual([]);
   expect(groups.unavailable).toBe(1);
  });
+ it("does not silently drop a legitimate local repeater beyond 500 contacts",async()=>{
+  const keys=Array.from({length:501},(_,i)=>i.toString(16).padStart(64,"0"));
+  const matches=await observedLocalRepeaterMatches(keys,async key=>key);
+  expect(matches.size).toBe(501);
+  expect(matches.get(keys[500]!)).toBe(keys[500]);
+ });
  it("offers a local repeater only by cryptographic pseudonym matching",async()=>{
   const a="ab".repeat(32),b="cd".repeat(32);
   const hash=async(key:string)=>key===a?one:two;
