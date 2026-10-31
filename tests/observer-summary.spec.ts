@@ -308,4 +308,9 @@ test("Node → Observer → gespeicherter Paketbeleg ist über die gemeinsamen A
  await expect(observer.getByRole("button",{name:"Paketdetails"})).toBeVisible();
  await observer.getByRole("button",{name:"Paketdetails"}).click();
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toBeVisible();
+ await observer.getByRole("button",{name:"Node-Dashboard"}).click();
+ const second=explorer.getByRole("region",{name:"Knotendetail "+("ab"+"21".repeat(31))});
+ await expect(second).toBeVisible();
+ await expect(second).toContainText("Signierter Repeater B");
+ await expect(explorer.getByRole("region",{name:"Observer-Detail HE-A"})).toHaveCount(0);
 });
