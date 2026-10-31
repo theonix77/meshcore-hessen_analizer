@@ -20,7 +20,7 @@ import (
 // This is independent MIT implementation; no CoreScope/Beacon/Health Check
 // source code is copied into this project.
 type observerReceipt struct {
-	ID         uint64   `json:"id"`
+	ID         string   `json:"id"`
 	ObserverID string   `json:"observer_id"`
 	Region     string   `json:"region"`
 	ReceivedAt string   `json:"received_at"`
@@ -40,7 +40,7 @@ type pathHashResolution struct {
 	Matches []pathResolutionMatch `json:"matches"`
 }
 type observerReceiptComparison struct {
-	AnchorID         uint64            `json:"anchor_id"`
+	AnchorID         string            `json:"anchor_id"`
 	Fingerprint      string            `json:"packet_fingerprint"`
 	FullFingerprint string `json:"full_packet_fingerprint"`
 	AnchorReceivedAt string            `json:"anchor_received_at"`
@@ -109,7 +109,7 @@ func (s *server) registerObserverReceipts(mux *http.ServeMux) {
 
 func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (observerReceiptComparison, error) {
 	out := observerReceiptComparison{
-		AnchorID: anchorID, TimeWindowSecs: observerReceiptWindow,
+		AnchorID: strconv.FormatUint(anchorID,10), TimeWindowSecs: observerReceiptWindow,
 		Receipts: []observerReceipt{}, PathResolutions: []pathHashResolution{},
 		Evidence: "Gleicher vollständiger Paketfingerabdruck bei verschiedenen Observern innerhalb von ±30 Sekunden. Dies beweist weder einen bestimmten Funkpfad noch eine erfolgreiche Weiterleitung oder Zustellung.",
 	}
@@ -196,13 +196,15 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	defer rows.Close()
 	for rows.Next() {
 		var item observerReceipt
+		var itemID uint64
 		var received time.Time
 		var reported sql.NullTime
 		var rssi, snr sql.NullFloat64
-		if err := rows.Scan(&item.ID, &item.ObserverID, &item.Region,
+		if err := rows.Scan(&itemID, &item.ObserverID, &item.Region,
 			&received, &reported, &rssi, &snr, &item.RawBytes); err != nil {
 			return out, err
 		}
+		item.ID=strconv.FormatUint(itemID,10)
 		item.ReceivedAt = received.UTC().Format(time.RFC3339Nano)
 		item.OffsetMs = received.Sub(anchor).Milliseconds()
 		if reported.Valid {
