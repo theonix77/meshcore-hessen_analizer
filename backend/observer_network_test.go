@@ -63,8 +63,11 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence || !foundFloodAdvert || !foundDirectAdvert {
 		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
 	}
-	if len(result.Edges) != 2 {
+	if len(result.Edges) != 2 || len(result.Routes) != 1 {
 		t.Fatalf("missing path evidence: %+v", result.Edges)
+	}
+	if result.Routes[0].Observations != 1 || len(result.Routes[0].Path) != 3 || result.Routes[0].Observers != 1 || result.Routes[0].Evidence == "" {
+		t.Fatalf("route catalogue missing evidence: %+v", result.Routes)
 	}
 	resolved := false
 	for _, edge := range result.Edges {
