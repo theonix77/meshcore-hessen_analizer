@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { endAdminSession } from "./adminApi";
 
 export type ObserverLiveMessage = {
-  kind: "connected" | "observation";
+  kind: "connected" | "observation" | "backfill_limited";
   id?: string;
   observer_id?: string;
   source_id?: string;
@@ -38,6 +38,7 @@ export function ObserverLiveStream({
 }) {
   const [status, setStatus] = useState("Echtzeitkanal wird verbunden.");
   const [received, setReceived] = useState(0);
+  const [historyLimited,setHistoryLimited]=useState(false);
   const pausedRef=useRef(paused),observationRef=useRef(onObservation);
   useEffect(()=>{pausedRef.current=paused},[paused]);
   useEffect(()=>{observationRef.current=onObservation},[onObservation]);
@@ -62,6 +63,11 @@ export function ObserverLiveStream({
         if (stopped || typeof event.data !== "string" || event.data.length > 2048) return;
         try {
           const item: ObserverLiveMessage = JSON.parse(event.data);
+          if (item.kind === "backfill_limited") {
+            setHistoryLimited(true);
+            setStatus("Observer-Wiederaufnahme begrenzt; ältere Einträge sind über die gespeicherte Historie abrufbar.");
+            return;
+          }
           if (item.kind !== "observation") return;
           if (typeof item.id!=="string" || !/^[1-9][0-9]{0,19}$/.test(item.id) ||
               typeof item.observer_id !== "string" ||
@@ -102,6 +108,7 @@ export function ObserverLiveStream({
   }, []);
   return <section aria-label="Observer-Echtzeitstatus">
     <p role="status">{paused?"Liveanzeige pausiert; gespeicherte Historie bleibt verfügbar.":status} {received > 0 ? `· ${received} neue Beobachtungen in dieser Sitzung` : ""}</p>
+    {historyLimited&&<p role="alert">Die Verbindung konnte nur die letzten 5.000 gespeicherten Empfangsbelege nachladen. Ältere Beobachtungen wurden im Livefeed übersprungen und bleiben über die gefilterte REST-Historie abrufbar. Dies ist keine lückenlose Empfangsaufzeichnung.</p>}
     <p className="caption">
       Der geschützte WebSocket liefert ausschließlich neu gespeicherte Empfangsmetadaten.
       Fehlende Pakete, erfolgreiche Weiterleitung und Zustellung lassen sich daraus nicht beweisen.
