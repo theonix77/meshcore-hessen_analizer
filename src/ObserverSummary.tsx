@@ -4,6 +4,7 @@ import { observerCsv } from "./observerCsv";
 import { ObserverDetail } from "./ObserverDetail";
 import {ObserverComparison}from"./ObserverComparison";
 import{observerAuditCsv,type AuditPathProfile,type AuditRepeatCandidate,type AuditTraceProfile}from"./observerAuditCsv";
+import {ObserverTraceDetail} from "./ObserverTraceDetail";
 import "./ObserverSummary.css";
 
 type ObserverNode = {
@@ -46,6 +47,7 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:numb
   const [filter,setFilter]=useState("");
   const [region,setRegion]=useState("");
   const [selected,setSelected]=useState<{id:string;region:string}>();
+  const [selectedTrace,setSelectedTrace]=useState<number>();
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{
@@ -192,7 +194,8 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:numb
       <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th></tr></thead><tbody>{summary.path_profiles.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td></tr>)}</tbody></table></div>
       <h4>TRACE-Tags und beobachtete Pfadvarianten</h4>
       <p className="caption">TRACE-Tags sind technische Korrelationswerte. Gezählt werden ausschließlich gespeicherte Empfangsbelege; gleiche Tags beweisen weder denselben Sender noch eine erfolgreiche Ende-zu-Ende-Zustellung.</p>
-      <div className="table-wrap"><table aria-label="TRACE-Tag-Katalog"><thead><tr><th>Tag</th><th>Zeitraum</th><th>Empfänge</th><th>Observer</th><th>Pfadvarianten</th><th>Max. Hops</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.trace_profiles.map(row=><tr key={row.trace_tag}><td><code>{row.trace_tag}</code></td><td>{safeTime(row.first_seen)} – {safeTime(row.last_seen)}</td><td>{row.observations}</td><td>{row.observers}</td><td>{row.path_variants}</td><td>{row.max_hops??"—"}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Letzten Empfang öffnen</button>:"—"}</td></tr>)}</tbody></table></div>
+      <div className="table-wrap"><table aria-label="TRACE-Tag-Katalog"><thead><tr><th>Tag</th><th>Zeitraum</th><th>Empfänge</th><th>Observer</th><th>Pfadvarianten</th><th>Max. Hops</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.trace_profiles.map(row=><tr key={row.trace_tag}><td><code>{row.trace_tag}</code></td><td>{safeTime(row.first_seen)} – {safeTime(row.last_seen)}</td><td>{row.observations}</td><td>{row.observers}</td><td>{row.path_variants}</td><td>{row.max_hops??"—"}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td><button type="button" onClick={()=>setSelectedTrace(row.trace_tag)}>Tag-Details</button>{onOpenObservation&&<> <button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Letzten Empfang</button></>}</td></tr>)}</tbody></table></div>
+      {selectedTrace!==undefined&&<ObserverTraceDetail tag={selectedTrace} hours={hours} onClose={()=>setSelectedTrace(undefined)} onOpenObservation={onOpenObservation}/>} 
       {!summary.trace_profiles.length&&<p className="empty">Keine TRACE-Tags im gewählten Zeitraum gespeichert.</p>}
       <h4>Konservative Wiederholungskandidaten</h4>
       <p className="caption">Gleicher vollständiger Frame-Fingerabdruck beim selben Observer im selben 30-Sekunden-Fenster. Das kann Wiederempfang, Brokerwiederholung oder Retransmission sein und ist kein Beweis für eine erneute Funksendung.</p>
