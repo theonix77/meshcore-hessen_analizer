@@ -11,7 +11,7 @@ describe("geschützte Observer-Querverweise",()=>{
  it("weist leere oder überlange Observer-Ziele zurück",()=>{
   expect(observerLinkTarget({observer_id:"obs-hessen",region:"HE"})).toEqual({observerId:"obs-hessen",region:"HE"});
   expect(observerLinkTarget({observer_id:""})).toBeNull();
-  expect(observerLinkTarget({observer_id:"x".repeat(129)})).toBeNull();
+  expect(observerLinkTarget({observer_id:"x".repeat(65)})).toBeNull();
   expect(observerLinkTarget({observer_id:"ok",region:"x".repeat(33)})).toBeNull();
  });
 });
