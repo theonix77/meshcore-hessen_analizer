@@ -24,5 +24,13 @@ describe("offizielle Repeater-Nachbarabfrage",()=>{
   expect(resolveLocalNeighbour("11223344",contacts).state).toBe("unique");
   expect(resolveLocalNeighbour("aabbccdd",contacts).state).toBe("ambiguous");
   expect(resolveLocalNeighbour("deadbeef",contacts).state).toBe("unknown");
+  const sharedSixBytes="aabbccddeeff";
+  const sixByteCollision=[
+   {key:sharedSixBytes+"11".repeat(26),name:"Sechs-A",type:2},
+   {key:sharedSixBytes+"22".repeat(26),name:"Sechs-B",type:2},
+  ];
+  const resolved=resolveLocalNeighbour(sharedSixBytes,sixByteCollision);
+  expect(resolved.state).toBe("ambiguous");
+  expect(resolved.matches).toHaveLength(2);
  });
 });
