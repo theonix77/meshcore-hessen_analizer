@@ -18,7 +18,7 @@ import (
 // It intentionally keeps the exact-full-frame comparison separate. Neither
 // a content match nor a time delta proves forwarding or a sender identity.
 type observerPathCandidate struct {
- ID uint64 `json:"id"`
+ ID string `json:"id"`
  ObserverID string `json:"observer_id"`
  ReceivedAt string `json:"received_at"`
  OffsetMs int64 `json:"offset_ms"`
@@ -27,7 +27,7 @@ type observerPathCandidate struct {
  PathHashes []string `json:"path_hashes"`
 }
 type observerPathCandidatesResult struct {
- AnchorID uint64 `json:"anchor_id"`
+ AnchorID string `json:"anchor_id"`
  Available bool `json:"available"`
  WindowSeconds int `json:"window_seconds"`
  CandidateCount int `json:"candidate_count"`
@@ -66,7 +66,7 @@ func loadObserverPathCandidates(ctx context.Context,db *sql.DB,id uint64)(observ
 
 func loadObserverPathCandidatesFiltered(ctx context.Context,db *sql.DB,id uint64,changedOnly bool)(observerPathCandidatesResult,error){
  out:=observerPathCandidatesResult{
-  AnchorID:id,WindowSeconds:observerReceiptWindow,ChangedOnly:changedOnly,Candidates:[]observerPathCandidate{},
+  AnchorID:strconv.FormatUint(id,10),WindowSeconds:observerReceiptWindow,ChangedOnly:changedOnly,Candidates:[]observerPathCandidate{},
   Evidence:"Nur eine Übereinstimmung der öffentlichen Pakettyp-/Payload-Identität innerhalb von ±30 Sekunden. Ein abweichender Routingpfad kann auf eine erneute Weiterleitung hindeuten, belegt aber weder die Verbindung zwischen zwei Stationen noch Senderidentität oder Zustellung.",
  }
  var content,frame []byte
@@ -100,10 +100,12 @@ func loadObserverPathCandidatesFiltered(ctx context.Context,db *sql.DB,id uint64
  defer rows.Close()
  for rows.Next(){
   var item observerPathCandidate
+  var itemID uint64
   var received time.Time
   var rawFrame,rawPath []byte
   var route sql.NullInt64
-  if err:=rows.Scan(&item.ID,&item.ObserverID,&received,&rawFrame,&route,&rawPath);err!=nil{return out,err}
+  if err:=rows.Scan(&itemID,&item.ObserverID,&received,&rawFrame,&route,&rawPath);err!=nil{return out,err}
+  item.ID=strconv.FormatUint(itemID,10)
   item.ReceivedAt=received.UTC().Format(time.RFC3339Nano)
   item.OffsetMs=received.Sub(at).Milliseconds()
   item.ExactFrame=bytes.Equal(rawFrame,frame)
