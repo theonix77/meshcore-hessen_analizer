@@ -40,7 +40,7 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	if e = json.Unmarshal(w.Body.Bytes(), &out); e != nil {
 		t.Fatal(e)
 	}
-	if out.Observers != 2 || out.PrefixIdentities != 2 || len(out.Perspectives) != 2 || len(out.Timeline) != 1 {
+	if out.Observers != 2 || out.PrefixIdentities != 2 || len(out.Perspectives) != 2 || len(out.ReachRegions) != 1 || out.ReachRegions[0].Observers != 2 || len(out.Timeline) != 1 {
 		t.Fatalf("unexpected detail: %+v", out)
 	}
 }
