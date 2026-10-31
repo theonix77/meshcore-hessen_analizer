@@ -21,7 +21,12 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 			t.Fatal(err)
 		}
 	}
-	path, _ := json.Marshal([]string{"11", "bb", "cc"})
+	// A third node has an unrelated SHA-256 pseudonym, while the public
+	// routing prefix is "bb". Only the prefix may be used for candidate matching.
+	if _,err:=db.db.Exec(`INSERT INTO observer_observations
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,4,1,-85,6,101,?,UNHEX('bb'),2,TRUE)`,now,fingerprint,bytes.Repeat([]byte{0x33},32));err!=nil{t.Fatal(err)}
+	path, _ := json.Marshal([]string{"bb", "aa", "cc"})
 	if _, err := db.db.Exec(`INSERT INTO observer_observations
 		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
 		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,9,12,?)`, now, fingerprint, path); err != nil {
@@ -71,7 +76,7 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	}
 	resolved := false
 	for _, edge := range result.Edges {
-		if edge.From == "11" && edge.FromNodeID == strings.Repeat("11", 32) && !edge.FromAmbiguous && edge.Evidence != "" {
+		if edge.From == "bb" && edge.FromNodeID == strings.Repeat("33", 32) && !edge.FromAmbiguous && edge.ToAmbiguous && edge.Evidence != "" {
 			resolved = true
 		}
 	}
