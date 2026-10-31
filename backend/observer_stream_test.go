@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -165,5 +167,29 @@ func TestObserverBackfillStartUsesPersistedRowsNotNumericIDDistance(t *testing.T
   if got:=observerBackfillStart(tc.requested,tc.first);got!=tc.want{
    t.Errorf("observerBackfillStart(%d,%d)=%d; want %d",tc.requested,tc.first,got,tc.want)
   }
+ }
+}
+
+func TestObserverStreamNeverWrapsOutOfRangeWireMetadata(t *testing.T){
+ db,_:=fixture(t)
+ fingerprint:=sha256.Sum256([]byte("stream-wire-overflow-"+t.Name()))
+ result,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,
+   packet_version,packet_type,route_type,hash_size,hop_count,trace_tag,raw_bytes)
+  VALUES('stream-overflow','HE','internal',UTC_TIMESTAMP(6),?,300,2,1,300,300,4294967296,40)`,
+  fingerprint[:])
+ if err!=nil{t.Fatal(err)}
+ id,err:=result.LastInsertId()
+ if err!=nil{t.Fatal(err)}
+ if id<1{t.Fatal("invalid inserted observation ID")}
+ entries,err:=readObserverStreamBatch(t.Context(),db.db,uint64(id-1),48)
+ if err!=nil{t.Fatal(err)}
+ if len(entries)!=1{t.Fatalf("expected one persisted observation, got %d",len(entries))}
+ item:=entries[0]
+ if item.PacketVersion!=nil||item.HashSize!=nil||item.HopCount!=nil||item.TraceTag!=nil {
+  t.Fatalf("invalid SQL values were silently cast to valid wire fields: %+v",item)
+ }
+ if item.ID!=strconv.FormatInt(id,10){
+  t.Fatalf("observation ID was rounded: %s, want %d",item.ID,id)
  }
 }
