@@ -23,7 +23,7 @@ describe("Observer-Detail-Export",()=>{
     });
     expect(csv).toContain("Paketbeleg-ID");
     expect(csv).toContain(receipt);
-    const lines=csv.split("\\r\\n").map(line=>line.split(";"));
+    const lines=csv.split("\r\n").map(line=>line.split(";"));
     expect(lines[0]?.length).toBe(lines[1]?.length);
     expect(lines[0]?.length).toBe(lines[2]?.length);
   });
