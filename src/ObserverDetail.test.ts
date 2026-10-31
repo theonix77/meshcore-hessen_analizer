@@ -7,5 +7,7 @@ describe("Observer-Detail-Export",()=>{
     expect(csv).toContain("'=CMD()");
     expect(csv).not.toContain(";=CMD();");
     expect(csv).toContain("'+FORMULA");
+    expect(csv).toContain("Breitengrad;Längengrad");
+    expect(csv).toContain(";50;8");
   });
 });
