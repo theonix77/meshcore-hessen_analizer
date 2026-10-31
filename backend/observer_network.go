@@ -40,6 +40,18 @@ type networkEdge struct {
 	FromAmbiguous bool   `json:"from_ambiguous"`
 	ToAmbiguous   bool   `json:"to_ambiguous"`
 }
+type networkRoute struct {
+	Path         []string `json:"path"`
+	HashSize     *uint8   `json:"hash_size,omitempty"`
+	PacketType   *uint8   `json:"packet_type,omitempty"`
+	RouteType    *uint8   `json:"route_type,omitempty"`
+	Observations int      `json:"observations"`
+	Observers    int      `json:"observers"`
+	FirstSeen    string   `json:"first_seen"`
+	LastSeen     string   `json:"last_seen"`
+	Ambiguous    bool     `json:"ambiguous"`
+	Evidence     string   `json:"evidence"`
+}
 type networkCollision struct {
 	Prefix  string   `json:"prefix"`
 	Nodes   int      `json:"nodes"`
@@ -60,9 +72,15 @@ type networkResult struct {
 	WindowHours int                `json:"window_hours"`
 	Nodes       []networkNode      `json:"nodes"`
 	Edges       []networkEdge      `json:"edges"`
+	Routes      []networkRoute     `json:"routes"`
 	Collisions  []networkCollision `json:"collisions"`
 	Truncated   bool               `json:"truncated"`
 	Status      networkStatus      `json:"status"`
+}
+
+func nullIntKey(value sql.NullInt64) string {
+	if !value.Valid { return "null" }
+	return strconv.FormatInt(value.Int64, 10)
 }
 
 func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ adminSession) {
@@ -90,7 +108,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
-	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Collisions: []networkCollision{}}
+	result := networkResult{Source: "authorized_observer_public_metadata", WindowHours: hours, Nodes: []networkNode{}, Edges: []networkEdge{}, Routes: []networkRoute{}, Collisions: []networkCollision{}}
 	result.Status.Evidence = "Aktuelle Empfangsaktivität in MariaDB; kein Nachweis, dass ein Observer oder Node online ist."
 	var firstReception, lastReception sql.NullTime
 	recentAdvertSince := time.Now().UTC().Add(-30 * time.Minute)
@@ -183,7 +201,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		}
 	}
 	sort.Slice(result.Collisions, func(i, j int) bool { return result.Collisions[i].Prefix < result.Collisions[j].Prefix })
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC LIMIT 5000`, since)
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at,hash_size,packet_type,route_type,observer_id FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC LIMIT 5000`, since)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
@@ -192,12 +210,22 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		count int
 		last  time.Time
 	}
+	type routeAgg struct {
+		path []string
+		hashSize, packetType, routeType sql.NullInt64
+		count int
+		first, last time.Time
+		observers map[string]bool
+	}
 	edges := map[string]edgeAgg{}
+	routes := map[string]routeAgg{}
 	count := 0
 	for rows.Next() {
 		var raw []byte
 		var at time.Time
-		if e = rows.Scan(&raw, &at); e != nil {
+		var hashSize, packetType, routeType sql.NullInt64
+		var observerID string
+		if e = rows.Scan(&raw, &at, &hashSize, &packetType, &routeType, &observerID); e != nil {
 			break
 		}
 		count++
@@ -205,6 +233,16 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		if json.Unmarshal(raw, &path) != nil {
 			continue
 		}
+		routeKey := strings.Join(path, ">") + "|" + nullIntKey(hashSize) + "|" + nullIntKey(packetType) + "|" + nullIntKey(routeType)
+		route := routes[routeKey]
+		if route.observers == nil {
+			route = routeAgg{path: append([]string(nil), path...), hashSize: hashSize, packetType: packetType, routeType: routeType, first: at, last: at, observers: map[string]bool{}}
+		}
+		route.count++
+		route.observers[observerID] = true
+		if at.Before(route.first) { route.first = at }
+		if at.After(route.last) { route.last = at }
+		routes[routeKey] = route
 		for i := 1; i < len(path); i++ {
 			from, to := strings.ToLower(path[i-1]), strings.ToLower(path[i])
 			if _, x := hex.DecodeString(from); x != nil {
@@ -251,6 +289,25 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 			edge.ToAmbiguous = true
 		}
 		result.Edges = append(result.Edges, edge)
+	}
+	for _, aggregate := range routes {
+		route := networkRoute{Path: aggregate.path, HashSize: sqlByteOrNil(aggregate.hashSize), PacketType: sqlByteOrNil(aggregate.packetType), RouteType: sqlByteOrNil(aggregate.routeType), Observations: aggregate.count, Observers: len(aggregate.observers), FirstSeen: aggregate.first.UTC().Format(time.RFC3339Nano), LastSeen: aggregate.last.UTC().Format(time.RFC3339Nano), Evidence: "Gruppierte öffentliche Pfadfolge aus tatsächlichen Empfangszeilen; kein Sende-, Link- oder Zustellbeleg."}
+		for _, token := range route.Path {
+			matches := 0
+			for _, node := range result.Nodes {
+				if strings.HasPrefix(node.ID, token) { matches++ }
+			}
+			if matches > 1 { route.Ambiguous = true; break }
+		}
+		result.Routes = append(result.Routes, route)
+	}
+	sort.Slice(result.Routes, func(i, j int) bool {
+		if result.Routes[i].Observations == result.Routes[j].Observations { return result.Routes[i].LastSeen > result.Routes[j].LastSeen }
+		return result.Routes[i].Observations > result.Routes[j].Observations
+	})
+	if len(result.Routes) > 200 {
+		result.Routes = result.Routes[:200]
+		result.Truncated = true
 	}
 	sort.Slice(result.Edges, func(i, j int) bool { return result.Edges[i].Observations > result.Edges[j].Observations })
 	if len(result.Edges) > 500 {
