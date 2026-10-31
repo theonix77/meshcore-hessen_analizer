@@ -28,6 +28,19 @@ type observerDetailNode struct {
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 
+type observerCoveragePoint struct {
+	ID           string   `json:"id"`
+	Name         string   `json:"name,omitempty"`
+	Role         uint8    `json:"role"`
+	Latitude     float64  `json:"latitude"`
+	Longitude    float64  `json:"longitude"`
+	Observations int64    `json:"observations"`
+	FirstSeen    string   `json:"first_seen"`
+	LastSeen     string   `json:"last_seen"`
+	AverageRSSI  *float64 `json:"average_rssi,omitempty"`
+	AverageSNR   *float64 `json:"average_snr,omitempty"`
+}
+
 type observerDetail struct {
 	Source         string                  `json:"source"`
 	ObserverID     string                  `json:"observer_id"`
@@ -45,6 +58,7 @@ type observerDetail struct {
 	PacketProfiles []observerPacketProfile `json:"packet_profiles"`
 	Sources        []observerDetailSource  `json:"broker_sources"`
 	VerifiedNodes  []observerDetailNode    `json:"verified_nodes"`
+	CoveragePoints []observerCoveragePoint `json:"coverage_points"`
 	Evidence       string                  `json:"evidence"`
 }
 
@@ -79,7 +93,7 @@ func (s *server) observerDetail(w http.ResponseWriter, r *http.Request, sess adm
 }
 
 func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hours int) (observerDetail, error) {
-	out := observerDetail{Source: "admin_observer_metadata", ObserverID: id, Region: region, WindowHours: hours, Hourly: []observerSummaryHour{}, PacketProfiles: []observerPacketProfile{}, Sources: []observerDetailSource{}, VerifiedNodes: []observerDetailNode{}, Evidence: "Tatsächlich persistierte Empfangsmetadaten dieses autorisierten Observers; kein Reichweiten-, Weiterleitungs-, Online- oder Zustellbeleg."}
+	out := observerDetail{Source: "admin_observer_metadata", ObserverID: id, Region: region, WindowHours: hours, Hourly: []observerSummaryHour{}, PacketProfiles: []observerPacketProfile{}, Sources: []observerDetailSource{}, VerifiedNodes: []observerDetailNode{}, CoveragePoints: []observerCoveragePoint{}, Evidence: "Tatsächlich persistierte Empfangsmetadaten dieses autorisierten Observers; kein Reichweiten-, Weiterleitungs-, Online- oder Zustellbeleg."}
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	where := "received_at>=? AND observer_id=?"
 	args := []any{since, id}
@@ -182,6 +196,32 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
 		out.VerifiedNodes = append(out.VerifiedNodes, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	rows, err = db.QueryContext(ctx, `SELECT LOWER(HEX(advert_node_hash)),COALESCE(MAX(advert_name),''),advert_role,advert_lat,advert_lon,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr)
+		FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND advert_node_hash IS NOT NULL AND advert_lat IS NOT NULL AND advert_lon IS NOT NULL
+		GROUP BY advert_node_hash,advert_role,advert_lat,advert_lon ORDER BY COUNT(*) DESC LIMIT 250`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerCoveragePoint
+		var firstAt, lastAt time.Time
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ID, &x.Name, &x.Role, &x.Latitude, &x.Longitude, &x.Observations, &firstAt, &lastAt, &ar, &as); err != nil {
+			break
+		}
+		x.FirstSeen = firstAt.UTC().Format(time.RFC3339Nano)
+		x.LastSeen = lastAt.UTC().Format(time.RFC3339Nano)
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		out.CoveragePoints = append(out.CoveragePoints, x)
 	}
 	if scanErr := rows.Err(); err == nil {
 		err = scanErr
