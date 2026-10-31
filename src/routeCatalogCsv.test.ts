@@ -1,0 +1,2 @@
+import{describe,expect,it}from"vitest";import{routeCatalogCsv}from"./routeCatalogCsv";
+describe("Routenkatalog-Export",()=>{it("exportiert Evidenz und neutralisiert Formeln",()=>{const csv=routeCatalogCsv([{path:["aa","bb"],hash_size:1,packet_type:9,route_type:1,observations:2,observers:2,first_seen:"2026-10-31T00:00:00Z",last_seen:"2026-10-31T00:00:01Z",ambiguous:true,evidence:"=cmd"}]);expect(csv).toContain("aa>bb");expect(csv).toContain("'=cmd");expect(csv).not.toContain(";=cmd")})});
