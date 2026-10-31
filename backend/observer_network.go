@@ -138,7 +138,21 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		query += " AND o.advert_role=?"
 		args = append(args, role)
 	}
-	query += ` GROUP BY o.advert_node_hash,o.advert_prefix,o.advert_role ORDER BY MAX(o.received_at) DESC LIMIT 500`
+	// Apply search BEFORE limiting the SQL result; filtering only the 500
+	// newest rows in Go silently hid older matching public nodes.
+	if search != "" {
+		like := "%" + search + "%"
+		query += ` AND (
+			LOWER(HEX(o.advert_node_hash)) LIKE ? OR
+			LOWER(HEX(o.advert_prefix)) LIKE ? OR
+			EXISTS (SELECT 1 FROM observer_observations candidate
+				WHERE candidate.advert_node_hash=o.advert_node_hash
+				AND candidate.advert_verified=TRUE AND candidate.received_at>=?
+				AND LOWER(candidate.advert_name) LIKE ?)
+		)`
+		args = append(args, like, like, since, like)
+	}
+	query += ` GROUP BY o.advert_node_hash,o.advert_prefix,o.advert_role ORDER BY MAX(o.received_at) DESC LIMIT 501`
 	rows, e := s.adminDB().QueryContext(ctx, query, args...)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
@@ -148,6 +162,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	nodeRowsRead := 0
 	for rows.Next() {
 		nodeRowsRead++
+		if nodeRowsRead > 500 { break }
 		var n networkNode
 		var last time.Time
 		var ar, as sql.NullFloat64
@@ -165,9 +180,6 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		n.ID = strings.ToLower(n.ID)
 		n.Prefix = strings.ToLower(n.Prefix)
 		n.Name = name.String
-		if search != "" && !strings.Contains(n.ID, search) && !strings.Contains(n.Prefix, search) && !strings.Contains(strings.ToLower(n.Name), search) {
-			continue
-		}
 		n.LastSeen = last.UTC().Format(time.RFC3339Nano)
 		n.AverageRSSI = sqlFloatOrNil(ar)
 		n.AverageSNR = sqlFloatOrNil(as)
@@ -192,7 +204,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
 	}
-	nodeCatalogTruncated := nodeRowsRead >= 500
+	nodeCatalogTruncated := nodeRowsRead > 500
 	if nodeCatalogTruncated { result.Truncated = true }
 	for prefix, ids := range prefixNodes {
 		if len(ids) > 1 {
