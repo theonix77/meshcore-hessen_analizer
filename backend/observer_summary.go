@@ -444,9 +444,31 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM observer_observations WHERE received_at>=? AND scope_state='unresolved'`, since).Scan(&unresolved); err != nil {
 		return res, err
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT advert_prefix FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix IS NOT NULL GROUP BY advert_prefix HAVING COUNT(DISTINCT advert_node_hash)>1) c`, since).Scan(&collisions); err != nil {
-		return res, err
+	// Match the network explorer's overlapping-prefix semantics. A different
+	// ADVERT prefix width must not silently disappear from this audit.
+	// Fetch one extra unique row so a limited catalog never claims an exact
+	// total. These values remain public signed-ADVERT metadata only.
+	prefixRows, prefixErr := db.QueryContext(ctx,`SELECT DISTINCT LOWER(HEX(advert_prefix)),LOWER(HEX(advert_node_hash))
+		FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE
+		AND advert_prefix IS NOT NULL AND advert_node_hash IS NOT NULL
+		ORDER BY 1,2 LIMIT 5001`,since)
+	if prefixErr!=nil{return res,prefixErr}
+	prefixNodes:=map[string]map[string]bool{}
+	prefixCount:=0
+	for prefixRows.Next(){
+		var prefix,id string
+		if prefixErr=prefixRows.Scan(&prefix,&id);prefixErr!=nil{break}
+		prefixCount++
+		if prefixCount>5000{break}
+		if prefixNodes[prefix]==nil{prefixNodes[prefix]=map[string]bool{}}
+		prefixNodes[prefix][id]=true
 	}
+	prefixScanErr:=prefixRows.Err()
+	prefixRows.Close()
+	if prefixErr!=nil{return res,prefixErr}
+	if prefixScanErr!=nil{return res,prefixScanErr}
+	collisions=int64(len(observedPrefixCollisionGroups(prefixNodes)))
+	collisionCatalogLimited:=prefixCount>5000
 	var stale, clockSkew int64
 	for _, observer := range res.Observers {
 		if observer.ReceptionState != "empfang_aktuell" {
@@ -468,8 +490,14 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if clockSkew > 0 {
 		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "CLOCK_SKEW", Severity: "warning", Count: clockSkew, Message: "Observer-Meldezeiten weichen im Mittel um mehr als fünf Minuten von der Serverempfangszeit ab.", Evidence: "Ausgewertet werden nur Pakete mit verwertbarem gemeldetem Zeitstempel."})
 	}
-	if collisions > 0 {
-		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "HASH_AMBIGUITY", Severity: "warning", Count: collisions, Message: "Kurze Hashpräfixe sind mehreren pseudonymisierten Identitäten zugeordnet.", Evidence: "Diese Präfixe dürfen nicht als eindeutige Node-Identität behandelt werden."})
+	if collisionCatalogLimited {
+		res.Diagnostics=append(res.Diagnostics,observerDiagnostic{Code:"HASH_AMBIGUITY_LIMITED",Severity:"warning",Count:collisions,
+			Message:"Der Hashkollisionskatalog ist auf 5.000 verifizierte Präfix/Node-Paare begrenzt; auch keine angezeigte Kollision ist kein vollständiger Identitätsnachweis.",
+			Evidence:"Nur sicher gespeicherte ADVERT-Präfixe wurden verglichen. Alle weiteren Kandidaten bleiben unbekannt."})
+	} else if collisions>0 {
+		res.Diagnostics=append(res.Diagnostics,observerDiagnostic{Code:"HASH_AMBIGUITY",Severity:"warning",Count:collisions,
+			Message:"Öffentliche Routinghashpräfixe überlappen für mehrere pseudonymisierte Nodes, auch bei unterschiedlichen Präfixbreiten.",
+			Evidence:"Nur im vollständig durchsuchten Zeitraum vorhandene signaturgeprüfte ADVERT-Präfixe; keine Funksender- oder Linkbestätigung."})
 	}
 	return res, nil
 }
