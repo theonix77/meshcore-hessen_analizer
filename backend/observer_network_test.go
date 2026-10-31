@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http/httptest"
