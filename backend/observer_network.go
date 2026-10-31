@@ -149,16 +149,18 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	// Apply search BEFORE limiting the SQL result; filtering only the 500
 	// newest rows in Go silently hid older matching public nodes.
 	if search != "" {
-		like := "%" + search + "%"
+		// LOCATE treats user-supplied %, _, and ! as literal characters.
+		// A SQL LIKE pattern here incorrectly broadened a filtered catalog.
+		needle := search
 		query += ` AND (
-			LOWER(HEX(o.advert_node_hash)) LIKE ? OR
-			LOWER(HEX(o.advert_prefix)) LIKE ? OR
+			LOCATE(?,LOWER(HEX(o.advert_node_hash)))>0 OR
+			LOCATE(?,LOWER(HEX(o.advert_prefix)))>0 OR
 			EXISTS (SELECT 1 FROM observer_observations candidate
 				WHERE candidate.advert_node_hash=o.advert_node_hash
 				AND candidate.advert_verified=TRUE AND candidate.received_at>=?
-				AND LOWER(candidate.advert_name) LIKE ?)
+				AND LOCATE(?,LOWER(candidate.advert_name))>0)
 		)`
-		args = append(args, like, like, since, like)
+		args = append(args, needle, needle, since, needle)
 	}
 	query += ` GROUP BY o.advert_node_hash ORDER BY MAX(o.received_at) DESC LIMIT 501`
 	rows, e := s.adminDB().QueryContext(ctx, query, args...)
