@@ -116,7 +116,10 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, ReachRegions: []nodeReachRegion{}, RecentPackets: []nodePacketEvidence{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
-	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
+	// A single verified Ed25519 identity may be observed with several path
+	// hash widths and advertised roles. Grouping by advert_prefix/advert_role
+	// made the totals depend on an arbitrary first SQL group.
+	e = s.adminDB().QueryRowContext(ctx, `SELECT MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=?`, since, id).Scan(&first, &last, &out.Observations, &out.Observers)
 	if e == sql.ErrNoRows {
 		http.Error(w, "Knoten im gewählten Zeitraum nicht gefunden", 404)
 		return
@@ -125,17 +128,24 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
+	// Choose the longest actually verified public-key prefix, so a
+	// shorter received ADVERT cannot hide 2-/3-byte path evidence. Never
+	// extend the prefix beyond bytes provided by a signed packet.
+	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)) FROM observer_observations
+		WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? AND advert_prefix IS NOT NULL
+		ORDER BY OCTET_LENGTH(advert_prefix) DESC,received_at DESC LIMIT 1`, since, id).Scan(&prefix)
+	if e!=nil { http.Error(w,"Knotenpräfix nicht verfügbar",503); return }
 	out.Prefix = prefix
 	out.FirstSeen = first.UTC().Format(time.RFC3339Nano)
 	out.LastSeen = last.UTC().Format(time.RFC3339Nano)
 	var name sql.NullString
 	var lat, lon sql.NullFloat64
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon); e != nil {
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon,advert_role FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon, &out.Role); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
 	out.Name, out.Latitude, out.Longitude = name.String, sqlFloatOrNil(lat), sqlFloatOrNil(lon)
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND (LOWER(HEX(advert_prefix)) LIKE CONCAT(?,'%') OR ? LIKE CONCAT(LOWER(HEX(advert_prefix)),'%'))`, since, prefix, prefix).Scan(&out.PrefixIdentities); e != nil {
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND (LOWER(HEX(advert_prefix)) LIKE CONCAT(?,'%') OR ? LIKE CONCAT(LOWER(HEX(advert_prefix)),'%'))`, since, prefix[:2], prefix[:2]).Scan(&out.PrefixIdentities); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
