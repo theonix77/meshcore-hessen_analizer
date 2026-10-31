@@ -1,13 +1,13 @@
 /** Explicit selection of a stored MQTT reception; never an assertion that
  * the owner transmitted or that any particular channel text was delivered. */
 export type HealthPacketCandidate={
- id:number;
+ id:string;
  observer_id:string;
  packet_fingerprint:string;
  received_at:string;
 };
 export type HealthPacketWindow={
- id:number;
+ id:string;
  fingerprint:string;
  startsAt:string;
  endsAt:string;
@@ -17,7 +17,8 @@ export type HealthPacketWindow={
 export function healthWindowFromObservation(
  value:HealthPacketCandidate, now=Date.now(),
 ):HealthPacketWindow{
- if(!Number.isSafeInteger(value.id)||value.id<=0||
+ if(typeof value.id!=="string"|| !/^[1-9][0-9]{0,19}$/.test(value.id) ||
+  (value.id.length===20&&value.id>"18446744073709551615") ||
   !/^[0-9a-f]{64}$/i.test(value.packet_fingerprint) ||
   typeof value.observer_id!=="string"||value.observer_id.length<1||
   value.observer_id.length>128){
