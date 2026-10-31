@@ -52,3 +52,8 @@ export function localRxLastHashesCsv(rows:readonly LastHashObservation[]):string
   ...rows.map(row=>[row.hash,row.width,row.receptions,row.lastReceivedAt,row.assignment,row.candidates.join(" | ")].map(value=>csvField(String(value))).join(";"))
  ].join("\r\n");
 }
+
+export function visibleLocalRxLastHashes(rows:readonly LastHashObservation[],limit=50):LastHashObservation[]{
+ if(!Number.isSafeInteger(limit)||limit<1)return[];
+ return rows.slice(0,Math.min(limit,50));
+}
