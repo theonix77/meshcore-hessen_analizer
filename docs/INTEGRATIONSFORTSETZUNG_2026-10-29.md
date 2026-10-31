@@ -429,3 +429,7 @@ Nach dem vollständigen GitHub-Quellbauminventar wurden die Restlücken nicht al
 Die neuen Backendlisten sind zeitlich und mengenmäßig begrenzt. Karten zeigen Punkte statt angenommener Flächen; gleiche Frames oder Inhalte werden nicht als bewiesene Weiterleitung bezeichnet. Fremdcode aus GPL-/AGPL-/unlizenzierten Projekten wurde nicht in das MIT-Projekt kopiert.
 
 Noch nicht als erfolgreich ausgeführt gelten der vollständige GitHub-CI-/MariaDB-/Frontend-/Playwright-Testlauf und reale Hardware-/Mehrbroker-/Hostingabnahmen. Draft-PR #7 bleibt offen; `main`, Produktivsysteme, Raspberry Pi und TestBot bleiben unverändert.
+
+## Korrektur vom 31.10.2026 – LiteScope-Observer und HopRadar-Identität
+
+Frühere Abschnitte dieses Protokolls, die eine serverseitige SHA-256-Observer-ID als vollständigen Ed25519-Public-Key behandeln, sind überholt und fachlich falsch. Korrektur gemäß `docs/VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md` (31.10.2026): Backend und UI vergleichen Routingpfade nur mit verifizierten öffentlichen ADVERT-Präfixen; die zentral beobachteten Knoten bleiben durch SHA-256 pseudonymisiert. `src/verifiedAdvertStations.ts` gibt deshalb keine erfundenen vollständigen Public Keys mehr zurück. Die neue `ObserverPrefixMatrix.tsx` nutzt die tatsächlich verfügbaren 1–3 Byte; für die HopRadar-Übernahme werden vollständige lokale Repeater-Public-Keys nur im Browser zu SHA-256 pseudonymisiert und exakt gegen die Observer-ID abgeglichen. Keine Funkübertragung, keine Kontaktübermittlung ans Backend. Die neu geschriebenen Tests sind noch nicht real ausgeführt.
