@@ -160,22 +160,30 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	}
 	// Resolve public path prefixes only against Ed25519-verified ADVERT identities.
 	// Load one extra row so a truncated catalog can never produce a false unique claim.
-	type verifiedPathNode struct{id,name string}
+	type verifiedPathNode struct{id,name,prefix string}
 	verifiedNodes:=[]verifiedPathNode{}
-	rows,queryErr:=db.QueryContext(ctx,`SELECT LOWER(HEX(advert_node_hash)),MAX(COALESCE(advert_name,''))
-		FROM observer_observations WHERE advert_verified=TRUE AND advert_node_hash IS NOT NULL
+	rows,queryErr:=db.QueryContext(ctx,`SELECT LOWER(HEX(advert_node_hash)),MAX(COALESCE(advert_name,'')),LOWER(HEX(advert_prefix))
+		FROM observer_observations WHERE advert_verified=TRUE AND advert_node_hash IS NOT NULL AND advert_prefix IS NOT NULL
 		AND received_at>=DATE_SUB(?,INTERVAL 30 DAY)
-		GROUP BY LOWER(HEX(advert_node_hash)) ORDER BY 1 LIMIT 5001`,anchor)
+		GROUP BY LOWER(HEX(advert_node_hash)),LOWER(HEX(advert_prefix)) ORDER BY 1,3 LIMIT 5001`,anchor)
 	if queryErr!=nil{return out,queryErr}
-	for rows.Next(){var node verifiedPathNode;if queryErr=rows.Scan(&node.id,&node.name);queryErr!=nil{break};verifiedNodes=append(verifiedNodes,node)}
+	for rows.Next(){var node verifiedPathNode;if queryErr=rows.Scan(&node.id,&node.name,&node.prefix);queryErr!=nil{break};verifiedNodes=append(verifiedNodes,node)}
 	scanErr:=rows.Err();rows.Close();if queryErr!=nil{return out,queryErr};if scanErr!=nil{return out,scanErr}
 	if len(verifiedNodes)>5000{out.PathResolutionLimited=true;verifiedNodes=verifiedNodes[:5000]}
 	for _,hash:=range out.PathHashes{
 		normalized:=strings.ToLower(hash)
 		entry:=pathHashResolution{Hash:normalized,State:"unknown",Matches:[]pathResolutionMatch{}}
 		if !observerPathHashPattern.MatchString(normalized){entry.State="invalid";out.PathResolutions=append(out.PathResolutions,entry);continue}
-		for _,node:=range verifiedNodes{if strings.HasPrefix(node.id,normalized)&&len(entry.Matches)<6{entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name})}}
-		if out.PathResolutionLimited{entry.State="limited"}else if len(entry.Matches)==1{entry.State="unique"}else if len(entry.Matches)>1{entry.State="ambiguous"}
+		seenIDs:=map[string]bool{}
+		for _,node:=range verifiedNodes{
+			// Routing prefixes refer to Ed25519 public-key bytes, not the
+			// SHA-256 pseudonym stored as advert_node_hash.
+			if strings.HasPrefix(node.prefix,normalized)&&!seenIDs[node.id]{
+				seenIDs[node.id]=true
+				if len(entry.Matches)<6 {entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name})}
+			}
+		}
+		if out.PathResolutionLimited{entry.State="limited"}else if len(entry.Matches)==1{entry.State="unique"}else if len(seenIDs)>1{entry.State="ambiguous"}
 		out.PathResolutions=append(out.PathResolutions,entry)
 	}
 	start, end := anchor.Add(-observerReceiptWindow*time.Second), anchor.Add(observerReceiptWindow*time.Second)
