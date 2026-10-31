@@ -80,6 +80,7 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cursor = newest
+	backfillLimited := false
 	if raw := r.URL.Query().Get("after"); raw != "" {
 		requested, parseErr := strconv.ParseUint(raw, 10, 64)
 		if parseErr != nil || requested > newest {
@@ -102,7 +103,9 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Observer-Wiederaufnahme nicht verfügbar", http.StatusServiceUnavailable)
 				return
 			}
-			requested = observerBackfillStart(requested, firstOfLatest)
+			bounded := observerBackfillStart(requested, firstOfLatest)
+			backfillLimited = bounded > requested
+			requested = bounded
 		}
 		cursor = requested
 	}
@@ -125,6 +128,11 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 	ctx := c.CloseRead(r.Context())
 	if err := observerStreamWrite(ctx, c, observerStreamMessage{Kind: "connected"}); err != nil {
 		return
+	}
+	if backfillLimited {
+		// Explicitly disclose the history gap. A clamped replay cannot
+		// certify complete delivery; older rows remain REST-queryable.
+		if err:=observerStreamWrite(ctx,c,observerStreamMessage{Kind:"backfill_limited"});err!=nil {return}
 	}
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
