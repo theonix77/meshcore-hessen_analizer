@@ -221,13 +221,13 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		if code2.Valid {
 			msg.TransportCode2 = strings.ToLower(code2.String)
 		}
-		for source, target := range map[*sql.NullInt64]**uint8{&version: &msg.PacketVersion, &hashSize: &msg.HashSize, &hopCount: &msg.HopCount} {
-			if source.Valid {
-				v := uint8(source.Int64)
-				*target = &v
-			}
-		}
-		if traceTag.Valid {
+		// Never wrap malformed SMALLINT or BIGINT metadata into an
+		// unrelated byte/trace tag. The REST API already uses this same
+		// checked converter for nullable packet fields.
+		msg.PacketVersion = sqlByteOrNil(version)
+		msg.HashSize = sqlByteOrNil(hashSize)
+		msg.HopCount = sqlByteOrNil(hopCount)
+		if traceTag.Valid && traceTag.Int64 >= 0 && traceTag.Int64 <= 0xFFFFFFFF {
 			v := uint32(traceTag.Int64)
 			msg.TraceTag = &v
 		}
