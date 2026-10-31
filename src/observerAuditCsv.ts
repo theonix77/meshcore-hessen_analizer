@@ -2,7 +2,7 @@ import{csvField}from"./storage";
 
 export type AuditPathProfile={hash_size?:number;hop_count?:number;packet_type?:number;route_type?:number;count:number;observers:number};
 export type AuditRepeatCandidate={observer_id:string;packet_fingerprint:string;first_seen:string;last_seen:string;receipts:number;average_rssi?:number;average_snr?:number};
-export type AuditTraceProfile={trace_tag:number;first_seen:string;last_seen:string;observations:number;observers:number;path_variants:number;max_hops?:number;average_rssi?:number;average_snr?:number;latest_observation_id:number};
+export type AuditTraceProfile={trace_tag:number;first_seen:string;last_seen:string;observations:number;observers:number;path_variants:number;max_hops?:number;average_rssi?:number;average_snr?:number;latest_observation_id:string};
 export type AuditScopeProfile={scope_state:string;transport_code1?:string;route_type:number;count:number;observers:number;average_rssi?:number;average_snr?:number};
 type Audit={path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];scope_profiles:AuditScopeProfile[];trace_profiles:AuditTraceProfile[]};
 export function observerAuditCsv(audit:Audit){
