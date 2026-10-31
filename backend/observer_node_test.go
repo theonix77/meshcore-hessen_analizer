@@ -75,3 +75,38 @@ func TestBuildNodeAdvertAnalyticsKeepsAvailabilityEvidenceBounded(t *testing.T) 
 		t.Fatalf("missing derived analytics: %+v heat=%+v", out.Analytics, out.Heatmap)
 	}
 }
+
+func TestObserverNodeDetailCountsAllAdvertWidthsAndMatchedPathLengths(t *testing.T) {
+ db,s:=fixture(t)
+ now:=time.Now().UTC().Add(-time.Minute)
+ nodeKey:=sha256.Sum256([]byte("varying-advert-widths-"+t.Name()))
+ nodeID:=hex.EncodeToString(nodeKey[:])
+ fp:=sha256.Sum256([]byte("advert-width-test"))
+ for index,publicPrefix:=range [][]byte{{0xaa},{0xaa,0xbb}}{
+  observer:="width-a"
+  if index==1{observer="width-b"}
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+   VALUES(?,'HE','internal',?,?,4,101,?,?,2,TRUE)`,
+   observer,now.Add(time.Duration(index)*time.Second),fp[:],nodeKey[:],publicPrefix)
+  if err!=nil{t.Fatal(err)}
+ }
+ for _,route:=range []string{`["aa","ee"]`,`["aabb","dd"]`} {
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
+   VALUES('width-path','HE','internal',?,?,9,24,?)`,now,fp[:],route)
+  if err!=nil{t.Fatal(err)}
+ }
+ w:=httptest.NewRecorder()
+ r:=httptest.NewRequest("GET","/api/admin/observer/node?id="+nodeID+"&hours=1",nil)
+ s.observerNodeDetail(w,r,adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var out observerNodeDetail
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ if out.Prefix!="aabb"||out.Observations!=2||out.Observers!=2||out.PrefixIdentities!=1{
+  t.Fatalf("node aggregates depend on one ADVERT prefix group: %+v",out)
+ }
+ if len(out.Paths)!=2||out.PathsTruncated{
+  t.Fatalf("verified 1-/2-byte routes are not both visible: %+v",out.Paths)
+ }
+}
