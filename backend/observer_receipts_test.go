@@ -109,3 +109,43 @@ func TestObserverReceiptsResolvesPathHashesWithoutHidingCollisions(t *testing.T)
 		t.Fatalf("unique verified path resolution missing: %+v", out.PathResolutions)
 	}
 }
+
+func TestObserverReceiptsNeverUseFutureAdvertForHistoricalPathIdentity(t *testing.T) {
+ db,_:=fixture(t)
+ at:=time.Now().UTC().Add(-5*time.Minute).Truncate(time.Second)
+ frame:=sha256.Sum256([]byte("future-only-path-anchor-"+t.Name()))
+ record,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,hash_size,hop_count,path_hashes,trace_tag)
+  VALUES('temporal-anchor','HE','internal',?,?,9,24,1,1,JSON_ARRAY('ab'),4294967296)`,at,frame[:])
+ if err!=nil{t.Fatal(err)}
+ id,err:=record.LastInsertId();if err!=nil{t.Fatal(err)}
+ publicKey:=append([]byte{0xab},bytes.Repeat([]byte{0x99},31)...)
+ pseudonym:=sha256.Sum256(publicKey)
+ fp:=sha256.Sum256([]byte("future-only-advert-"+t.Name()))
+ _,err=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('future-only','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE)`,at.Add(time.Second),fp[:],pseudonym[:])
+ if err!=nil{t.Fatal(err)}
+ historical,err:=loadObserverReceipts(t.Context(),db.db,uint64(id))
+ if err!=nil{t.Fatal(err)}
+ if historical.TraceTag!=nil{
+  t.Fatalf("overflowing 64-bit TRACE tag was silently coerced into uint32: %+v",historical.TraceTag)
+ }
+ if len(historical.PathResolutions)!=1 || historical.PathResolutions[0].State!="unknown" ||
+   len(historical.PathResolutions[0].Matches)!=0 {
+  t.Fatalf("a later signed ADVERT retroactively identified an earlier packet: %+v",historical.PathResolutions)
+ }
+ // A real ADVERT received before the anchor is admissible as historical
+ // candidate evidence without implying physical sender or forwarding proof.
+ olderFP:=sha256.Sum256([]byte("earlier-signed-advert-"+t.Name()))
+ _,err=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('past-only','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE)`,at.Add(-time.Second),olderFP[:],pseudonym[:])
+ if err!=nil{t.Fatal(err)}
+ historical,err=loadObserverReceipts(t.Context(),db.db,uint64(id))
+ if err!=nil{t.Fatal(err)}
+ if len(historical.PathResolutions)!=1 || historical.PathResolutions[0].State!="unique" ||
+    len(historical.PathResolutions[0].Matches)!=1 {
+  t.Fatalf("actual prior signed identity evidence unexpectedly unavailable: %+v",historical.PathResolutions)
+ }
+}
