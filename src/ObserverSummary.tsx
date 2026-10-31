@@ -40,7 +40,7 @@ function signal(value?:number,unit=""):string {
 }
 
 /** Authorized MariaDB-only aggregate UI; no observer/public data upload. */
-export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:number)=>void}={}) {
+export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:string)=>void}={}) {
   const [hours,setHours]=useState<number>(24);
   const [summary,setSummary]=useState<Summary>();
   const [state,setState]=useState("Auswertung wird geladen.");
