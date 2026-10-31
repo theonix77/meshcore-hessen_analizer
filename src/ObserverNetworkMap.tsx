@@ -7,7 +7,7 @@ export type ObserverMapNode={
  latitude?:number;longitude?:number;average_rssi?:number;average_snr?:number;
 };
 
-export function ObserverNetworkMap({nodes,onSelect}:{nodes:ObserverMapNode[];onSelect:(id:string)=>void}){
+export function ObserverNetworkMap({nodes,onSelect}:{nodes:ObserverMapNode[];onSelect?:(id:string)=>void}){
  const ref=useRef<HTMLDivElement>(null),mapRef=useRef<L.Map|null>(null),layersRef=useRef<L.LayerGroup|null>(null),tilesRef=useRef<L.TileLayer|null>(null);
  const[background,setBackground]=useState(false);
  const located=nodes.filter(n=>Number.isFinite(n.latitude)&&Number.isFinite(n.longitude));
@@ -33,8 +33,10 @@ export function ObserverNetworkMap({nodes,onSelect}:{nodes:ObserverMapNode[];onS
    const label=document.createElement("span");
    label.textContent=`${node.name||"Unbenannter Node"} · ${node.id.slice(0,12)} · ${node.observations} Empfänge · Ø RSSI ${node.average_rssi?.toFixed(1)??"—"} dBm · ADVERT zuletzt ${new Date(node.last_seen).toLocaleString("de-DE")}`;
    const activityRadius=Math.min(18,6+Math.log2(Math.max(1,node.observations)));
-   L.circleMarker(point,{radius:activityRadius,color:node.role===2?"#50d926":"#3c75d4",fillOpacity:.68})
-    .bindTooltip(label).on("click",()=>onSelect(node.id)).addTo(layers);
+   const marker=L.circleMarker(point,{radius:activityRadius,color:node.role===2?"#50d926":"#3c75d4",fillOpacity:.68})
+    .bindTooltip(label);
+   if(onSelect)marker.on("click",()=>onSelect(node.id));
+   marker.addTo(layers);
   }
   if(points.length)map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:12});
  },[nodes,onSelect]);
