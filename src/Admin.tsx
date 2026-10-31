@@ -33,7 +33,7 @@ type Config = {
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
 type SessionRow = { current: boolean; created: string; seen: string; expires: string };
-type ObserverObservation = { id:number; observer_id:string; source_id:string; region:string; received_at:string; reported_at?:string;
+type ObserverObservation = { id:string; observer_id:string; source_id:string; region:string; received_at:string; reported_at?:string;
   packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
 export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepeater}:{localTraces?:LocalTraceCandidate[];node?:NodeClient;demo?:boolean;onChooseObservedRepeater?:(key:string)=>void}) {
@@ -60,7 +60,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [observerNotice,setObserverNotice] = useState("");
   const [observerLivePaused,setObserverLivePaused] = useState(false);
   const [observerHasMore,setObserverHasMore] = useState(false);
-  const [observerNextCursor,setObserverNextCursor] = useState(0);
+  const [observerNextCursor,setObserverNextCursor] = useState("");
   const [selectedReceiptId,setSelectedReceiptId] = useState<string|null>(null);
   const [selectedHealthObservation,setSelectedHealthObservation]=useState<SelectedHealthObservation|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
@@ -179,8 +179,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     let cancelled=false;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");
-    const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number;has_more:boolean;next_cursor:number}>("observer/observations?"+query)
-      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||0);setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · serverseitig gefiltert und seitenweise geladen · automatisch aktualisiert`);}})
+    const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number;has_more:boolean;next_cursor:string}>("observer/observations?"+query)
+      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · serverseitig gefiltert und seitenweise geladen · automatisch aktualisiert`);}})
       .catch(reportError);
     load();
     const interval=window.setInterval(load,10_000);
@@ -524,7 +524,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
                 // The live observer list intentionally only carries a short prefix.
                 // Resolve the full 32-byte SHA-256 through the existing
                 // admin-only, explicitly clicked single-receipt API.
-                const detail=await api<{anchor_id:number;full_packet_fingerprint:string;anchor_received_at:string}>("observer/receipts?id="+item.id);
+                const detail=await api<{anchor_id:string;full_packet_fingerprint:string;anchor_received_at:string}>("observer/receipts?id="+item.id);
                 if(detail.anchor_id!==item.id||!/^[0-9a-f]{64}$/i.test(detail.full_packet_fingerprint)||
                   !detail.full_packet_fingerprint.toLowerCase().startsWith(item.packet_fingerprint.toLowerCase())||
                   !detail.anchor_received_at){
