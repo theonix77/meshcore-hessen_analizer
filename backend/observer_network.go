@@ -266,38 +266,33 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
 	}
+	// Advert IDs are SHA-256 pseudonyms of public keys, not public keys.
+	// Only the separately stored verified on-air public-key prefix can be
+	// compared to a radio path hash. An incomplete catalog or an active node
+	// filter must never produce a purported unique identity.
+	completeNodeCatalog := len(result.Nodes)<500 && search=="" && role<0
 	for key, a := range edges {
 		parts := strings.SplitN(key, ">", 2)
-		edge := networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; keine bestätigte direkte Funkverbindung"}
-		fromMatches, toMatches := []string{}, []string{}
+		edge := networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; nur Präfixkandidaten, keine bestätigte direkte Funkverbindung"}
+		fromMatches, toMatches := map[string]bool{}, map[string]bool{}
 		for _, node := range result.Nodes {
-			if strings.HasPrefix(node.ID, edge.From) {
-				fromMatches = append(fromMatches, node.ID)
-			}
-			if strings.HasPrefix(node.ID, edge.To) {
-				toMatches = append(toMatches, node.ID)
-			}
+			if verifiedPathPrefixMatch(node.Prefix,edge.From) {fromMatches[node.ID]=true}
+			if verifiedPathPrefixMatch(node.Prefix,edge.To) {toMatches[node.ID]=true}
 		}
-		if len(fromMatches) == 1 {
-			edge.FromNodeID = fromMatches[0]
-		} else if len(fromMatches) > 1 {
-			edge.FromAmbiguous = true
-		}
-		if len(toMatches) == 1 {
-			edge.ToNodeID = toMatches[0]
-		} else if len(toMatches) > 1 {
-			edge.ToAmbiguous = true
-		}
+		for id := range fromMatches {if len(fromMatches)==1&&completeNodeCatalog{edge.FromNodeID=id}}
+		for id := range toMatches {if len(toMatches)==1&&completeNodeCatalog{edge.ToNodeID=id}}
+		edge.FromAmbiguous=len(fromMatches)>1
+		edge.ToAmbiguous=len(toMatches)>1
 		result.Edges = append(result.Edges, edge)
 	}
 	for _, aggregate := range routes {
 		route := networkRoute{Path: aggregate.path, HashSize: sqlByteOrNil(aggregate.hashSize), PacketType: sqlByteOrNil(aggregate.packetType), RouteType: sqlByteOrNil(aggregate.routeType), Observations: aggregate.count, Observers: len(aggregate.observers), FirstSeen: aggregate.first.UTC().Format(time.RFC3339Nano), LastSeen: aggregate.last.UTC().Format(time.RFC3339Nano), Evidence: "Gruppierte öffentliche Pfadfolge aus tatsächlichen Empfangszeilen; kein Sende-, Link- oder Zustellbeleg."}
 		for _, token := range route.Path {
-			matches := 0
+			matches := map[string]bool{}
 			for _, node := range result.Nodes {
-				if strings.HasPrefix(node.ID, token) { matches++ }
+				if verifiedPathPrefixMatch(node.Prefix,token) {matches[node.ID]=true}
 			}
-			if matches > 1 { route.Ambiguous = true; break }
+			if len(matches)>1 {route.Ambiguous=true;break}
 		}
 		result.Routes = append(result.Routes, route)
 	}
