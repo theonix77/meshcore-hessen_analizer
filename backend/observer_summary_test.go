@@ -52,7 +52,7 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	shared:=false
 	for _, row:=range out.Shared {
 		if row.Fingerprint == fmtHexPrefix(fp[:8]) {
-			shared = row.Observers >= 2 && row.Receipts >= 2
+			shared = row.Observers >= 2 && row.Receipts >= 2 && row.LatestObservationID!=""
 		}
 	}
 	if !shared {t.Fatalf("missing multiple-receiver evidence: %+v",out.Shared)}
