@@ -145,7 +145,9 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		return
 	}
 	prefixNodes := map[string]map[string]bool{}
+	nodeRowsRead := 0
 	for rows.Next() {
+		nodeRowsRead++
 		var n networkNode
 		var last time.Time
 		var ar, as sql.NullFloat64
@@ -190,6 +192,8 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
 	}
+	nodeCatalogTruncated := nodeRowsRead >= 500
+	if nodeCatalogTruncated { result.Truncated = true }
 	for prefix, ids := range prefixNodes {
 		if len(ids) > 1 {
 			c := networkCollision{Prefix: prefix, Nodes: len(ids)}
@@ -270,7 +274,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	// Only the separately stored verified on-air public-key prefix can be
 	// compared to a radio path hash. An incomplete catalog or an active node
 	// filter must never produce a purported unique identity.
-	completeNodeCatalog := len(result.Nodes)<500 && search=="" && role<0
+	completeNodeCatalog := !nodeCatalogTruncated && search=="" && role<0
 	for key, a := range edges {
 		parts := strings.SplitN(key, ">", 2)
 		edge := networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; nur Präfixkandidaten, keine bestätigte direkte Funkverbindung"}
