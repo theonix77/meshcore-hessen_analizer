@@ -134,7 +134,10 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)) FROM observer_observations
 		WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? AND advert_prefix IS NOT NULL
 		ORDER BY OCTET_LENGTH(advert_prefix) DESC,received_at DESC LIMIT 1`, since, id).Scan(&prefix)
-	if e!=nil { http.Error(w,"Knotenpräfix nicht verfügbar",503); return }
+	if e!=nil || len(prefix)<2 || len(prefix)>6 || len(prefix)%2!=0 {
+		http.Error(w,"Knotenpräfix nicht verfügbar",503)
+		return
+	}
 	out.Prefix = prefix
 	out.FirstSeen = first.UTC().Format(time.RFC3339Nano)
 	out.LastSeen = last.UTC().Format(time.RFC3339Nano)
@@ -261,7 +264,17 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		last       time.Time
 	}
 	pathStats := map[string]pathAggregate{}
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL ORDER BY received_at DESC LIMIT 5001`, since, prefix)
+	// Match every path hash width actually covered by this signed prefix,
+	// rather than only the arbitrarily selected ADVERT packet width.
+	pathPredicates := []string{}
+	pathArgs := []any{since}
+	for width:=2;width<=len(prefix);width+=2 {
+		pathPredicates=append(pathPredicates,"JSON_SEARCH(path_hashes,'one',?) IS NOT NULL")
+		pathArgs=append(pathArgs,prefix[:width])
+	}
+	pathQuery := `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND (`+
+		strings.Join(pathPredicates," OR ")+`) ORDER BY received_at DESC LIMIT 5001`
+	rows, e = s.adminDB().QueryContext(ctx,pathQuery,pathArgs...)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
@@ -283,7 +296,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 			continue
 		}
 		for hop, token := range path {
-			if strings.EqualFold(token, prefix) {
+			if verifiedPathPrefixMatch(prefix, token) {
 				key := strings.Join(path, ">")
 				a := pathStats[key]
 				a.count++
