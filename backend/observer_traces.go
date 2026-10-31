@@ -12,7 +12,7 @@ import (
 )
 
 type observerTraceReceipt struct {
- ID uint64 `json:"id"`
+ ID string `json:"id"`
  ObserverID string `json:"observer_id"`
  Region string `json:"region"`
  ReceivedAt string `json:"received_at"`
@@ -29,7 +29,7 @@ type observerTraceDetail struct {
  WindowHours int `json:"window_hours"`
  Receipts []observerTraceReceipt `json:"receipts"`
  Truncated bool `json:"truncated"`
- NextBefore uint64 `json:"next_before,omitempty"`
+ NextBefore string `json:"next_before,omitempty"`
 }
 func observerTraceParameters(values map[string][]string)(uint32,int,uint64,error){
  rawTag:=strings.TrimSpace(firstQuery(values,"tag"))
@@ -71,11 +71,13 @@ func loadObserverTraceDetail(ctx context.Context,db *sql.DB,tag uint32,hours int
  defer rows.Close()
  for rows.Next(){
   var x observerTraceReceipt
+  var receiptID uint64
   var at time.Time
   var hashSize,hopCount sql.NullInt64
   var pathJSON []byte
   var rssi,snr sql.NullFloat64
-  if err:=rows.Scan(&x.ID,&x.ObserverID,&x.Region,&at,&x.Fingerprint,&hashSize,&hopCount,&pathJSON,&rssi,&snr);err!=nil{return result,err}
+  if err:=rows.Scan(&receiptID,&x.ObserverID,&x.Region,&at,&x.Fingerprint,&hashSize,&hopCount,&pathJSON,&rssi,&snr);err!=nil{return result,err}
+  x.ID=strconv.FormatUint(receiptID,10)
   x.ReceivedAt=at.UTC().Format(time.RFC3339Nano)
   x.HashSize=sqlByteOrNil(hashSize);x.HopCount=sqlByteOrNil(hopCount)
   x.RSSI=sqlFloatOrNil(rssi);x.SNR=sqlFloatOrNil(snr)
