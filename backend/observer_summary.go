@@ -29,6 +29,7 @@ type observerSummary struct {
 	ObserverPackets []observerPacketProfile  `json:"observer_packet_profiles"`
 	PathProfiles    []observerPathProfile    `json:"path_profiles"`
 	RepeatCandidates []observerRepeatCandidate `json:"repeat_candidates"`
+	TraceProfiles []observerTraceProfile `json:"trace_profiles"`
 }
 type observerPathProfile struct {
 	HashSize   *uint8 `json:"hash_size,omitempty"`
@@ -37,6 +38,18 @@ type observerPathProfile struct {
 	RouteType  *uint8 `json:"route_type,omitempty"`
 	Count      int64  `json:"count"`
 	Observers  int64  `json:"observers"`
+}
+type observerTraceProfile struct {
+	TraceTag uint32 `json:"trace_tag"`
+	FirstSeen string `json:"first_seen"`
+	LastSeen string `json:"last_seen"`
+	Observations int64 `json:"observations"`
+	Observers int64 `json:"observers"`
+	PathVariants int64 `json:"path_variants"`
+	MaxHops *uint8 `json:"max_hops,omitempty"`
+	AverageRSSI *float64 `json:"average_rssi,omitempty"`
+	AverageSNR *float64 `json:"average_snr,omitempty"`
+	LatestObservationID uint64 `json:"latest_observation_id"`
 }
 type observerRepeatCandidate struct {
 	ObserverID  string   `json:"observer_id"`
@@ -162,7 +175,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		MeasuredUntil: time.Now().UTC().Format(time.RFC3339Nano),
 		Observers:     []observerSummaryNode{}, Hourly: []observerSummaryHour{},
 		PacketTypes: []observerSummaryPacket{}, Shared: []observerSharedEvidence{}, Diagnostics: []observerDiagnostic{}, ScopeProfiles: []observerScopeProfile{},
-		ObserverPackets: []observerPacketProfile{}, PathProfiles: []observerPathProfile{}, RepeatCandidates: []observerRepeatCandidate{},
+		ObserverPackets: []observerPacketProfile{}, PathProfiles: []observerPathProfile{}, RepeatCandidates: []observerRepeatCandidate{}, TraceProfiles: []observerTraceProfile{},
 	}
 	if _, err := observerSummaryHours(strconv.Itoa(hours)); err != nil {
 		return res, err
@@ -289,6 +302,30 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if scanErr != nil {
 		return res, scanErr
 	}
+
+	// TRACE tags are protocol correlation identifiers, not sender identities.
+	// Aggregate only stored public routing metadata and retain one bounded
+	// receipt ID as the drill-down entry into the shared packet evidence view.
+	rows, err = db.QueryContext(ctx, `SELECT trace_tag,MIN(received_at),MAX(received_at),COUNT(*),
+		COUNT(DISTINCT observer_id),COUNT(DISTINCT COALESCE(CAST(path_hashes AS CHAR),'[]')),
+		MAX(hop_count),AVG(rssi),AVG(snr),MAX(id)
+		FROM observer_observations WHERE received_at>=? AND trace_tag IS NOT NULL
+		GROUP BY trace_tag ORDER BY MAX(received_at) DESC LIMIT 100`, since)
+	if err != nil { return res, err }
+	for rows.Next() {
+		var x observerTraceProfile
+		var first,last time.Time
+		var maxHops sql.NullInt64
+		var ar,as sql.NullFloat64
+		if err=rows.Scan(&x.TraceTag,&first,&last,&x.Observations,&x.Observers,&x.PathVariants,&maxHops,&ar,&as,&x.LatestObservationID);err!=nil{break}
+		x.FirstSeen=first.UTC().Format(time.RFC3339Nano)
+		x.LastSeen=last.UTC().Format(time.RFC3339Nano)
+		x.MaxHops=sqlByteOrNil(maxHops)
+		x.AverageRSSI=sqlFloatOrNil(ar);x.AverageSNR=sqlFloatOrNil(as)
+		res.TraceProfiles=append(res.TraceProfiles,x)
+	}
+	scanErr=rows.Err();rows.Close()
+	if err!=nil{return res,err};if scanErr!=nil{return res,scanErr}
 
 	// Repeated full-frame fingerprints at one observer in the same 30-second
 	// bucket are reception/retry candidates only. They do not prove that a
