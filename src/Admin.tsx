@@ -497,7 +497,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
         <ObserverSummary />
-        <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} />
+        <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} onOpenObservation={setSelectedReceiptId} />
         <ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Öffentliche Namen und Koordinaten werden ausschließlich aus kryptografisch verifizierten ADVERTs übernommen. Rohpakete, Nachrichteninhalte und Schlüssel werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
@@ -535,7 +535,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
               }catch(e){reportError(e)}
             })()} aria-label={`Beobachtetes Paket #${item.id} als Health-Check-Ausgangspunkt auswählen`}>Für Health-Check wählen</button></td>
           </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
-        {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} hours={Math.max(1,Number(observerFilters.hours)||24)} onClose={()=>setSelectedReceiptId(null)} />}
+        {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} hours={Math.max(1,Number(observerFilters.hours)||24)} onClose={()=>setSelectedReceiptId(null)} onOpenObservation={setSelectedReceiptId} />}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>
