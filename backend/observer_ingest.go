@@ -30,7 +30,7 @@ type observerEnvelope struct {
 }
 
 type observerObservation struct {
-	ID             uint64   `json:"id"`
+	ID             string   `json:"id"`
 	ObserverID     string   `json:"observer_id"`
 	SourceID       string   `json:"source_id"`
 	Region         string   `json:"region"`
@@ -520,6 +520,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 	items := make([]observerObservation, 0)
 	for rows.Next() {
 		var item observerObservation
+		var observationID uint64
 		var received time.Time
 		var reported sql.NullTime
 		var version, packetType, routeType, hashSize, hopCount, traceTag, advertRole sql.NullInt64
@@ -527,10 +528,11 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		var pathJSON []byte
 		var advertHash sql.NullString
 		var rssi, snr sql.NullFloat64
-		if err = rows.Scan(&item.ID, &item.ObserverID, &item.SourceID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
+		if err = rows.Scan(&observationID, &item.ObserverID, &item.SourceID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
+		item.ID=strconv.FormatUint(observationID,10)
 		item.ReceivedAt = received.UTC().Format(time.RFC3339Nano)
 		if reported.Valid {
 			item.ReportedAt = reported.Time.UTC().Format(time.RFC3339Nano)
@@ -584,7 +586,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 	if hasMore {
 		items = items[:limit]
 	}
-	var nextCursor uint64
+	var nextCursor string
 	if hasMore && len(items) > 0 {
 		nextCursor = items[len(items)-1].ID
 	}
