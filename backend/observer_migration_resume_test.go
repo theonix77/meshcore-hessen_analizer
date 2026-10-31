@@ -3,6 +3,8 @@ package main
 import (
  "context"
  "testing"
+ "crypto/sha256"
+ "time"
 )
 
 func TestObserverDDLResumeRecognizesExactSchema(t *testing.T){
@@ -76,5 +78,53 @@ func TestMigrationColumnCompatibilityAndDefaults(t *testing.T){
  }{
   got,checked:=migrationColumnDefault(tc.version,tc.table,tc.name)
   if got!=tc.want||checked!=tc.checked{t.Fatalf("default %d %s.%s=%q,%t; want %q,%t",tc.version,tc.table,tc.name,got,checked,tc.want,tc.checked)}
+ }
+}
+
+func TestObserverScopeBackfillAfterCommittedDDL(t *testing.T) {
+ db,_:=fixture(t)
+ tx,err:=db.db.BeginTx(t.Context(),nil)
+ if err!=nil{t.Fatal(err)}
+ defer tx.Rollback()
+ now:=time.Now().UTC().Add(-time.Minute)
+ cases:=[]struct{route int;scope,want string}{
+  {0,"unscoped","unresolved"},
+  {3,"unscoped","unresolved"},
+  {1,"unscoped","unscoped"},
+  {0,"configured","configured"},
+ }
+ for i,tc:=range cases{
+  fingerprint:=sha256.Sum256([]byte(t.Name()+string(rune(i))))
+  result,err:=tx.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,raw_bytes,scope_state)
+   VALUES('resume-test','HE','local',?,?,2,?,25,?)`,now,fingerprint[:],tc.route,tc.scope)
+  if err!=nil{t.Fatal(err)}
+  id,err:=result.LastInsertId()
+  if err!=nil{t.Fatal(err)}
+  // The DML half of migration 011 must be safe to replay more than once.
+  if i==len(cases)-1{
+   for n:=0;n<2;n++{
+    if _,err=tx.Exec(observerScopeMigrationBackfill());err!=nil{t.Fatal(err)}
+   }
+  }
+  var got string
+  if err=tx.QueryRow("SELECT scope_state FROM observer_observations WHERE id=?",id).Scan(&got);err!=nil{t.Fatal(err)}
+  // All rows are checked again after applying the backfill below.
+  _=got
+ }
+ rows,err:=tx.Query(`SELECT route_type,scope_state FROM observer_observations
+  WHERE observer_id='resume-test' AND topic='local' AND received_at=?`,now)
+ if err!=nil{t.Fatal(err)}
+ defer rows.Close()
+ counts:=map[string]int{}
+ for rows.Next(){
+  var route int;var scope string
+  if err:=rows.Scan(&route,&scope);err!=nil{t.Fatal(err)}
+  counts[string(rune(route+48))+":"+scope]++
+ }
+ if err:=rows.Err();err!=nil{t.Fatal(err)}
+ for _,tc:=range cases{
+  key:=string(rune(tc.route+48))+":"+tc.want
+  if counts[key]<1{t.Fatalf("migration 011 scope recovery missing %s, got %+v",key,counts)}
  }
 }
