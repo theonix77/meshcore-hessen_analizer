@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,6 +17,7 @@ type healthCheckInput struct {
 	Label             string   `json:"label"`
 	PacketFingerprint string   `json:"packet_fingerprint"`
 	PacketAnchorID uint64 `json:"packet_anchor_id"`
+	PacketAnchorIDText string `json:"packet_anchor_id_text,omitempty"`
 	MatchMode string `json:"match_mode"`
 	TraceTag          *uint32  `json:"trace_tag"`
 	StartsAt          string   `json:"starts_at"`
@@ -172,6 +174,20 @@ func parseHealthWindow(input healthCheckInput) (time.Time, time.Time, []byte, er
 	}
 	return start, end, fingerprint, nil
 }
+// Accept exact decimal IDs from the browser without converting them through
+// IEEE-754 numbers. Keep the original numeric API field for existing clients.
+func resolveHealthCheckAnchor(input *healthCheckInput) error {
+	if input.PacketAnchorIDText=="" {return nil}
+	text:=input.PacketAnchorIDText
+	if input.PacketAnchorID!=0 || len(text)>20 || text[0]=='0' || strings.Trim(text,"0123456789")!="" {
+		return errors.New("ungültige Paketbelegnummer")
+	}
+	value,err:=strconv.ParseUint(text,10,64)
+	if err!=nil || value==0 {return errors.New("ungültige Paketbelegnummer")}
+	input.PacketAnchorID=value
+	return nil
+}
+
 func (s *server) registerObserverHealthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/observer/health-checks", s.protected(s.createObserverHealthCheck, true))
 	mux.HandleFunc("GET /api/admin/observer/health-checks", s.protected(s.listObserverHealthChecks, false))
@@ -192,6 +208,10 @@ func (s *server) createObserverHealthCheck(w http.ResponseWriter, r *http.Reques
 	if input.MatchMode == "" {input.MatchMode="frame"}
 	if input.MatchMode != "frame" && input.MatchMode != "content" {
 		http.Error(w, "Ungültiger Health-Check-Modus", http.StatusBadRequest)
+		return
+	}
+	if err:=resolveHealthCheckAnchor(&input);err!=nil {
+		http.Error(w,err.Error(),http.StatusBadRequest)
 		return
 	}
 	start, end, fingerprint, e := parseHealthWindow(input)
