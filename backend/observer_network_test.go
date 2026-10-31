@@ -201,3 +201,23 @@ func TestObserverNetworkSearchDoesNotInterpretWildcards(t *testing.T){
   }
  }
 }
+
+func TestObserverNetworkKeepsVerifiedNodeWithoutOnAirPrefix(t *testing.T){
+ db,s:=fixture(t)
+ id:=sha256.Sum256([]byte("verified-zero-route-"+t.Name()))
+ fp:=sha256.Sum256([]byte("zero-route-frame-"+t.Name()))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_role,advert_verified)
+  VALUES('zero-route-network','HE','internal',UTC_TIMESTAMP(6),?,4,101,?,2,TRUE)`,fp[:],id[:])
+ if err!=nil{t.Fatal(err)}
+ hexID:=hex.EncodeToString(id[:])
+ w:=httptest.NewRecorder()
+ s.observerNetwork(w,httptest.NewRequest("GET","/api/admin/observer/network?hours=1&search="+hexID,nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("signed ADVERT without path prefix rejected: HTTP %d: %s",w.Code,w.Body.String())}
+ var out networkResult
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ if len(out.Nodes)!=1 || out.Nodes[0].ID!=hexID ||
+    out.Nodes[0].Prefix!="" || out.Nodes[0].Observations<1{
+  t.Fatalf("network invented a prefix or lost signed public ADVERT metadata: %+v",out.Nodes)
+ }
+}
