@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -134,9 +135,18 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	// extend the prefix beyond bytes provided by a signed packet.
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)) FROM observer_observations
 		WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? AND advert_prefix IS NOT NULL
+		AND OCTET_LENGTH(advert_prefix) BETWEEN 1 AND 3
 		ORDER BY OCTET_LENGTH(advert_prefix) DESC,received_at DESC LIMIT 1`, since, id).Scan(&prefix)
-	if e!=nil || len(prefix)<2 || len(prefix)>6 || len(prefix)%2!=0 {
+	if e!=nil && !errors.Is(e,sql.ErrNoRows) {
 		http.Error(w,"Knotenpräfix nicht verfügbar",503)
+		return
+	}
+	// A signature-verified ADVERT can have a zero-byte routing hash.
+	// Preserve its public reception profile instead of returning HTTP 503;
+	// path attribution must remain empty until public prefix evidence exists.
+	if errors.Is(e,sql.ErrNoRows) {prefix=""}
+	if len(prefix)>6 || len(prefix)%2!=0 {
+		http.Error(w,"Knotenpräfix ungültig",503)
 		return
 	}
 	out.Prefix = prefix
@@ -165,7 +175,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		}
 		prefixCandidateCounts[token]=candidates
 	}
-	out.PrefixIdentities=prefixCandidateCounts[prefix[:2]]
+	if prefix!="" {out.PrefixIdentities=prefixCandidateCounts[prefix[:2]]}
 	rows, e := s.adminDB().QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY observer_id,region_code ORDER BY COUNT(*) DESC,observer_id LIMIT 200`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
@@ -251,7 +261,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		out.RecentPacketsTruncated = true
 		out.RecentPackets = out.RecentPackets[:50]
 	}
-	buildNodeAdvertAnalytics(&out, hours, since, time.Now().UTC())
+
 	rows, e = s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY 1 ORDER BY 1 LIMIT 721`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
@@ -271,6 +281,14 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	rows.Close()
 	if e != nil || scanErr != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	// Compute availability and heatmap only after loading real hourly
+	// observations. The former early call always saw an empty timeline.
+	buildNodeAdvertAnalytics(&out, hours, since, time.Now().UTC())
+	if prefix=="" {
+		out.Evidence += " Kein verifizierter öffentlicher Routingpräfix vorhanden: Pfad- und Hop-Zuordnungen bleiben leer."
+		writeJSON(w,out)
 		return
 	}
 	type pathAggregate struct {
