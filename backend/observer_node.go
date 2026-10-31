@@ -135,7 +135,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		return
 	}
 	out.Name, out.Latitude, out.Longitude = name.String, sqlFloatOrNil(lat), sqlFloatOrNil(lon)
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix=UNHEX(?)`, since, prefix).Scan(&out.PrefixIdentities); e != nil {
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND (LOWER(HEX(advert_prefix)) LIKE CONCAT(?,'%') OR ? LIKE CONCAT(LOWER(HEX(advert_prefix)),'%'))`, since, prefix, prefix).Scan(&out.PrefixIdentities); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
