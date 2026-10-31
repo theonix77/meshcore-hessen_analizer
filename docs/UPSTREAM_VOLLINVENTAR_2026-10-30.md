@@ -139,3 +139,16 @@ Die folgenden Pakete werden in dieser Reihenfolge abgearbeitet; kleine Einzelwid
 5. **Abschließender Funktionsabgleich:** alle oben aufgeführten zulässigen Gruppen gegen Codepfade und Regressionstests; externe Hardware-, SMTP-, Hosting- und produktive MQTT-Abnahme bleiben getrennt offen.
 
 Nicht programmierbare Punkte sind oben mit konkreter Daten-, Sicherheits- oder Lizenzursache festgelegt; sie werden nicht durch Fantasiedaten ersetzt.
+
+
+## Umsetzungsstand der fünf Inventarpakete – 31.10.2026
+
+Die im Vollinventar festgelegten zulässigen Integrationspakete sind auf dem Draft-PR-Branch jetzt auf Codepfadebene verbunden:
+
+1. **Paket-/Routing-Audit:** `backend/observer_summary.go`, `src/ObserverSummary.tsx` und `src/observerAuditCsv.ts` liefern die gemeinsame Hashbreiten-/Hop-/Paket-/Routenmatrix, Scope-Audit und ausdrücklich nur als Kandidaten bezeichnete Mehrfachempfänge. Zeitfenster, geschützte REST-Antwort, GUI, sicherer CSV-Export und Regressionen sind verbunden.
+2. **Reach/Coverage/Nachbarevidenz:** `backend/observer_network.go` löst Pfadkanten nur bei exakt einer verifizierten Identität auf und kennzeichnet Kollisionen. `backend/observer_node.go` liefert reale Empfangsregionen und begrenzte Paketbelege je verifiziertem Node. `backend/observer_detail.go` liefert je autorisiertem Observer ausschließlich tatsächlich empfangene, signaturgeprüfte ADVERT-Koordinaten. Tabellen, Punktkarte und sichere Exporte behaupten weder Flächenabdeckung noch Reichweite.
+3. **Quellenübergreifende Verknüpfung:** Der gemeinsame Paketdrilldown öffnet vorhandene Node- und Observer-Dashboards und übergibt einen bewusst ausgewählten Empfang an den Health-Check. Node-Dashboards führen zu ihren gespeicherten Paketbelegen zurück. Offizielles `GetNeighbours` wird gegen die vollständige lokale Kontaktidentität aufgelöst; unbekannte oder mehrdeutige Präfixe können keine Hoproute erzeugen.
+4. **Filter/Export-Parität:** Zeit-, Pakettyp-, Routentyp-, Hashbreiten-, Scope-, Observer-, Node- und Pfadfilter bleiben in den jeweiligen serverseitigen Datenwegen erhalten. Die neuen Audit-, Routen-, Node-Reach- und Observer-Coverage-Daten besitzen begrenzte, formelinjektionsgeschützte Exporte.
+5. **Funktionsabgleich:** Die zulässigen Funktionsgruppen der sechs Referenzbereiche sind damit implementiert oder mit einer konkreten Sicherheits-, Lizenz- beziehungsweise fehlenden Evidenzgrenze ausgeschlossen. Noch offen sind die vollständige GitHub-CI-/MariaDB-/Browserprüfung sowie reale BLE/USB-, Mehrbroker-, SMTP-, KeyHelp- und XAMPP-Abnahmen. Diese externen Abnahmen werden nicht als erfolgreiche Tests behauptet.
+
+Dieser Abschnitt ersetzt die oben während der Inventarerstellung formulierten Deltas nur insoweit, wie die genannten Codepfade sie tatsächlich schließen. Private Serverentschlüsselung, Audio-Lab, erfundene RF-/Airtime-/Distanzwerte, öffentliche Observer-Sitzungen und mutierende Funk-/Firmwarefunktionen bleiben ausgeschlossen.
