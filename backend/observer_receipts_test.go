@@ -116,15 +116,15 @@ func TestObserverReceiptsNeverUseFutureAdvertForHistoricalPathIdentity(t *testin
  frame:=sha256.Sum256([]byte("future-only-path-anchor-"+t.Name()))
  record,err:=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,hash_size,hop_count,path_hashes,trace_tag)
-  VALUES('temporal-anchor','HE','internal',?,?,9,24,1,1,JSON_ARRAY('ab'),4294967296)`,at,frame[:])
+  VALUES('temporal-anchor','HE','internal',?,?,9,24,1,1,JSON_ARRAY('c7de11'),4294967296)`,at,frame[:])
  if err!=nil{t.Fatal(err)}
  id,err:=record.LastInsertId();if err!=nil{t.Fatal(err)}
- publicKey:=append([]byte{0xab},bytes.Repeat([]byte{0x99},31)...)
+ publicKey:=append([]byte{0xc7,0xde,0x11},bytes.Repeat([]byte{0x99},31)...)
  pseudonym:=sha256.Sum256(publicKey)
  fp:=sha256.Sum256([]byte("future-only-advert-"+t.Name()))
  _,err=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
-  VALUES('future-only','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE)`,at.Add(time.Second),fp[:],pseudonym[:])
+  VALUES('future-only','HE','internal',?,?,4,101,?,UNHEX('c7de11'),2,TRUE)`,at.Add(time.Second),fp[:],pseudonym[:])
  if err!=nil{t.Fatal(err)}
  historical,err:=loadObserverReceipts(t.Context(),db.db,uint64(id))
  if err!=nil{t.Fatal(err)}
@@ -140,7 +140,7 @@ func TestObserverReceiptsNeverUseFutureAdvertForHistoricalPathIdentity(t *testin
  olderFP:=sha256.Sum256([]byte("earlier-signed-advert-"+t.Name()))
  _,err=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
-  VALUES('past-only','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE)`,at.Add(-time.Second),olderFP[:],pseudonym[:])
+  VALUES('past-only','HE','internal',?,?,4,101,?,UNHEX('c7de11'),2,TRUE)`,at.Add(-time.Second),olderFP[:],pseudonym[:])
  if err!=nil{t.Fatal(err)}
  historical,err=loadObserverReceipts(t.Context(),db.db,uint64(id))
  if err!=nil{t.Fatal(err)}
