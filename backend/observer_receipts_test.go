@@ -87,7 +87,8 @@ func TestObserverReceiptsResolvesPathHashesWithoutHidingCollisions(t *testing.T)
 		append([]byte{0xbb}, bytes.Repeat([]byte{0x33},31)...),
 	} {
 		fp := sha256.Sum256([]byte{byte(index)})
-		if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now, fp[:], nodeHash, nodeHash[:1], "Node"); err != nil {
+		nodePseudonym := sha256.Sum256(nodeHash)
+		if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now, fp[:], nodePseudonym[:], nodeHash[:1], "Node"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,7 +96,8 @@ func TestObserverReceiptsResolvesPathHashesWithoutHidingCollisions(t *testing.T)
 	// This must not turn one identity into a fictitious prefix collision.
 	duplicateKey := append([]byte{0xbb}, bytes.Repeat([]byte{0x33},31)...)
 	duplicateFingerprint := sha256.Sum256([]byte("same-verified-node-renamed-" + t.Name()))
-	if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now.Add(time.Second), duplicateFingerprint[:], duplicateKey, duplicateKey[:1], "Renamed Node"); err != nil {
+	duplicatePseudonym := sha256.Sum256(duplicateKey)
+	if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now.Add(time.Second), duplicateFingerprint[:], duplicatePseudonym[:], duplicateKey[:1], "Renamed Node"); err != nil {
 		t.Fatal(err)
 	}
 	out, err := loadObserverReceipts(t.Context(), db.db, uint64(anchorID))
