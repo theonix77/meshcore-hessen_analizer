@@ -151,7 +151,7 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	if advertID.Valid {
 		out.AdvertNodeID = strings.ToLower(advertID.String)
 	}
-	if traceTag.Valid {
+	if traceTag.Valid && traceTag.Int64>=0 && traceTag.Int64<=0xFFFFFFFF {
 		v := uint32(traceTag.Int64)
 		out.TraceTag = &v
 	}
@@ -159,13 +159,15 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		out.PathHashes = []string{}
 	}
 	// Resolve public path prefixes only against Ed25519-verified ADVERT identities.
-	// Load one extra row so a truncated catalog can never produce a false unique claim.
+	// Only ADVERTs received by the anchor time are admissible: later
+	// announcements must not retroactively prove an identity at an earlier
+	// packet reception. Load one extra row to detect catalog truncation.
 	type verifiedPathNode struct{id,name,prefix string}
 	verifiedNodes:=[]verifiedPathNode{}
 	rows,queryErr:=db.QueryContext(ctx,`SELECT LOWER(HEX(advert_node_hash)),MAX(COALESCE(advert_name,'')),LOWER(HEX(advert_prefix))
 		FROM observer_observations WHERE advert_verified=TRUE AND advert_node_hash IS NOT NULL AND advert_prefix IS NOT NULL
-		AND received_at>=DATE_SUB(?,INTERVAL 30 DAY)
-		GROUP BY LOWER(HEX(advert_node_hash)),LOWER(HEX(advert_prefix)) ORDER BY 1,3 LIMIT 5001`,anchor)
+		AND received_at BETWEEN DATE_SUB(?,INTERVAL 30 DAY) AND ?
+		GROUP BY LOWER(HEX(advert_node_hash)),LOWER(HEX(advert_prefix)) ORDER BY 1,3 LIMIT 5001`,anchor,anchor)
 	if queryErr!=nil{return out,queryErr}
 	for rows.Next(){var node verifiedPathNode;if queryErr=rows.Scan(&node.id,&node.name,&node.prefix);queryErr!=nil{break};verifiedNodes=append(verifiedNodes,node)}
 	scanErr:=rows.Err();rows.Close();if queryErr!=nil{return out,queryErr};if scanErr!=nil{return out,scanErr}
