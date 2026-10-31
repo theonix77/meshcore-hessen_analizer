@@ -35,6 +35,17 @@ describe("Kontaktstatus-Ende-zu-Ende",()=>{
   expect(node.contactStatuses).toHaveLength(1);
   expect(node.events[0].detail).toContain("kein Online- oder Zustellnachweis");
  });
+ it("verweigert bei kollidierendem 6-Byte-Antwortpräfix jede Funkanfrage",async()=>{
+  const node=new NodeClient();node.connected=true;node.protocol=3;
+  const collision="001122334455"+"77".repeat(26);
+  node.stations=[
+   {key,name:"Repeater A",type:2,seen:0,source:"Lokaler Companion"},
+   {key:collision,name:"Repeater B",type:2,seen:0,source:"Lokaler Companion"},
+  ];
+  node.transport={close:async()=>{},send:vi.fn(async()=>{})};
+  await expect(node.requestContactStatus(key)).rejects.toThrow(/6-Byte-Antwortpräfix.*nicht eindeutig/);
+  expect(node.transport.send).not.toHaveBeenCalled();
+ });
  it("verweigert Companion- und unbekannte Ziele vor der Funkanfrage",async()=>{
   const node=new NodeClient();node.connected=true;node.protocol=3;
   node.stations=[{key,name:"Companion",type:1,seen:0,source:"Lokaler Companion"}];
