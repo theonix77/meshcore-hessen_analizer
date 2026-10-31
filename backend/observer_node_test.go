@@ -43,7 +43,7 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	if out.Observers != 2 || out.PrefixIdentities != 2 || len(out.Perspectives) != 2 || len(out.ReachRegions) != 1 || out.ReachRegions[0].Observers != 2 || len(out.RecentPackets) != 2 || len(out.Timeline) != 1 {
 		t.Fatalf("unexpected detail: %+v", out)
 	}
-	if out.RecentPackets[0].ID == 0 || out.RecentPackets[0].Fingerprint != hex.EncodeToString(fp) {
+	if out.RecentPackets[0].ID == "" || out.RecentPackets[0].Fingerprint != hex.EncodeToString(fp) {
 		t.Fatalf("missing bounded packet evidence: %+v", out.RecentPackets)
 	}
 }
