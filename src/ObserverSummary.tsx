@@ -19,7 +19,7 @@ type ObserverHour = {
 };
 type PacketGroup = {packet_type?:number;route_type?:number;count:number};
 type SharedObservation = {
-  packet_fingerprint:string;time_bucket:string;observers:number;receipts:number;
+  packet_fingerprint:string;time_bucket:string;observers:number;receipts:number;latest_observation_id:string;
 };
 type Diagnostic={code:string;severity:"info"|"warning";count:number;message:string;evidence:string};
 type ScopeProfile={scope_state:string;transport_code1?:string;route_type:number;count:number;observers:number;average_rssi?:number;average_snr?:number};
@@ -209,10 +209,10 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
         konservativen 30-Sekunden-Zeitfenster werden zusammengefasst.
         Dies belegt keine Zustellung, keinen Weiterleitungspfad und keine direkte Verbindung.</p>
       <div className="table-wrap"><table aria-label="Mehrbeobachter-Empfangsvergleich">
-        <thead><tr><th>Zeitfenster</th><th>Fingerabdruck (gekürzt)</th><th>Observer</th><th>Beobachtungen</th></tr></thead>
+        <thead><tr><th>Zeitfenster</th><th>Fingerabdruck (gekürzt)</th><th>Observer</th><th>Beobachtungen</th><th>Paketbeleg</th></tr></thead>
         <tbody>{summary.shared_observations.map((row,i)=><tr key={row.packet_fingerprint+row.time_bucket+i}>
           <td>{safeTime(row.time_bucket)}</td><td><code>{row.packet_fingerprint}</code></td>
-          <td>{row.observers}</td><td>{row.receipts}</td>
+          <td>{row.observers}</td><td>{row.receipts}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Empfangsbelege vergleichen</button>}</td>
         </tr>)}</tbody>
       </table></div>
       {!summary.shared_observations.length && <p className="empty">
