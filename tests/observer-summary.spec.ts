@@ -65,7 +65,10 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
       packet_types:[{packet_type:2,route_type:1,count:3}],
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
-      diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[],
+      diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[{
+        observer_id:"HE-A",packet_fingerprint:"cafebabe11223344",first_seen:"2026-10-28T11:30:00Z",
+        last_seen:"2026-10-28T11:30:09Z",receipts:2,latest_observation_id:"17"
+      }],trace_profiles:[],
     };
     else if(path.endsWith("/observer/network"))data={
       source:"authorized_observer_public_metadata",window_hours:24,
@@ -327,4 +330,16 @@ test("Observer-Statistik → verifizierter ADVERT-Node öffnet den bestehenden N
  const node=summary.getByRole("region",{name:"Knotendetail "+("ab"+"21".repeat(31))});
  await expect(node).toBeVisible();
  await expect(node).toContainText("Signierter Repeater B");
+});
+
+
+test("CoreScope-Wiederholungsgruppe öffnet echten Paketbeleg statt eines isolierten Statistik-Widgets",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const summary=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ const repeats=summary.getByRole("table",{name:"Wiederholungskandidaten"});
+ await expect(repeats).toContainText("cafebabe11223344");
+ await repeats.getByRole("button",{name:"Gespeicherten Empfang öffnen"}).click();
+ const evidence=page.getByRole("region",{name:"Paket-Empfangsvergleich"});
+ await expect(evidence).toContainText("2 Beobachtungen von 2 Observern");
 });
