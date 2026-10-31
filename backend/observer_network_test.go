@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http/httptest"
@@ -139,5 +140,35 @@ func TestObserverNetworkSearchBeforeLimitAndTruncation(t *testing.T) {
  if err:=json.Unmarshal(all.Body.Bytes(),&unfiltered);err!=nil{t.Fatal(err)}
  if len(unfiltered.Nodes)!=500||!unfiltered.Truncated{
   t.Fatalf("501 distinct verified nodes must cap at 500 with truncation flag: got %d, truncated=%v",len(unfiltered.Nodes),unfiltered.Truncated)
+ }
+}
+
+func TestObserverNetworkCoordinatesAndClockUseWindowBoundVerifiedRows(t *testing.T){
+ db,s:=fixture(t)
+ now:=time.Now().UTC()
+ nodeID:=sha256.Sum256([]byte("public-node-coordinates-"+t.Name()))
+ for i,row:=range []struct{at time.Time;lat,lon any;drift any;name string}{
+  {now.Add(-3*time.Hour),40.0,7.0,int64(99999),"Stale name"},
+  {now.Add(-2*time.Minute),50.0,8.0,nil,"Known paired coordinates"},
+  {now.Add(-time.Minute),51.0,nil,nil,"Recent verified announcement"},
+ }{
+  fingerprint:=sha256.Sum256([]byte{0x44,byte(i)})
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,advert_clock_drift_seconds)
+   VALUES('position-observer','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE,?,?,?,?)`,
+   row.at,fingerprint[:],nodeID[:],row.name,row.lat,row.lon,row.drift)
+  if err!=nil{t.Fatal(err)}
+ }
+ w:=httptest.NewRecorder()
+ s.observerNetwork(w,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var data networkResult
+ if err:=json.Unmarshal(w.Body.Bytes(),&data);err!=nil{t.Fatal(err)}
+ if len(data.Nodes)!=1{t.Fatalf("unexpected nodes: %+v",data.Nodes)}
+ node:=data.Nodes[0]
+ if node.Name!="Recent verified announcement" || node.Latitude==nil || node.Longitude==nil ||
+  *node.Latitude!=50.0 || *node.Longitude!=8.0 || node.ClockDriftSeconds!=nil || node.ClockCheckedAt!="" ||
+  node.Observations!=2 {
+  t.Fatalf("mixed coordinate halves or imported stale clock/name: %+v",node)
  }
 }
