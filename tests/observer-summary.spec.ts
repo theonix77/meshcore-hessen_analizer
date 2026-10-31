@@ -80,12 +80,23 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
        recent_observers_5m:2,recent_advert_nodes_30m:2,
        evidence:"Nur signaturgeprüfte öffentliche ADVERT-Beobachtungen"},
     };
+    else if(path.endsWith("/observer/detail"))data={
+       source:"admin_observer_metadata",observer_id:url.searchParams.get("id"),region:url.searchParams.get("region")||"HE",
+       window_hours:Number(url.searchParams.get("hours")||24),
+       first_seen:"2026-10-29T14:00:00Z",last_seen:"2026-10-29T15:00:00Z",
+       count:2,unique_packets:2,clock_samples:0,
+       hourly:[{hour:"2026-10-29T14:00:00Z",count:2}],packet_profiles:[],
+       recent_packets:[{id:"17",received_at:"2026-10-29T14:00:00Z",packet_fingerprint:"cafebabe11223344"}],
+       recent_packets_truncated:false,broker_sources:[],verified_nodes:[],verified_nodes_truncated:false,
+       coverage_points:[],coverage_points_truncated:false,
+       evidence:"Tatsächlich gespeicherte Empfangsdaten, kein Live- oder Zustellnachweis."
+     };
     else if(path.endsWith("/observer/node"))data={
       id:"ab"+"10".repeat(31),prefix:"ab10",name:"Signierter Repeater A",role:2,
       source:"authorized_observer_public_metadata",
       first_seen:"2026-10-29T14:00:00Z",last_seen:"2026-10-29T15:00:00Z",
       observations:2,observers:2,prefix_identities:2,
-      observer_perspectives:[],reach_regions:[],recent_packets:[],recent_packets_truncated:false,paths_truncated:false,timeline:[],paths:[],uptime_heatmap:[],hop_distribution:[],
+      observer_perspectives:[{observer_id:"HE-A",region:"HE",count:2,last_seen:"2026-10-29T15:00:00Z"}],reach_regions:[],recent_packets:[],recent_packets_truncated:false,paths_truncated:false,timeline:[],paths:[],uptime_heatmap:[],hop_distribution:[],
       analytics:{observed_hours:1,window_hours:24,average_adverts_per_day:2,longest_silence_ms:0},
       evidence:"Signierte ADVERT-Daten aus realen Observer-Empfängen; keine nachgewiesene Funkstrecke.",
     };
@@ -282,4 +293,19 @@ test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrech
   await expect(row).toContainText("Nicht bestimmbar");
   await expect(row).not.toContainText("0 %");
  }
+});
+
+test("Node → Observer → gespeicherter Paketbeleg ist über die gemeinsamen Admin-Ansichten erreichbar",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const explorer=page.getByRole("region",{name:"Zentraler Node- und Routing-Explorer"});
+ await explorer.getByRole("button",{name:"Verlauf"}).first().click();
+ const node=explorer.getByRole("region",{name:"Knotendetail "+("ab"+"10".repeat(31))});
+ await expect(node.getByRole("button",{name:"Observer HE-A aus Node-Analyse öffnen"})).toBeVisible();
+ await node.getByRole("button",{name:"Observer HE-A aus Node-Analyse öffnen"}).click();
+ const observer=node.getByRole("region",{name:"Observer-Detail HE-A"});
+ await expect(observer).toContainText("2");
+ await expect(observer.getByRole("button",{name:"Paketdetails"})).toBeVisible();
+ await observer.getByRole("button",{name:"Paketdetails"}).click();
+ await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toBeVisible();
 });
