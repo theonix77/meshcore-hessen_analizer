@@ -58,7 +58,9 @@ type observerDetail struct {
 	PacketProfiles []observerPacketProfile `json:"packet_profiles"`
 	Sources        []observerDetailSource  `json:"broker_sources"`
 	VerifiedNodes  []observerDetailNode    `json:"verified_nodes"`
+	VerifiedNodesTruncated bool                `json:"verified_nodes_truncated"`
 	CoveragePoints []observerCoveragePoint `json:"coverage_points"`
+	CoveragePointsTruncated bool               `json:"coverage_points_truncated"`
 	Evidence       string                  `json:"evidence"`
 }
 
@@ -181,7 +183,7 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 	if err != nil {
 		return out, err
 	}
-	rows, err = db.QueryContext(ctx, `SELECT LOWER(HEX(advert_node_hash)),COALESCE(MAX(advert_name),''),advert_role,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND advert_node_hash IS NOT NULL GROUP BY advert_node_hash,advert_role ORDER BY COUNT(*) DESC LIMIT 100`, args...)
+	rows, err = db.QueryContext(ctx, `SELECT LOWER(HEX(advert_node_hash)),COALESCE(MAX(advert_name),''),advert_role,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND advert_node_hash IS NOT NULL GROUP BY advert_node_hash,advert_role ORDER BY COUNT(*) DESC LIMIT 101`, args...)
 	if err != nil {
 		return out, err
 	}
@@ -204,9 +206,13 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 	if err != nil {
 		return out, err
 	}
+	if len(out.VerifiedNodes) > 100 {
+		out.VerifiedNodesTruncated = true
+		out.VerifiedNodes = out.VerifiedNodes[:100]
+	}
 	rows, err = db.QueryContext(ctx, `SELECT LOWER(HEX(advert_node_hash)),COALESCE(MAX(advert_name),''),advert_role,advert_lat,advert_lon,COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr)
 		FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND advert_node_hash IS NOT NULL AND advert_lat IS NOT NULL AND advert_lon IS NOT NULL
-		GROUP BY advert_node_hash,advert_role,advert_lat,advert_lon ORDER BY COUNT(*) DESC LIMIT 250`, args...)
+		GROUP BY advert_node_hash,advert_role,advert_lat,advert_lon ORDER BY COUNT(*) DESC LIMIT 251`, args...)
 	if err != nil {
 		return out, err
 	}
@@ -227,5 +233,9 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 		err = scanErr
 	}
 	rows.Close()
+	if err == nil && len(out.CoveragePoints) > 250 {
+		out.CoveragePointsTruncated = true
+		out.CoveragePoints = out.CoveragePoints[:250]
+	}
 	return out, err
 }
