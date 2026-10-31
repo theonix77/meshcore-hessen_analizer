@@ -487,7 +487,7 @@ function App() {
             <LocalContactMessagePanel node={node} demo={demo}/>
             <LocalContactStatusPanel node={node} demo={demo}/>
             <LocalTelemetryPanel node={node} demo={demo}/>
-            <LocalNeighboursPanel node={node} demo={demo}/>
+            <LocalNeighboursPanel node={node} demo={demo} onChooseRepeater={key=>{const station=node.stations.find(item=>item.key===key&&item.type===2);if(station)choose(station)}}/>
             <article className="panel">
               <h2>Lokale Einstellungen sichern</h2>
               <p className="caption">Exportiert ausschließlich öffentliche Stationskennungen und gespeicherte Routen. Keine Nachrichten, Schlüssel, Empfangslogs oder Kontakteinträge mit persönlichen Namen.</p>
