@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -85,14 +86,23 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Ungültiger Observer-Cursor", http.StatusBadRequest)
 			return
 		}
-		// A reconnect can backfill at most the latest 5,000 persisted rows.
-		// Older history remains available through the bounded REST views.
-		oldest := uint64(0)
-		if newest > 5000 {
-			oldest = newest - 5000
+		// Bound backfill to the last 5,000 ACTUALLY persisted records,
+		// not MAX(id)-5000: retention deletes create sparse auto-increment
+		// IDs. Numeric subtraction could silently skip surviving receipts.
+		// If fewer than 5,000 rows remain, there is no lower bound.
+		var firstOfLatest sql.NullInt64
+		boundaryErr := db.QueryRowContext(r.Context(),
+			"SELECT id FROM observer_observations ORDER BY id DESC LIMIT 1 OFFSET 4999").Scan(&firstOfLatest)
+		if boundaryErr != nil && !errors.Is(boundaryErr, sql.ErrNoRows) {
+			http.Error(w, "Observer-Wiederaufnahme nicht verfügbar", http.StatusServiceUnavailable)
+			return
 		}
-		if requested < oldest {
-			requested = oldest
+		if boundaryErr == nil {
+			if !firstOfLatest.Valid || firstOfLatest.Int64 < 1 {
+				http.Error(w, "Observer-Wiederaufnahme nicht verfügbar", http.StatusServiceUnavailable)
+				return
+			}
+			requested = observerBackfillStart(requested, uint64(firstOfLatest.Int64))
 		}
 		cursor = requested
 	}
@@ -141,6 +151,15 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 			cursor = msg.cursor
 		}
 	}
+}
+
+// Backfill starts immediately before the 5,000th-newest persisted row.
+// This is a row-count boundary, never a numeric ID subtraction.
+func observerBackfillStart(requested, firstOfLatest uint64) uint64 {
+	if firstOfLatest==0{return requested}
+	lowest:=firstOfLatest-1
+	if requested<lowest{return lowest}
+	return requested
 }
 
 func observerStreamSessionLive(ctx context.Context, db *sql.DB, tokenHash string) (bool, error) {
