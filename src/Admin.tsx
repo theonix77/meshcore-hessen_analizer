@@ -535,7 +535,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
               }catch(e){reportError(e)}
             })()} aria-label={`Beobachtetes Paket #${item.id} als Health-Check-Ausgangspunkt auswählen`}>Für Health-Check wählen</button></td>
           </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
-        {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} onClose={()=>setSelectedReceiptId(null)} />}
+        {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} hours={Math.max(1,Number(observerFilters.hours)||24)} onClose={()=>setSelectedReceiptId(null)} />}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
         <h3>Administratorkonten</h3>
