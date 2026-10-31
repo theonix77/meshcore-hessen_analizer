@@ -46,6 +46,9 @@ func TestLoadObserverDetailReturnsOnlySignedObservedCoveragePoints(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(out.RecentPackets) != 2 || out.RecentPackets[0].ID == 0 || out.RecentPacketsTruncated {
+		t.Fatalf("unexpected bounded packet evidence: %+v", out.RecentPackets)
+	}
 	if len(out.CoveragePoints) != 1 || out.CoveragePoints[0].Observations != 1 || out.CoveragePoints[0].Latitude != 50.1 || out.CoveragePoints[0].Longitude != 8.6 {
 		t.Fatalf("unexpected evidence-only coverage: %+v", out.CoveragePoints)
 	}
