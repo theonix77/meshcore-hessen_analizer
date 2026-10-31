@@ -26,6 +26,13 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 			t.Fatal(err)
 		}
 	}
+	// A second signed ADVERT for the same pseudonymous Node arrives with
+	// a longer public-key prefix. The network list must keep one Node and
+	// count both receptions, regardless of advertised path-hash width.
+	if _,err:=db.db.Exec(`INSERT INTO observer_observations
+		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,rssi,snr,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+		VALUES('observer-a','HE','internal',?,?,4,1,-83,6,101,?,UNHEX('aacc'),2,TRUE)`,
+		now.Add(2*time.Second),fingerprint,bytes.Repeat([]byte{0x11},32));err!=nil{t.Fatal(err)}
 	// A third node has an unrelated SHA-256 pseudonym, while the public
 	// routing prefix is "bb". Only the prefix may be used for candidate matching.
 	if _,err:=db.db.Exec(`INSERT INTO observer_observations
@@ -48,7 +55,7 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Nodes) < 2 || len(result.Collisions) < 1 {
+	if len(result.Nodes) != 3 || len(result.Collisions) < 1 {
 		t.Fatalf("nodes=%d collisions=%d body=%s", len(result.Nodes), len(result.Collisions), w.Body.String())
 	}
 	if result.Status.Observations < 3 || result.Status.Observers != 1 || result.Status.RecentObservers5M != 1 || result.Status.BrokerSources != 1 {
@@ -58,11 +65,13 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	foundClockEvidence := false
 	foundFloodAdvert := false
 	foundDirectAdvert := false
+	foundCombinedNode:=false
 	for _, node := range result.Nodes {
+		if node.ID==strings.Repeat("11",32) && node.Observations==2 && node.Prefix=="aacc" {foundCombinedNode=true}
 		if node.Role == 2 && node.ClockDriftSeconds != nil && node.ClockCheckedAt != "" {
 			foundClockEvidence = true
 		}
-		foundFloodAdvert = foundFloodAdvert || node.FloodAdverts == 1
+		foundFloodAdvert = foundFloodAdvert || node.FloodAdverts > 0
 		foundDirectAdvert = foundDirectAdvert || node.DirectAdverts == 1
 	}
 	for _, collision := range result.Collisions {
@@ -70,7 +79,7 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 			foundCollision = true
 		}
 	}
-	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence || !foundFloodAdvert || !foundDirectAdvert {
+	if len(result.Nodes[0].ID) != 64 || !foundCollision || !foundClockEvidence || !foundFloodAdvert || !foundDirectAdvert || !foundCombinedNode {
 		t.Fatalf("unsafe or missing pseudonymous identity: %+v", result)
 	}
 	if len(result.Edges) != 2 || len(result.Routes) != 1 {
