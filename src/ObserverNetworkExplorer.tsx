@@ -15,7 +15,7 @@ type RouteRow=RouteCatalogRow;
 type NetworkStatus={observations:number;observers:number;broker_sources:number;recent_observers_5m:number;recent_advert_nodes_30m:number;first_reception?:string;last_reception?:string;evidence:string};
 type Network={source:string;window_hours:number;nodes:NodeRow[];edges:Edge[];routes:RouteRow[];collisions:Collision[];truncated:boolean;status:NetworkStatus};
 const roles:Record<number,string>={0:"Ohne Rolle",1:"Chat",2:"Repeater",3:"Raum",4:"Sensor"};
-export function ObserverNetworkExplorer({localRepeaterKeys=[],onChooseRepeater,onOpenObservation}:{localRepeaterKeys?:string[];onChooseRepeater?:(key:string)=>void;onOpenObservation?:(id:number)=>void}){
+export function ObserverNetworkExplorer({localRepeaterKeys=[],onChooseRepeater,onOpenObservation}:{localRepeaterKeys?:string[];onChooseRepeater?:(key:string)=>void;onOpenObservation?:(id:string)=>void}){
  const[hours,setHours]=useState(24),[search,setSearch]=useState(""),[role,setRole]=useState(""),[sort,setSort]=useState<ObserverNodeSort>("last_seen"),[direction,setDirection]=useState<"asc"|"desc">("desc"),[data,setData]=useState<Network>(),[status,setStatus]=useState("Netzanalyse wird geladen."),[selected,setSelected]=useState(""),[routeText,setRouteText]=useState(""),[routePacket,setRoutePacket]=useState(""),[routeKind,setRouteKind]=useState(""),[routeHashSize,setRouteHashSize]=useState("");
  useEffect(()=>{
  let disposed=false;
