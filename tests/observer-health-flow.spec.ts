@@ -1,7 +1,7 @@
 import {expect,test}from "@playwright/test";
 
 const mockNetwork={
- source:"authorized_observer_public_metadata",window_hours:24,nodes:[],edges:[],collisions:[],truncated:false,
+ source:"authorized_observer_public_metadata",window_hours:24,nodes:[],edges:[],routes:[],collisions:[],truncated:false,
  status:{observations:0,observers:0,broker_sources:0,recent_observers_5m:0,
  recent_advert_nodes_30m:0,evidence:"Keine synthetischen Empfangsbeobachtungen."},
 };
@@ -33,18 +33,18 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
   else if(path.endsWith("/security-alerts"))data={alerts:[]};
   else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
   else if(path.endsWith("/observer/health-checks"))data={health_checks:[]};
-  else if(path.endsWith("/observer/receipts"))data={anchor_id:717,packet_fingerprint:hash.slice(0,16),full_packet_fingerprint:hash,anchor_received_at:receivedAt,receipts:[],observer_count:1,receipt_count:1};
+  else if(path.endsWith("/observer/receipts"))data={anchor_id:"717",packet_fingerprint:hash.slice(0,16),full_packet_fingerprint:hash,anchor_received_at:receivedAt,receipts:[],observer_count:1,receipt_count:1};
   else if(path.endsWith("/observer/health-targets"))data={targets:[],window_hours:24,source:"admin_observer_metadata",interpretation:"Keine Beobachtung."};
   else if(path.endsWith("/observer/observations"))data={observations:[{
-   id:717,observer_id:"HE-Test-1",source_id:"",region:"HE",
+   id:"717",observer_id:"HE-Test-1",source_id:"",region:"HE",
    received_at:receivedAt,
    packet_fingerprint:hash.slice(0,16),raw_bytes:40,seen_by:1,
    scope_state:"unscoped",packet_type:5,route_type:1,
-  }],series:[],retention_days:30,has_more:false,next_cursor:0};
+  }],series:[],retention_days:30,has_more:false,next_cursor:""};
   else if(path.endsWith("/observer/summary"))data={
    source:"admin_observer_metadata",window_hours:24,measured_until:new Date().toISOString(),
    total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],
-   diagnostics:[],scope_profiles:[],observer_packet_profiles:[],
+   diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[],
   };
   else if(path.endsWith("/config"))data=mockConfig;
   else if(path.endsWith("/observer/network"))data=mockNetwork;
@@ -72,7 +72,8 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
  await panel.getByRole("button",{name:"Testlauf auswerten"}).click();
  const request=await post;
  const submitted=request.postDataJSON();
- expect(submitted.packet_anchor_id).toBe(717);
+ expect(submitted.packet_anchor_id).toBe(0);
+  expect(submitted.packet_anchor_id_text).toBe("717");
  expect(submitted.match_mode).toBe("content");
  expect(submitted.packet_fingerprint).toBe(hash);
  expect(submitted.trace_tag).toBeUndefined();
@@ -88,7 +89,7 @@ test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten
   path.endsWith("/observer/health-targets")?{}:
   path.endsWith("/observer/network")?mockNetwork:
   path.endsWith("/config")?mockConfig:
-  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[]}:
+  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[]}:
   path.endsWith("/audit")?{events:[]}:path.endsWith("/accounts")?{accounts:[]}:path.endsWith("/invitations")?{invitations:[]}:
   path.endsWith("/security-alerts")?{alerts:[]}:path.endsWith("/backups")?{status:"not_configured",backups:[]}:
   {status:"ok"};
@@ -148,8 +149,8 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
   }
   else if(path.endsWith("/observer/health-checks"))data={health_checks:[]};
   else if(path.endsWith("/observer/health-targets"))data={targets:[],window_hours:24,source:"admin_observer_metadata",interpretation:"Keine Beobachtung."};
-  else if(path.endsWith("/observer/observations"))data={observations:[],series:[],retention_days:30,has_more:false,next_cursor:0};
-  else if(path.endsWith("/observer/summary"))data={source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[]};
+  else if(path.endsWith("/observer/observations"))data={observations:[],series:[],retention_days:30,has_more:false,next_cursor:""};
+  else if(path.endsWith("/observer/summary"))data={source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[]};
   else if(path.endsWith("/observer/network"))data=mockNetwork;
   else if(path.endsWith("/config"))data=mockConfig;
   await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
