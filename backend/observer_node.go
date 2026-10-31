@@ -83,12 +83,14 @@ type observerNodeDetail struct {
 	Perspectives     []nodeObserverPerspective `json:"observer_perspectives"`
 	ReachRegions     []nodeReachRegion          `json:"reach_regions"`
 	RecentPackets    []nodePacketEvidence       `json:"recent_packets"`
+	RecentPacketsTruncated bool                  `json:"recent_packets_truncated"`
 	Timeline         []nodeTimelinePoint       `json:"timeline"`
 	Evidence         string                    `json:"evidence"`
 	Name             string                    `json:"name,omitempty"`
 	Latitude         *float64                  `json:"latitude,omitempty"`
 	Longitude        *float64                  `json:"longitude,omitempty"`
 	Paths            []nodePathStat            `json:"paths"`
+	PathsTruncated   bool                      `json:"paths_truncated"`
 	Heatmap          []nodeHeatmapCell         `json:"uptime_heatmap"`
 	HopDistribution  []nodeHopBucket           `json:"hop_distribution"`
 	Analytics        nodeAnalyticsSummary      `json:"analytics"`
@@ -188,7 +190,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	}
 	rows, e = s.adminDB().QueryContext(ctx, `SELECT id,observer_id,received_at,LOWER(HEX(packet_fingerprint)),route_type,rssi,snr
 		FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=?
-		ORDER BY received_at DESC,id DESC LIMIT 50`, since, id)
+		ORDER BY received_at DESC,id DESC LIMIT 51`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
@@ -215,6 +217,10 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	if e != nil || scanErr != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
+	}
+	if len(out.RecentPackets) > 50 {
+		out.RecentPacketsTruncated = true
+		out.RecentPackets = out.RecentPackets[:50]
 	}
 	buildNodeAdvertAnalytics(&out, hours, since, time.Now().UTC())
 	rows, e = s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY 1 ORDER BY 1 LIMIT 721`, since, id)
@@ -243,16 +249,22 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		last       time.Time
 	}
 	pathStats := map[string]pathAggregate{}
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL ORDER BY received_at DESC LIMIT 5000`, since, prefix)
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL ORDER BY received_at DESC LIMIT 5001`, since, prefix)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
+	pathRows := 0
 	for rows.Next() {
+		pathRows++
 		var raw []byte
 		var at time.Time
 		if e = rows.Scan(&raw, &at); e != nil {
 			break
+		}
+		if pathRows > 5000 {
+			out.PathsTruncated = true
+			continue
 		}
 		var path []string
 		if json.Unmarshal(raw, &path) != nil {
@@ -283,6 +295,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	}
 	sort.Slice(out.Paths, func(i, j int) bool { return out.Paths[i].Observations > out.Paths[j].Observations })
 	if len(out.Paths) > 100 {
+		out.PathsTruncated = true
 		out.Paths = out.Paths[:100]
 	}
 	hopCounts := map[int]int{}
