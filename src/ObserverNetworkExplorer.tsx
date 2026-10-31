@@ -7,7 +7,7 @@ import {ObserverNetworkMap}from"./ObserverNetworkMap";
 import {networkCsv}from"./observerNetworkCsv";
 import {sortObserverNodes,type ObserverNodeSort}from"./observerNodeSort";
 import {advertClockDriftLevel,formatAdvertClockDrift}from"./advertClockDrift";
-import{routeCatalogCsv,type RouteCatalogRow}from"./routeCatalogCsv";
+import{filterRouteCatalog,routeCatalogCsv,type RouteCatalogRow}from"./routeCatalogCsv";
 type NodeRow={id:string;prefix:string;role:number;observations:number;observers:number;flood_adverts:number;direct_adverts:number;last_seen:string;average_rssi?:number;average_snr?:number;name?:string;latitude?:number;longitude?:number;clock_drift_seconds?:number;clock_checked_at?:string};
 type Edge={from:string;to:string;observations:number;last_seen:string;evidence:string;from_node_id?:string;to_node_id?:string;from_ambiguous:boolean;to_ambiguous:boolean};
 type Collision={prefix:string;nodes:number;node_ids:string[]};
@@ -40,7 +40,7 @@ export function ObserverNetworkExplorer({localRepeaterKeys=[],onChooseRepeater}:
  const sortedNodes=useMemo(()=>sortObserverNodes(data?.nodes??[],sort,direction),[data,sort,direction]);
  const verifiedStations=useMemo(()=>verifiedAdvertStations(data?.nodes??[]),[data]);
  const csv=useMemo(()=>networkCsv(sortedNodes),[sortedNodes]);
- const filteredRoutes=useMemo(()=>(data?.routes??[]).filter(item=>(!routeText||item.path.join(">").includes(routeText.toLowerCase()))&&(!routePacket||String(item.packet_type)===routePacket)&&(!routeKind||String(item.route_type)===routeKind)&&(!routeHashSize||String(item.hash_size)===routeHashSize)),[data,routeText,routePacket,routeKind,routeHashSize]);
+ const filteredRoutes=useMemo(()=>filterRouteCatalog(data?.routes??[],{text:routeText,packet:routePacket,route:routeKind,hashSize:routeHashSize}),[data,routeText,routePacket,routeKind,routeHashSize]);
  const graph=useMemo(()=>{const edges=(data?.edges??[]).slice(0,24),ids=[...new Set(edges.flatMap(e=>[e.from,e.to]))].slice(0,24);return{edges:edges.filter(e=>ids.includes(e.from)&&ids.includes(e.to)),nodes:ids.map((id,i)=>({id,x:300+230*Math.cos(2*Math.PI*i/Math.max(1,ids.length)),y:210+160*Math.sin(2*Math.PI*i/Math.max(1,ids.length))}))}},[data]);
  function save(){const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=`observer-nodes-${hours}h.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
  function saveRoutes(){if(!data)return;const u=URL.createObjectURL(new Blob([routeCatalogCsv(filteredRoutes)],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=`observer-routen-${hours}h.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
