@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"net/http/httptest"
@@ -170,5 +171,34 @@ func TestObserverNetworkCoordinatesAndClockUseWindowBoundVerifiedRows(t *testing
   *node.Latitude!=50.0 || *node.Longitude!=8.0 || node.ClockDriftSeconds!=nil || node.ClockCheckedAt!="" ||
   node.Observations!=2 {
   t.Fatalf("mixed coordinate halves or imported stale clock/name: %+v",node)
+ }
+}
+
+func TestObserverNetworkSearchDoesNotInterpretWildcards(t *testing.T){
+ db,server:=fixture(t)
+ name:="literal-marker-"+strings.ToLower(strings.ReplaceAll(t.Name(),"/","-"))+"%only"
+ if len(name)>96{t.Fatal("invalid fixture name")}
+ key:=sha256.Sum256([]byte("key-"+name))
+ fp:=sha256.Sum256([]byte("packet-"+name))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name)
+  VALUES('literal-filter','HE','internal',?,?,4,101,?,UNHEX('ab'),2,TRUE,?)`,
+  time.Now().UTC().Add(-time.Minute),fp[:],key[:],name)
+ if err!=nil{t.Fatal(err)}
+ for _,tc:=range []struct{query string;want int}{
+  {"literal-marker-",1},
+  {"%25only",1},
+  {"%5Fonly",0},
+ }{
+  query:=tc.query
+  if tc.query=="literal-marker-"{query=strings.TrimSuffix(name,"%only")}
+  out:=httptest.NewRecorder()
+  server.observerNetwork(out,httptest.NewRequest("GET","/api/admin/observer/network?hours=1&search="+query,nil),adminSession{role:"admin"})
+  if out.Code!=200{t.Fatalf("search %q: HTTP %d: %s",query,out.Code,out.Body.String())}
+  var result networkResult
+  if err:=json.Unmarshal(out.Body.Bytes(),&result);err!=nil{t.Fatal(err)}
+  if len(result.Nodes)!=tc.want{
+   t.Fatalf("search %q matched %d nodes instead of %d",query,len(result.Nodes),tc.want)
+  }
  }
 }
