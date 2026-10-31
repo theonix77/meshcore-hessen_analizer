@@ -24,6 +24,69 @@ type observerMigrationShape struct{
 }
 func observerMigrationExpected(version int)(observerMigrationShape,bool){
  switch version{
+ case 8:
+  return observerMigrationShape{
+   columns:[]migrationColumn{
+    {"observer_observations","packet_version","smallint(5) unsigned","YES"},
+    {"observer_observations","hash_size","smallint(5) unsigned","YES"},
+    {"observer_observations","hop_count","smallint(5) unsigned","YES"},
+   },
+   indexes:[]migrationIndex{{"observer_observations","idx_observer_observations_filters","received_at,observer_id,region_code,packet_type,route_type"}},
+  },true
+ case 10:
+  return observerMigrationShape{
+   columns:[]migrationColumn{
+    {"observer_observations","trace_tag","bigint(20) unsigned","YES"},
+    {"observer_observations","path_hashes","json","YES"},
+    {"observer_observations","advert_node_hash","binary(32)","YES"},
+    {"observer_observations","advert_prefix","varbinary(3)","YES"},
+    {"observer_observations","advert_role","smallint(5) unsigned","YES"},
+    {"observer_health_checks","packet_fingerprint","binary(32)","YES"},
+    {"observer_health_checks","trace_tag","bigint(20) unsigned","YES"},
+   },
+   indexes:[]migrationIndex{
+    {"observer_observations","idx_observer_observations_trace","trace_tag,received_at"},
+    {"observer_observations","idx_observer_observations_advert","advert_node_hash,received_at"},
+    {"observer_health_checks","idx_observer_health_checks_trace","trace_tag,starts_at,ends_at"},
+   },
+  },true
+ case 11:
+  return observerMigrationShape{
+   columns:[]migrationColumn{
+    {"observer_observations","transport_code1","varbinary(2)","YES"},
+    {"observer_observations","transport_code2","varbinary(2)","YES"},
+    {"observer_observations","scope_state","varchar(16)","NO"},
+   },
+   indexes:[]migrationIndex{
+    {"observer_observations","idx_observer_observations_scope","scope_state,received_at"},
+    {"observer_observations","idx_observer_observations_transport_code","transport_code1,received_at"},
+   },
+  },true
+ case 12:
+  return observerMigrationShape{
+   columns:[]migrationColumn{{"observer_observations","advert_verified","tinyint(1)","YES"}},
+   indexes:[]migrationIndex{{"observer_observations","idx_observer_observations_advert_verified","advert_verified,received_at"}},
+  },true
+ case 13:
+  return observerMigrationShape{
+   columns:[]migrationColumn{
+    {"observer_observations","advert_name","varchar(96)","YES"},
+    {"observer_observations","advert_lat","decimal(9,6)","YES"},
+    {"observer_observations","advert_lon","decimal(9,6)","YES"},
+   },
+   indexes:[]migrationIndex{{"observer_observations","idx_observer_observations_advert_location","advert_lat,advert_lon,received_at"}},
+  },true
+ case 14:
+  return observerMigrationShape{columns:[]migrationColumn{{"integration_settings","observer_id","varchar(1024)","NO"}}},true
+ case 15:
+  return observerMigrationShape{columns:[]migrationColumn{{"integration_settings","observer_retention_days","smallint(5) unsigned","NO"}}},true
+ case 16:
+  return observerMigrationShape{
+   columns:[]migrationColumn{{"observer_observations","source_id","char(32)","NO"}},
+   indexes:[]migrationIndex{{"observer_observations","idx_observer_observations_source","source_id,received_at"}},
+  },true
+ case 17:
+  return observerMigrationShape{columns:[]migrationColumn{{"integration_settings","broker_url","varchar(4096)","NO"}}},true
  case 18:
   return observerMigrationShape{
    columns:[]migrationColumn{{"observer_observations","packet_content_hash","binary(32)","YES"}},
@@ -50,6 +113,26 @@ func observerMigrationExpected(version int)(observerMigrationShape,bool){
   return observerMigrationShape{},false
  }
 }
+func migrationColumnTypeMatches(actual,expected string)bool{
+ actual=strings.ToLower(strings.TrimSpace(actual))
+ expected=strings.ToLower(strings.TrimSpace(expected))
+ if expected=="json"{
+  return actual=="json"||actual=="longtext"
+ }
+ return actual==expected
+}
+func migrationColumnDefault(version int,table,name string)(string,bool){
+ key:=fmt.Sprintf("%d:%s.%s",version,table,name)
+ switch key{
+ case "11:observer_observations.scope_state":return "unscoped",true
+ case "14:integration_settings.observer_id":return "",true
+ case "15:integration_settings.observer_retention_days":return "30",true
+ case "16:observer_observations.source_id":return "",true
+ case "17:integration_settings.broker_url":return "",true
+ case "19:observer_health_checks.match_mode":return "frame",true
+ default:return "",false
+ }
+}
 func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)(bool,error){
  expected,ok:=observerMigrationExpected(version)
  if !ok{return false,nil}
@@ -62,14 +145,14 @@ func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)
    AND TABLE_NAME=? AND COLUMN_NAME=?`,want.table,want.name).Scan(&typ,&nullable,&defaultValue)
   if errors.Is(err,sql.ErrNoRows){continue}
   if err!=nil{return false,err}
-  if strings.ToLower(typ)!=want.columnType||nullable!=want.nullable{
+  if !migrationColumnTypeMatches(strings.ToLower(typ),want.columnType)||nullable!=want.nullable{
    return false,fmt.Errorf("vorhandene Spalte %s.%s hat unerwarteten Typ/NULL-Status: %s %s",want.table,want.name,typ,nullable)
   }
   // MariaDB 10.x quotes literal defaults in INFORMATION_SCHEMA. A wrong
   // default would misclassify legacy health checks after an interrupted DDL.
-  if version==19&&want.name=="match_mode"&&
-   (!defaultValue.Valid||strings.Trim(defaultValue.String,"'")!="frame"){
-   return false,fmt.Errorf("vorhandene Spalte %s.%s hat nicht den erwarteten Standardwert frame",want.table,want.name)
+  if expectedDefault,check:=migrationColumnDefault(version,want.table,want.name);check&&
+   (!defaultValue.Valid||strings.Trim(defaultValue.String,"'")!=expectedDefault){
+   return false,fmt.Errorf("vorhandene Spalte %s.%s hat nicht den erwarteten Standardwert %q",want.table,want.name,expectedDefault)
   }
   found++
  }
