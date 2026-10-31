@@ -3,6 +3,9 @@ import { adminApi } from "./adminApi";
 import { strongestReceiptPerObserver } from "./litescopeObserverReceipts";
 import {receiptTimeline}from"./receiptTimeline";
 import {ObserverPathCandidates} from "./ObserverPathCandidates";
+import {ObserverNodeDetail} from "./ObserverNodeDetail";
+import {ObserverDetail} from "./ObserverDetail";
+import {observerLinkTarget,verifiedAdvertNodeTarget,type ObserverLinkTarget} from "./observerCrossLinks";
 
 type Receipt = {
   id:number;observer_id:string;region:string;received_at:string;
@@ -17,11 +20,13 @@ type ReceiptComparison = {
 const displaySignal=(n:number|undefined, unit:string) =>
   typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
 
-export function ObserverReceiptPanel({observationId,onClose}:{
-  observationId:number;onClose:()=>void;
+export function ObserverReceiptPanel({observationId,onClose,hours=24}:{
+  observationId:number;onClose:()=>void;hours?:number;
 }) {
   const [result,setResult]=useState<ReceiptComparison>();
   const [showRepeats,setShowRepeats]=useState(false);
+  const [selectedNode,setSelectedNode]=useState<string|null>(null);
+  const [selectedObserver,setSelectedObserver]=useState<ObserverLinkTarget|null>(null);
   const [status,setStatus]=useState("Empfangsdaten werden zugeordnet.");
   useEffect(()=>{
     let cancelled=false;
@@ -58,7 +63,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
       <p>Gleicher Paketfingerabdruck <code>{result.packet_fingerprint}</code>:
         {" "}{result.receipt_count} Beobachtungen von {result.observer_count} Observern
         innerhalb von ±{result.time_window_seconds} Sekunden.</p>
-      <h5>Öffentliche Paketdetails</h5><dl><dt>Header</dt><dd>Version {result.packet_version??"?"} · Pakettyp {result.packet_type??"?"} · Route {result.route_type??"?"}</dd><dt>Routingpfad</dt><dd>{result.hop_count??"?"} Hop(s) mit {result.hash_size??"?"} Byte Hashbreite · {result.path_hashes?.length?result.path_hashes.join(" → "):"keine Hashfolge"}</dd><dt>Transport/Scope</dt><dd>{result.transport_code1?<><code>{result.transport_code1}/{result.transport_code2}</code> · {result.scope_state}</>:"nicht transportiert"}</dd>{result.trace_tag!==undefined&&<><dt>Trace-Tag</dt><dd><code>{result.trace_tag}</code></dd></>}{result.advert_node_id&&<><dt>ADVERT-Knoten</dt><dd>{result.advert_name&&<>{result.advert_name} · </>}<code>{result.advert_node_id}</code> · Rolle {result.advert_role??"?"} · Signatur {result.advert_verified?"gültig":"nicht belegt"}</dd></>}{result.advert_lat!==undefined&&result.advert_lon!==undefined&&<><dt>Öffentliche ADVERT-Koordinate</dt><dd>{result.advert_lat.toFixed(6)}, {result.advert_lon.toFixed(6)}</dd></>}</dl>
+      <h5>Öffentliche Paketdetails</h5><dl><dt>Header</dt><dd>Version {result.packet_version??"?"} · Pakettyp {result.packet_type??"?"} · Route {result.route_type??"?"}</dd><dt>Routingpfad</dt><dd>{result.hop_count??"?"} Hop(s) mit {result.hash_size??"?"} Byte Hashbreite · {result.path_hashes?.length?result.path_hashes.join(" → "):"keine Hashfolge"}</dd><dt>Transport/Scope</dt><dd>{result.transport_code1?<><code>{result.transport_code1}/{result.transport_code2}</code> · {result.scope_state}</>:"nicht transportiert"}</dd>{result.trace_tag!==undefined&&<><dt>Trace-Tag</dt><dd><code>{result.trace_tag}</code></dd></>}{result.advert_node_id&&<><dt>ADVERT-Knoten</dt><dd>{result.advert_name&&<>{result.advert_name} · </>}<code>{result.advert_node_id}</code> · Rolle {result.advert_role??"?"} · Signatur {result.advert_verified?"gültig":"nicht belegt"}{verifiedAdvertNodeTarget(result)&&<> · <button type="button" onClick={()=>setSelectedNode(verifiedAdvertNodeTarget(result))}>Node-Dashboard öffnen</button></>}</dd></>}{result.advert_lat!==undefined&&result.advert_lon!==undefined&&<><dt>Öffentliche ADVERT-Koordinate</dt><dd>{result.advert_lat.toFixed(6)}, {result.advert_lon.toFixed(6)}</dd></>}</dl>
       <p className="caption">{result.evidence}</p>
       <div className="observer-summary-kpis"><div><small>Observer</small><strong>{result.observer_count}</strong></div><div><small>Empfangszeilen</small><strong>{result.receipt_count}</strong></div><div><small>Zeitspanne erster–letzter Empfang</small><strong>{timeline.spread_ms.toLocaleString("de-DE")} ms</strong></div><div><small>Maximale gemeldete Hops</small><strong>{result.hop_count??0}</strong></div></div>
       <h5>Zeitliche Empfangsfolge</h5>{timeline.rows.length?<div className="receipt-timeline" role="img" aria-label={`Empfangsfolge über ${timeline.spread_ms} Millisekunden`}>{timeline.rows.map(row=><div key={row.id} className="receipt-timeline-row"><strong>{row.observer_id}</strong><div><span style={{marginLeft:`${timeline.spread_ms?Math.min(96,96*row.delta_ms/timeline.spread_ms):0}%`}}/></div><small>+{row.delta_ms} ms</small></div>)}</div>:<p className="empty">Keine gültigen Empfangszeitstempel.</p>}
@@ -75,7 +80,7 @@ export function ObserverReceiptPanel({observationId,onClose}:{
             <th>Zeitabweichung</th><th>RSSI</th><th>SNR</th>
           </tr></thead>
           <tbody>{displayed.map(row=><tr key={row.id}>
-            <td>{row.observer_id}</td>
+            <td>{observerLinkTarget(row)?<button type="button" onClick={()=>setSelectedObserver(observerLinkTarget(row))}>{row.observer_id}</button>:row.observer_id}</td>
             <td>{row.region||"—"}</td>
             <td>{new Date(row.received_at).toLocaleString("de-DE")}</td>
             <td>{row.offset_ms>0?"+":""}{row.offset_ms} ms</td>
@@ -85,6 +90,8 @@ export function ObserverReceiptPanel({observationId,onClose}:{
         </table>
       </div>
       <ObserverPathCandidates key={observationId} observationId={observationId} anchorPath={result.path_hashes??[]}/>
+      {selectedNode&&<ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(null)}/>}
+      {selectedObserver&&<ObserverDetail observerId={selectedObserver.observerId} region={selectedObserver.region} hours={hours} onClose={()=>setSelectedObserver(null)}/>}
       {result.observer_count<2 && <p className="caption">
         Bisher wurde nur ein Observer im Vergleichszeitraum erfasst.
         Daraus lässt sich keine fehlgeschlagene Weiterleitung ableiten.
