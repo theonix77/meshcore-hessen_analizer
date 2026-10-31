@@ -20,7 +20,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     else if(path.endsWith("/observer/observations"))data={observations:[{
       id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
       packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
-    }],retention_days:30};
+    }],series:[],retention_days:30,has_more:false,next_cursor:""};
     else if(path.endsWith("/observer/compare")){
       const mode=url.searchParams.get("mode")||"frame";
       data={
