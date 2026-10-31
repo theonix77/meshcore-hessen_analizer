@@ -39,7 +39,7 @@ function signal(value?:number,unit=""):string {
 }
 
 /** Authorized MariaDB-only aggregate UI; no observer/public data upload. */
-export function ObserverSummary() {
+export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:number)=>void}={}) {
   const [hours,setHours]=useState<number>(24);
   const [summary,setSummary]=useState<Summary>();
   const [state,setState]=useState("Auswertung wird geladen.");
@@ -175,7 +175,7 @@ export function ObserverSummary() {
         </tr>)}</tbody>
       </table></div>
       {!shown.length && <p className="empty">Keine Observer für den gewählten Filter.</p>}
-      {selected&&<ObserverDetail observerId={selected.id} region={selected.region} hours={hours} onClose={()=>setSelected(undefined)}/>}
+      {selected&&<ObserverDetail observerId={selected.id} region={selected.region} hours={hours} onClose={()=>setSelected(undefined)} onOpenObservation={onOpenObservation}/>}
       <ObserverComparison observerIds={summary.observers.map(item=>item.observer_id)} hours={hours}/>
       <h4>Paketprofile der gefilterten Observer</h4><div className="table-wrap"><table aria-label="Pakettypen je Observer"><thead><tr><th>Observer</th><th>Region</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.observer_packet_profiles.filter(row=>shown.some(node=>node.observer_id===row.observer_id&&node.region===row.region)).map((row,i)=><tr key={`${row.observer_id}-${row.region}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.observer_id}</td><td>{row.region||"—"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
       <h4>Beobachtete Paket- und Routingtypen</h4>
