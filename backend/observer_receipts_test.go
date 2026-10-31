@@ -119,7 +119,7 @@ func TestObserverReceiptsNeverUseFutureAdvertForHistoricalPathIdentity(t *testin
   VALUES('temporal-anchor','HE','internal',?,?,9,24,1,1,JSON_ARRAY('c7de11'),4294967296)`,at,frame[:])
  if err!=nil{t.Fatal(err)}
  id,err:=record.LastInsertId();if err!=nil{t.Fatal(err)}
- publicKey:=append([]byte{0xc7,0xde,0x11},bytes.Repeat([]byte{0x99},31)...)
+ publicKey:=append([]byte{0xc7,0xde,0x11},bytes.Repeat([]byte{0x99},29)...)
  pseudonym:=sha256.Sum256(publicKey)
  fp:=sha256.Sum256([]byte("future-only-advert-"+t.Name()))
  _,err=db.db.Exec(`INSERT INTO observer_observations
