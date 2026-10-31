@@ -176,3 +176,17 @@ nicht nur „später“ oder „zu aufwendig“.
 `backend/observer_receipts.go`, `src/ObserverReceiptPanel.tsx` und zugehörige
 Tests ergänzt den bisherigen globalen Mehrbeobachtervergleich.
 Der Einzelpaketvergleich und die Health-Check-Testhistorie sind durchgängig verbunden: lokale Trace-Tags werden freiwillig mit einem begrenzten Zeitfenster verknüpft, Pfadfolgen bleiben konservative Empfangsevidenz. Die Integrationsabnahme erfordert weiterhin die in diesem Dokument genannten automatisierten Prüfungen und externe Hardware-/Betriebsabnahmen.
+
+
+## Nachtrag 31.10.2026 – zusammenhängende Vollintegrationspakete
+
+Die nach dem quellbaumgestützten Vollinventar verbliebenen zulässigen Integrationslücken sind im Draft-PR #7 nun durchgängig verbunden:
+
+- **CoreScope/liteScope/Beacon:** gemeinsamer Paket-/Routing-Audit mit Hashbreite, Hopzahl, Paket-/Routentyp, Scope, Observerzahl und konservativen Wiederholungskandidaten; belegbasierter Routenkatalog, eindeutige beziehungsweise mehrdeutige Pfadkanten, Node-Reach nach Observerregion und Observer-RX-Punkte ausschließlich aus signierten ADVERT-Koordinaten.
+- **Mesh Health Check:** Paketdrilldown und freiwillig ausgewählte eigene Empfangsbeobachtung führen in den vorhandenen Health-Check; tatsächliche Empfangszeiten, Zielobserver, Pfade, Verlauf und Berichte bleiben der Belegmaßstab.
+- **Offizielle SDKs:** `SendBinaryReq/GetNeighbours` ist mit Tagkorrelation, Parser, UI, lokalem Kontaktabgleich und sicherem Export integriert. Nur ein vollständiger, eindeutiger lokaler Repeater-Public-Key darf an die Hoproute übergeben werden.
+- **HopRadar-Funktionsreferenz:** lokale Node-Verbindung, Repeaterwahl, manuelle Route, Trace, SNR, RX-Pfadradar, Karte, Historie, Vergleich und Bericht bleiben im selben Analyzer verbunden; die Nachbarübergabe ergänzt diesen Datenweg ohne automatische Sendung.
+
+Neue Querverbindungen verwenden die vorhandenen Dashboards: Paket → Node/Observer/Health, Node → Paket/Pfad/Reach und Observer-Coverage → verifizierter Node. Kein zweiter Router und keine zweite Anwendung wurden erzeugt.
+
+**Offene Freigabegates:** vollständige GitHub-Actions-/MariaDB-/Vitest-/TypeScript-/Playwright-Prüfung und reale BLE/USB-, Mehrbroker-, SMTP-, KeyHelp-/XAMPP- sowie Funkhardwareabnahme. Ohne diese Prüfungen ist dies keine Produktivfreigabe. Alle sicherheits-, lizenz- oder evidenzbedingt ausgeschlossenen Funktionen bleiben ausgeschlossen.
