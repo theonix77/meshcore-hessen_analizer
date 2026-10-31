@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func TestObserverReceiptsCorrelatesFullFingerprintAnd30SecondWindow(t *testing.T
 	insert("HE-too-late", now.Add(40*time.Second))
 	evidence, err := loadObserverReceipts(t.Context(), db.db, id)
 	if err != nil { t.Fatal(err) }
-	if evidence.AnchorID!=id || evidence.ReceiptCount!=2 || evidence.ObserverCount!=2 ||
+	if evidence.AnchorID!=strconv.FormatInt(id,10) || evidence.ReceiptCount!=2 || evidence.ObserverCount!=2 ||
 		evidence.Truncated || len(evidence.Receipts)!=2 || evidence.TimeWindowSecs!=30 {
 		t.Fatalf("correlation must include exactly two receivers: %+v", evidence)
 	}
