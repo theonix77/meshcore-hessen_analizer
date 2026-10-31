@@ -87,12 +87,12 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
        count:2,unique_packets:2,clock_samples:0,
        hourly:[{hour:"2026-10-29T14:00:00Z",count:2}],packet_profiles:[],
        recent_packets:[{id:"17",received_at:"2026-10-29T14:00:00Z",packet_fingerprint:"cafebabe11223344"}],
-       recent_packets_truncated:false,broker_sources:[],verified_nodes:[],verified_nodes_truncated:false,
+       recent_packets_truncated:false,broker_sources:[],verified_nodes:[{id:"ab"+"21".repeat(31),name:"Signierter Repeater B",role:2,count:1,last_seen:"2026-10-29T15:00:00Z"}],verified_nodes_truncated:false,
        coverage_points:[],coverage_points_truncated:false,
        evidence:"Tatsächlich gespeicherte Empfangsdaten, kein Live- oder Zustellnachweis."
      };
     else if(path.endsWith("/observer/node"))data={
-      id:"ab"+"10".repeat(31),prefix:"ab10",name:"Signierter Repeater A",role:2,
+      id:url.searchParams.get("id")||("ab"+"10".repeat(31)),prefix:"ab10",name:url.searchParams.get("id")===("ab"+"21".repeat(31))?"Signierter Repeater B":"Signierter Repeater A",role:2,
       source:"authorized_observer_public_metadata",
       first_seen:"2026-10-29T14:00:00Z",last_seen:"2026-10-29T15:00:00Z",
       observations:2,observers:2,prefix_identities:2,
