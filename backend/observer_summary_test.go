@@ -62,6 +62,16 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	if out.PathProfiles[0].HashSize==nil || *out.PathProfiles[0].HashSize!=2 || out.PathProfiles[0].HopCount==nil || *out.PathProfiles[0].HopCount!=3 {
 		t.Fatalf("path/hash matrix missing: %+v",out.PathProfiles)
 	}
+	repeatedFrameReceiptFound:=false
+	for _,candidate:=range out.RepeatCandidates {
+		if candidate.ObserverID==first && candidate.Fingerprint==fmtHexPrefix(fp[:8]) &&
+			candidate.Receipts>=2 && candidate.LatestObservationID!="" {
+			repeatedFrameReceiptFound=true
+		}
+	}
+	if !repeatedFrameReceiptFound {
+		t.Fatalf("repetition cluster lost exact packet drilldown ID: %+v",out.RepeatCandidates)
+	}
 	if len(out.TraceProfiles)!=1 || out.TraceProfiles[0].TraceTag!=4242 || out.TraceProfiles[0].Observers!=2 || out.TraceProfiles[0].PathVariants!=2 || out.TraceProfiles[0].LatestObservationID=="" {
 		t.Fatalf("trace catalog missing: %+v",out.TraceProfiles)
 	}
