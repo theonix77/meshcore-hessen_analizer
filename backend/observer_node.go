@@ -38,6 +38,15 @@ type nodeTimelinePoint struct {
 	AverageRSSI *float64 `json:"average_rssi,omitempty"`
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
+type nodePacketEvidence struct {
+	ID          int64    `json:"id"`
+	ObserverID  string   `json:"observer_id"`
+	ReceivedAt  string   `json:"received_at"`
+	Fingerprint string   `json:"packet_fingerprint"`
+	RouteType   *uint8   `json:"route_type,omitempty"`
+	RSSI        *float64 `json:"rssi,omitempty"`
+	SNR         *float64 `json:"snr,omitempty"`
+}
 type nodePathStat struct {
 	Path         []string `json:"path"`
 	Observations int      `json:"observations"`
@@ -73,6 +82,7 @@ type observerNodeDetail struct {
 	PrefixIdentities int                       `json:"prefix_identities"`
 	Perspectives     []nodeObserverPerspective `json:"observer_perspectives"`
 	ReachRegions     []nodeReachRegion          `json:"reach_regions"`
+	RecentPackets    []nodePacketEvidence       `json:"recent_packets"`
 	Timeline         []nodeTimelinePoint       `json:"timeline"`
 	Evidence         string                    `json:"evidence"`
 	Name             string                    `json:"name,omitempty"`
@@ -101,7 +111,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
-	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, ReachRegions: []nodeReachRegion{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
+	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, ReachRegions: []nodeReachRegion{}, RecentPackets: []nodePacketEvidence{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
@@ -169,6 +179,36 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
 		out.ReachRegions = append(out.ReachRegions, x)
+	}
+	scanErr = rows.Err()
+	rows.Close()
+	if e != nil || scanErr != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT id,observer_id,received_at,LOWER(HEX(packet_fingerprint)),route_type,rssi,snr
+		FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=?
+		ORDER BY received_at DESC,id DESC LIMIT 50`, since, id)
+	if e != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	for rows.Next() {
+		var x nodePacketEvidence
+		var at time.Time
+		var route sql.NullInt64
+		var ar, as sql.NullFloat64
+		if e = rows.Scan(&x.ID, &x.ObserverID, &at, &x.Fingerprint, &route, &ar, &as); e != nil {
+			break
+		}
+		x.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
+		if route.Valid && route.Int64 >= 0 && route.Int64 <= 255 {
+			value := uint8(route.Int64)
+			x.RouteType = &value
+		}
+		x.RSSI = sqlFloatOrNil(ar)
+		x.SNR = sqlFloatOrNil(as)
+		out.RecentPackets = append(out.RecentPackets, x)
 	}
 	scanErr = rows.Err()
 	rows.Close()
