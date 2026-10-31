@@ -49,7 +49,7 @@ type observerTraceProfile struct {
 	MaxHops *uint8 `json:"max_hops,omitempty"`
 	AverageRSSI *float64 `json:"average_rssi,omitempty"`
 	AverageSNR *float64 `json:"average_snr,omitempty"`
-	LatestObservationID uint64 `json:"latest_observation_id"`
+	LatestObservationID string `json:"latest_observation_id"`
 }
 type observerRepeatCandidate struct {
 	ObserverID  string   `json:"observer_id"`
@@ -317,7 +317,9 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		var first,last time.Time
 		var maxHops sql.NullInt64
 		var ar,as sql.NullFloat64
-		if err=rows.Scan(&x.TraceTag,&first,&last,&x.Observations,&x.Observers,&x.PathVariants,&maxHops,&ar,&as,&x.LatestObservationID);err!=nil{break}
+		var latestID uint64
+		if err=rows.Scan(&x.TraceTag,&first,&last,&x.Observations,&x.Observers,&x.PathVariants,&maxHops,&ar,&as,&latestID);err!=nil{break}
+		x.LatestObservationID=strconv.FormatUint(latestID,10)
 		x.FirstSeen=first.UTC().Format(time.RFC3339Nano)
 		x.LastSeen=last.UTC().Format(time.RFC3339Nano)
 		x.MaxHops=sqlByteOrNil(maxHops)
