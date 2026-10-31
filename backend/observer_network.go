@@ -201,10 +201,15 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 			n.ClockCheckedAt = clockChecked.Time.UTC().Format(time.RFC3339Nano)
 		}
 		result.Nodes = append(result.Nodes, n)
-		if prefixNodes[n.Prefix] == nil {
-			prefixNodes[n.Prefix] = map[string]bool{}
+		// Every shorter prefix of a verified longer public-key prefix is
+		// itself verified; derive only these shorter values, never bytes
+		// beyond the authenticated ADVERT data. This keeps 1-byte collision
+		// warnings accurate when all nodes announced with 2/3-byte paths.
+		for width:=2;width<=len(n.Prefix);width+=2 {
+			prefix:=n.Prefix[:width]
+			if prefixNodes[prefix]==nil {prefixNodes[prefix]=map[string]bool{}}
+			prefixNodes[prefix][n.ID]=true
 		}
-		prefixNodes[n.Prefix][n.ID] = true
 	}
 	scanErr := rows.Err()
 	rows.Close()
