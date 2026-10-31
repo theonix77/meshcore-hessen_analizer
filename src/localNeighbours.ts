@@ -2,7 +2,8 @@ import{hex,unhex,view}from"./protocol";
 import{officialMeshCoreConstants as Official}from"./officialMeshCoreConstants";
 
 export type LocalNeighbour={publicKeyPrefix:string;heardSecondsAgo:number;snr:number};
-export type LocalNeighbours={total:number;prefixBytes:number;neighbours:LocalNeighbour[]};
+export type LocalNeighbourOrder=0|1|2|3;
+export type LocalNeighbours={total:number;prefixBytes:number;neighbours:LocalNeighbour[];offset?:number;requestedCount?:number;order?:LocalNeighbourOrder};
 
 export function encodeLocalNeighbourRequest(contactKey:string,count=20,offset=0,order=2,prefixBytes=8){
  const key=unhex(contactKey);
