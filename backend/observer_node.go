@@ -149,10 +149,23 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		return
 	}
 	out.Name, out.Latitude, out.Longitude = name.String, sqlFloatOrNil(lat), sqlFloatOrNil(lon)
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT COUNT(DISTINCT advert_node_hash) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND (LOWER(HEX(advert_prefix)) LIKE CONCAT(?,'%') OR ? LIKE CONCAT(LOWER(HEX(advert_prefix)),'%'))`, since, prefix[:2], prefix[:2]).Scan(&out.PrefixIdentities); e != nil {
-		http.Error(w, "Knotendetail nicht verfügbar", 503)
-		return
+	// Count all candidates for each actual path-hash width. A shorter
+	// verified ADVERT prefix is an unresolved candidate for a longer hash;
+	// never claim that a longer hop hash uniquely names one transmitter.
+	prefixCandidateCounts := map[string]int{}
+	for width:=2;width<=len(prefix);width+=2 {
+		token:=prefix[:width]
+		var candidates int
+		if e = s.adminDB().QueryRowContext(ctx,`SELECT COUNT(DISTINCT advert_node_hash)
+			FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_prefix IS NOT NULL
+			AND (LOWER(HEX(advert_prefix)) LIKE CONCAT(?,'%') OR ? LIKE CONCAT(LOWER(HEX(advert_prefix)),'%'))`,
+			since,token,token).Scan(&candidates);e!=nil{
+			http.Error(w,"Knotenpräfixkandidaten nicht verfügbar",503)
+			return
+		}
+		prefixCandidateCounts[token]=candidates
 	}
+	out.PrefixIdentities=prefixCandidateCounts[prefix[:2]]
 	rows, e := s.adminDB().QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY observer_id,region_code ORDER BY COUNT(*) DESC,observer_id LIMIT 200`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
@@ -262,6 +275,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	}
 	type pathAggregate struct {
 		count, hop int
+		ambiguous bool
 		last       time.Time
 	}
 	pathStats := map[string]pathAggregate{}
@@ -302,6 +316,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 				a := pathStats[key]
 				a.count++
 				a.hop = hop
+				if prefixCandidateCounts[strings.ToLower(token)]!=1 {a.ambiguous=true}
 				if at.After(a.last) {
 					a.last = at
 				}
@@ -317,7 +332,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		return
 	}
 	for key, a := range pathStats {
-		out.Paths = append(out.Paths, nodePathStat{Path: strings.Split(key, ">"), Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Hop: a.hop, Ambiguous: out.PrefixIdentities > 1})
+		out.Paths = append(out.Paths, nodePathStat{Path: strings.Split(key, ">"), Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Hop: a.hop, Ambiguous: a.ambiguous})
 	}
 	sort.Slice(out.Paths, func(i, j int) bool { return out.Paths[i].Observations > out.Paths[j].Observations })
 	if len(out.Paths) > 100 {
@@ -325,10 +340,8 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		out.Paths = out.Paths[:100]
 	}
 	hopCounts := map[int]int{}
-	if out.PrefixIdentities == 1 {
-		for _, path := range out.Paths {
-			hopCounts[path.Hop] += path.Observations
-		}
+	for _, path := range out.Paths {
+		if !path.Ambiguous {hopCounts[path.Hop] += path.Observations}
 	}
 	for hop, count := range hopCounts {
 		out.HopDistribution = append(out.HopDistribution, nodeHopBucket{Hop: hop, Observations: count})
