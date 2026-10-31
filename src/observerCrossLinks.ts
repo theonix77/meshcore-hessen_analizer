@@ -8,6 +8,6 @@ export function verifiedAdvertNodeTarget(value:{advert_node_id?:string;advert_ve
 export function observerLinkTarget(value:{observer_id?:string;region?:string}):ObserverLinkTarget|null{
  const observerId=(value.observer_id??"").trim();
  const region=(value.region??"").trim();
- if(!observerId||observerId.length>128||region.length>32)return null;
+ if(!observerId||observerId.length>64||region.length>32)return null;
  return{observerId,region};
 }
