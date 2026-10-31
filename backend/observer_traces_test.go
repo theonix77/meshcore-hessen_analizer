@@ -21,7 +21,7 @@ func TestObserverTraceDetailPaginatesStoredEvidence(t *testing.T){
  db,_:=fixture(t)
  at:=time.Now().UTC().Add(-time.Minute)
  fp:=sha256.Sum256([]byte("trace-detail"))
- var fiftieth uint64
+ var fiftieth string
  for i:=0;i<52;i++{
   result,err:=db.db.Exec(`INSERT INTO observer_observations
    (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,route_type,hash_size,hop_count,trace_tag,path_hashes,rssi,snr,raw_bytes)
@@ -29,12 +29,13 @@ func TestObserverTraceDetailPaginatesStoredEvidence(t *testing.T){
    "trace-observer-"+strconv.Itoa(i%2),"HE","meshcore/HE/test/packets",at.Add(time.Duration(i)*time.Millisecond),fp[:])
   if err!=nil{t.Fatal(err)}
   id,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
-  if i==2{fiftieth=uint64(id)}
+  if i==2{fiftieth=strconv.FormatInt(id,10)}
  }
  first,err:=loadObserverTraceDetail(t.Context(),db.db,77,1,0)
  if err!=nil{t.Fatal(err)}
  if !first.Truncated||len(first.Receipts)!=50||first.NextBefore!=fiftieth{t.Fatalf("first page boundary wrong: %+v",first)}
- second,err:=loadObserverTraceDetail(t.Context(),db.db,77,1,first.NextBefore)
+ cursor,parseErr:=strconv.ParseUint(first.NextBefore,10,64);if parseErr!=nil{t.Fatal(parseErr)}
+ second,err:=loadObserverTraceDetail(t.Context(),db.db,77,1,cursor)
  if err!=nil{t.Fatal(err)}
  if second.Truncated||len(second.Receipts)!=2{t.Fatalf("second page wrong: %+v",second)}
  for _,row:=range first.Receipts{if row.ObserverID==""||row.Fingerprint==""||len(row.PathHashes)!=2{t.Fatalf("incomplete receipt: %+v",row)}}
