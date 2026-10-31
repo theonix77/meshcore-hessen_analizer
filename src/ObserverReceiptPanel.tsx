@@ -6,6 +6,8 @@ import {ObserverPathCandidates} from "./ObserverPathCandidates";
 import {ObserverNodeDetail} from "./ObserverNodeDetail";
 import {ObserverDetail} from "./ObserverDetail";
 import {observerLinkTarget,verifiedAdvertNodeTarget,type ObserverLinkTarget} from "./observerCrossLinks";
+import {download} from "./storage";
+import {packetPathResolutionCsv,type PacketPathResolution} from "./packetPathResolutionCsv";
 
 type Receipt = {
   id:number;observer_id:string;region:string;received_at:string;
@@ -15,7 +17,7 @@ type ReceiptComparison = {
   anchor_id:number;packet_fingerprint:string;anchor_received_at:string;
   time_window_seconds:number;observer_count:number;receipt_count:number;
   truncated:boolean;receipts:Receipt[];evidence:string;
-  packet_version?:number;packet_type?:number;route_type?:number;transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number;hop_count?:number;trace_tag?:number;path_hashes:string[];advert_node_id?:string;advert_role?:number;advert_verified?:boolean;advert_name?:string;advert_lat?:number;advert_lon?:number;
+  packet_version?:number;packet_type?:number;route_type?:number;transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number;hop_count?:number;trace_tag?:number;path_hashes:string[];path_resolutions:PacketPathResolution[];path_resolution_limited:boolean;advert_node_id?:string;advert_role?:number;advert_verified?:boolean;advert_name?:string;advert_lat?:number;advert_lon?:number;
 };
 const displaySignal=(n:number|undefined, unit:string) =>
   typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
@@ -38,7 +40,9 @@ export function ObserverReceiptPanel({observationId,onClose,hours=24,onOpenObser
         if(!value || value.anchor_id!==observationId ||
           !Array.isArray(value.receipts) ||
           typeof value.observer_count!=="number" ||
-          typeof value.receipt_count!=="number") {
+          typeof value.receipt_count!=="number" ||
+          !Array.isArray(value.path_resolutions) ||
+          !value.path_resolutions.every(row=>row&&typeof row.hash==="string"&&typeof row.state==="string"&&Array.isArray(row.matches))) {
           throw Error("Unvollständiger Empfangsvergleich.");
         }
         setResult(value);
@@ -64,6 +68,10 @@ export function ObserverReceiptPanel({observationId,onClose,hours=24,onOpenObser
         {" "}{result.receipt_count} Beobachtungen von {result.observer_count} Observern
         innerhalb von ±{result.time_window_seconds} Sekunden.</p>
       <h5>Öffentliche Paketdetails</h5><dl><dt>Header</dt><dd>Version {result.packet_version??"?"} · Pakettyp {result.packet_type??"?"} · Route {result.route_type??"?"}</dd><dt>Routingpfad</dt><dd>{result.hop_count??"?"} Hop(s) mit {result.hash_size??"?"} Byte Hashbreite · {result.path_hashes?.length?result.path_hashes.join(" → "):"keine Hashfolge"}</dd><dt>Transport/Scope</dt><dd>{result.transport_code1?<><code>{result.transport_code1}/{result.transport_code2}</code> · {result.scope_state}</>:"nicht transportiert"}</dd>{result.trace_tag!==undefined&&<><dt>Trace-Tag</dt><dd><code>{result.trace_tag}</code></dd></>}{result.advert_node_id&&<><dt>ADVERT-Knoten</dt><dd>{result.advert_name&&<>{result.advert_name} · </>}<code>{result.advert_node_id}</code> · Rolle {result.advert_role??"?"} · Signatur {result.advert_verified?"gültig":"nicht belegt"}{verifiedAdvertNodeTarget(result)&&<> · <button type="button" onClick={()=>setSelectedNode(verifiedAdvertNodeTarget(result))}>Node-Dashboard öffnen</button></>}</dd></>}{result.advert_lat!==undefined&&result.advert_lon!==undefined&&<><dt>Öffentliche ADVERT-Koordinate</dt><dd>{result.advert_lat.toFixed(6)}, {result.advert_lon.toFixed(6)}</dd></>}</dl>
+      <h5>Hashauflösung des beobachteten Routingpfads</h5>
+      <p className="caption">Abgleich ausschließlich gegen vollständige, signaturgeprüfte öffentliche Node-IDs der letzten 30 Tage. Ein Präfixtreffer ist kein Beweis für Weiterleitung oder Funkstrecke.</p>
+      {result.path_resolution_limited&&<p role="status">Der verifizierte Node-Katalog überschreitet 5.000 Identitäten. Deshalb wird kein Pfadhash als eindeutig ausgegeben.</p>}
+      {result.path_resolutions.length?<><div className="table-wrap"><table aria-label="Hashauflösung des Paketroutingpfads"><thead><tr><th>Pfadhash</th><th>Zuordnung</th><th>Verifizierte Kandidaten</th></tr></thead><tbody>{result.path_resolutions.map((row,index)=><tr key={row.hash+index}><td><code>{row.hash}</code></td><td>{row.state==="unique"?"Eindeutig im vollständig durchsuchten Katalog":row.state==="ambiguous"?"Mehrdeutig":row.state==="limited"?"Katalog begrenzt – nicht eindeutig":row.state==="invalid"?"Ungültig":"Kein verifizierter Kandidat"}</td><td>{row.matches.length?row.matches.map(match=><div key={match.id}>{match.name&&<>{match.name} · </>}<code>{match.id.slice(0,16)}…</code>{row.state==="unique"&&<><br/><button type="button" onClick={()=>setSelectedNode(match.id)}>Node-Dashboard</button></>}</div>):"—"}</td></tr>)}</tbody></table></div><button type="button" onClick={()=>download("observer-paket-pfadauflösung-"+observationId+".csv",packetPathResolutionCsv(result.path_resolutions,result.path_resolution_limited),"text/csv;charset=utf-8")}>Hashauflösung als CSV</button></>:<p className="empty">Keine öffentliche Pfadfolge für eine Hashauflösung vorhanden.</p>}
       <p className="caption">{result.evidence}</p>
       <div className="observer-summary-kpis"><div><small>Observer</small><strong>{result.observer_count}</strong></div><div><small>Empfangszeilen</small><strong>{result.receipt_count}</strong></div><div><small>Zeitspanne erster–letzter Empfang</small><strong>{timeline.spread_ms.toLocaleString("de-DE")} ms</strong></div><div><small>Maximale gemeldete Hops</small><strong>{result.hop_count??0}</strong></div></div>
       <h5>Zeitliche Empfangsfolge</h5>{timeline.rows.length?<div className="receipt-timeline" role="img" aria-label={`Empfangsfolge über ${timeline.spread_ms} Millisekunden`}>{timeline.rows.map(row=><div key={row.id} className="receipt-timeline-row"><strong>{row.observer_id}</strong><div><span style={{marginLeft:`${timeline.spread_ms?Math.min(96,96*row.delta_ms/timeline.spread_ms):0}%`}}/></div><small>+{row.delta_ms} ms</small></div>)}</div>:<p className="empty">Keine gültigen Empfangszeitstempel.</p>}
