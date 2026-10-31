@@ -3,7 +3,7 @@ import { adminApi } from "./adminApi";
 import { observerCsv } from "./observerCsv";
 import { ObserverDetail } from "./ObserverDetail";
 import {ObserverComparison}from"./ObserverComparison";
-import{observerAuditCsv,type AuditPathProfile,type AuditRepeatCandidate}from"./observerAuditCsv";
+import{observerAuditCsv,type AuditPathProfile,type AuditRepeatCandidate,type AuditTraceProfile}from"./observerAuditCsv";
 import "./ObserverSummary.css";
 
 type ObserverNode = {
@@ -26,7 +26,7 @@ type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];trace_profiles:AuditTraceProfile[];
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -56,7 +56,7 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:numb
             !Array.isArray(next.packet_types) || !Array.isArray(next.shared_observations) ||
             !Array.isArray(next.diagnostics) || !Array.isArray(next.scope_profiles) ||
             !Array.isArray(next.observer_packet_profiles) || !Array.isArray(next.path_profiles) ||
-            !Array.isArray(next.repeat_candidates) ||
+            !Array.isArray(next.repeat_candidates) || !Array.isArray(next.trace_profiles) ||
             typeof next.total_observations!=="number" ||
             typeof next.unique_observers!=="number") {
           throw new Error("Unvollständige Observer-Statistik vom Backend.");
@@ -190,6 +190,10 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:numb
       <p className="caption">Die Matrix zählt ausschließlich gespeicherte öffentliche Header- und Pfadmetadaten. Hopzahl und Hashbreite beschreiben den empfangenen Rahmen; sie belegen keine Weiterleitung.</p>
       <button type="button" onClick={downloadAuditCsv}>Routing-Audit als CSV exportieren</button>
       <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th></tr></thead><tbody>{summary.path_profiles.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td></tr>)}</tbody></table></div>
+      <h4>TRACE-Tags und beobachtete Pfadvarianten</h4>
+      <p className="caption">TRACE-Tags sind technische Korrelationswerte. Gezählt werden ausschließlich gespeicherte Empfangsbelege; gleiche Tags beweisen weder denselben Sender noch eine erfolgreiche Ende-zu-Ende-Zustellung.</p>
+      <div className="table-wrap"><table aria-label="TRACE-Tag-Katalog"><thead><tr><th>Tag</th><th>Zeitraum</th><th>Empfänge</th><th>Observer</th><th>Pfadvarianten</th><th>Max. Hops</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.trace_profiles.map(row=><tr key={row.trace_tag}><td><code>{row.trace_tag}</code></td><td>{safeTime(row.first_seen)} – {safeTime(row.last_seen)}</td><td>{row.observations}</td><td>{row.observers}</td><td>{row.path_variants}</td><td>{row.max_hops??"—"}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Letzten Empfang öffnen</button>:"—"}</td></tr>)}</tbody></table></div>
+      {!summary.trace_profiles.length&&<p className="empty">Keine TRACE-Tags im gewählten Zeitraum gespeichert.</p>}
       <h4>Konservative Wiederholungskandidaten</h4>
       <p className="caption">Gleicher vollständiger Frame-Fingerabdruck beim selben Observer im selben 30-Sekunden-Fenster. Das kann Wiederempfang, Brokerwiederholung oder Retransmission sein und ist kein Beweis für eine erneute Funksendung.</p>
       <div className="table-wrap"><table aria-label="Wiederholungskandidaten"><thead><tr><th>Observer</th><th>Fingerabdruck</th><th>Erster/letzter Empfang</th><th>Empfänge</th><th>Ø RSSI/SNR</th></tr></thead><tbody>{summary.repeat_candidates.map((row,i)=><tr key={row.observer_id+row.packet_fingerprint+row.first_seen+i}><td>{row.observer_id}</td><td><code>{row.packet_fingerprint}</code></td><td>{safeTime(row.first_seen)} / {safeTime(row.last_seen)}</td><td>{row.receipts}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td></tr>)}</tbody></table></div>
