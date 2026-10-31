@@ -190,3 +190,18 @@ Die nach dem quellbaumgestützten Vollinventar verbliebenen zulässigen Integrat
 Neue Querverbindungen verwenden die vorhandenen Dashboards: Paket → Node/Observer/Health, Node → Paket/Pfad/Reach und Observer-Coverage → verifizierter Node. Kein zweiter Router und keine zweite Anwendung wurden erzeugt.
 
 **Offene Freigabegates:** vollständige GitHub-Actions-/MariaDB-/Vitest-/TypeScript-/Playwright-Prüfung und reale BLE/USB-, Mehrbroker-, SMTP-, KeyHelp-/XAMPP- sowie Funkhardwareabnahme. Ohne diese Prüfungen ist dies keine Produktivfreigabe. Alle sicherheits-, lizenz- oder evidenzbedingt ausgeschlossenen Funktionen bleiben ausgeschlossen.
+
+## Verbindliche Quellkorrektur 31.10.2026 – öffentliche Schlüsselpräfixe sind keine SHA-256-Pseudonyme
+
+**Offizielle Primärquelle:** `meshcore-dev/MeshCore@81dbae592ffad40b4212bc0b37e82b38da08f4bc/src/Identity.h`: `Identity::copyHashTo` kopiert die ersten 1–3 Bytes aus `pub_key`; MeshCore-Routing-Hashes sind **kein SHA-256**. Im Analyzer speichert `backend/observer_ingest.go` bewusst die vollständige SHA-256-Pseudonymkennung als `advert_node_hash` und separat den authentisierten öffentlichen Präfix in `advert_prefix`.
+
+**Die älteren Einträge zur serverseitigen MIT-liteScope-Hashmatrix und zur „vollständigen Ed25519-ID“ als Observer-Node-ID sind in dieser Hinsicht widerlegt und gelten ausdrücklich nicht mehr als aktueller Implementierungsstand.** Die frühere serverseitige Gleichsetzung von `SHA256(pubkey)` und `pubkey` war fachlich falsch.
+
+Aktueller korrigierter Stand auf Draft-PR #7:
+
+- `backend/observer_path_prefix.go`, `observer_receipts.go`, `observer_network.go` und `observer_node.go`: Hash- und Pfadkandidaten werden nur mit tatsächlich gespeicherten signaturgeprüften `advert_prefix` verglichen; zu kurze, mehrdeutige oder begrenzte Präfixkataloge dürfen keine Scheineindeutigkeit ergeben. Unterschiedlich lange überlappende Präfixe zählen konservativ als mögliche Kollisionen.
+- `src/ObserverPrefixMatrix.tsx`: zentrale Matrix zeigt belegte 1-, 2- und 3-Byte-Präfixe. Für fehlende 4-Byte- oder längere Präfixe wird **keine** Pseudogenauigkeit erzeugt. Die lokale MIT-`LiteScopeHashMatrix` bleibt ausschließlich für vollständige lokale Companion-Schlüssel erhalten. Der alte `verifiedAdvertStations.ts`-Adapter ist aus Sicherheitsgründen fail-closed.
+- `src/observedLocalRepeaterHash.ts`: Der Browser berechnet `SHA256(localPublicKey)` ausschließlich lokal und kann danach einen Observer-Node-Pseudonym exakt einem vorhandenen lokalen Repeaterkontakt zuordnen. Nur dessen tatsächlicher vollständiger lokaler Public Key darf an den Hop-Routenplaner übergeben werden. Keine Kontaktliste oder private Schlüssel gelangen an den Backend-Observer.
+- Passende Go-/Frontend-Regressionen sind eingecheckt; aufgrund der Runner-Blockade **nicht als ausgeführt** freigegeben. Echte BLE-/Funk-/Mehrbroker- und MariaDB-Abnahme bleibt offen.
+
+**Keine historische Behauptung aus früheren Matrixeinträgen als Beweis für die inzwischen korrigierte Architektur verwenden.**
