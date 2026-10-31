@@ -24,7 +24,7 @@ import {decodeLocalMessageMetadata} from "./localMessageMetadata";
 import {encodeLocalContactText} from "./localContactMessages";
 import {decodeLocalStatusResponse,encodeLocalStatusRequest,type LocalContactStatus} from "./localContactStatus";
 import {decodeLocalTelemetryResponse,encodeLocalTelemetryRequest,type LocalTelemetry} from "./localTelemetry";
-import {binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,resolveLocalNeighbour,type LocalNeighbours}from"./localNeighbours";
+import {binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,resolveLocalNeighbour,type LocalNeighbours,type LocalNeighbourOrder}from"./localNeighbours";
 export interface LocalEvent {
   id: string;
   at: string;
@@ -70,7 +70,7 @@ type Pending = {
 };
 type StatusPending={key:string;resolve:(value:LocalContactStatus)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 type TelemetryPending={key:string;resolve:(value:LocalTelemetry)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
-type NeighbourPending={key:string;tag?:number;resolve:(value:LocalNeighbours)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
+type NeighbourPending={key:string;tag?:number;count:number;offset:number;order:LocalNeighbourOrder;prefixBytes:number;resolve:(value:LocalNeighbours)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>};
 export class NodeClient {
   transport?: Transport;
   connected = false;
@@ -383,9 +383,9 @@ export class NodeClient {
       if (b[0] === Official.PushCodes.BinaryResponse) {
         const pending=this.neighbourPending;
         if(pending&&pending.tag!==undefined&&binaryResponseTag(b)===pending.tag){
-          const result=decodeLocalNeighbours(b,pending.tag);
+          const result={...decodeLocalNeighbours(b,pending.tag,pending.prefixBytes),offset:pending.offset,requestedCount:pending.count,order:pending.order};
           this.neighbourPending=undefined;clearTimeout(pending.timer);
-          this.contactNeighbours=[{at:new Date().toISOString(),key:pending.key,result},...this.contactNeighbours.filter(x=>x.key!==pending.key)].slice(0,50);
+          this.contactNeighbours=[{at:new Date().toISOString(),key:pending.key,result},...this.contactNeighbours.filter(x=>!(x.key===pending.key&&x.result.offset===pending.offset&&x.result.order===pending.order&&x.result.prefixBytes===pending.prefixBytes))].slice(0,50);
           pending.resolve(result);
           this.event("Repeater-Nachbarn","Getaggte Nachbarantwort des ausdrücklich gewählten Repeaters ausgewertet; kein direkter Link- oder Online-Nachweis.");
         }else this.event("Binärantwort", "Nicht zugeordnete Binärantwort empfangen; Inhalte werden nicht gespeichert.");
@@ -505,19 +505,19 @@ export class NodeClient {
 
 
   /** Explicit meshcore.js GET_NEIGHBOURS request to one exact local repeater. */
-  async requestRepeaterNeighbours(contactKey:string):Promise<LocalNeighbours>{
+  async requestRepeaterNeighbours(contactKey:string,count=20,offset=0,order:LocalNeighbourOrder=2,prefixBytes=8):Promise<LocalNeighbours>{
     if(!this.connected||!this.transport||this.protocol<3)throw Error("Nachbarabfrage benötigt einen kompatiblen verbundenen Companion.");
     if(this.busy||this.active||this.pending||this.statusPending||this.telemetryPending||this.neighbourPending)throw Error("Gerät ist beschäftigt; Nachbarabfrage nicht gestartet.");
     const normalized=contactKey.trim().toLowerCase();
     const matches=this.stations.filter(contact=>contact.key.toLowerCase()===normalized&&contact.type===2);
     if(matches.length!==1)throw Error("Nachbarziel muss genau einem vollständigen lokalen Repeaterkontakt entsprechen.");
     if(Date.now()-this.lastSend<15000)throw Error("Mindestens 15 Sekunden Abstand zwischen aktiven Sendetests einhalten.");
-    const command=encodeLocalNeighbourRequest(normalized);
+    const command=encodeLocalNeighbourRequest(normalized,count,offset,order,prefixBytes);
     this.busy=true;this.lastSend=Date.now();this.emit();
     let resolveResult!:(value:LocalNeighbours)=>void,rejectResult!:(error:Error)=>void;
     const result=new Promise<LocalNeighbours>((resolve,reject)=>{resolveResult=resolve;rejectResult=reject;});
     void result.catch(()=>{});
-    this.neighbourPending={key:normalized,resolve:resolveResult,reject:rejectResult,timer:setTimeout(()=>{
+    this.neighbourPending={key:normalized,count,offset,order,prefixBytes,resolve:resolveResult,reject:rejectResult,timer:setTimeout(()=>{
       if(this.neighbourPending?.key===normalized){this.neighbourPending=undefined;rejectResult(Error("Keine passende Nachbarantwort im erwarteten Zeitfenster."));}
     },120000)};
     try{
