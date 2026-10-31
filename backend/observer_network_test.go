@@ -134,7 +134,7 @@ func TestObserverNetworkSearchBeforeLimitAndTruncation(t *testing.T) {
   t.Fatalf("older searchable node omitted or wrongly truncated: %+v",filtered)
  }
  all:=httptest.NewRecorder()
- s.observerNetwork(all,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})
+ s.observerNetwork(all,httptest.NewRequest("GET","/api/admin/observer/network?hours=1&search=757575",nil),adminSession{role:"admin"})
  if all.Code!=200{t.Fatalf("unfiltered HTTP %d: %s",all.Code,all.Body.String())}
  var unfiltered networkResult
  if err:=json.Unmarshal(all.Body.Bytes(),&unfiltered);err!=nil{t.Fatal(err)}
