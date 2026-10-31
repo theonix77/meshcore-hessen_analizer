@@ -52,6 +52,7 @@ type observerTraceProfile struct {
 	LatestObservationID string `json:"latest_observation_id"`
 }
 type observerRepeatCandidate struct {
+	LatestObservationID string `json:"latest_observation_id"`
 	ObserverID  string   `json:"observer_id"`
 	Fingerprint string   `json:"packet_fingerprint"`
 	FirstSeen   string   `json:"first_seen"`
@@ -334,7 +335,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	// repeater retransmitted a frame or that two rows are one RF event.
 	rows, err = db.QueryContext(ctx, `SELECT observer_id,LEFT(LOWER(HEX(packet_fingerprint)),16),
 		DATE_FORMAT(MIN(received_at),'%Y-%m-%dT%H:%i:%sZ'),DATE_FORMAT(MAX(received_at),'%Y-%m-%dT%H:%i:%sZ'),
-		COUNT(*),AVG(rssi),AVG(snr)
+		COUNT(*),AVG(rssi),AVG(snr),MAX(id)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY observer_id,packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
 		HAVING COUNT(*)>1 ORDER BY MAX(received_at) DESC LIMIT 100`, since)
@@ -344,11 +345,13 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	for rows.Next() {
 		var x observerRepeatCandidate
 		var ar, as sql.NullFloat64
-		if err = rows.Scan(&x.ObserverID, &x.Fingerprint, &x.FirstSeen, &x.LastSeen, &x.Receipts, &ar, &as); err != nil {
+		var latestReceiptID uint64
+		if err = rows.Scan(&x.ObserverID, &x.Fingerprint, &x.FirstSeen, &x.LastSeen, &x.Receipts, &ar, &as, &latestReceiptID); err != nil {
 			break
 		}
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
+		x.LatestObservationID = strconv.FormatUint(latestReceiptID,10)
 		res.RepeatCandidates = append(res.RepeatCandidates, x)
 	}
 	scanErr = rows.Err()
