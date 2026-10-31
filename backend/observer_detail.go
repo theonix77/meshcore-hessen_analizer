@@ -28,6 +28,16 @@ type observerDetailNode struct {
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 
+type observerPacketEvidence struct {
+	ID          int64    `json:"id"`
+	ReceivedAt  string   `json:"received_at"`
+	Fingerprint string   `json:"packet_fingerprint"`
+	PacketType  *uint8   `json:"packet_type,omitempty"`
+	RouteType   *uint8   `json:"route_type,omitempty"`
+	RSSI        *float64 `json:"rssi,omitempty"`
+	SNR         *float64 `json:"snr,omitempty"`
+}
+
 type observerCoveragePoint struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name,omitempty"`
@@ -56,6 +66,8 @@ type observerDetail struct {
 	ClockOffsetMS  *float64                `json:"average_clock_offset_ms,omitempty"`
 	Hourly         []observerSummaryHour   `json:"hourly"`
 	PacketProfiles []observerPacketProfile `json:"packet_profiles"`
+	RecentPackets []observerPacketEvidence `json:"recent_packets"`
+	RecentPacketsTruncated bool              `json:"recent_packets_truncated"`
 	Sources        []observerDetailSource  `json:"broker_sources"`
 	VerifiedNodes  []observerDetailNode    `json:"verified_nodes"`
 	VerifiedNodesTruncated bool                `json:"verified_nodes_truncated"`
@@ -95,7 +107,7 @@ func (s *server) observerDetail(w http.ResponseWriter, r *http.Request, sess adm
 }
 
 func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hours int) (observerDetail, error) {
-	out := observerDetail{Source: "admin_observer_metadata", ObserverID: id, Region: region, WindowHours: hours, Hourly: []observerSummaryHour{}, PacketProfiles: []observerPacketProfile{}, Sources: []observerDetailSource{}, VerifiedNodes: []observerDetailNode{}, CoveragePoints: []observerCoveragePoint{}, Evidence: "Tatsächlich persistierte Empfangsmetadaten dieses autorisierten Observers; kein Reichweiten-, Weiterleitungs-, Online- oder Zustellbeleg."}
+	out := observerDetail{Source: "admin_observer_metadata", ObserverID: id, Region: region, WindowHours: hours, Hourly: []observerSummaryHour{}, PacketProfiles: []observerPacketProfile{}, RecentPackets: []observerPacketEvidence{}, Sources: []observerDetailSource{}, VerifiedNodes: []observerDetailNode{}, CoveragePoints: []observerCoveragePoint{}, Evidence: "Tatsächlich persistierte Empfangsmetadaten dieses autorisierten Observers; kein Reichweiten-, Weiterleitungs-, Online- oder Zustellbeleg."}
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	where := "received_at>=? AND observer_id=?"
 	args := []any{since, id}
@@ -162,6 +174,37 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 	rows.Close()
 	if err != nil {
 		return out, err
+	}
+	rows, err = db.QueryContext(ctx, `SELECT id,received_at,LOWER(HEX(packet_fingerprint)),packet_type,route_type,rssi,snr
+		FROM observer_observations WHERE `+where+` ORDER BY received_at DESC,id DESC LIMIT 101`, args...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var x observerPacketEvidence
+		var at time.Time
+		var packetType, routeType sql.NullInt64
+		var ar, as sql.NullFloat64
+		if err = rows.Scan(&x.ID, &at, &x.Fingerprint, &packetType, &routeType, &ar, &as); err != nil {
+			break
+		}
+		x.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
+		x.PacketType = sqlByteOrNil(packetType)
+		x.RouteType = sqlByteOrNil(routeType)
+		x.RSSI = sqlFloatOrNil(ar)
+		x.SNR = sqlFloatOrNil(as)
+		out.RecentPackets = append(out.RecentPackets, x)
+	}
+	if scanErr := rows.Err(); err == nil {
+		err = scanErr
+	}
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	if len(out.RecentPackets) > 100 {
+		out.RecentPacketsTruncated = true
+		out.RecentPackets = out.RecentPackets[:100]
 	}
 	rows, err = db.QueryContext(ctx, `SELECT COALESCE(source_id,''),COUNT(*),MAX(received_at) FROM observer_observations WHERE `+where+` GROUP BY source_id ORDER BY COUNT(*) DESC LIMIT 16`, args...)
 	if err != nil {
