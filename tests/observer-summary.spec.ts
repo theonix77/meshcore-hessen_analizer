@@ -64,7 +64,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       ],
       hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
       packet_types:[{packet_type:2,route_type:1,count:3}],
-      shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
+      shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2,latest_observation_id:"17"}],
       diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[{
         observer_id:"HE-A",packet_fingerprint:"cafebabe11223344",first_seen:"2026-10-28T11:30:00Z",
         last_seen:"2026-10-28T11:30:09Z",receipts:2,latest_observation_id:"17"
@@ -342,4 +342,16 @@ test("CoreScope-Wiederholungsgruppe öffnet echten Paketbeleg statt eines isolie
  await repeats.getByRole("button",{name:"Gespeicherten Empfang öffnen"}).click();
  const evidence=page.getByRole("region",{name:"Paket-Empfangsvergleich"});
  await expect(evidence).toContainText("2 Beobachtungen von 2 Observern");
+});
+
+
+test("Gemeinsam empfangene Pakete öffnen belegte Observer-Einzelempfänge",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const summary=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ const table=summary.getByRole("table",{name:"Mehrbeobachter-Empfangsvergleich"});
+ await expect(table).toContainText("cafebabe11223344");
+ await table.getByRole("button",{name:"Empfangsbelege vergleichen"}).click();
+ const detail=page.getByRole("region",{name:"Paket-Empfangsvergleich"});
+ await expect(detail).toContainText("2 Beobachtungen von 2 Observern");
 });
