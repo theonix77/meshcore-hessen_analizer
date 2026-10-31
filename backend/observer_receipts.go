@@ -162,9 +162,10 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	// Load one extra row so a truncated catalog can never produce a false unique claim.
 	type verifiedPathNode struct{id,name string}
 	verifiedNodes:=[]verifiedPathNode{}
-	rows,queryErr:=db.QueryContext(ctx,`SELECT DISTINCT LOWER(HEX(advert_node_hash)),COALESCE(advert_name,'')
+	rows,queryErr:=db.QueryContext(ctx,`SELECT LOWER(HEX(advert_node_hash)),MAX(COALESCE(advert_name,''))
 		FROM observer_observations WHERE advert_verified=TRUE AND advert_node_hash IS NOT NULL
-		AND received_at>=DATE_SUB(?,INTERVAL 30 DAY) ORDER BY 1 LIMIT 5001`,anchor)
+		AND received_at>=DATE_SUB(?,INTERVAL 30 DAY)
+		GROUP BY advert_node_hash ORDER BY 1 LIMIT 5001`,anchor)
 	if queryErr!=nil{return out,queryErr}
 	for rows.Next(){var node verifiedPathNode;if queryErr=rows.Scan(&node.id,&node.name);queryErr!=nil{break};verifiedNodes=append(verifiedNodes,node)}
 	scanErr:=rows.Err();rows.Close();if queryErr!=nil{return out,queryErr};if scanErr!=nil{return out,scanErr}
