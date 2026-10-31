@@ -91,6 +91,14 @@ func TestObserverNodeDetailCountsAllAdvertWidthsAndMatchedPathLengths(t *testing
    observer,now.Add(time.Duration(index)*time.Second),fp[:],nodeKey[:],publicPrefix)
   if err!=nil{t.Fatal(err)}
  }
+ // Another verified node shares the 1-byte prefix, but not the
+ // 2-byte route hash. The first route must stay ambiguous and the second
+ // may be uniquely correlated within the observed candidate catalog.
+ otherKey:=sha256.Sum256([]byte("other-width-node-"+t.Name()))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('other-width-observer','HE','internal',?,?,4,101,?,UNHEX('aacc'),2,TRUE)`,now,fp[:],otherKey[:])
+ if err!=nil{t.Fatal(err)}
  for _,route:=range []string{`["aa","ee"]`,`["aabb","dd"]`} {
   _,err:=db.db.Exec(`INSERT INTO observer_observations
    (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
@@ -103,10 +111,21 @@ func TestObserverNodeDetailCountsAllAdvertWidthsAndMatchedPathLengths(t *testing
  if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
  var out observerNodeDetail
  if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
- if out.Prefix!="aabb"||out.Observations!=2||out.Observers!=2||out.PrefixIdentities!=1{
+ if out.Prefix!="aabb"||out.Observations!=2||out.Observers!=2||out.PrefixIdentities!=2{
   t.Fatalf("node aggregates depend on one ADVERT prefix group: %+v",out)
  }
  if len(out.Paths)!=2||out.PathsTruncated{
   t.Fatalf("verified 1-/2-byte routes are not both visible: %+v",out.Paths)
+ }
+ seenAmbiguous,seenUnique:=false,false
+ for _,path:=range out.Paths{
+  if len(path.Path)<1{t.Fatalf("empty route: %+v",path)}
+  switch path.Path[0]{
+  case "aa": seenAmbiguous=path.Ambiguous
+  case "aabb": seenUnique=!path.Ambiguous
+  }
+ }
+ if !seenAmbiguous||!seenUnique||len(out.HopDistribution)!=1||out.HopDistribution[0].Observations!=1{
+  t.Fatalf("hop widths must distinguish ambiguous and unique candidates: paths=%+v hops=%+v",out.Paths,out.HopDistribution)
  }
 }
