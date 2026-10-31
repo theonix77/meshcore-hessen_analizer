@@ -90,7 +90,7 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 		// not MAX(id)-5000: retention deletes create sparse auto-increment
 		// IDs. Numeric subtraction could silently skip surviving receipts.
 		// If fewer than 5,000 rows remain, there is no lower bound.
-		var firstOfLatest sql.NullInt64
+		var firstOfLatest uint64
 		boundaryErr := db.QueryRowContext(r.Context(),
 			"SELECT id FROM observer_observations ORDER BY id DESC LIMIT 1 OFFSET 4999").Scan(&firstOfLatest)
 		if boundaryErr != nil && !errors.Is(boundaryErr, sql.ErrNoRows) {
@@ -98,11 +98,11 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if boundaryErr == nil {
-			if !firstOfLatest.Valid || firstOfLatest.Int64 < 1 {
+			if firstOfLatest==0 {
 				http.Error(w, "Observer-Wiederaufnahme nicht verfügbar", http.StatusServiceUnavailable)
 				return
 			}
-			requested = observerBackfillStart(requested, uint64(firstOfLatest.Int64))
+			requested = observerBackfillStart(requested, firstOfLatest)
 		}
 		cursor = requested
 	}
