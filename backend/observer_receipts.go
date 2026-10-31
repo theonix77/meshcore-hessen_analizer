@@ -70,7 +70,7 @@ type observerReceiptComparison struct {
 	AdvertLon        *float64          `json:"advert_lon,omitempty"`
 }
 
-var observerPathHashPattern=regexp.MustCompile(`^[0-9a-f]{2,32}$`)
+var observerPathHashPattern=regexp.MustCompile(`^[0-9a-f]{2,8}$`)
 
 const observerReceiptWindow = 30
 const observerReceiptLimit = 250
