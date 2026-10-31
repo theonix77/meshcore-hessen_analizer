@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
@@ -83,4 +84,47 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	if !resolved {
 		t.Fatalf("unique path prefix was not linked conservatively: %+v", result.Edges)
 	}
+}
+
+// A bounded SQL result must not hide a node found by a user search just
+// because 500 newer unrelated ADVERT identities were stored first.
+func TestObserverNetworkSearchBeforeLimitAndTruncation(t *testing.T) {
+ db,s:=fixture(t)
+ now:=time.Now().UTC().Add(-time.Minute)
+ tx,err:=db.db.Begin()
+ if err!=nil{t.Fatal(err)}
+ defer tx.Rollback()
+ stmt,err:=tx.Prepare(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('search-observer','HE','internal',?,?,4,101,?,?,2,TRUE)`)
+ if err!=nil{t.Fatal(err)}
+ defer stmt.Close()
+ var firstNode string
+ for i:=0;i<501;i++{
+  id:=bytes.Repeat([]byte{0x75},32)
+  id[30],id[31]=byte(i>>8),byte(i)
+  fp:=bytes.Repeat([]byte{0x51},32)
+  fp[30],fp[31]=byte(i>>8),byte(i)
+  at:=now.Add(time.Duration(i)*time.Millisecond)
+  if i==0{firstNode=hex.EncodeToString(id)}
+  if _,err:=stmt.Exec(at,fp,id,id[:1]);err!=nil{t.Fatal(err)}
+ }
+ if err:=stmt.Close();err!=nil{t.Fatal(err)}
+ if err:=tx.Commit();err!=nil{t.Fatal(err)}
+ find:=httptest.NewRecorder()
+ s.observerNetwork(find,httptest.NewRequest("GET","/api/admin/observer/network?hours=1&search="+firstNode,nil),adminSession{role:"admin"})
+ if find.Code!=200{t.Fatalf("search HTTP %d: %s",find.Code,find.Body.String())}
+ var filtered networkResult
+ if err:=json.Unmarshal(find.Body.Bytes(),&filtered);err!=nil{t.Fatal(err)}
+ if len(filtered.Nodes)!=1||filtered.Nodes[0].ID!=firstNode||filtered.Truncated{
+  t.Fatalf("older searchable node omitted or wrongly truncated: %+v",filtered)
+ }
+ all:=httptest.NewRecorder()
+ s.observerNetwork(all,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})
+ if all.Code!=200{t.Fatalf("unfiltered HTTP %d: %s",all.Code,all.Body.String())}
+ var unfiltered networkResult
+ if err:=json.Unmarshal(all.Body.Bytes(),&unfiltered);err!=nil{t.Fatal(err)}
+ if len(unfiltered.Nodes)!=500||!unfiltered.Truncated{
+  t.Fatalf("501 distinct verified nodes must cap at 500 with truncation flag: got %d, truncated=%v",len(unfiltered.Nodes),unfiltered.Truncated)
+ }
 }
