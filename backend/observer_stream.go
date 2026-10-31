@@ -17,7 +17,8 @@ import (
 // It is separate from the publicly accessible /ws/status endpoint.
 type observerStreamMessage struct {
 	Kind           string   `json:"kind"`
-	ID             uint64   `json:"id,omitempty"`
+	ID             string   `json:"id,omitempty"`
+	cursor         uint64
 	ObserverID     string   `json:"observer_id,omitempty"`
 	SourceID       string   `json:"source_id,omitempty"`
 	Region         string   `json:"region,omitempty"`
@@ -137,7 +138,7 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 			if err := observerStreamWrite(ctx, c, msg); err != nil {
 				return
 			}
-			cursor = msg.ID
+			cursor = msg.cursor
 		}
 	}
 }
@@ -176,10 +177,11 @@ func readObserverStreamBatch(ctx context.Context, db *sql.DB, after uint64, limi
 		var version, packetType, routeType, hashSize, hopCount, traceTag sql.NullInt64
 		var pathJSON []byte
 		var rssi, snr sql.NullFloat64
-		if err := rows.Scan(&msg.ID, &msg.ObserverID, &msg.SourceID, &msg.Region,
+		if err := rows.Scan(&msg.cursor, &msg.ObserverID, &msg.SourceID, &msg.Region,
 			&at, &fingerprint, &version, &packetType, &routeType, &code1, &code2, &msg.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &rssi, &snr, &msg.RawBytes); err != nil {
 			return nil, err
 		}
+		msg.ID=strconv.FormatUint(msg.cursor,10)
 		msg.Kind = "observation"
 		msg.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
 		// Short fingerprint permits grouping, not reverse reconstruction.
