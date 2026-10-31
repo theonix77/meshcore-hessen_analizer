@@ -114,18 +114,19 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
 	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, ReachRegions: []nodeReachRegion{}, RecentPackets: []nodePacketEvidence{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
-	var first, last time.Time
+	var first, last sql.NullTime
 	var prefix string
 	// A single verified Ed25519 identity may be observed with several path
 	// hash widths and advertised roles. Grouping by advert_prefix/advert_role
 	// made the totals depend on an arbitrary first SQL group.
 	e = s.adminDB().QueryRowContext(ctx, `SELECT MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=?`, since, id).Scan(&first, &last, &out.Observations, &out.Observers)
-	if e == sql.ErrNoRows {
-		http.Error(w, "Knoten im gewählten Zeitraum nicht gefunden", 404)
-		return
-	}
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	// Aggregate COUNT always yields one row, even for an unknown identity.
+	if out.Observations==0 || !first.Valid || !last.Valid {
+		http.Error(w, "Knoten im gewählten Zeitraum nicht gefunden", 404)
 		return
 	}
 	// Choose the longest actually verified public-key prefix, so a
@@ -139,8 +140,8 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		return
 	}
 	out.Prefix = prefix
-	out.FirstSeen = first.UTC().Format(time.RFC3339Nano)
-	out.LastSeen = last.UTC().Format(time.RFC3339Nano)
+	out.FirstSeen = first.Time.UTC().Format(time.RFC3339Nano)
+	out.LastSeen = last.Time.UTC().Format(time.RFC3339Nano)
 	var name sql.NullString
 	var lat, lon sql.NullFloat64
 	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon,advert_role FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon, &out.Role); e != nil {
