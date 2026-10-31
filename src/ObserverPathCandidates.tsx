@@ -3,17 +3,17 @@ import {adminApi} from "./adminApi";
 import {compareObservedPaths,observedPathCandidateCsv} from "./observedPathCandidates";
 
 type Candidate={
- id:number;observer_id:string;received_at:string;offset_ms:number;
+ id:string;observer_id:string;received_at:string;offset_ms:number;
  exact_frame:boolean;route_type?:number;path_hashes:string[];
 };
 type Result={
- anchor_id:number;available:boolean;window_seconds:number;candidate_count:number;
+ anchor_id:string;available:boolean;window_seconds:number;candidate_count:number;
  truncated:boolean;changed_only:boolean;candidates:Candidate[];evidence:string;
 };
 
 /** Deliberately user-triggered. Only existing protected database metadata
  * is read. An unchanged payload across different paths is NOT a proven link. */
-export function ObserverPathCandidates({observationId,anchorPath}:{observationId:number;anchorPath:string[]}){
+export function ObserverPathCandidates({observationId,anchorPath}:{observationId:string;anchorPath:string[]}){
  const[data,setData]=useState<Result|null>(null);
  const[loading,setLoading]=useState(false);
  const[error,setError]=useState("");
