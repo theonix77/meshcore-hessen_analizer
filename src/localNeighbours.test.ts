@@ -4,8 +4,8 @@ import{binaryResponseTag,decodeLocalNeighbours,encodeLocalNeighbourRequest,resol
 describe("offizielle Repeater-Nachbarabfrage",()=>{
  it("kodiert nur vollständige lokale Zielkennungen",()=>{
   vi.spyOn(crypto,"getRandomValues").mockImplementation(a=>{(a as Uint8Array).fill(0x5a);return a});
-  const frame=encodeLocalNeighbourRequest("11".repeat(32),10,0,2,8);
-  expect(frame[0]).toBe(50);expect(frame[33]).toBe(6);expect(frame[35]).toBe(10);expect(frame.length).toBe(44);
+  const frame=encodeLocalNeighbourRequest("11".repeat(32),10,513,3,12);
+  expect(frame[0]).toBe(50);expect(frame[33]).toBe(6);expect(frame[35]).toBe(10);expect(new DataView(frame.buffer).getUint16(36,true)).toBe(513);expect(frame[38]).toBe(3);expect(frame[39]).toBe(12);expect(frame.length).toBe(44);
   expect(()=>encodeLocalNeighbourRequest("11")).toThrow();
  });
  it("ordnet die Binärantwort per Tag zu und prüft Längen",()=>{
