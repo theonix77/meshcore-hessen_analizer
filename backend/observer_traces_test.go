@@ -34,13 +34,9 @@ func TestObserverTraceDetailPaginatesStoredEvidence(t *testing.T){
  first,err:=loadObserverTraceDetail(t.Context(),db.db,77,1,0)
  if err!=nil{t.Fatal(err)}
  if !first.Truncated||len(first.Receipts)!=50||first.NextBefore!=fiftieth{t.Fatalf("first page boundary wrong: %+v",first)}
- if first.Receipts[0].TraceUnsafeForTest(){t.Fatal("unexpected helper state")}
  second,err:=loadObserverTraceDetail(t.Context(),db.db,77,1,first.NextBefore)
  if err!=nil{t.Fatal(err)}
  if second.Truncated||len(second.Receipts)!=2{t.Fatalf("second page wrong: %+v",second)}
  for _,row:=range first.Receipts{if row.ObserverID==""||row.Fingerprint==""||len(row.PathHashes)!=2{t.Fatalf("incomplete receipt: %+v",row)}}
 }
 
-// Compile-time-only method keeps the assertion above explicit without
-// attributing identity or delivery semantics to a TRACE receipt.
-func (x observerTraceReceipt)TraceUnsafeForTest()bool{return false}
