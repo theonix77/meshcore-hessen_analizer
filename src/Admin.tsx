@@ -496,7 +496,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         <h3>Interne Empfangsauswertung</h3>
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
-        <ObserverSummary />
+        <ObserverSummary onOpenObservation={setSelectedReceiptId} />
         <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} onOpenObservation={setSelectedReceiptId} />
         <ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Öffentliche Namen und Koordinaten werden ausschließlich aus kryptografisch verifizierten ADVERTs übernommen. Rohpakete, Nachrichteninhalte und Schlüssel werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
