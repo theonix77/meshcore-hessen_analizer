@@ -299,7 +299,7 @@ test("Node → Observer → gespeicherter Paketbeleg ist über die gemeinsamen A
  await mockObserverAdmin(page);
  await loginAsSyntheticAdmin(page);
  const explorer=page.getByRole("region",{name:"Zentraler Node- und Routing-Explorer"});
- await explorer.getByRole("button",{name:"Verlauf"}).first().click();
+ await explorer.getByRole("table",{name:"Bekannte Observer-Nodes"}).getByRole("row",{name:/Signierter Repeater A/}).getByRole("button",{name:"Verlauf"}).click();
  const node=explorer.getByRole("region",{name:"Knotendetail "+("ab"+"10".repeat(31))});
  await expect(node.getByRole("button",{name:"Observer HE-A aus Node-Analyse öffnen"})).toBeVisible();
  await node.getByRole("button",{name:"Observer HE-A aus Node-Analyse öffnen"}).click();
