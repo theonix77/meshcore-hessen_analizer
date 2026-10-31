@@ -89,3 +89,24 @@ func TestObserverSummaryRejectsAnonymousAndUntrustedWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestObserverSummaryDetectsCrossWidthVerifiedPrefixAmbiguity(t *testing.T){
+ db,_:=fixture(t)
+ now:=time.Now().UTC().Add(-time.Minute)
+ for i,prefix:=range [][]byte{{0xaa},{0xaa,0xbb}}{
+  publicNode:=sha256.Sum256([]byte{0x30,byte(i)})
+  fingerprint:=sha256.Sum256([]byte{0x40,byte(i)})
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified)
+   VALUES('collision-observer','HE','internal',?,?,4,101,?,?,2,TRUE)`,
+   now,fingerprint[:],publicNode[:],prefix)
+  if err!=nil{t.Fatal(err)}
+ }
+ summary,err:=loadObserverSummary(t.Context(),db.db,1)
+ if err!=nil{t.Fatal(err)}
+ found:=false
+ for _,diagnostic:=range summary.Diagnostics{
+  if diagnostic.Code=="HASH_AMBIGUITY" && diagnostic.Count>=1{found=true}
+ }
+ if !found{t.Fatalf("one-byte prefix and its two-byte extension must be reported as overlapping identity candidates: %+v",summary.Diagnostics)}
+}
