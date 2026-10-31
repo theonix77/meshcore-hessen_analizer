@@ -415,3 +415,17 @@ Commit `8383ff0`:
 - Der bewusste CSV-Export enthält ausschließlich die aktuell sichtbaren aggregierten Hashgruppen und ist gegen Tabellenformeln abgesichert.
 - Letzte Pfadhashes und lokale Präfixkandidaten bleiben ausdrücklich mögliche Zuordnungen, keine Identifikation eines Senders oder Beweis einer Funkstrecke.
 
+
+
+## 31.10.2026 – Abschluss der zulässigen quellübergreifenden Integrationspakete
+
+Nach dem vollständigen GitHub-Quellbauminventar wurden die Restlücken nicht als Einzelwidgets, sondern in verbundenen Datenwegen umgesetzt:
+
+- Paket-/Routing-Audit einschließlich Hashbreiten-/Hopmatrix, Scope, Paket-/Routenprofilen, Wiederholungskandidaten, Routenkatalog, Filter und sicheren Exporten.
+- Eindeutige und mehrdeutige Pfad-Nachbarauflösung, Node-Reach nach realen Observerregionen sowie pro Observer belegte RX-Punkte aus tatsächlich empfangenen signierten ADVERT-Koordinaten.
+- Durchgängige Drilldowns Paket → Node/Observer/Health und Node → gespeicherter Paketbeleg; Observer-Coverage kann zu einem verifizierten Node zurückführen.
+- Offizieller MeshCore-`GetNeighbours`-Datenweg bis zur kollisionssicheren lokalen Kontaktauflösung und freiwilligen HopRadar-Routenübernahme.
+
+Die neuen Backendlisten sind zeitlich und mengenmäßig begrenzt. Karten zeigen Punkte statt angenommener Flächen; gleiche Frames oder Inhalte werden nicht als bewiesene Weiterleitung bezeichnet. Fremdcode aus GPL-/AGPL-/unlizenzierten Projekten wurde nicht in das MIT-Projekt kopiert.
+
+Noch nicht als erfolgreich ausgeführt gelten der vollständige GitHub-CI-/MariaDB-/Frontend-/Playwright-Testlauf und reale Hardware-/Mehrbroker-/Hostingabnahmen. Draft-PR #7 bleibt offen; `main`, Produktivsysteme, Raspberry Pi und TestBot bleiben unverändert.
