@@ -3,13 +3,13 @@ import{adminApi}from"./adminApi";
 import{observerTraceCsv,type ObserverTraceReceipt}from"./observerTraceCsv";
 import{download}from"./storage";
 
-type TraceDetail={source:"admin_observer_metadata";trace_tag:number;window_hours:number;receipts:ObserverTraceReceipt[];truncated:boolean;next_before?:number};
+type TraceDetail={source:"admin_observer_metadata";trace_tag:number;window_hours:number;receipts:ObserverTraceReceipt[];truncated:boolean;next_before?:string};
 function safeTime(value:string){const d=new Date(value);return Number.isNaN(d.getTime())?"Unbekannt":d.toLocaleString("de-DE")}
 function signal(value:number|undefined,unit:string){return typeof value==="number"&&Number.isFinite(value)?value.toFixed(1)+" "+unit:"—"}
 
-export function ObserverTraceDetail({tag,hours,onClose,onOpenObservation}:{tag:number;hours:number;onClose:()=>void;onOpenObservation?:(id:number)=>void}){
- const[rows,setRows]=useState<ObserverTraceReceipt[]>([]),[next,setNext]=useState<number>(),[state,setState]=useState("TRACE-Belege werden geladen."),[loading,setLoading]=useState(false);
- async function load(before?:number,append=false){
+export function ObserverTraceDetail({tag,hours,onClose,onOpenObservation}:{tag:number;hours:number;onClose:()=>void;onOpenObservation?:(id:string)=>void}){
+ const[rows,setRows]=useState<ObserverTraceReceipt[]>([]),[next,setNext]=useState<string>(),[state,setState]=useState("TRACE-Belege werden geladen."),[loading,setLoading]=useState(false);
+ async function load(before?:string,append=false){
   setLoading(true);setState("TRACE-Belege werden geladen.");
   try{
    const suffix=before?"&before="+before:"";
