@@ -187,6 +187,10 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		}
 		n.ID = strings.ToLower(n.ID)
 		n.Prefix = strings.ToLower(n.Prefix)
+		// The SQL role filter limits observations by their advertised role.
+		// Display that selected role, not an unrelated newer role for the
+		// same pseudonymous identity from the unfiltered metadata subquery.
+		if role>=0 {n.Role=uint8(role)}
 		n.Name = name.String
 		n.LastSeen = last.UTC().Format(time.RFC3339Nano)
 		n.AverageRSSI = sqlFloatOrNil(ar)
