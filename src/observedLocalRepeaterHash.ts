@@ -15,7 +15,7 @@ export async function localRepeaterPseudonym(publicKey:string):Promise<string|un
  * full keys. A SHA collision or inability to hash produces no route option. */
 export async function observedLocalRepeaterMatches(keys:string[],hash=localRepeaterPseudonym):Promise<Map<string,string>>{
  const result=new Map<string,string>(),collision=new Set<string>();
- const unique=[...new Set(keys.filter(key=>KEY.test(key)).map(key=>key.toLowerCase()))].slice(0,500);
+ const unique=[...new Set(keys.filter(key=>KEY.test(key)).map(key=>key.toLowerCase()))];
  for(const key of unique){
   let id:string|undefined;
   try{id=await hash(key)}catch{continue}
