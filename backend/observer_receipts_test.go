@@ -34,7 +34,7 @@ func TestObserverReceiptsCorrelatesFullFingerprintAnd30SecondWindow(t *testing.T
 	insert("HE-too-late", now.Add(40*time.Second))
 	evidence, err := loadObserverReceipts(t.Context(), db.db, id)
 	if err != nil { t.Fatal(err) }
-	if evidence.AnchorID!=strconv.FormatInt(id,10) || evidence.ReceiptCount!=2 || evidence.ObserverCount!=2 ||
+	if evidence.AnchorID!=strconv.FormatUint(id,10) || evidence.ReceiptCount!=2 || evidence.ObserverCount!=2 ||
 		evidence.Truncated || len(evidence.Receipts)!=2 || evidence.TimeWindowSecs!=30 {
 		t.Fatalf("correlation must include exactly two receivers: %+v", evidence)
 	}
@@ -90,6 +90,13 @@ func TestObserverReceiptsResolvesPathHashesWithoutHidingCollisions(t *testing.T)
 		if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now, fp[:], nodeHash, nodeHash[:1], "Node"); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// A single verified public key may advertise different public names over time.
+	// This must not turn one identity into a fictitious prefix collision.
+	duplicateKey := append([]byte{0xbb}, bytes.Repeat([]byte{0x33},31)...)
+	duplicateFingerprint := sha256.Sum256([]byte("same-verified-node-renamed-" + t.Name()))
+	if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now.Add(time.Second), duplicateFingerprint[:], duplicateKey, duplicateKey[:1], "Renamed Node"); err != nil {
+		t.Fatal(err)
 	}
 	out, err := loadObserverReceipts(t.Context(), db.db, uint64(anchorID))
 	if err != nil { t.Fatal(err) }
