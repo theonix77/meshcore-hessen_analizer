@@ -190,8 +190,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     if(!observerHasMore||!observerNextCursor)return;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");query.set("before",String(observerNextCursor));
-    try{const x=await api<{observations:ObserverObservation[];has_more:boolean;next_cursor:number}>("observer/observations?"+query);
-      setObserverObservations(current=>[...current,...x.observations.filter(row=>!current.some(old=>old.id===row.id))]);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||0);
+    try{const x=await api<{observations:ObserverObservation[];has_more:boolean;next_cursor:string}>("observer/observations?"+query);
+      setObserverObservations(current=>[...current,...x.observations.filter(row=>!current.some(old=>old.id===row.id))]);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");
     }catch(e){reportError(e)}
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
