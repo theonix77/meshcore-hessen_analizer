@@ -22,3 +22,18 @@ func TestVerifiedPathPrefixMatchDoesNotTreatPseudonymsAsPublicKeys(t *testing.T)
         }
     }
 }
+
+func TestObservedPrefixCollisionGroupsIncludeDifferentWidthsWithoutDoubleCounting(t *testing.T){
+ catalogue:=map[string]map[string]bool{
+  "aa":{"node-one":true},
+  "aabb":{"node-two":true},
+  "aacc":{"node-three":true},
+  "dd":{"unrelated":true},
+  "ddee":{"unrelated":true},
+ }
+ groups:=observedPrefixCollisionGroups(catalogue)
+ if len(groups)!=1||groups[0].Prefix!="aa"||groups[0].Nodes!=3{
+  t.Fatalf("mixed-width overlaps lost or duplicated: %+v",groups)
+ }
+ if groups[0].NodeIDs[0]!="node-one"||groups[0].NodeIDs[1]!="node-three"||groups[0].NodeIDs[2]!="node-two"{t.Fatalf("unsorted or incorrect IDs: %+v",groups[0])}
+}
