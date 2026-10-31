@@ -39,7 +39,7 @@ type nodeTimelinePoint struct {
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 type nodePacketEvidence struct {
-	ID          int64    `json:"id"`
+	ID          string   `json:"id"`
 	ObserverID  string   `json:"observer_id"`
 	ReceivedAt  string   `json:"received_at"`
 	Fingerprint string   `json:"packet_fingerprint"`
@@ -197,12 +197,14 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	}
 	for rows.Next() {
 		var x nodePacketEvidence
+		var packetID uint64
 		var at time.Time
 		var route sql.NullInt64
 		var ar, as sql.NullFloat64
-		if e = rows.Scan(&x.ID, &x.ObserverID, &at, &x.Fingerprint, &route, &ar, &as); e != nil {
+		if e = rows.Scan(&packetID, &x.ObserverID, &at, &x.Fingerprint, &route, &ar, &as); e != nil {
 			break
 		}
+		x.ID=strconv.FormatUint(packetID,10)
 		x.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
 		if route.Valid && route.Int64 >= 0 && route.Int64 <= 255 {
 			value := uint8(route.Int64)
