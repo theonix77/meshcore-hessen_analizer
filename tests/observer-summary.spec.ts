@@ -314,3 +314,17 @@ test("Node → Observer → gespeicherter Paketbeleg ist über die gemeinsamen A
  await expect(second).toContainText("Signierter Repeater B");
  await expect(explorer.getByRole("region",{name:"Observer-Detail HE-A"})).toHaveCount(0);
 });
+
+
+test("Observer-Statistik → verifizierter ADVERT-Node öffnet den bestehenden Node-Viewer",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const summary=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await summary.getByRole("table",{name:"Observer-Statistik"}).getByRole("row",{name:/HE-A/}).getByRole("button",{name:"Öffnen"}).click();
+ const detail=summary.getByRole("region",{name:"Observer-Detail HE-A"});
+ await expect(detail.getByRole("button",{name:"Node-Dashboard"})).toBeVisible();
+ await detail.getByRole("button",{name:"Node-Dashboard"}).click();
+ const node=summary.getByRole("region",{name:"Knotendetail "+("ab"+"21".repeat(31))});
+ await expect(node).toBeVisible();
+ await expect(node).toContainText("Signierter Repeater B");
+});
