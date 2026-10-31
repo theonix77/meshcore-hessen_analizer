@@ -20,10 +20,14 @@ describe("Repeater-Nachbarabfrage Ende-zu-Ende",()=>{
     queueMicrotask(()=>node.receive(response(tag)));
    });
   })};
-  const result=await node.requestRepeaterNeighbours(key);
+  const result=await node.requestRepeaterNeighbours(key,10,30,1,8);
   expect(sent[0][0]).toBe(Official.CommandCodes.SendBinaryReq);
   expect(sent[0][33]).toBe(Official.BinaryRequestTypes.GetNeighbours);
+  expect(sent[0][35]).toBe(10);
+  expect(new DataView(Uint8Array.from(sent[0]).buffer).getUint16(36,true)).toBe(30);
+  expect(sent[0][38]).toBe(1);expect(sent[0][39]).toBe(8);
   expect(result.neighbours[0]).toEqual({publicKeyPrefix:"0102030405060708",heardSecondsAgo:12,snr:2});
+  expect(result).toMatchObject({offset:30,requestedCount:10,order:1,prefixBytes:8});
   expect(node.contactNeighbours).toHaveLength(1);
  });
  it("verweigert nicht als Repeater geladene Ziele",async()=>{
