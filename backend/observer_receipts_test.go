@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"encoding/hex"
@@ -68,5 +69,33 @@ func TestObserverReceiptsCannotBeReadAnonymously(t *testing.T) {
 		if res.Code!=http.StatusUnauthorized {
 			t.Fatalf("%s: unauthenticated request status %d",url,res.Code)
 		}
+	}
+}
+
+func TestObserverReceiptsResolvesPathHashesWithoutHidingCollisions(t *testing.T) {
+	db, _ := fixture(t)
+	now := time.Now().UTC().Add(-time.Minute)
+	packetHash := sha256.Sum256([]byte("path-resolution-anchor-" + t.Name()))
+	result, err := db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,hash_size,hop_count,path_hashes) VALUES('path-anchor','HE','internal',?,?,9,24,1,2,JSON_ARRAY('aa','bb'))`, now, packetHash[:])
+	if err != nil { t.Fatal(err) }
+	anchorID, err := result.LastInsertId()
+	if err != nil { t.Fatal(err) }
+	for index, nodeHash := range [][]byte{
+		append([]byte{0xaa}, bytes.Repeat([]byte{0x11},31)...),
+		append([]byte{0xaa}, bytes.Repeat([]byte{0x22},31)...),
+		append([]byte{0xbb}, bytes.Repeat([]byte{0x33},31)...),
+	} {
+		fp := sha256.Sum256([]byte{byte(index)})
+		if _, err = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name) VALUES('path-catalog','HE','internal',?,?,4,101,?,?,2,TRUE,?)`, now, fp[:], nodeHash, nodeHash[:1], "Node"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := loadObserverReceipts(t.Context(), db.db, uint64(anchorID))
+	if err != nil { t.Fatal(err) }
+	if len(out.PathResolutions) != 2 || out.PathResolutions[0].State != "ambiguous" || len(out.PathResolutions[0].Matches) != 2 {
+		t.Fatalf("collision was hidden: %+v", out.PathResolutions)
+	}
+	if out.PathResolutions[1].State != "unique" || len(out.PathResolutions[1].Matches) != 1 || out.PathResolutionLimited {
+		t.Fatalf("unique verified path resolution missing: %+v", out.PathResolutions)
 	}
 }
