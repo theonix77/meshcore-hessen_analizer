@@ -18,7 +18,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
     else if(path.endsWith("/observer/observations"))data={observations:[{
-      id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
+      id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
       packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
     }],retention_days:30};
     else if(path.endsWith("/observer/compare")){
@@ -35,23 +35,23 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     else if(path.endsWith("/observer/path-candidates")){
       const changed=url.searchParams.get("changed_only")==="1";
       data={
-        anchor_id:17,available:true,window_seconds:30,changed_only:changed,candidate_count:changed?1:2,
+        anchor_id:"17",available:true,window_seconds:30,changed_only:changed,candidate_count:changed?1:2,
         truncated:false,evidence:"Kandidaten, kein Beweis einer Funkstrecke.",
         candidates:[
-          {id:22,observer_id:"RP-B",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,exact_frame:false,path_hashes:["a1","b2"]},
-          ...(!changed?[{id:23,observer_id:"HE-A",received_at:"2026-10-28T11:30:09Z",offset_ms:9000,exact_frame:true,path_hashes:["a1"]}]:[]),
+          {id:"22",observer_id:"RP-B",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,exact_frame:false,path_hashes:["a1","b2"]},
+          ...(!changed?[{id:"23",observer_id:"HE-A",received_at:"2026-10-28T11:30:09Z",offset_ms:9000,exact_frame:true,path_hashes:["a1"]}]:[]),
         ],
       };
     }
     else if(path.endsWith("/observer/receipts"))data={
-      anchor_id:17,packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
-      path_hashes:["a1"],
+      anchor_id:"17",packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
+      path_hashes:["a1"],path_resolutions:[],path_resolution_limited:false,scope_state:"unscoped",
       anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
       observer_count:2,receipt_count:2,truncated:false,
       evidence:"Nur ein Beobachtungsnachweis; kein Zustellbeweis.",
       receipts:[
-        {id:17,observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",offset_ms:0,rssi:-101,snr:4,raw_bytes:24},
-        {id:18,observer_id:"RP-B",region:"RP",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,rssi:-91,snr:8,raw_bytes:24},
+        {id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",offset_ms:0,rssi:-101,snr:4,raw_bytes:24},
+        {id:"18",observer_id:"RP-B",region:"RP",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,rssi:-91,snr:8,raw_bytes:24},
       ],
     };
     else if(path.endsWith("/observer/summary"))data=invalid?{}:{
@@ -65,27 +65,27 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
       packet_types:[{packet_type:2,route_type:1,count:3}],
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2}],
-      diagnostics:[],scope_profiles:[],observer_packet_profiles:[],
+      diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[],
     };
     else if(path.endsWith("/observer/network"))data={
       source:"authorized_observer_public_metadata",window_hours:24,
       nodes:[
-        {id:"ab"+"10".repeat(31),prefix:"ab",name:"Signierter Repeater A",role:2,
+        {id:"ab"+"10".repeat(31),prefix:"ab10",name:"Signierter Repeater A",role:2,
          observations:2,observers:2,last_seen:"2026-10-29T15:00:00Z"},
-        {id:"ab"+"21".repeat(31),prefix:"ab",name:"Signierter Repeater B",role:2,
+        {id:"ab"+"21".repeat(31),prefix:"ab21",name:"Signierter Repeater B",role:2,
          observations:1,observers:1,last_seen:"2026-10-29T15:01:00Z"},
       ],
-      edges:[],collisions:[],truncated:false,
+      edges:[],routes:[],collisions:[],truncated:false,
       status:{observations:3,observers:2,broker_sources:1,
        recent_observers_5m:2,recent_advert_nodes_30m:2,
        evidence:"Nur signaturgeprüfte öffentliche ADVERT-Beobachtungen"},
     };
     else if(path.endsWith("/observer/node"))data={
-      id:"ab"+"10".repeat(31),prefix:"ab",name:"Signierter Repeater A",role:2,
+      id:"ab"+"10".repeat(31),prefix:"ab10",name:"Signierter Repeater A",role:2,
       source:"authorized_observer_public_metadata",
       first_seen:"2026-10-29T14:00:00Z",last_seen:"2026-10-29T15:00:00Z",
       observations:2,observers:2,prefix_identities:2,
-      observer_perspectives:[],timeline:[],paths:[],uptime_heatmap:[],hop_distribution:[],
+      observer_perspectives:[],reach_regions:[],recent_packets:[],recent_packets_truncated:false,paths_truncated:false,timeline:[],paths:[],uptime_heatmap:[],hop_distribution:[],
       analytics:{observed_hours:1,window_hours:24,average_adverts_per_day:2,longest_silence_ms:0},
       evidence:"Signierte ADVERT-Daten aus realen Observer-Empfängen; keine nachgewiesene Funkstrecke.",
     };
@@ -212,29 +212,28 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
 });
 
-test("liteScope Hashmatrix verbindet verifizierte Observer-ADVERTs mit dem Node-Drilldown",async({page})=>{
+test("ADVERT-Präfixmatrix öffnet Node-Drilldown ohne SHA-Pseudonyme als Public Keys zu missbrauchen",async({page})=>{
  await mockObserverAdmin(page);
  await loginAsSyntheticAdmin(page);
- const matrix=page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"});
- await expect(matrix.getByRole("heading",{name:"Hash-Matrix signaturgeprüfter Observer-Nodes"})).toBeVisible();
- await expect(matrix.getByLabel("Hashmatrix Statistik")).toContainText("2");
- // No locally connected Companion has the exact 256-bit repeater key.
- // Verified remote ADVERTs must not silently become a HopRadar route.
- await expect(matrix.getByRole("button",{name:/zum Hop-Test hinzufügen/})).toHaveCount(0);
- await matrix.getByRole("button",{name:/0xAB,/}).click();
+ const matrix=page.getByRole("article",{name:"Hashmatrix signaturgeprüfter öffentlicher ADVERT-Präfixe"});
+ await expect(matrix.getByRole("heading",{name:"Hashmatrix öffentlicher ADVERT-Präfixe"})).toBeVisible();
+ await expect(matrix).toContainText("2 Nodes mit belegtem 1-Byte-Präfix");
+ // Pseudonymous Observer IDs are not full local repeater public keys.
+ await expect(matrix.getByRole("button",{name:"Lokalen Repeater zum Hop-Test"})).toHaveCount(0);
+ await matrix.getByRole("button",{name:"Präfix ab"}).click();
  await expect(matrix).toContainText("Signierter Repeater A");
  await expect(matrix).toContainText("Signierter Repeater B");
- await expect(matrix).toContainText("Mehrdeutige");
- await matrix.getByRole("button",{name:"Signierter Repeater A im Observer-Verlauf öffnen"}).click();
+ await expect(matrix).toContainText("mehrdeutig");
+ await matrix.getByRole("button",{name:"Signierter Repeater A"}).click();
  const detail=page.getByRole("region",{name:"Knotendetail "+("ab"+"10".repeat(31))});
  await expect(detail.getByRole("heading",{name:/Knotendetail/})).toBeVisible();
  await expect(detail).toContainText("ADVERT-Verfügbarkeit");
  await expect(detail).toContainText("Signierter Repeater A");
  await matrix.getByRole("button",{name:"2 Byte"}).click();
- await matrix.getByRole("button",{name:/0xAB,/}).click();
- await expect(matrix).toContainText("0xAB10");
- await expect(matrix).toContainText("0xAB21");
- await expect(matrix).toContainText("keine nachgewiesenen Funkkonflikte");
+ await matrix.getByRole("button",{name:"Präfix ab"}).click();
+ await expect(matrix).toContainText("ab10");
+ await expect(matrix).toContainText("ab21");
+
 });
 
 test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz",async({page})=>{
@@ -245,7 +244,7 @@ test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz"
  await loginAsSyntheticAdmin(page);
  await expect(page.getByText("Unvollständige öffentliche ADVERT-Netzantwort vom geschützten Backend.")).toBeVisible();
  await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
- await expect(page.getByRole("article",{name:"Verifizierte Observer-Hashmatrix"})).toHaveCount(0);
+ await expect(page.getByRole("article",{name:"Hashmatrix signaturgeprüfter öffentlicher ADVERT-Präfixe"})).toHaveCount(0);
 });
 
 test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrechung und Abbruch",async({page})=>{
