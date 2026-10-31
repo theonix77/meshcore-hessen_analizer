@@ -14,3 +14,12 @@ it("korreliert Telemetrie nur mit dem ausdrücklich gewählten lokalen Kontakt",
  expect(node.events[0].detail).toContain("Rohdaten nicht gespeichert");
  expect(node.transport.send).toHaveBeenCalledWith(expect.objectContaining({0:Official.CommandCodes.SendTelemetryReq}));
 });
+
+it("verweigert Telemetrie bei kollidierendem 6-Byte-Antwortpräfix vor dem Senden",async()=>{
+ const node=new NodeClient();node.connected=true;node.protocol=3;
+ const collision="001122334455"+"77".repeat(26);
+ node.stations=[{key,name:"Sensor A",type:1,seen:0,source:"Lokal"},{key:collision,name:"Sensor B",type:1,seen:0,source:"Lokal"}];
+ node.transport={close:async()=>{},send:vi.fn(async()=>{})};
+ await expect(node.requestContactTelemetry(key)).rejects.toThrow(/6-Byte-Antwortpräfix.*nicht eindeutig/);
+ expect(node.transport.send).not.toHaveBeenCalled();
+});
