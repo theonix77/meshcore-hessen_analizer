@@ -1,5 +1,5 @@
 import {describe,expect,it}from"vitest";
-import {localRxLastHashes,localRxLastHashesCsv}from"./localRxLastHashes";
+import {localRxLastHashes,localRxLastHashesCsv,visibleLocalRxLastHashes}from"./localRxLastHashes";
 import type {LocalEvent}from"./node";
 
 const now=Date.parse("2026-10-29T12:00:00Z");
@@ -38,6 +38,13 @@ describe("HopRadar-RX-Referenz: nur belegte lokale Pfad-Hashes",()=>{
   expect(csv).toContain("'=FORMEL");
   expect(csv).not.toContain("Lokaler Companion");
   expect(csv.split("\r\n")).toHaveLength(2);
+ });
+ it("begrenzt Anzeige und CSV-Grundlage auf exakt dieselben 50 Gruppen",()=>{
+  const rows=Array.from({length:55},(_,i)=>({hash:i.toString(16).padStart(2,"0"),width:1,receptions:1,lastReceivedAt:"2026-10-29T11:59:00Z",candidates:[],assignment:"unknown" as const}));
+  const visible=visibleLocalRxLastHashes(rows);
+  expect(visible).toHaveLength(50);
+  expect(localRxLastHashesCsv(visible).split("\r\n")).toHaveLength(51);
+  expect(visibleLocalRxLastHashes(rows,0)).toEqual([]);
  });
  it("ordnet bei genau einem Präfix nur einen möglichen Kontakt zu",()=>{
   const result=localRxLastHashes([rx()],stations.slice(0,1),now);
