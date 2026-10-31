@@ -70,7 +70,7 @@ type observerReceiptComparison struct {
 	AdvertLon        *float64          `json:"advert_lon,omitempty"`
 }
 
-var observerPathHashPattern=regexp.MustCompile(`^[0-9a-f]{2,8}$`)
+var observerPathHashPattern=regexp.MustCompile(`^([0-9a-f]{2}){1,4}$`)
 
 const observerReceiptWindow = 30
 const observerReceiptLimit = 250
@@ -178,7 +178,7 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		for _,node:=range verifiedNodes{
 			// Routing prefixes refer to Ed25519 public-key bytes, not the
 			// SHA-256 pseudonym stored as advert_node_hash.
-			if strings.HasPrefix(node.prefix,normalized)&&!seenIDs[node.id]{
+			if verifiedPathPrefixMatch(node.prefix,normalized)&&!seenIDs[node.id]{
 				seenIDs[node.id]=true
 				if len(entry.Matches)<6 {entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name})}
 			}
