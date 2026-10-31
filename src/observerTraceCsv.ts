@@ -1,5 +1,5 @@
 import{csvField}from"./storage";
-export type ObserverTraceReceipt={id:number;observer_id:string;region:string;received_at:string;packet_fingerprint:string;hash_size?:number;hop_count?:number;path_hashes:string[];rssi?:number;snr?:number};
+export type ObserverTraceReceipt={id:string;observer_id:string;region:string;received_at:string;packet_fingerprint:string;hash_size?:number;hop_count?:number;path_hashes:string[];rssi?:number;snr?:number};
 export function observerTraceCsv(tag:number,rows:ObserverTraceReceipt[]){
  const table:(string|number)[][]=[["trace_tag","observation_id","received_at","observer","region","fingerprint","hash_size","hop_count","path_hashes","rssi","snr"]];
  for(const row of rows)table.push([tag,row.id,row.received_at,row.observer_id,row.region,row.packet_fingerprint,row.hash_size??"",row.hop_count??"",row.path_hashes.join(" "),row.rssi??"",row.snr??""]);
