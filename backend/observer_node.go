@@ -22,6 +22,15 @@ type nodeObserverPerspective struct {
 	AverageRSSI *float64 `json:"average_rssi,omitempty"`
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
+type nodeReachRegion struct {
+	Region       string   `json:"region"`
+	Observers    int      `json:"observers"`
+	Observations int      `json:"observations"`
+	FirstSeen    string   `json:"first_seen"`
+	LastSeen     string   `json:"last_seen"`
+	AverageRSSI  *float64 `json:"average_rssi,omitempty"`
+	AverageSNR   *float64 `json:"average_snr,omitempty"`
+}
 type nodeTimelinePoint struct {
 	Hour        string   `json:"hour"`
 	Count       int      `json:"count"`
@@ -63,6 +72,7 @@ type observerNodeDetail struct {
 	Observers        int                       `json:"observers"`
 	PrefixIdentities int                       `json:"prefix_identities"`
 	Perspectives     []nodeObserverPerspective `json:"observer_perspectives"`
+	ReachRegions     []nodeReachRegion          `json:"reach_regions"`
 	Timeline         []nodeTimelinePoint       `json:"timeline"`
 	Evidence         string                    `json:"evidence"`
 	Name             string                    `json:"name,omitempty"`
@@ -91,7 +101,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 	defer cancel()
 	since := time.Now().UTC().Add(-time.Duration(hours) * time.Hour)
-	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
+	out := observerNodeDetail{Source: "authorized_observer_public_metadata", ID: id, Perspectives: []nodeObserverPerspective{}, ReachRegions: []nodeReachRegion{}, Timeline: []nodeTimelinePoint{}, Paths: []nodePathStat{}, Heatmap: []nodeHeatmapCell{}, HopDistribution: []nodeHopBucket{}, Evidence: "Öffentlich ausgesendete ADVERT-Metadaten und tatsächliche Observer-Empfänge; Verfügbarkeit bezeichnet ausschließlich Stunden mit empfangenem ADVERT und ist kein Online-, Standort-, Zustell- oder Weiterleitungsbeleg."}
 	var first, last time.Time
 	var prefix string
 	e = s.adminDB().QueryRowContext(ctx, `SELECT LOWER(HEX(advert_prefix)),advert_role,MIN(received_at),MAX(received_at),COUNT(*),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY advert_node_hash,advert_prefix,advert_role LIMIT 1`, since, id).Scan(&prefix, &out.Role, &first, &last, &out.Observations, &out.Observers)
@@ -135,6 +145,32 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		out.Perspectives = append(out.Perspectives, x)
 	}
 	scanErr := rows.Err()
+	rows.Close()
+	if e != nil || scanErr != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT region_code,COUNT(DISTINCT observer_id),COUNT(*),MIN(received_at),MAX(received_at),AVG(rssi),AVG(snr)
+		FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=?
+		GROUP BY region_code ORDER BY COUNT(*) DESC,region_code LIMIT 100`, since, id)
+	if e != nil {
+		http.Error(w, "Knotendetail nicht verfügbar", 503)
+		return
+	}
+	for rows.Next() {
+		var x nodeReachRegion
+		var firstAt, lastAt time.Time
+		var ar, as sql.NullFloat64
+		if e = rows.Scan(&x.Region, &x.Observers, &x.Observations, &firstAt, &lastAt, &ar, &as); e != nil {
+			break
+		}
+		x.FirstSeen = firstAt.UTC().Format(time.RFC3339Nano)
+		x.LastSeen = lastAt.UTC().Format(time.RFC3339Nano)
+		x.AverageRSSI = sqlFloatOrNil(ar)
+		x.AverageSNR = sqlFloatOrNil(as)
+		out.ReachRegions = append(out.ReachRegions, x)
+	}
+	scanErr = rows.Err()
 	rows.Close()
 	if e != nil || scanErr != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
