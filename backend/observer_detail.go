@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -29,7 +30,7 @@ type observerDetailNode struct {
 }
 
 type observerPacketEvidence struct {
-	ID          int64    `json:"id"`
+	ID          string   `json:"id"`
 	ReceivedAt  string   `json:"received_at"`
 	Fingerprint string   `json:"packet_fingerprint"`
 	PacketType  *uint8   `json:"packet_type,omitempty"`
@@ -182,12 +183,14 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 	}
 	for rows.Next() {
 		var x observerPacketEvidence
+		var packetID uint64
 		var at time.Time
 		var packetType, routeType sql.NullInt64
 		var ar, as sql.NullFloat64
-		if err = rows.Scan(&x.ID, &at, &x.Fingerprint, &packetType, &routeType, &ar, &as); err != nil {
+		if err = rows.Scan(&packetID, &at, &x.Fingerprint, &packetType, &routeType, &ar, &as); err != nil {
 			break
 		}
+		x.ID=strconv.FormatUint(packetID,10)
 		x.ReceivedAt = at.UTC().Format(time.RFC3339Nano)
 		x.PacketType = sqlByteOrNil(packetType)
 		x.RouteType = sqlByteOrNil(routeType)
