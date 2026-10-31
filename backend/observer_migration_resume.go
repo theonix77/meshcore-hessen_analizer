@@ -194,3 +194,11 @@ func verifySchemaVersionContinuity(highest,installed int)error{
  }
  return nil
 }
+
+// The DML half of migration 011 must be retried if MariaDB committed the
+// ALTER TABLE before its schema_version marker was persisted. Only default
+// unscoped legacy transport packets are changed; already classified rows
+// must not be overwritten during a recovery.
+func observerScopeMigrationBackfill() string {
+ return "UPDATE observer_observations SET scope_state='unresolved' WHERE route_type IN (0,3) AND scope_state='unscoped'"
+}
