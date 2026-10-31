@@ -126,14 +126,22 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	if lastReception.Valid {
 		result.Status.LastReception = lastReception.Time.UTC().Format(time.RFC3339Nano)
 	}
-	query := `SELECT HEX(o.advert_node_hash),HEX(o.advert_prefix),o.advert_role,COUNT(*),COUNT(DISTINCT o.observer_id),SUM(CASE WHEN o.route_type IN (0,1) THEN 1 ELSE 0 END),SUM(CASE WHEN o.route_type IN (2,3) THEN 1 ELSE 0 END),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
+	query := `SELECT HEX(o.advert_node_hash),
+ (SELECT HEX(x.advert_prefix) FROM observer_observations x
+  WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE
+  AND x.advert_prefix IS NOT NULL AND x.received_at>=?
+  ORDER BY OCTET_LENGTH(x.advert_prefix) DESC,x.received_at DESC LIMIT 1),
+ (SELECT x.advert_role FROM observer_observations x
+  WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE
+  AND x.received_at>=? ORDER BY x.received_at DESC LIMIT 1),
+ COUNT(*),COUNT(DISTINCT o.observer_id),SUM(CASE WHEN o.route_type IN (0,1) THEN 1 ELSE 0 END),SUM(CASE WHEN o.route_type IN (2,3) THEN 1 ELSE 0 END),MAX(o.received_at),AVG(o.rssi),AVG(o.snr),
  (SELECT x.advert_name FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_name IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lat FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lat IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_lon FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_lon IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.advert_clock_drift_seconds FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_role IN (2,3) AND x.advert_clock_drift_seconds IS NOT NULL ORDER BY x.received_at DESC LIMIT 1),
  (SELECT x.received_at FROM observer_observations x WHERE x.advert_node_hash=o.advert_node_hash AND x.advert_verified=TRUE AND x.advert_role IN (2,3) AND x.advert_clock_drift_seconds IS NOT NULL ORDER BY x.received_at DESC LIMIT 1)
  FROM observer_observations o WHERE o.received_at>=? AND o.advert_node_hash IS NOT NULL AND o.advert_verified=TRUE`
-	args := []any{since}
+	args := []any{since,since,since}
 	if role >= 0 {
 		query += " AND o.advert_role=?"
 		args = append(args, role)
@@ -152,7 +160,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		)`
 		args = append(args, like, like, since, like)
 	}
-	query += ` GROUP BY o.advert_node_hash,o.advert_prefix,o.advert_role ORDER BY MAX(o.received_at) DESC LIMIT 501`
+	query += ` GROUP BY o.advert_node_hash ORDER BY MAX(o.received_at) DESC LIMIT 501`
 	rows, e := s.adminDB().QueryContext(ctx, query, args...)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
