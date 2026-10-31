@@ -10,11 +10,11 @@ import {download} from "./storage";
 import {packetPathResolutionCsv,type PacketPathResolution} from "./packetPathResolutionCsv";
 
 type Receipt = {
-  id:number;observer_id:string;region:string;received_at:string;
+  id:string;observer_id:string;region:string;received_at:string;
   reported_at?:string;offset_ms:number;rssi?:number;snr?:number;raw_bytes:number;
 };
 type ReceiptComparison = {
-  anchor_id:number;packet_fingerprint:string;anchor_received_at:string;
+  anchor_id:string;packet_fingerprint:string;anchor_received_at:string;
   time_window_seconds:number;observer_count:number;receipt_count:number;
   truncated:boolean;receipts:Receipt[];evidence:string;
   packet_version?:number;packet_type?:number;route_type?:number;transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number;hop_count?:number;trace_tag?:number;path_hashes:string[];path_resolutions:PacketPathResolution[];path_resolution_limited:boolean;advert_node_id?:string;advert_role?:number;advert_verified?:boolean;advert_name?:string;advert_lat?:number;advert_lon?:number;
@@ -23,7 +23,7 @@ const displaySignal=(n:number|undefined, unit:string) =>
   typeof n==="number" && Number.isFinite(n) ? `${n.toFixed(1)} ${unit}`:"—";
 
 export function ObserverReceiptPanel({observationId,onClose,hours=24,onOpenObservation}:{
-  observationId:number;onClose:()=>void;hours?:number;onOpenObservation?:(id:number)=>void;
+  observationId:string;onClose:()=>void;hours?:number;onOpenObservation?:(id:string)=>void;
 }) {
   const [result,setResult]=useState<ReceiptComparison>();
   const [showRepeats,setShowRepeats]=useState(false);
