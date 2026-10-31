@@ -8,7 +8,7 @@ import (
 func TestObserverDDLResumeRecognizesExactSchema(t *testing.T){
  db,_:=fixture(t)
  ctx:=context.Background()
- for _,version:=range []int{18,19,21,22,23}{
+ for _,version:=range []int{8,10,11,12,13,14,15,16,17,18,19,21,22,23}{
   got,err:=observerMigrationAlreadyApplied(ctx,db.db,version)
   if err!=nil||!got{t.Fatalf("schema migration %03d not recognized: applied=%t err=%v",version,got,err)}
  }
@@ -53,5 +53,28 @@ func TestSchemaVersionContinuityWithoutMutatingDatabase(t *testing.T){
   if (err!=nil)!=tc.shouldFail{
    t.Fatalf("version history (%d,%d): err=%v expectedFailure=%t",tc.highest,tc.installed,err,tc.shouldFail)
   }
+ }
+}
+
+func TestMigrationColumnCompatibilityAndDefaults(t *testing.T){
+ for _,tc:=range []struct{actual,expected string;want bool}{
+  {"longtext","json",true},{"json","json",true},
+  {"varchar(16)","varchar(16)",true},{"varchar(12)","varchar(16)",false},
+ }{
+  if got:=migrationColumnTypeMatches(tc.actual,tc.expected);got!=tc.want{
+   t.Fatalf("migrationColumnTypeMatches(%q,%q)=%t, want %t",tc.actual,tc.expected,got,tc.want)
+  }
+ }
+ for _,tc:=range []struct{version int;table,name,want string;checked bool}{
+  {11,"observer_observations","scope_state","unscoped",true},
+  {14,"integration_settings","observer_id","",true},
+  {15,"integration_settings","observer_retention_days","30",true},
+  {16,"observer_observations","source_id","",true},
+  {17,"integration_settings","broker_url","",true},
+  {19,"observer_health_checks","match_mode","frame",true},
+  {23,"observer_observations","advert_timestamp","",false},
+ }{
+  got,checked:=migrationColumnDefault(tc.version,tc.table,tc.name)
+  if got!=tc.want||checked!=tc.checked{t.Fatalf("default %d %s.%s=%q,%t; want %q,%t",tc.version,tc.table,tc.name,got,checked,tc.want,tc.checked)}
  }
 }
