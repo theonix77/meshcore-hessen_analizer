@@ -30,6 +30,13 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	// A two-byte verified prefix that extends an existing one-byte
+	// prefix remains a possible collision; exact-length counting is unsafe.
+	thirdHash := nodeHash
+	thirdHash[30] ^= 0xff
+	longerPrefix := []byte{prefix[0],0x99}
+	_, e = db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified) VALUES('node-observer-d','HE','meshcore/HE/node-observer-d/packets',?,?,4,101,?,?,2,TRUE)`, now, fp, thirdHash[:], longerPrefix)
+	if e!=nil {t.Fatal(e)}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/admin/observer/node?id="+nodeID+"&hours=1", nil)
 	s.observerNodeDetail(w, r, adminSession{role: "admin"})
@@ -40,7 +47,7 @@ func TestObserverNodeDetailShowsTimelinePerspectivesAndAmbiguity(t *testing.T) {
 	if e = json.Unmarshal(w.Body.Bytes(), &out); e != nil {
 		t.Fatal(e)
 	}
-	if out.Observers != 2 || out.PrefixIdentities != 2 || len(out.Perspectives) != 2 || len(out.ReachRegions) != 1 || out.ReachRegions[0].Observers != 2 || len(out.RecentPackets) != 2 || len(out.Timeline) != 1 {
+	if out.Observers != 2 || out.PrefixIdentities != 3 || len(out.Perspectives) != 2 || len(out.ReachRegions) != 1 || out.ReachRegions[0].Observers != 2 || len(out.RecentPackets) != 2 || len(out.Timeline) != 1 {
 		t.Fatalf("unexpected detail: %+v", out)
 	}
 	if out.RecentPackets[0].ID == "" || out.RecentPackets[0].Fingerprint != hex.EncodeToString(fp) {
