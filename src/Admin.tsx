@@ -61,7 +61,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [observerLivePaused,setObserverLivePaused] = useState(false);
   const [observerHasMore,setObserverHasMore] = useState(false);
   const [observerNextCursor,setObserverNextCursor] = useState(0);
-  const [selectedReceiptId,setSelectedReceiptId] = useState<number|null>(null);
+  const [selectedReceiptId,setSelectedReceiptId] = useState<string|null>(null);
   const [selectedHealthObservation,setSelectedHealthObservation]=useState<SelectedHealthObservation|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
     if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
