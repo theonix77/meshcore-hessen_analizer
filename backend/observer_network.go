@@ -314,18 +314,21 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 		}
 		for id := range fromMatches {if len(fromPossible)==1&&completeNodeCatalog&&!missingPublicPrefix{edge.FromNodeID=id}}
 		for id := range toMatches {if len(toPossible)==1&&completeNodeCatalog&&!missingPublicPrefix{edge.ToNodeID=id}}
-		edge.FromAmbiguous=len(fromPossible)>1 || missingPublicPrefix
-		edge.ToAmbiguous=len(toPossible)>1 || missingPublicPrefix
+		edge.FromAmbiguous=len(fromPossible)!=1 || len(fromMatches)!=1 || missingPublicPrefix || !completeNodeCatalog
+		edge.ToAmbiguous=len(toPossible)!=1 || len(toMatches)!=1 || missingPublicPrefix || !completeNodeCatalog
 		result.Edges = append(result.Edges, edge)
 	}
 	for _, aggregate := range routes {
 		route := networkRoute{Path: aggregate.path, HashSize: sqlByteOrNil(aggregate.hashSize), PacketType: sqlByteOrNil(aggregate.packetType), RouteType: sqlByteOrNil(aggregate.routeType), Observations: aggregate.count, Observers: len(aggregate.observers), FirstSeen: aggregate.first.UTC().Format(time.RFC3339Nano), LastSeen: aggregate.last.UTC().Format(time.RFC3339Nano), Evidence: "Gruppierte öffentliche Pfadfolge aus tatsächlichen Empfangszeilen; kein Sende-, Link- oder Zustellbeleg."}
 		for _, token := range route.Path {
-			possible := map[string]bool{}
+			possible,proven := map[string]bool{},map[string]bool{}
 			for _, node := range result.Nodes {
 				if verifiedPathPrefixCouldMatch(node.Prefix,token) {possible[node.ID]=true}
+				if verifiedPathPrefixMatch(node.Prefix,token) {proven[node.ID]=true}
 			}
-			if len(possible)>1 || missingPublicPrefix || !completeNodeCatalog {
+			// One merely possible short-prefix candidate is still not
+			// a proven full on-air route-hash match.
+			if len(possible)!=1 || len(proven)!=1 || missingPublicPrefix || !completeNodeCatalog {
 				route.Ambiguous=true
 				break
 			}
