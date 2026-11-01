@@ -153,3 +153,35 @@ func TestObserverNodeDetailCountsAllAdvertWidthsAndMatchedPathLengths(t *testing
   t.Fatalf("hop widths must distinguish ambiguous and unique candidates: paths=%+v hops=%+v",out.Paths,out.HopDistribution)
  }
 }
+
+func TestObserverNodeDetailDoesNotAssignHopWhenVerifiedOtherNodeHasNoPublicPrefix(t *testing.T){
+ db,s:=fixture(t)
+ at:=time.Now().UTC().Add(-time.Minute)
+ known:=sha256.Sum256([]byte("known-public-prefix-"+t.Name()))
+ unknown:=sha256.Sum256([]byte("signed-without-public-prefix-"+t.Name()))
+ for i,node:=range []struct{id [32]byte;prefix any}{
+  {known,[]byte{0xed,0xa2,0x79}},
+  {unknown,nil},
+ }{
+  fp:=sha256.Sum256([]byte{0x5a,byte(i)})
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,
+    advert_node_hash,advert_prefix,advert_role,advert_verified)
+   VALUES('missing-prefix-test','HE','internal',?,?,4,101,?,?,2,TRUE)`,
+   at,fp[:],node.id[:],node.prefix)
+  if err!=nil{t.Fatal(err)}
+ }
+ frame:=sha256.Sum256([]byte(t.Name()+"-route"))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
+  VALUES('missing-prefix-path','HE','internal',?,?,9,24,JSON_ARRAY('eda279','ff0011'),3)`,at,frame[:])
+ if err!=nil{t.Fatal(err)}
+ w:=httptest.NewRecorder()
+ s.observerNodeDetail(w,httptest.NewRequest("GET","/api/admin/observer/node?id="+hex.EncodeToString(known[:])+"&hours=1",nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var out observerNodeDetail
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ if !out.PrefixEvidenceIncomplete || len(out.Paths)!=1 || !out.Paths[0].Ambiguous || len(out.HopDistribution)!=0 {
+  t.Fatalf("signed ADVERT without prefix must block definitive hop attribution: %+v",out)
+ }
+}
