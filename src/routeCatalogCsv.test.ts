@@ -6,7 +6,7 @@ describe("Routenkatalog-Export",()=>{it("exportiert Evidenz und neutralisiert Fo
    observations:1,observers:1,first_seen:"a",last_seen:"b",ambiguous:false,evidence:"signed route only"};
   expect(filterRouteCatalog([route],{text:"f1e299",packet:"",route:"",hashSize:"3"})).toHaveLength(1);
   expect(filterRouteCatalog([route],{text:"",packet:"",route:"",hashSize:"2"})).toHaveLength(0);
-  expect(routeCatalogCsv([route])).toContain("f1e299>aabbcc;3;");
+  expect(routeCatalogCsv([route])).toContain('"f1e299>aabbcc";"3";');
  });
 
 });
