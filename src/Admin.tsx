@@ -1,3 +1,4 @@
+import {compareDecimalReceiptIds} from "./decimalReceiptId";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
@@ -85,7 +86,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     };
     setObserverObservations(items => {
       if(items.some(existing => existing.id===record.id)) return items;
-      return [record,...items].sort((a,b)=>b.id-a.id).slice(0,200);
+      return [record,...items].sort((a,b)=>compareDecimalReceiptIds(b.id,a.id)).slice(0,200);
     });
   }, [observerFilters]);
   const [backupCatalog,setBackupCatalog] = useState<BackupCatalog>();
