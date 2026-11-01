@@ -24,12 +24,15 @@ type observerSummary struct {
 	Hourly          []observerSummaryHour    `json:"hourly"`
 	PacketTypes     []observerSummaryPacket  `json:"packet_types"`
 	Shared          []observerSharedEvidence `json:"shared_observations"`
+	SharedTruncated bool `json:"shared_observations_truncated"`
 	Diagnostics     []observerDiagnostic     `json:"diagnostics"`
 	ScopeProfiles   []observerScopeProfile   `json:"scope_profiles"`
 	ObserverPackets []observerPacketProfile  `json:"observer_packet_profiles"`
 	PathProfiles    []observerPathProfile    `json:"path_profiles"`
 	RepeatCandidates []observerRepeatCandidate `json:"repeat_candidates"`
+	RepeatTruncated bool `json:"repeat_candidates_truncated"`
 	TraceProfiles []observerTraceProfile `json:"trace_profiles"`
+	TraceTruncated bool `json:"trace_profiles_truncated"`
 }
 type observerPathProfile struct {
 	HashSize   *uint8 `json:"hash_size,omitempty"`
@@ -312,7 +315,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		COUNT(DISTINCT observer_id),COUNT(DISTINCT COALESCE(CAST(path_hashes AS CHAR),'[]')),
 		MAX(hop_count),AVG(rssi),AVG(snr),MAX(id)
 		FROM observer_observations WHERE received_at>=? AND trace_tag IS NOT NULL
-		GROUP BY trace_tag ORDER BY MAX(received_at) DESC LIMIT 100`, since)
+		GROUP BY trace_tag ORDER BY MAX(received_at) DESC LIMIT 101`, since)
 	if err != nil { return res, err }
 	for rows.Next() {
 		var x observerTraceProfile
@@ -326,6 +329,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		x.LastSeen=last.UTC().Format(time.RFC3339Nano)
 		x.MaxHops=sqlByteOrNil(maxHops)
 		x.AverageRSSI=sqlFloatOrNil(ar);x.AverageSNR=sqlFloatOrNil(as)
+		if len(res.TraceProfiles)>=100 {res.TraceTruncated=true;continue}
 		res.TraceProfiles=append(res.TraceProfiles,x)
 	}
 	scanErr=rows.Err();rows.Close()
@@ -339,7 +343,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		COUNT(*),AVG(rssi),AVG(snr),MAX(id)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY observer_id,packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
-		HAVING COUNT(*)>1 ORDER BY MAX(received_at) DESC LIMIT 100`, since)
+		HAVING COUNT(*)>1 ORDER BY MAX(received_at) DESC LIMIT 101`, since)
 	if err != nil {
 		return res, err
 	}
@@ -353,6 +357,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
 		x.LatestObservationID = strconv.FormatUint(latestReceiptID,10)
+		if len(res.RepeatCandidates)>=100 {res.RepeatTruncated=true;continue}
 		res.RepeatCandidates = append(res.RepeatCandidates, x)
 	}
 	scanErr = rows.Err()
@@ -398,7 +403,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY packet_fingerprint,FLOOR(UNIX_TIMESTAMP(received_at)/30)
 		HAVING COUNT(DISTINCT observer_id)>1
-		ORDER BY MAX(received_at) DESC LIMIT 50`, since)
+		ORDER BY MAX(received_at) DESC LIMIT 51`, since)
 	if err != nil {
 		return res, err
 	}
@@ -410,6 +415,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		}
 		v.Fingerprint = strings.ToLower(v.Fingerprint)
 		v.LatestObservationID = strconv.FormatUint(latestReceiptID,10)
+		if len(res.Shared)>=50 {res.SharedTruncated=true;continue}
 		res.Shared = append(res.Shared, v)
 	}
 	scanErr = rows.Err()
