@@ -297,28 +297,38 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	// compared to a radio path hash. An incomplete catalog or an active node
 	// filter must never produce a purported unique identity.
 	completeNodeCatalog := !nodeCatalogTruncated && search=="" && role<0
+	missingPublicPrefix:=false
+	for _,node:=range result.Nodes {if node.Prefix=="" {missingPublicPrefix=true;break}}
 	for key, a := range edges {
 		parts := strings.SplitN(key, ">", 2)
 		edge := networkEdge{From: parts[0], To: parts[1], Observations: a.count, LastSeen: a.last.UTC().Format(time.RFC3339Nano), Evidence: "beobachtete Pfadfolge; nur Präfixkandidaten, keine bestätigte direkte Funkverbindung"}
 		fromMatches, toMatches := map[string]bool{}, map[string]bool{}
+		fromPossible, toPossible := map[string]bool{}, map[string]bool{}
 		for _, node := range result.Nodes {
 			if verifiedPathPrefixMatch(node.Prefix,edge.From) {fromMatches[node.ID]=true}
 			if verifiedPathPrefixMatch(node.Prefix,edge.To) {toMatches[node.ID]=true}
+			// A shorter signed public-key prefix might extend to the on-air
+			// path token. It is NOT a proven match, but blocks uniqueness.
+			if verifiedPathPrefixCouldMatch(node.Prefix,edge.From) {fromPossible[node.ID]=true}
+			if verifiedPathPrefixCouldMatch(node.Prefix,edge.To) {toPossible[node.ID]=true}
 		}
-		for id := range fromMatches {if len(fromMatches)==1&&completeNodeCatalog{edge.FromNodeID=id}}
-		for id := range toMatches {if len(toMatches)==1&&completeNodeCatalog{edge.ToNodeID=id}}
-		edge.FromAmbiguous=len(fromMatches)>1
-		edge.ToAmbiguous=len(toMatches)>1
+		for id := range fromMatches {if len(fromPossible)==1&&completeNodeCatalog&&!missingPublicPrefix{edge.FromNodeID=id}}
+		for id := range toMatches {if len(toPossible)==1&&completeNodeCatalog&&!missingPublicPrefix{edge.ToNodeID=id}}
+		edge.FromAmbiguous=len(fromPossible)>1 || missingPublicPrefix
+		edge.ToAmbiguous=len(toPossible)>1 || missingPublicPrefix
 		result.Edges = append(result.Edges, edge)
 	}
 	for _, aggregate := range routes {
 		route := networkRoute{Path: aggregate.path, HashSize: sqlByteOrNil(aggregate.hashSize), PacketType: sqlByteOrNil(aggregate.packetType), RouteType: sqlByteOrNil(aggregate.routeType), Observations: aggregate.count, Observers: len(aggregate.observers), FirstSeen: aggregate.first.UTC().Format(time.RFC3339Nano), LastSeen: aggregate.last.UTC().Format(time.RFC3339Nano), Evidence: "Gruppierte öffentliche Pfadfolge aus tatsächlichen Empfangszeilen; kein Sende-, Link- oder Zustellbeleg."}
 		for _, token := range route.Path {
-			matches := map[string]bool{}
+			possible := map[string]bool{}
 			for _, node := range result.Nodes {
-				if verifiedPathPrefixMatch(node.Prefix,token) {matches[node.ID]=true}
+				if verifiedPathPrefixCouldMatch(node.Prefix,token) {possible[node.ID]=true}
 			}
-			if len(matches)>1 {route.Ambiguous=true;break}
+			if len(possible)>1 || missingPublicPrefix || !completeNodeCatalog {
+				route.Ambiguous=true
+				break
+			}
 		}
 		result.Routes = append(result.Routes, route)
 	}
