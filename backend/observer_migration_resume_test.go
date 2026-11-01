@@ -5,6 +5,7 @@ import (
  "testing"
  "crypto/sha256"
  "time"
+ "database/sql"
 )
 
 func TestObserverDDLResumeRecognizesExactSchema(t *testing.T){
@@ -114,6 +115,32 @@ func TestObserverScopeBackfillAfterCommittedDDL(t *testing.T) {
   if err:=tx.QueryRow("SELECT scope_state FROM observer_observations WHERE id=?",ids[i]).Scan(&got);err!=nil{t.Fatal(err)}
   if got!=tc.want{
    t.Errorf("route %d scope %q: after repeated migration replay got %q, want %q",tc.route,tc.scope,got,tc.want)
+  }
+ }
+}
+
+func TestObserverMigrationKnownPreAlterColumnShapesAreNotPartialDDL(t *testing.T){
+ cases:=[]struct{
+  version int
+  col migrationColumn
+  actual,nullable string
+  defaultValue sql.NullString
+  want bool
+ }{
+  {10,migrationColumn{"observer_health_checks","packet_fingerprint","binary(32)","YES"},"binary(32)","NO",sql.NullString{},true},
+  {14,migrationColumn{"integration_settings","observer_id","varchar(1024)","NO"},"varchar(128)","NO",sql.NullString{String:"''",Valid:true},true},
+  {17,migrationColumn{"integration_settings","broker_url","varchar(4096)","NO"},"varchar(512)","NO",sql.NullString{String:"''",Valid:true},true},
+  // Do not reclassify an unknown width, wrong nullability or altered
+  // default as a harmless legacy state.
+  {10,migrationColumn{"observer_health_checks","packet_fingerprint","binary(32)","YES"},"varbinary(32)","NO",sql.NullString{},false},
+  {10,migrationColumn{"observer_health_checks","packet_fingerprint","binary(32)","YES"},"binary(32)","YES",sql.NullString{},false},
+  {14,migrationColumn{"integration_settings","observer_id","varchar(1024)","NO"},"varchar(200)","NO",sql.NullString{String:"''",Valid:true},false},
+  {14,migrationColumn{"integration_settings","observer_id","varchar(1024)","NO"},"varchar(128)","NO",sql.NullString{String:"unsafe",Valid:true},false},
+  {17,migrationColumn{"integration_settings","broker_url","varchar(4096)","NO"},"varchar(512)","YES",sql.NullString{String:"''",Valid:true},false},
+ }
+ for _,tc:=range cases{
+  if got:=observerMigrationLegacyColumn(tc.version,tc.col,tc.actual,tc.nullable,tc.defaultValue);got!=tc.want{
+   t.Errorf("migration %d pre-ALTER %s.%s (%s %s): got %t want %t",tc.version,tc.col.table,tc.col.name,tc.actual,tc.nullable,got,tc.want)
   }
  }
 }
