@@ -31,3 +31,34 @@ func TestObserverComparisonRequiresTimeProximityForSameFingerprint(t *testing.T)
   t.Fatalf("false cross-time packet matching: %+v",got)
  }
 }
+
+func TestObserverComparisonSeparatesRepeatedIdenticalHashesByReceptionEpisode(t *testing.T){
+ db,_:=fixture(t)
+ suffix,err:=randomHex(8);if err!=nil{t.Fatal(err)}
+ a,b:="episodes-A-"+suffix,"episodes-B-"+suffix
+ t.Cleanup(func(){
+  _,_ = db.db.Exec("DELETE FROM observer_observations WHERE observer_id IN (?,?)",a,b)
+ })
+ now:=time.Now().UTC().Add(-10*time.Minute).Truncate(time.Second)
+ shared:=bytes.Repeat([]byte{0xb9},32)
+ add:=func(observer string,at time.Time){
+  t.Helper()
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes)
+  VALUES(?,'HE','internal',?,?,24)`,observer,at,shared)
+  if err!=nil{t.Fatal(err)}
+ }
+ // Same exact fingerprint in three different temporal episodes:
+ // first episode received by both, second by A only, third by B only.
+ add(a,now)
+ add(b,now.Add(time.Second))
+ add(a,now.Add(2*time.Second)) // duplicate same-station receipt, same episode
+ add(a,now.Add(100*time.Second))
+ add(b,now.Add(200*time.Second))
+ got,err:=loadObserverComparisonMode(context.Background(),db.db,a,b,24,"frame")
+ if err!=nil{t.Fatal(err)}
+ if got.Both!=1||got.OnlyA!=1||got.OnlyB!=1||got.TotalPackets!=3||
+  got.SharedLatestObservationID==""{
+  t.Fatalf("repeated same hash at three different times was falsely collapsed: %+v",got)
+ }
+}
