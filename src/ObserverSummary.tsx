@@ -28,7 +28,7 @@ type Summary = {
   source:"admin_observer_metadata";window_hours:number;measured_until:string;
   total_observations:number;unique_observers:number;
   observers:ObserverNode[];hourly:ObserverHour[];
-  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];trace_profiles:AuditTraceProfile[];
+  packet_types:PacketGroup[];shared_observations:SharedObservation[];diagnostics:Diagnostic[];scope_profiles:ScopeProfile[];observer_packet_profiles:ObserverPacketProfile[];path_profiles:AuditPathProfile[];repeat_candidates:AuditRepeatCandidate[];repeat_candidates_truncated?:boolean;trace_profiles:AuditTraceProfile[];trace_profiles_truncated?:boolean;shared_observations_truncated?:boolean;
 };
 const hoursOptions = [1,6,24,168] as const;
 function safeTime(utc:string):string {
@@ -196,15 +196,18 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
       <button type="button" onClick={downloadAuditCsv}>Routing-Audit als CSV exportieren</button>
       <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th></tr></thead><tbody>{summary.path_profiles.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td></tr>)}</tbody></table></div>
       <h4>TRACE-Tags und beobachtete Pfadvarianten</h4>
+       {summary.trace_profiles_truncated&&<p role="status">Mehr als 100 TRACE-Gruppen vorhanden. Tabelle und Audit-CSV zeigen ausschließlich die 100 neuesten Gruppen im gewählten Zeitraum.</p>}
       <p className="caption">TRACE-Tags sind technische Korrelationswerte. Gezählt werden ausschließlich gespeicherte Empfangsbelege; gleiche Tags beweisen weder denselben Sender noch eine erfolgreiche Ende-zu-Ende-Zustellung.</p>
       <div className="table-wrap"><table aria-label="TRACE-Tag-Katalog"><thead><tr><th>Tag</th><th>Zeitraum</th><th>Empfänge</th><th>Observer</th><th>Pfadvarianten</th><th>Max. Hops</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.trace_profiles.map(row=><tr key={row.trace_tag}><td><code>{row.trace_tag}</code></td><td>{safeTime(row.first_seen)} – {safeTime(row.last_seen)}</td><td>{row.observations}</td><td>{row.observers}</td><td>{row.path_variants}</td><td>{row.max_hops??"—"}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td><button type="button" onClick={()=>setSelectedTrace(row.trace_tag)}>Tag-Details</button>{onOpenObservation&&<> <button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Letzten Empfang</button></>}</td></tr>)}</tbody></table></div>
       {selectedTrace!==undefined&&<ObserverTraceDetail tag={selectedTrace} hours={hours} onClose={()=>setSelectedTrace(undefined)} onOpenObservation={onOpenObservation}/>} 
       {!summary.trace_profiles.length&&<p className="empty">Keine TRACE-Tags im gewählten Zeitraum gespeichert.</p>}
       <h4>Konservative Wiederholungskandidaten</h4>
+       {summary.repeat_candidates_truncated&&<p role="status">Mehr als 100 Wiederholungsgruppen vorhanden. Tabelle und Audit-CSV enthalten ausschließlich die 100 neuesten Gruppen im gewählten Zeitraum.</p>}
       <p className="caption">Gleicher vollständiger Frame-Fingerabdruck beim selben Observer im selben 30-Sekunden-Fenster. Das kann Wiederempfang, Brokerwiederholung oder Retransmission sein und ist kein Beweis für eine erneute Funksendung.</p>
       <div className="table-wrap"><table aria-label="Wiederholungskandidaten"><thead><tr><th>Observer</th><th>Fingerabdruck</th><th>Erster/letzter Empfang</th><th>Empfänge</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.repeat_candidates.map((row,i)=><tr key={row.observer_id+row.packet_fingerprint+row.first_seen+i}><td>{row.observer_id}</td><td><code>{row.packet_fingerprint}</code></td><td>{safeTime(row.first_seen)} / {safeTime(row.last_seen)}</td><td>{row.receipts}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Gespeicherten Empfang öffnen</button>}</td></tr>)}</tbody></table></div>
       {!summary.repeat_candidates.length&&<p className="empty">Keine Wiederholungskandidaten im gewählten Zeitraum.</p>}
       <h4>Mehrbeobachter-Vergleiche</h4>
+       {summary.shared_observations_truncated&&<p role="status">Mehr als 50 gemeinsame Empfangsgruppen vorhanden. Tabelle und Audit-CSV enthalten ausschließlich die 50 neuesten Gruppen im gewählten Zeitraum.</p>}
       <p className="caption">Nur übereinstimmende vollständige Paketfingerabdrücke im selben
         konservativen 30-Sekunden-Zeitfenster werden zusammengefasst.
         Dies belegt keine Zustellung, keinen Weiterleitungspfad und keine direkte Verbindung.</p>
