@@ -33,6 +33,14 @@ type observerSummary struct {
 	RepeatTruncated bool `json:"repeat_candidates_truncated"`
 	TraceProfiles []observerTraceProfile `json:"trace_profiles"`
 	TraceTruncated bool `json:"trace_profiles_truncated"`
+	CatalogLimits observerCatalogLimits `json:"catalog_limits"`
+}
+type observerCatalogLimits struct {
+ Observers bool `json:"observers"`
+ PacketTypes bool `json:"packet_types"`
+ PathProfiles bool `json:"path_profiles"`
+ ObserverPackets bool `json:"observer_packet_profiles"`
+ ScopeProfiles bool `json:"scope_profiles"`
 }
 type observerPathProfile struct {
 	HashSize   *uint8 `json:"hash_size,omitempty"`
@@ -194,7 +202,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	rows, err := db.QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),
 		AVG(rssi),AVG(snr),SUM(reported_at IS NOT NULL),AVG(TIMESTAMPDIFF(MICROSECOND,reported_at,received_at)/1000.0) FROM observer_observations
 		WHERE received_at>=? GROUP BY observer_id,region_code
-		ORDER BY COUNT(*) DESC,observer_id LIMIT 100`, since)
+		ORDER BY COUNT(*) DESC,observer_id LIMIT 101`, since)
 	if err != nil {
 		return res, err
 	}
@@ -218,6 +226,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		default:
 			v.ReceptionState = "keine_juengere_beobachtung"
 		}
+		if len(res.Observers)>=100 {res.CatalogLimits.Observers=true;continue}
 		res.Observers = append(res.Observers, v)
 	}
 	scanErr := rows.Err()
@@ -257,7 +266,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 
 	rows, err = db.QueryContext(ctx, `SELECT packet_type,route_type,COUNT(*)
 		FROM observer_observations WHERE received_at>=?
-		GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 64`, since)
+		GROUP BY packet_type,route_type ORDER BY COUNT(*) DESC LIMIT 65`, since)
 	if err != nil {
 		return res, err
 	}
@@ -269,6 +278,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		}
 		v.PacketType = sqlByteOrNil(packetType)
 		v.RouteType = sqlByteOrNil(routeType)
+		if len(res.PacketTypes)>=64 {res.CatalogLimits.PacketTypes=true;continue}
 		res.PacketTypes = append(res.PacketTypes, v)
 	}
 	scanErr = rows.Err()
@@ -283,7 +293,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	rows, err = db.QueryContext(ctx, `SELECT hash_size,hop_count,packet_type,route_type,COUNT(*),COUNT(DISTINCT observer_id)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY hash_size,hop_count,packet_type,route_type
-		ORDER BY COUNT(*) DESC LIMIT 256`, since)
+		ORDER BY COUNT(*) DESC LIMIT 257`, since)
 	if err != nil {
 		return res, err
 	}
@@ -297,6 +307,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		x.HopCount = sqlByteOrNil(hopCount)
 		x.PacketType = sqlByteOrNil(packetType)
 		x.RouteType = sqlByteOrNil(routeType)
+		if len(res.PathProfiles)>=256 {res.CatalogLimits.PathProfiles=true;continue}
 		res.PathProfiles = append(res.PathProfiles, x)
 	}
 	scanErr = rows.Err()
@@ -369,7 +380,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		return res, scanErr
 	}
 
-	rows, err = db.QueryContext(ctx, `SELECT observer_id,region_code,packet_type,route_type,COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY observer_id,region_code,packet_type,route_type ORDER BY observer_id,COUNT(*) DESC LIMIT 1000`, since)
+	rows, err = db.QueryContext(ctx, `SELECT observer_id,region_code,packet_type,route_type,COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY observer_id,region_code,packet_type,route_type ORDER BY observer_id,COUNT(*) DESC LIMIT 1001`, since)
 	if err != nil {
 		return res, err
 	}
@@ -384,6 +395,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		x.RouteType = sqlByteOrNil(routeType)
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
+		if len(res.ObserverPackets)>=1000 {res.CatalogLimits.ObserverPackets=true;continue}
 		res.ObserverPackets = append(res.ObserverPackets, x)
 	}
 	scanErr = rows.Err()
@@ -426,7 +438,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if scanErr != nil {
 		return res, scanErr
 	}
-	rows, err = db.QueryContext(ctx, `SELECT scope_state,COALESCE(LOWER(HEX(transport_code1)),''),route_type,COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY scope_state,transport_code1,route_type ORDER BY COUNT(*) DESC LIMIT 128`, since)
+	rows, err = db.QueryContext(ctx, `SELECT scope_state,COALESCE(LOWER(HEX(transport_code1)),''),route_type,COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY scope_state,transport_code1,route_type ORDER BY COUNT(*) DESC LIMIT 129`, since)
 	if err != nil {
 		return res, err
 	}
@@ -442,6 +454,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		}
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
+		if len(res.ScopeProfiles)>=128 {res.CatalogLimits.ScopeProfiles=true;continue}
 		res.ScopeProfiles = append(res.ScopeProfiles, x)
 	}
 	scanErr = rows.Err()
