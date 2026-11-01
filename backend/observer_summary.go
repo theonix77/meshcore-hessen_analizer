@@ -329,7 +329,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	rows, err = db.QueryContext(ctx, `SELECT trace_tag,MIN(received_at),MAX(received_at),COUNT(*),
 		COUNT(DISTINCT observer_id),COUNT(DISTINCT COALESCE(CAST(path_hashes AS CHAR),'[]')),
 		MAX(hop_count),AVG(rssi),AVG(snr),MAX(id)
-		FROM observer_observations WHERE received_at>=? AND trace_tag IS NOT NULL
+		FROM observer_observations WHERE received_at>=? AND trace_tag BETWEEN 0 AND 4294967295
 		GROUP BY trace_tag ORDER BY MAX(received_at) DESC LIMIT 101`, since)
 	if err != nil { return res, err }
 	for rows.Next() {
@@ -471,6 +471,9 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if scanErr != nil {
 		return res, scanErr
 	}
+	var invalidTrace int64
+	if err:=db.QueryRowContext(ctx,`SELECT COUNT(*) FROM observer_observations
+		WHERE received_at>=? AND trace_tag>4294967295`,since).Scan(&invalidTrace);err!=nil{return res,err}
 	var unresolved, collisions int64
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM observer_observations WHERE received_at>=? AND scope_state='unresolved'`, since).Scan(&unresolved); err != nil {
 		return res, err
@@ -514,6 +517,11 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	}
 	if stale > 0 {
 		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "STALE_RECEPTION", Severity: "warning", Count: stale, Message: "Bei Observern fehlt ein aktueller Empfangsbeleg.", Evidence: "Dies ist kein Beweis für einen Geräte- oder Verbindungsausfall."})
+	}
+	if invalidTrace>0 {
+		res.Diagnostics=append(res.Diagnostics,observerDiagnostic{Code:"INVALID_TRACE_TAG",Severity:"warning",Count:invalidTrace,
+			Message:"Gespeicherte TRACE-Tags außerhalb der zulässigen 32-Bit-Breite wurden aus der TRACE-Auswertung ausgeschlossen.",
+			Evidence:"Der Rohdatensatz bleibt erhalten; ein ungültiger Wert wird nicht auf einen scheinbar gültigen Tag gekürzt."})
 	}
 	if unresolved > 0 {
 		res.Diagnostics = append(res.Diagnostics, observerDiagnostic{Code: "UNRESOLVED_SCOPE", Severity: "warning", Count: unresolved, Message: "Transportierte Pakete besitzen keine eindeutig aufgelöste Scope-Bezeichnung.", Evidence: "Öffentliche Transportcodes sind vorhanden; Regions-/Kanalschlüssel werden nicht gespeichert."})
