@@ -27,7 +27,7 @@ func TestObserverComparisonRequiresTimeProximityForSameFingerprint(t *testing.T)
  add("compare-B",4,now)
  got,err:=loadObserverComparison(context.Background(),db.db,"compare-A","compare-B",24)
  if err!=nil{t.Fatal(err)}
- if got.Both!=1||got.OnlyA!=2||got.OnlyB!=2||got.TotalPackets!=5{
+ if got.Both!=1||got.OnlyA!=2||got.OnlyB!=2||got.TotalPackets!=5||got.SharedLatestObservationID==""{
   t.Fatalf("false cross-time packet matching: %+v",got)
  }
 }
