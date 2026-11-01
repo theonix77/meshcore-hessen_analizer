@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -124,4 +125,27 @@ func TestObserverSummaryDetectsCrossWidthVerifiedPrefixAmbiguity(t *testing.T){
   if diagnostic.Code=="HASH_AMBIGUITY" && diagnostic.Count>=1{found=true}
  }
  if !found{t.Fatalf("one-byte prefix and its two-byte extension must be reported as overlapping identity candidates: %+v",summary.Diagnostics)}
+}
+
+func TestObserverSummaryExcludesOutOfRangePersistedTraceTagsWithoutLosingAnalytics(t *testing.T){
+ db,_:=fixture(t)
+ fp:=sha256.Sum256([]byte("bad-trace-summary-"+t.Name()))
+ result,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,trace_tag)
+  VALUES('invalid-trace-summary','HE','internal',UTC_TIMESTAMP(6),?,9,24,4294967296)`,fp[:])
+ if err!=nil{t.Fatal(err)}
+ id,err:=result.LastInsertId();if err!=nil{t.Fatal(err)}
+ t.Cleanup(func(){_,_ = db.db.Exec("DELETE FROM observer_observations WHERE id=?",id)})
+ summary,err:=loadObserverSummary(t.Context(),db.db,1)
+ if err!=nil{t.Fatal(err)}
+ found:=false
+ for _,diagnostic:=range summary.Diagnostics{
+  if diagnostic.Code=="INVALID_TRACE_TAG"&&diagnostic.Count>=1{found=true}
+ }
+ if !found{t.Fatalf("32-bit TRACE overflow not disclosed: %+v",summary.Diagnostics)}
+ for _,profile:=range summary.TraceProfiles{
+  if profile.LatestObservationID==fmt.Sprint(id){
+   t.Fatalf("invalid BIGINT tag incorrectly converted into valid uint32: %+v",profile)
+  }
+ }
 }
