@@ -406,3 +406,28 @@ test("Paketpfad- und Hashbreitenmatrix öffnet belegte Empfangsdetails",async({p
  await matrix.getByRole("button",{name:"Pfad-Beleg öffnen"}).click();
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("2 Beobachtungen von 2 Observern");
 });
+
+test("Scope- und Hashbreitenfilter begrenzen die angezeigten Audit-CSV-Gruppen gemeinsam",async({page})=>{
+ await mockObserverAdmin(page,false,true);
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ const scope=root.getByRole("table",{name:"Route- und Scope-Profile"});
+ const path=root.getByRole("table",{name:"Paketpfad- und Hashbreitenmatrix"});
+ await expect(scope.getByRole("button",{name:"Scope-Beleg öffnen"})).toHaveCount(1);
+ await expect(path.getByRole("button",{name:"Pfad-Beleg öffnen"})).toHaveCount(1);
+ await root.getByRole("combobox",{name:"Scope-Zustand filtern"}).selectOption("unresolved");
+ await root.getByRole("combobox",{name:"Matrix-Hashbreite filtern"}).selectOption("3");
+ await expect(scope.getByRole("button",{name:"Scope-Beleg öffnen"})).toHaveCount(1);
+ await expect(path.getByRole("button",{name:"Pfad-Beleg öffnen"})).toHaveCount(0);
+ const received=page.waitForEvent("download");
+ await root.getByRole("button",{name:"Routing-Audit als CSV exportieren"}).click();
+ const download=await received;
+ let contents="";
+ const stream=await download.createReadStream();
+ for await(const part of stream)contents+=part.toString();
+ expect(contents).toContain("scope_profile;");
+ expect(contents).not.toContain("path_profile;");
+ expect(contents).toContain("catalog_limit;");
+ await root.getByRole("combobox",{name:"Matrix-Hashbreite filtern"}).selectOption("2");
+ await expect(path.getByRole("button",{name:"Pfad-Beleg öffnen"})).toHaveCount(1);
+});
