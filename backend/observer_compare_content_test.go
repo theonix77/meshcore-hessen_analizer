@@ -26,12 +26,12 @@ func TestObserverCompareContentModeRecognizesDifferentRoutingFrames(t *testing.T
  insert(b,bFrame[:],content[:],now.Add(time.Second))
  frame,err:=loadObserverComparisonMode(context.Background(),db.db,a,b,24,"frame")
  if err!=nil{t.Fatal(err)}
- if frame.Both!=0||frame.OnlyA!=1||frame.OnlyB!=1||frame.Mode!="frame"{
+ if frame.Both!=0||frame.OnlyA!=1||frame.OnlyB!=1||frame.Mode!="frame"||frame.SharedLatestObservationID!=""{
   t.Fatalf("full raw frames must not be collapsed: %+v",frame)
  }
  byContent,err:=loadObserverComparisonMode(context.Background(),db.db,a,b,24,"content")
  if err!=nil{t.Fatal(err)}
- if byContent.Both!=1||byContent.OnlyA!=0||byContent.OnlyB!=0||byContent.Mode!="content"{
+ if byContent.Both!=1||byContent.OnlyA!=0||byContent.OnlyB!=0||byContent.Mode!="content"||byContent.SharedLatestObservationID==""{
   t.Fatalf("same packet payload with different paths not recognized: %+v",byContent)
  }
  // Reuse of the same content outside 30 s may NOT imply a shared reception.
