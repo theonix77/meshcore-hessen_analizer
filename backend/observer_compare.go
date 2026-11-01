@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +20,7 @@ type observerComparison struct {
 	TotalPackets int64  `json:"total_packets"`
 	OnlyA        int64  `json:"only_a"`
 	Both         int64  `json:"both"`
+	SharedLatestObservationID string `json:"shared_latest_observation_id,omitempty"`
 	OnlyB        int64  `json:"only_b"`
 	Evidence     string `json:"evidence"`
 }
@@ -123,5 +125,22 @@ func loadObserverComparisonMode(ctx context.Context, db *sql.DB, a, b string, ho
 		return out, err
 	}
 	out.TotalPackets = out.OnlyA + out.Both + out.OnlyB
+	if out.Both>0 {
+		// A real stored receipt anchors the aggregate to the existing
+		// protected packet viewer. The comparison column is selected only
+		// by the server from the two allowlisted hash fields.
+		anchorSQL:=strings.ReplaceAll(`SELECT aa.id FROM observer_observations aa
+			JOIN observer_observations bb ON bb.MATCH_COLUMN=aa.MATCH_COLUMN
+			AND bb.observer_id=? AND bb.received_at BETWEEN ? AND ?
+			AND bb.received_at BETWEEN DATE_SUB(aa.received_at,INTERVAL 30 SECOND)
+			AND DATE_ADD(aa.received_at,INTERVAL 30 SECOND)
+			WHERE aa.observer_id=? AND aa.received_at BETWEEN ? AND ?
+			AND aa.MATCH_COLUMN IS NOT NULL
+			ORDER BY aa.received_at DESC,aa.id DESC LIMIT 1`,"MATCH_COLUMN",column)
+		var sharedReceiptID uint64
+		lookupErr:=db.QueryRowContext(ctx,anchorSQL,b,since,until,a,since,until).Scan(&sharedReceiptID)
+		if lookupErr!=nil && lookupErr!=sql.ErrNoRows{return out,lookupErr}
+		if lookupErr==nil {out.SharedLatestObservationID=strconv.FormatUint(sharedReceiptID,10)}
+	}
 	return out, nil
 }
