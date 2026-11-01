@@ -133,6 +133,25 @@ func migrationColumnDefault(version int,table,name string)(string,bool){
  default:return "",false
  }
 }
+// These fields existed BEFORE the specified ALTER migration. Their
+// documented old type is not a partially installed DDL; it is the exact
+// predecessor state. Unknown alternatives must still fail closed.
+func observerMigrationLegacyColumn(version int,want migrationColumn,actualType,nullable string,defaultValue sql.NullString)bool{
+ key:=fmt.Sprintf("%d:%s.%s",version,want.table,want.name)
+ actualType=strings.ToLower(strings.TrimSpace(actualType))
+ switch key{
+ case "10:observer_health_checks.packet_fingerprint":
+  return actualType=="binary(32)" && nullable=="NO" && !defaultValue.Valid
+ case "14:integration_settings.observer_id":
+  return actualType=="varchar(128)" && nullable=="NO" &&
+   defaultValue.Valid && strings.Trim(defaultValue.String,"'")==""
+ case "17:integration_settings.broker_url":
+  return actualType=="varchar(512)" && nullable=="NO" &&
+   defaultValue.Valid && strings.Trim(defaultValue.String,"'")==""
+ default:return false
+ }
+}
+
 func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)(bool,error){
  expected,ok:=observerMigrationExpected(version)
  if !ok{return false,nil}
@@ -146,6 +165,7 @@ func observerMigrationAlreadyApplied(ctx context.Context,db *sql.DB,version int)
   if errors.Is(err,sql.ErrNoRows){continue}
   if err!=nil{return false,err}
   if !migrationColumnTypeMatches(strings.ToLower(typ),want.columnType)||nullable!=want.nullable{
+   if observerMigrationLegacyColumn(version,want,typ,nullable,defaultValue){continue}
    return false,fmt.Errorf("vorhandene Spalte %s.%s hat unerwarteten Typ/NULL-Status: %s %s",want.table,want.name,typ,nullable)
   }
   // MariaDB 10.x quotes literal defaults in INFORMATION_SCHEMA. A wrong
