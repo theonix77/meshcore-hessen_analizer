@@ -7,4 +7,22 @@ describe("quellenübergreifender Routing-Audit-Export",()=>{
   expect(csv).toContain("path_profile");expect(csv).toContain("repeat_candidate");expect(csv).toContain("shared_receipt");expect(csv).toContain("9007199254740995");expect(csv).toContain("9007199254740993");expect(csv).toContain("scope_profile");expect(csv).toContain("trace_profile");expect(csv).toContain(";42;");
   expect(csv).toContain("'=evil");expect(csv).not.toContain(";=evil");
  });
+ it("exportiert abgeschnittene Kataloge und unbekannte Scope-Routen ohne synthetische Flood=0",()=>{
+  const csv=observerAuditCsv({
+   path_profiles:[],repeat_candidates:[],trace_profiles:[],shared_observations:[],
+   scope_profiles:[{scope_state:"unresolved",count:1,observers:1}],
+   catalog_limits:{path_profiles:true,scope_profiles:true},
+   repeat_candidates_truncated:true,trace_profiles_truncated:true,shared_observations_truncated:true
+  });
+  for(const name of ["path_profiles","scope_profiles","repeat_candidates","trace_profiles","shared_observations"]){
+   expect(csv).toContain("catalog_limit");
+   expect(csv).toContain(";"+name+";");
+  }
+  const rows=csv.split("\r\n").map(line=>line.split(";"));
+  expect(rows.every(row=>row.length===18)).toBe(true);
+  expect(csv).toContain("additional groups not exported");
+  const scope=rows.find(row=>row[0]==="scope_profile");
+  expect(scope?.[9]).toBe("");
+ });
+
 });
