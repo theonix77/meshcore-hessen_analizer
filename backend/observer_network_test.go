@@ -259,3 +259,37 @@ func TestObserverNetworkDoesNotAssignUniqueEdgeWithShortSignedPrefixCandidate(t 
  }
  if !found{t.Fatalf("stored path edge missing: %+v",out.Edges)}
 }
+
+func TestVerifiedAdvertUnknownRoleRemainsInspectableWithoutInventedRole(t *testing.T){
+ db,s:=fixture(t)
+ id:=sha256.Sum256([]byte("signed-advert-role-missing-"+t.Name()))
+ fp:=sha256.Sum256([]byte("signed-role-packet-"+t.Name()))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,
+   advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('unknown-role-observer','HE','internal',UTC_TIMESTAMP(6),?,4,101,?,UNHEX('f3a9c7'),NULL,TRUE)`,fp[:],id[:])
+ if err!=nil{t.Fatal(err)}
+ hexID:=hex.EncodeToString(id[:])
+ for _,tc:=range []struct{endpoint string;isNetwork bool}{
+  {"/api/admin/observer/network?hours=1&search="+hexID,true},
+  {"/api/admin/observer/node?id="+hexID+"&hours=1",false},
+ }{
+  w:=httptest.NewRecorder()
+  req:=httptest.NewRequest("GET",tc.endpoint,nil)
+  if tc.isNetwork{
+   s.observerNetwork(w,req,adminSession{role:"admin"})
+  }else{
+   s.observerNodeDetail(w,req,adminSession{role:"admin"})
+  }
+  if w.Code!=200{t.Fatalf("signed ADVERT with nullable role must still be observable: HTTP %d: %s",w.Code,w.Body.String())}
+  if tc.isNetwork{
+   var out networkResult
+   if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+   if len(out.Nodes)!=1||out.Nodes[0].Role!=255{t.Fatalf("missing role became a fabricated role: %+v",out.Nodes)}
+  }else{
+   var out observerNodeDetail
+   if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+   if out.Role!=255{t.Fatalf("missing role became a fabricated role: %d",out.Role)}
+  }
+ }
+}
