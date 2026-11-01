@@ -33,6 +33,7 @@ type observerReceipt struct {
 type pathResolutionMatch struct {
 	ID string `json:"id"`
 	Name string `json:"name,omitempty"`
+	PrefixEvidence string `json:"prefix_evidence"`
 }
 type pathHashResolution struct {
 	Hash string `json:"hash"`
@@ -172,20 +173,49 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 	for rows.Next(){var node verifiedPathNode;if queryErr=rows.Scan(&node.id,&node.name,&node.prefix);queryErr!=nil{break};verifiedNodes=append(verifiedNodes,node)}
 	scanErr:=rows.Err();rows.Close();if queryErr!=nil{return out,queryErr};if scanErr!=nil{return out,scanErr}
 	if len(verifiedNodes)>5000{out.PathResolutionLimited=true;verifiedNodes=verifiedNodes[:5000]}
+	// A verified ADVERT without a stored routing prefix is not a mismatch.
+	// It could be any observed token; fail closed on unique assertions.
+	var noPrefix int
+	if err:=db.QueryRowContext(ctx,`SELECT COUNT(DISTINCT advert_node_hash)
+		FROM observer_observations WHERE advert_verified=TRUE AND advert_node_hash IS NOT NULL
+		AND (advert_prefix IS NULL OR OCTET_LENGTH(advert_prefix)=0)
+		AND received_at BETWEEN DATE_SUB(?,INTERVAL 30 DAY) AND ?`,anchor,anchor).Scan(&noPrefix);err!=nil{return out,err}
 	for _,hash:=range out.PathHashes{
 		normalized:=strings.ToLower(hash)
 		entry:=pathHashResolution{Hash:normalized,State:"unknown",Matches:[]pathResolutionMatch{}}
 		if !observerPathHashPattern.MatchString(normalized){entry.State="invalid";out.PathResolutions=append(out.PathResolutions,entry);continue}
-		seenIDs:=map[string]bool{}
+		exactIDs:=map[string]bool{}
+		possibleIDs:=map[string]bool{}
 		for _,node:=range verifiedNodes{
-			// Routing prefixes refer to Ed25519 public-key bytes, not the
-			// SHA-256 pseudonym stored as advert_node_hash.
-			if verifiedPathPrefixMatch(node.prefix,normalized)&&!seenIDs[node.id]{
-				seenIDs[node.id]=true
-				if len(entry.Matches)<6 {entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name})}
+			if verifiedPathPrefixMatch(node.prefix,normalized){
+				if !exactIDs[node.id]{
+					exactIDs[node.id]=true
+					if len(entry.Matches)<6{entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name,PrefixEvidence:"full_prefix_match"})}
+				}
+			}else if verifiedPathPrefixCouldMatch(node.prefix,normalized){
+				possibleIDs[node.id]=true
 			}
 		}
-		if out.PathResolutionLimited{entry.State="limited"}else if len(entry.Matches)==1{entry.State="unique"}else if len(seenIDs)>1{entry.State="ambiguous"}
+		// A node with both a short and a long ADVERT is only one identity.
+		for id:=range exactIDs{delete(possibleIDs,id)}
+		// Report short-prefix candidates honestly as possible, never
+		// as proven full-key matches.
+		for _,node:=range verifiedNodes{
+			if possibleIDs[node.id]{
+				if len(entry.Matches)<6{entry.Matches=append(entry.Matches,pathResolutionMatch{ID:node.id,Name:node.name,PrefixEvidence:"short_prefix_possible"})}
+				delete(possibleIDs,node.id)
+			}
+		}
+		possibleTotal:=len(exactIDs)
+		for _,match:=range entry.Matches{
+			if match.PrefixEvidence=="short_prefix_possible"{possibleTotal++}
+		}
+		// The visible matches are capped at six. Count all distinct
+		// candidate IDs separately before deriving identity status.
+		allCandidates:=map[string]bool{}
+		for _,node:=range verifiedNodes{if verifiedPathPrefixCouldMatch(node.prefix,normalized){allCandidates[node.id]=true}}
+		possibleTotal=len(allCandidates)
+		if out.PathResolutionLimited{entry.State="limited"}else if noPrefix>0 || (possibleTotal==1 && len(exactIDs)==0){entry.State="insufficient_prefix"}else if possibleTotal>1{entry.State="ambiguous"}else if len(exactIDs)==1{entry.State="unique"}
 		out.PathResolutions=append(out.PathResolutions,entry)
 	}
 	start, end := anchor.Add(-observerReceiptWindow*time.Second), anchor.Add(observerReceiptWindow*time.Second)
