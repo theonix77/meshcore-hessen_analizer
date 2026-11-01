@@ -84,7 +84,7 @@ type observerPacketProfile struct {
 type observerScopeProfile struct {
 	ScopeState     string   `json:"scope_state"`
 	TransportCode1 string   `json:"transport_code1,omitempty"`
-	RouteType      uint8    `json:"route_type"`
+	RouteType      *uint8   `json:"route_type,omitempty"`
 	Count          int64    `json:"count"`
 	Observers      int64    `json:"observers"`
 	AverageRSSI    *float64 `json:"average_rssi,omitempty"`
@@ -449,9 +449,9 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		if err = rows.Scan(&x.ScopeState, &x.TransportCode1, &route, &x.Count, &x.Observers, &ar, &as); err != nil {
 			break
 		}
-		if route.Valid {
-			x.RouteType = uint8(route.Int64)
-		}
+		// Nullable or out-of-range SQL route types are unknown, never
+		// silently interpreted as Flood=0 through uint8 wrap/default.
+		x.RouteType = sqlByteOrNil(route)
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
 		if len(res.ScopeProfiles)>=128 {res.CatalogLimits.ScopeProfiles=true;continue}
