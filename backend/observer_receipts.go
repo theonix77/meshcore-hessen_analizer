@@ -206,15 +206,11 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 				delete(possibleIDs,node.id)
 			}
 		}
-		possibleTotal:=len(exactIDs)
-		for _,match:=range entry.Matches{
-			if match.PrefixEvidence=="short_prefix_possible"{possibleTotal++}
-		}
-		// The visible matches are capped at six. Count all distinct
-		// candidate IDs separately before deriving identity status.
+		// Visible matches are capped at six; derive the classification
+		// from ALL distinct verified/possible candidate identities.
 		allCandidates:=map[string]bool{}
 		for _,node:=range verifiedNodes{if verifiedPathPrefixCouldMatch(node.prefix,normalized){allCandidates[node.id]=true}}
-		possibleTotal=len(allCandidates)
+		possibleTotal:=len(allCandidates)
 		if out.PathResolutionLimited{entry.State="limited"}else if noPrefix>0 || (possibleTotal==1 && len(exactIDs)==0){entry.State="insufficient_prefix"}else if possibleTotal>1{entry.State="ambiguous"}else if len(exactIDs)==1{entry.State="unique"}
 		out.PathResolutions=append(out.PathResolutions,entry)
 	}
