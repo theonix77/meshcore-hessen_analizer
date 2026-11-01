@@ -58,8 +58,8 @@ func TestObserverAnalyticsSearchAndCursorPagination(t *testing.T) {
 	if first["has_more"] != true || len(first["observations"].([]any)) != 25 {
 		t.Fatalf("first page: %#v", first)
 	}
-	cursor := uint64(first["next_cursor"].(float64))
-	second := read(fmt.Sprintf("/api/admin/observer/observations?hours=1&limit=25&search=corescope-search-%s&before=%d", suffix, cursor))
+	cursor := first["next_cursor"].(string)
+	second := read(fmt.Sprintf("/api/admin/observer/observations?hours=1&limit=25&search=corescope-search-%s&before=%s", suffix, cursor))
 	if second["has_more"] != false || len(second["observations"].([]any)) != 1 {
 		t.Fatalf("second page: %#v", second)
 	}
