@@ -222,12 +222,12 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await comparison.getByLabel("Observer B",{exact:true}).selectOption("RP-B");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Vergleich exakter Funkframes geladen.");
- await expect(comparison).toContainText("2 zeitlich klassifizierte Hash-Gruppen");
+ await expect(comparison).toContainText("2 zeitlich getrennte Empfangsgruppen");
  await comparison.getByLabel("Vergleichsgrundlage").selectOption("content");
  await expect(comparison).toContainText("Auswahl geändert. Erneut vergleichen.");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
- await expect(comparison).toContainText("1 zeitlich klassifizierte Hash-Gruppen");
+ await expect(comparison).toContainText("1 zeitlich getrennte Empfangsgruppen");
  await expect(comparison).toContainText("keine bewiesene Weiterleitung");
  const csvReady=page.waitForEvent("download");
  await comparison.getByRole("button",{name:"Vergleich als CSV exportieren"}).click();
@@ -252,7 +252,7 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("Beobachtung #17");
  await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
  await expect(comparison).toContainText("Zeitraum oder Observerliste geändert. Erneut vergleichen.");
- await expect(comparison).not.toContainText("1 zeitlich klassifizierte Hash-Gruppen");
+ await expect(comparison).not.toContainText("1 zeitlich getrennte Empfangsgruppen");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Vergleich pfadunabhängiger Inhaltskandidaten geladen.");
 });
