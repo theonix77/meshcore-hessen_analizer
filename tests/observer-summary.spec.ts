@@ -453,3 +453,19 @@ test("Scope- und Hashbreitenfilter begrenzen die angezeigten Audit-CSV-Gruppen g
  await root.getByRole("combobox",{name:"Matrix-Hashbreite filtern"}).selectOption("2");
  await expect(path.getByRole("button",{name:"Pfad-Beleg öffnen"})).toHaveCount(1);
 });
+
+test("Zwei-Observer-Vergleich akzeptiert verifizierte manuelle Kennungen außerhalb der begrenzten Liste",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const comparison=page.getByRole("region",{name:"Zwei Observer vergleichen"});
+ await comparison.getByRole("textbox",{name:"Observer A manuell"}).fill("external-observer-a");
+ await comparison.getByRole("textbox",{name:"Observer B manuell"}).fill("external-observer-b");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("external-observer-a");
+ await expect(comparison).toContainText("external-observer-b");
+ await expect(comparison).toContainText("Vergleich exakter Funkframes geladen.");
+ await comparison.getByRole("textbox",{name:"Observer A manuell"}).fill("external-observer-b");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("Bitte zwei unterschiedliche Observer auswählen.");
+ await expect(comparison.getByRole("button",{name:"Vergleich als JSON exportieren"})).toHaveCount(0);
+});
