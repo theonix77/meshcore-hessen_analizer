@@ -75,9 +75,9 @@ func loadObserverComparisonMode(ctx context.Context, db *sql.DB, a, b string, ho
 
 	until := time.Now().UTC()
 	since := until.Add(-time.Duration(hours) * time.Hour)
-	out := observerComparison{Source: "admin_observer_metadata", ObserverA: a, ObserverB: b, Mode:mode, WindowHours: hours, Since: since.Format(time.RFC3339Nano), Until: until.Format(time.RFC3339Nano), Evidence: "Exakter SHA-256-Funkframe-Vergleich nur bei höchstens 30 Sekunden Empfangszeitabstand. Diese Gruppen beweisen weder Sender noch Funkstrecke oder Zustellung."}
+	out := observerComparison{Source: "admin_observer_metadata", ObserverA: a, ObserverB: b, Mode:mode, WindowHours: hours, Since: since.Format(time.RFC3339Nano), Until: until.Format(time.RFC3339Nano), Evidence: "Exakter SHA-256-Funkframe-Vergleich in getrennten zeitlich zusammenhängenden Empfangsgruppen (Abstand benachbarter Belege höchstens 30 Sekunden). Gleiche Hashes aus getrennten Empfangsfenstern werden nicht kollabiert. Diese Gruppen beweisen weder Sender noch Funkstrecke oder Zustellung."}
 	if mode=="content" {
-		out.Evidence="Pfadunabhängige Paketinhalt-Kandidaten aus unterstützten v1-Paketen innerhalb von höchstens 30 Sekunden. Ein Inhaltsmatch trotz anderem Frame ist kein Beweis, dass ein Repeater weitergeleitet hat; historische Pakete ohne Inhaltskennung zählen nicht mit."
+		out.Evidence="Pfadunabhängige Paketinhalt-Kandidaten aus unterstützten v1-Paketen, in getrennten zeitlich zusammenhängenden Empfangsgruppen (maximal 30 Sekunden zwischen benachbarten Belegen). Ein Inhaltsmatch trotz anderem Frame ist kein Beweis für eine Weiterleitung; historische Pakete ohne Inhaltskennung zählen nicht."
 	}
 	var knownA, knownB int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT CASE WHEN observer_id=? THEN observer_id END),COUNT(DISTINCT CASE WHEN observer_id=? THEN observer_id END) FROM observer_observations WHERE received_at>=? AND received_at<=? AND observer_id IN (?,?)`, a, b, since, until, a, b).Scan(&knownA, &knownB); err != nil {
@@ -86,61 +86,47 @@ func loadObserverComparisonMode(ctx context.Context, db *sql.DB, a, b string, ho
 	if knownA == 0 || knownB == 0 {
 		return out, sql.ErrNoRows
 	}
-	// The column name is strictly server-selected, NEVER raw URL input.
-	// Historical records without normalized identities are excluded from the
-	// content mode. Both modes still require server-receipt times <=30 s apart.
-	const queryTemplate = `WITH
-	  a_hashes AS (
-	    SELECT DISTINCT MATCH_COLUMN FROM observer_observations
-	    WHERE observer_id=? AND received_at BETWEEN ? AND ?
-	      AND MATCH_COLUMN IS NOT NULL
-	  ),
-	  b_hashes AS (
-	    SELECT DISTINCT MATCH_COLUMN FROM observer_observations
-	    WHERE observer_id=? AND received_at BETWEEN ? AND ?
-	      AND MATCH_COLUMN IS NOT NULL
-	  ),
-	  paired_hashes AS (
-	    SELECT DISTINCT aa.MATCH_COLUMN
-	    FROM observer_observations aa
-	    JOIN observer_observations bb
-	      ON bb.MATCH_COLUMN=aa.MATCH_COLUMN
-	      AND bb.observer_id=?
-	      AND bb.received_at BETWEEN DATE_SUB(aa.received_at, INTERVAL 30 SECOND)
-	                             AND DATE_ADD(aa.received_at, INTERVAL 30 SECOND)
-	    WHERE aa.observer_id=? AND aa.received_at BETWEEN ? AND ?
-	      AND bb.received_at BETWEEN ? AND ?
-	      AND aa.MATCH_COLUMN IS NOT NULL
-	  )
-	SELECT
-	  (SELECT COUNT(*) FROM a_hashes a LEFT JOIN paired_hashes p
-	    ON p.MATCH_COLUMN=a.MATCH_COLUMN WHERE p.MATCH_COLUMN IS NULL),
-	  (SELECT COUNT(*) FROM paired_hashes),
-	  (SELECT COUNT(*) FROM b_hashes b LEFT JOIN paired_hashes p
-	    ON p.MATCH_COLUMN=b.MATCH_COLUMN WHERE p.MATCH_COLUMN IS NULL)`
-	evidenceQuery := strings.ReplaceAll(queryTemplate, "MATCH_COLUMN", column)
-	if err := db.QueryRowContext(ctx, evidenceQuery,
-		a, since, until, b, since, until, b, a, since, until, since, until,
-	).Scan(&out.OnlyA, &out.Both, &out.OnlyB); err != nil {
-		return out, err
+	// The identifier is chosen only by the server from two allowlisted
+	// schema columns. The same SHA-256 value can reappear in separate
+	// receptions hours apart. DISTINCT(hash) would silently merge these
+	// different observed episodes into a single packet group.
+	//
+	// Form temporal episodes independently for every hash: each new row
+	// starts another episode when the preceding stored reception is more
+	// than 30 seconds old. Only reception evidence is counted; neither a
+	// relay nor a unique over-the-air transmission is inferred.
+	const episodeQuery = `WITH observed AS (
+	 SELECT observer_id,MATCH_COLUMN AS digest,received_at,id,
+	 LAG(received_at) OVER (PARTITION BY MATCH_COLUMN ORDER BY received_at,id) AS previous_received
+	 FROM observer_observations
+	 WHERE observer_id IN (?,?) AND received_at BETWEEN ? AND ? AND MATCH_COLUMN IS NOT NULL
+	), episodes AS (
+	 SELECT observer_id,digest,id,received_at,
+	 SUM(CASE WHEN previous_received IS NULL OR
+	  TIMESTAMPDIFF(MICROSECOND,previous_received,received_at)>30000000
+	  THEN 1 ELSE 0 END)
+	 OVER (PARTITION BY digest ORDER BY received_at,id ROWS UNBOUNDED PRECEDING) AS episode_id
+	 FROM observed
+	), grouped AS (
+	 SELECT digest,episode_id,
+	 MAX(CASE WHEN observer_id=? THEN 1 ELSE 0 END) AS has_a,
+	 MAX(CASE WHEN observer_id=? THEN 1 ELSE 0 END) AS has_b,
+	 MAX(CASE WHEN observer_id=? THEN id ELSE 0 END) AS anchor_a
+	 FROM episodes GROUP BY digest,episode_id
+	)
+	SELECT COALESCE(SUM(CASE WHEN has_a=1 AND has_b=0 THEN 1 ELSE 0 END),0),
+	 COALESCE(SUM(CASE WHEN has_a=1 AND has_b=1 THEN 1 ELSE 0 END),0),
+	 COALESCE(SUM(CASE WHEN has_a=0 AND has_b=1 THEN 1 ELSE 0 END),0),
+	 COALESCE(MAX(CASE WHEN has_a=1 AND has_b=1 THEN anchor_a ELSE 0 END),0)
+	FROM grouped`
+	query:=strings.ReplaceAll(episodeQuery,"MATCH_COLUMN",column)
+	var sharedReceiptID uint64
+	if err:=db.QueryRowContext(ctx,query,a,b,since,until,a,b,a).Scan(
+		&out.OnlyA,&out.Both,&out.OnlyB,&sharedReceiptID);err!=nil {
+		return out,err
 	}
-	out.TotalPackets = out.OnlyA + out.Both + out.OnlyB
-	if out.Both>0 {
-		// A real stored receipt anchors the aggregate to the existing
-		// protected packet viewer. The comparison column is selected only
-		// by the server from the two allowlisted hash fields.
-		anchorSQL:=strings.ReplaceAll(`SELECT aa.id FROM observer_observations aa
-			JOIN observer_observations bb ON bb.MATCH_COLUMN=aa.MATCH_COLUMN
-			AND bb.observer_id=? AND bb.received_at BETWEEN ? AND ?
-			AND bb.received_at BETWEEN DATE_SUB(aa.received_at,INTERVAL 30 SECOND)
-			AND DATE_ADD(aa.received_at,INTERVAL 30 SECOND)
-			WHERE aa.observer_id=? AND aa.received_at BETWEEN ? AND ?
-			AND aa.MATCH_COLUMN IS NOT NULL
-			ORDER BY aa.received_at DESC,aa.id DESC LIMIT 1`,"MATCH_COLUMN",column)
-		var sharedReceiptID uint64
-		lookupErr:=db.QueryRowContext(ctx,anchorSQL,b,since,until,a,since,until).Scan(&sharedReceiptID)
-		if lookupErr!=nil && lookupErr!=sql.ErrNoRows{return out,lookupErr}
-		if lookupErr==nil {out.SharedLatestObservationID=strconv.FormatUint(sharedReceiptID,10)}
-	}
+	out.TotalPackets=out.OnlyA+out.Both+out.OnlyB
+	if sharedReceiptID>0{out.SharedLatestObservationID=strconv.FormatUint(sharedReceiptID,10)}
+
 	return out, nil
 }
