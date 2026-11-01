@@ -248,7 +248,7 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  expect(evidence).toMatchObject({mode:"content",observer_a:"HE-A",observer_b:"RP-B",both:1});
  expect(Object.keys(evidence)).toHaveLength(13);
  expect(evidence.shared_latest_observation_id).toBe("17");
- await comparison.getByRole("button",{name:"Gemeinsamen Paketbeleg öffnen"}).click();
+ await comparison.getByRole("button",{name:"Inhaltskandidaten-Ankerpaket öffnen"}).click();
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("Beobachtung #17");
  await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
  await expect(comparison).toContainText("Zeitraum oder Observerliste geändert. Erneut vergleichen.");
