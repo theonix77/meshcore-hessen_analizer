@@ -97,7 +97,7 @@ export function ObserverReceiptPanel({observationId,onClose,hours=24,onOpenObser
           </tr>)}</tbody>
         </table>
       </div>
-      <ObserverPathCandidates key={observationId} observationId={observationId} anchorPath={result.path_hashes??[]}/>
+      <ObserverPathCandidates key={observationId} observationId={observationId} anchorPath={result.path_hashes??[]} onOpenObservation={onOpenObservation}/>
       {selectedNode&&<ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(null)} onOpenObservation={onOpenObservation}/>}
       {selectedObserver&&<ObserverDetail observerId={selectedObserver.observerId} region={selectedObserver.region} hours={hours} onClose={()=>setSelectedObserver(null)} onOpenNode={setSelectedNode} onOpenObservation={onOpenObservation}/>}
       {result.observer_count<2 && <p className="caption">
