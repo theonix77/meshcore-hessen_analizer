@@ -82,6 +82,7 @@ type observerPacketProfile struct {
 	AverageSNR  *float64 `json:"average_snr,omitempty"`
 }
 type observerScopeProfile struct {
+	LatestObservationID string `json:"latest_observation_id"`
 	ScopeState     string   `json:"scope_state"`
 	TransportCode1 string   `json:"transport_code1,omitempty"`
 	RouteType      *uint8   `json:"route_type,omitempty"`
@@ -438,7 +439,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	if scanErr != nil {
 		return res, scanErr
 	}
-	rows, err = db.QueryContext(ctx, `SELECT scope_state,COALESCE(LOWER(HEX(transport_code1)),''),route_type,COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? GROUP BY scope_state,transport_code1,route_type ORDER BY COUNT(*) DESC LIMIT 129`, since)
+	rows, err = db.QueryContext(ctx, `SELECT scope_state,COALESCE(LOWER(HEX(transport_code1)),''),route_type,COUNT(*),COUNT(DISTINCT observer_id),AVG(rssi),AVG(snr),MAX(id) FROM observer_observations WHERE received_at>=? GROUP BY scope_state,transport_code1,route_type ORDER BY COUNT(*) DESC LIMIT 129`, since)
 	if err != nil {
 		return res, err
 	}
@@ -446,7 +447,8 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		var x observerScopeProfile
 		var route sql.NullInt64
 		var ar, as sql.NullFloat64
-		if err = rows.Scan(&x.ScopeState, &x.TransportCode1, &route, &x.Count, &x.Observers, &ar, &as); err != nil {
+		var latestReceiptID uint64
+		if err = rows.Scan(&x.ScopeState, &x.TransportCode1, &route, &x.Count, &x.Observers, &ar, &as, &latestReceiptID); err != nil {
 			break
 		}
 		// Nullable or out-of-range SQL route types are unknown, never
@@ -454,6 +456,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		x.RouteType = sqlByteOrNil(route)
 		x.AverageRSSI = sqlFloatOrNil(ar)
 		x.AverageSNR = sqlFloatOrNil(as)
+		x.LatestObservationID=strconv.FormatUint(latestReceiptID,10)
 		if len(res.ScopeProfiles)>=128 {res.CatalogLimits.ScopeProfiles=true;continue}
 		res.ScopeProfiles = append(res.ScopeProfiles, x)
 	}
