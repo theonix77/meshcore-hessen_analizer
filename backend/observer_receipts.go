@@ -221,7 +221,7 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		fingerprint, start, end).Scan(&out.ReceiptCount, &out.ObserverCount); err != nil {
 		return out, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
+	rows, err = db.QueryContext(ctx, `SELECT id,observer_id,region_code,received_at,
 		reported_at,rssi,snr,raw_bytes
 		FROM observer_observations
 		WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ?
