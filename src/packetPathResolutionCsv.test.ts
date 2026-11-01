@@ -12,4 +12,21 @@ describe("Paketpfad-Auflösung",()=>{
   expect(csv).toContain("limited");
   expect(csv).toContain("true");
  });
+
+ it("kennzeichnet mögliche Kurzpräfix-Kandidaten, ohne Eindeutigkeit zu behaupten",()=>{
+  const csv=packetPathResolutionCsv([{
+   hash:"f1e299",state:"ambiguous",matches:[
+    {id:"a".repeat(64),prefix_evidence:"full_prefix_match",name:"Mit 3 Byte belegt"},
+    {id:"b".repeat(64),prefix_evidence:"short_prefix_possible",name:"Nur 1 Byte bekannt"}
+   ]
+  }],false);
+  expect(csv).toContain("prefix_evidence");
+  expect(csv).toContain("full_prefix_match");
+  expect(csv).toContain("short_prefix_possible");
+  expect(csv).not.toContain(";unique;");
+ });
+ it("markiert fehlende Präfixbelege als unzureichend statt eindeutig",()=>{
+  const csv=packetPathResolutionCsv([{hash:"f1e299",state:"insufficient_prefix",matches:[]}],false);
+  expect(csv).toContain("insufficient_prefix");
+ });
 });
