@@ -65,7 +65,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       hourly:[{hour:"2026-10-28T11:00:00Z",count:3,avg_rssi:-97.3,avg_snr:5.3}],
       packet_types:[{packet_type:2,route_type:1,count:3}],
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2,latest_observation_id:"17"}],
-      diagnostics:[],scope_profiles:limited?[{scope_state:"unresolved",route_type:undefined,count:2,observers:1}]:[],
+      diagnostics:[],scope_profiles:limited?[{latest_observation_id:"17",scope_state:"unresolved",route_type:undefined,count:2,observers:1}]:[],
       observer_packet_profiles:[],path_profiles:[],catalog_limits:limited?{
        observers:true,packet_types:true,path_profiles:true,observer_packet_profiles:true,scope_profiles:true
       }:{observers:false,packet_types:false,path_profiles:false,observer_packet_profiles:false,scope_profiles:false},
@@ -385,4 +385,14 @@ test("Begrenzte CoreScope-, Scope- und Beacon-Kataloge zeigen keine vorgetäusch
  const scope=root.getByRole("table",{name:"Route- und Scope-Profile"});
  await expect(scope).toContainText("Unbekannt");
  await expect(scope).not.toContainText("Flood");
+});
+
+test("CoreScope-Scope-Gruppen führen zu tatsächlich gespeicherten Paketbelegen",async({page})=>{
+ await mockObserverAdmin(page,false,true);
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ const scope=root.getByRole("table",{name:"Route- und Scope-Profile"});
+ await expect(scope).toContainText("Unbekannt");
+ await scope.getByRole("button",{name:"Scope-Beleg öffnen"}).click();
+ await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("2 Beobachtungen von 2 Observern");
 });
