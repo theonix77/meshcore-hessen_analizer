@@ -155,7 +155,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 	out.LastSeen = last.Time.UTC().Format(time.RFC3339Nano)
 	var name sql.NullString
 	var lat, lon sql.NullFloat64
-	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon,advert_role FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon, &out.Role); e != nil {
+	if e = s.adminDB().QueryRowContext(ctx, `SELECT advert_name,advert_lat,advert_lon,COALESCE(CASE WHEN advert_role BETWEEN 0 AND 255 THEN advert_role ELSE 255 END,255) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash))=? ORDER BY received_at DESC LIMIT 1`, since, id).Scan(&name, &lat, &lon, &out.Role); e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
 		return
 	}
