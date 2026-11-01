@@ -221,3 +221,41 @@ func TestObserverNetworkKeepsVerifiedNodeWithoutOnAirPrefix(t *testing.T){
   t.Fatalf("network invented a prefix or lost signed public ADVERT metadata: %+v",out.Nodes)
  }
 }
+
+func TestObserverNetworkDoesNotAssignUniqueEdgeWithShortSignedPrefixCandidate(t *testing.T){
+ db,s:=fixture(t)
+ at:=time.Now().UTC().Add(-time.Minute)
+ for i,tc:=range []struct{prefix string}{
+  {"f2d3a7"},{"f2"},
+ }{
+  id:=sha256.Sum256([]byte(t.Name()+tc.prefix))
+  frame:=sha256.Sum256([]byte{0x6e,byte(i)})
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,
+    advert_node_hash,advert_prefix,advert_role,advert_verified)
+   VALUES('partial-prefix-node','HE','internal',?,?,4,101,?,UNHEX(?),2,TRUE)`,
+   at,frame[:],id[:],tc.prefix)
+  if err!=nil{t.Fatal(err)}
+ }
+ packet:=sha256.Sum256([]byte(t.Name()+"-route"))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
+  VALUES('partial-prefix-route','HE','internal',?,?,9,24,JSON_ARRAY('f2d3a7','0f'),3)`,
+  at,packet[:])
+ if err!=nil{t.Fatal(err)}
+ w:=httptest.NewRecorder()
+ s.observerNetwork(w,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var out networkResult
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ found:=false
+ for _,edge:=range out.Edges {
+  if edge.From=="f2d3a7" && edge.To=="0f" {
+   found=true
+   if edge.FromNodeID!="" || !edge.FromAmbiguous {
+    t.Fatalf("one full and one shorter signed prefix cannot prove unique path node: %+v",edge)
+   }
+  }
+ }
+ if !found{t.Fatalf("stored path edge missing: %+v",out.Edges)}
+}
