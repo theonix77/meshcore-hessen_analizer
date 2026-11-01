@@ -21,6 +21,24 @@ func verifiedPathPrefixMatch(advertPublicPrefix, routeHash string) bool {
     return strings.HasPrefix(strings.ToLower(advertPublicPrefix),strings.ToLower(routeHash))
 }
 
+// verifiedPathPrefixCouldMatch distinguishes an insufficiently long signed
+// public prefix from an actual mismatch. For example, an ADVERT with prefix
+// "aa" may be the key addressed by a route token "aabb"; it must block a
+// purported unique attribution, but cannot itself prove the longer token.
+func verifiedPathPrefixCouldMatch(advertPublicPrefix, routeHash string) bool {
+ if verifiedPathPrefixMatch(advertPublicPrefix,routeHash){return true}
+ n:=len(routeHash)
+ if n!=2 && n!=4 && n!=6 && n!=8{return false}
+ p:=len(advertPublicPrefix)
+ if p==0 || p>=n || p>6 || p%2!=0 {return false}
+ for _,value:=range []string{advertPublicPrefix,routeHash}{
+  for _,ch:=range value {
+   if !((ch>='0'&&ch<='9')||(ch>='a'&&ch<='f')||(ch>='A'&&ch<='F')) {return false}
+  }
+ }
+ return strings.HasPrefix(strings.ToLower(routeHash),strings.ToLower(advertPublicPrefix))
+}
+
 // observedPrefixCollisionGroups evaluates all verified public prefixes as
 // potentially overlapping evidence. A 1-byte prefix and a 2-byte extension
 // can identify different nodes even though they are not equal strings.
