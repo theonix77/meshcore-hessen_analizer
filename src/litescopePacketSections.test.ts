@@ -51,7 +51,7 @@ it("liteScope: maximum legal 254-byte transport packet is accepted",()=>{
  expect(safePacketSections(sections)).toEqual(sections);
 });
 it("liteScope: untrusted imported section metadata cannot fabricate contents",()=>{
- const safe=packetSections(Uint8Array.from([1,0x01,0xaa]));
+ const safe=packetSections(Uint8Array.from([1,0x01,0xaa,0x55]));
  expect(safePacketSections(safe)).toEqual(safe);
  expect(safePacketSections([{...safe[0],section:"private"},...safe.slice(1)])).toEqual([]);
  expect(safePacketSections([safe[0],{...safe[1],offset:100},...safe.slice(2)])).toEqual([]);
