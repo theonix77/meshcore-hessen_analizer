@@ -537,38 +537,26 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		if reported.Valid {
 			item.ReportedAt = reported.Time.UTC().Format(time.RFC3339Nano)
 		}
-		if packetType.Valid && packetType.Int64 <= 255 {
-			value := uint8(packetType.Int64)
-			item.PacketType = &value
-		}
-		if routeType.Valid && routeType.Int64 <= 255 {
-			value := uint8(routeType.Int64)
-			item.RouteType = &value
-		}
+		item.PacketType=sqlByteOrNil(packetType)
+		item.RouteType=sqlByteOrNil(routeType)
 		if code1.Valid {
 			item.TransportCode1 = strings.ToLower(code1.String)
 		}
 		if code2.Valid {
 			item.TransportCode2 = strings.ToLower(code2.String)
 		}
-		for source, target := range map[*sql.NullInt64]**uint8{&version: &item.PacketVersion, &hashSize: &item.HashSize, &hopCount: &item.HopCount} {
-			if source.Valid && source.Int64 <= 255 {
-				v := uint8(source.Int64)
-				*target = &v
-			}
-		}
-		if traceTag.Valid {
-			value := uint32(traceTag.Int64)
-			item.TraceTag = &value
+		item.PacketVersion=sqlByteOrNil(version)
+		item.HashSize=sqlByteOrNil(hashSize)
+		item.HopCount=sqlByteOrNil(hopCount)
+		if traceTag.Valid && traceTag.Int64>=0 && traceTag.Int64<=0xFFFFFFFF {
+			value:=uint32(traceTag.Int64)
+			item.TraceTag=&value
 		}
 		_ = json.Unmarshal(pathJSON, &item.PathHashes)
 		if advertHash.Valid && len(advertHash.String) >= 16 {
 			item.AdvertNodeID = strings.ToLower(advertHash.String[:16])
 		}
-		if advertRole.Valid {
-			value := uint8(advertRole.Int64)
-			item.AdvertRole = &value
-		}
+		item.AdvertRole=sqlByteOrNil(advertRole)
 		if rssi.Valid {
 			item.RSSI = &rssi.Float64
 		}
