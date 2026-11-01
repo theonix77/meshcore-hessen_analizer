@@ -204,7 +204,7 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   for await(const part of dataStream) candidateCsv+=part.toString();
   expect(candidateCsv).toContain("RP-B");
   expect(candidateCsv).toContain("receipt_id");
-  expect(candidateCsv).toContain(";22");
+  expect(candidateCsv).toContain(';"22"');
   expect(candidateCsv).toContain("Ankerfolge ist Präfix des Kandidaten");
   expect(candidateCsv).not.toContain("mqtt-secret");
 
@@ -447,9 +447,9 @@ test("Scope- und Hashbreitenfilter begrenzen die angezeigten Audit-CSV-Gruppen g
  let contents="";
  const stream=await download.createReadStream();
  for await(const part of stream)contents+=part.toString();
- expect(contents).toContain("scope_profile;");
- expect(contents).not.toContain("path_profile;");
- expect(contents).toContain("catalog_limit;");
+ expect(contents).toContain('"scope_profile";');
+ expect(contents).not.toContain('"path_profile";');
+ expect(contents).toContain('"catalog_limit";');
  await root.getByRole("combobox",{name:"Matrix-Hashbreite filtern"}).selectOption("2");
  await expect(path.getByRole("button",{name:"Pfad-Beleg öffnen"})).toHaveCount(1);
 });
