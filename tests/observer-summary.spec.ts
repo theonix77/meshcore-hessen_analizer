@@ -29,6 +29,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
        since:"2026-10-28T11:00:00Z",until:"2026-10-28T12:00:00Z",
        only_a:mode==="content"?0:1,both:mode==="content"?1:0,
        only_b:mode==="content"?0:1,total_packets:mode==="content"?1:2,
+        shared_latest_observation_id:mode==="content"?"17":"",
        evidence:mode==="content"?"Gleicher Inhalt, keine bewiesene Weiterleitung.":"Gleiche rohe Frames.",
       };
     }
@@ -245,7 +246,10 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  for await(const chunk of await jsonArchive.createReadStream())raw+=chunk.toString();
  const evidence=JSON.parse(raw) as Record<string,unknown>;
  expect(evidence).toMatchObject({mode:"content",observer_a:"HE-A",observer_b:"RP-B",both:1});
- expect(Object.keys(evidence)).toHaveLength(12);
+ expect(Object.keys(evidence)).toHaveLength(13);
+ expect(evidence.shared_latest_observation_id).toBe("17");
+ await comparison.getByRole("button",{name:"Gemeinsamen Paketbeleg öffnen"}).click();
+ await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("Beobachtung #17");
  await page.getByLabel("Observer-Statistik-Zeitraum").selectOption("6");
  await expect(comparison).toContainText("Zeitraum oder Observerliste geändert. Erneut vergleichen.");
  await expect(comparison).not.toContainText("1 zeitlich klassifizierte Hash-Gruppen");
