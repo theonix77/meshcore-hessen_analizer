@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"strings"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -263,4 +264,33 @@ func TestObserverMQTTDupDoesNotBypassValidation(t *testing.T) {
  var count int
  if err := db.db.QueryRow("SELECT COUNT(*) FROM observer_observations WHERE observer_id=?", observer).Scan(&count); err != nil { t.Fatal(err) }
  if count != 0 { t.Fatalf("invalid MQTT DUP delivery persisted %d rows", count) }
+}
+
+func TestObserverRESTHistoryRejectsOverflowingStoredWireMetadata(t *testing.T){
+ db,s:=fixture(t)
+ suffix,_:=randomHex(8)
+ observer:="observer-overflow-"+suffix
+ fingerprint:=sha256.Sum256([]byte(t.Name()+suffix))
+ result,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_version,
+   packet_type,route_type,hash_size,hop_count,trace_tag,advert_role,raw_bytes)
+  VALUES(?,'HE','internal',UTC_TIMESTAMP(6),?,300,300,300,300,300,4294967296,300,24)`,
+  observer,fingerprint[:])
+ if err!=nil{t.Fatal(err)}
+ id,err:=result.LastInsertId()
+ if err!=nil{t.Fatal(err)}
+ t.Cleanup(func(){_,_ = db.db.Exec("DELETE FROM observer_observations WHERE id=?",id)})
+ w:=httptest.NewRecorder()
+ req:=httptest.NewRequest("GET","/api/admin/observer/observations?hours=1&limit=25&search="+observer,nil)
+ s.observerAnalytics(w,req,adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var response struct{Observations []observerObservation `json:"observations"`}
+ if err:=json.Unmarshal(w.Body.Bytes(),&response);err!=nil{t.Fatal(err)}
+ if len(response.Observations)!=1{t.Fatalf("expected one test frame, got %d",len(response.Observations))}
+ got:=response.Observations[0]
+ if got.ID!=fmt.Sprint(id){t.Fatalf("64-bit ID lost: %s, expected %d",got.ID,id)}
+ if got.PacketVersion!=nil||got.PacketType!=nil||got.RouteType!=nil||
+   got.HashSize!=nil||got.HopCount!=nil||got.TraceTag!=nil||got.AdvertRole!=nil {
+  t.Fatalf("stored SMALLINT/BIGINT values wrapped into valid on-air metadata: %+v",got)
+ }
 }
