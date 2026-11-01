@@ -293,3 +293,41 @@ func TestVerifiedAdvertUnknownRoleRemainsInspectableWithoutInventedRole(t *testi
   }
  }
 }
+
+func TestObserverNetworkShortOnlyCandidateDoesNotBecomeUniqueRoute(t *testing.T){
+ db,s:=fixture(t)
+ at:=time.Now().UTC().Add(-time.Minute)
+ node:=sha256.Sum256([]byte("short-only-node-"+t.Name()))
+ adv:=sha256.Sum256([]byte("short-only-advert-"+t.Name()))
+ _,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,
+   advert_node_hash,advert_prefix,advert_role,advert_verified)
+  VALUES('short-only-observer','HE','internal',?,?,4,101,?,UNHEX('e4'),2,TRUE)`,at,adv[:],node[:])
+ if err!=nil{t.Fatal(err)}
+ frame:=sha256.Sum256([]byte("short-only-route-"+t.Name()))
+ _,err=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
+  VALUES('short-only-path','HE','internal',?,?,9,24,JSON_ARRAY('e4f2','bbee'),2)`,at,frame[:])
+ if err!=nil{t.Fatal(err)}
+ w:=httptest.NewRecorder()
+ s.observerNetwork(w,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+ var out networkResult
+ if err:=json.Unmarshal(w.Body.Bytes(),&out);err!=nil{t.Fatal(err)}
+ foundEdge,foundRoute:=false,false
+ for _,edge:=range out.Edges{
+  if edge.From=="e4f2"&&edge.To=="bbee"{
+   foundEdge=true
+   if edge.FromNodeID!="" || !edge.FromAmbiguous{
+    t.Fatalf("one short ADVERT candidate was treated as complete path identity: %+v",edge)
+   }
+  }
+ }
+ for _,route:=range out.Routes{
+  if len(route.Path)==2&&route.Path[0]=="e4f2"&&route.Path[1]=="bbee"{
+   foundRoute=true
+   if !route.Ambiguous{t.Fatalf("missing full route-prefix proof was treated as unique: %+v",route)}
+  }
+ }
+ if !foundEdge||!foundRoute{t.Fatalf("route or edge missing: edges=%+v routes=%+v",out.Edges,out.Routes)}
+}
