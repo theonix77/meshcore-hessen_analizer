@@ -7,9 +7,9 @@ describe("Observer-Detail-Export",()=>{
     expect(csv).toContain("'=CMD()");
     expect(csv).not.toContain(";=CMD();");
     expect(csv).toContain("'+FORMULA");
-    expect(csv).toContain("Breitengrad;Längengrad");
+    expect(csv).toContain('"Breitengrad";"Längengrad"');
     expect(csv).toContain("Paketbeleg-ID");
-    expect(csv).toContain(";50;8");
+    expect(csv).toContain(';"50";"8"');
   });
   it("exportiert den vollständigen 64-Bit-Empfangscursor ohne Zahlkonvertierung",()=>{
     const receipt="9007199254740993";
