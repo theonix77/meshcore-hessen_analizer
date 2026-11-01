@@ -218,8 +218,8 @@ test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidate
  await mockObserverAdmin(page);
  await loginAsSyntheticAdmin(page);
  const comparison=page.getByRole("region",{name:"Zwei Observer vergleichen"});
- await comparison.getByLabel("Observer A").selectOption("HE-A");
- await comparison.getByLabel("Observer B").selectOption("RP-B");
+ await comparison.getByLabel("Observer A",{exact:true}).selectOption("HE-A");
+ await comparison.getByLabel("Observer B",{exact:true}).selectOption("RP-B");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Vergleich exakter Funkframes geladen.");
  await expect(comparison).toContainText("2 zeitlich klassifizierte Hash-Gruppen");
