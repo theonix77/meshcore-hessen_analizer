@@ -66,7 +66,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       packet_types:[{packet_type:2,route_type:1,count:3}],
       shared_observations:[{packet_fingerprint:"cafebabe11223344",time_bucket:"2026-10-28T11:30:00Z",observers:2,receipts:2,latest_observation_id:"17"}],
       diagnostics:[],scope_profiles:limited?[{latest_observation_id:"17",scope_state:"unresolved",route_type:undefined,count:2,observers:1}]:[],
-      observer_packet_profiles:[],path_profiles:[],catalog_limits:limited?{
+      observer_packet_profiles:[],path_profiles:limited?[{latest_observation_id:"17",hash_size:2,hop_count:3,packet_type:9,route_type:1,count:4,observers:2}]:[],catalog_limits:limited?{
        observers:true,packet_types:true,path_profiles:true,observer_packet_profiles:true,scope_profiles:true
       }:{observers:false,packet_types:false,path_profiles:false,observer_packet_profiles:false,scope_profiles:false},
       repeat_candidates_truncated:limited,trace_profiles_truncated:limited,shared_observations_truncated:limited,
@@ -394,5 +394,15 @@ test("CoreScope-Scope-Gruppen führen zu tatsächlich gespeicherten Paketbelegen
  const scope=root.getByRole("table",{name:"Route- und Scope-Profile"});
  await expect(scope).toContainText("Unbekannt");
  await scope.getByRole("button",{name:"Scope-Beleg öffnen"}).click();
+ await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("2 Beobachtungen von 2 Observern");
+});
+
+test("Paketpfad- und Hashbreitenmatrix öffnet belegte Empfangsdetails",async({page})=>{
+ await mockObserverAdmin(page,false,true);
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ const matrix=root.getByRole("table",{name:"Paketpfad- und Hashbreitenmatrix"});
+ await expect(matrix).toContainText("3");
+ await matrix.getByRole("button",{name:"Pfad-Beleg öffnen"}).click();
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toContainText("2 Beobachtungen von 2 Observern");
 });
