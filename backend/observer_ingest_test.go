@@ -294,3 +294,32 @@ func TestObserverRESTHistoryRejectsOverflowingStoredWireMetadata(t *testing.T){
   t.Fatalf("stored SMALLINT/BIGINT values wrapped into valid on-air metadata: %+v",got)
  }
 }
+
+func TestObserverHistoryLiteralHashSearchDoesNotInterpretSQLWildcards(t *testing.T){
+ db,s:=fixture(t)
+ suffix,_:=randomHex(8)
+ observer:="literal-search-"+suffix
+ fp:=sha256.Sum256([]byte(observer))
+ result,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes)
+  VALUES(?,'HE','internal',UTC_TIMESTAMP(6),?,24)`,observer,fp[:])
+ if err!=nil{t.Fatal(err)}
+ id,err:=result.LastInsertId()
+ if err!=nil{t.Fatal(err)}
+ t.Cleanup(func(){_,_ = db.db.Exec("DELETE FROM observer_observations WHERE id=?",id)})
+ for _,tc:=range []struct{search string;want int}{
+  {suffix,1}, // Observer's exact textual substring.
+  {"%25",0}, // SQL LIKE would match everything.
+  {"_",0},   // A literal underscore, not an SQL single-character wildcard.
+ }{
+  w:=httptest.NewRecorder()
+  req:=httptest.NewRequest("GET","/api/admin/observer/observations?hours=1&limit=25&observer="+observer+"&search="+tc.search,nil)
+  s.observerAnalytics(w,req,adminSession{role:"admin"})
+  if w.Code!=200{t.Fatalf("search %q HTTP %d: %s",tc.search,w.Code,w.Body.String())}
+  var response struct{Observations []observerObservation `json:"observations"`}
+  if err:=json.Unmarshal(w.Body.Bytes(),&response);err!=nil{t.Fatal(err)}
+  if len(response.Observations)!=tc.want{
+   t.Errorf("literal search %q returned %d, want %d",tc.search,len(response.Observations),tc.want)
+  }
+ }
+}
