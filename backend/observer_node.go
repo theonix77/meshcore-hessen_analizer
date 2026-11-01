@@ -81,6 +81,7 @@ type observerNodeDetail struct {
 	Observations     int                       `json:"observations"`
 	Observers        int                       `json:"observers"`
 	PrefixIdentities int                       `json:"prefix_identities"`
+	PrefixEvidenceIncomplete bool `json:"prefix_evidence_incomplete"`
 	Perspectives     []nodeObserverPerspective `json:"observer_perspectives"`
 	ReachRegions     []nodeReachRegion          `json:"reach_regions"`
 	RecentPackets    []nodePacketEvidence       `json:"recent_packets"`
@@ -176,6 +177,20 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		prefixCandidateCounts[token]=candidates
 	}
 	if prefix!="" {out.PrefixIdentities=prefixCandidateCounts[prefix[:2]]}
+	// A signed ADVERT without routing-prefix bytes cannot be ruled out
+	// as another identity in any observed route. Suppress definitive hop
+	// attribution rather than interpreting a missing key as a mismatch.
+	var missingPrefixNodes int
+	if e=s.adminDB().QueryRowContext(ctx,`SELECT COUNT(DISTINCT advert_node_hash)
+		FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND advert_node_hash IS NOT NULL
+		AND (advert_prefix IS NULL OR OCTET_LENGTH(advert_prefix)=0)`,since).Scan(&missingPrefixNodes);e!=nil{
+		http.Error(w,"Knotenpräfixkatalog nicht verfügbar",503)
+		return
+	}
+	out.PrefixEvidenceIncomplete=missingPrefixNodes>0
+	if out.PrefixEvidenceIncomplete {
+		out.Evidence+=" Verifizierte ADVERTs ohne öffentlichen Routingpräfix verhindern eindeutige Hop-Identitätsaussagen."
+	}
 	rows, e := s.adminDB().QueryContext(ctx, `SELECT observer_id,region_code,COUNT(*),MAX(received_at),AVG(rssi),AVG(snr) FROM observer_observations WHERE received_at>=? AND advert_verified=TRUE AND LOWER(HEX(advert_node_hash)) LIKE CONCAT(?,'%') GROUP BY observer_id,region_code ORDER BY COUNT(*) DESC,observer_id LIMIT 200`, since, id)
 	if e != nil {
 		http.Error(w, "Knotendetail nicht verfügbar", 503)
@@ -334,7 +349,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 				a := pathStats[key]
 				a.count++
 				a.hop = hop
-				if prefixCandidateCounts[strings.ToLower(token)]!=1 {a.ambiguous=true}
+				if prefixCandidateCounts[strings.ToLower(token)]!=1 || out.PrefixEvidenceIncomplete {a.ambiguous=true}
 				if at.After(a.last) {
 					a.last = at
 				}
