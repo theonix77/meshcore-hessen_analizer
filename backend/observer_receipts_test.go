@@ -149,3 +149,39 @@ func TestObserverReceiptsNeverUseFutureAdvertForHistoricalPathIdentity(t *testin
   t.Fatalf("actual prior signed identity evidence unexpectedly unavailable: %+v",historical.PathResolutions)
  }
 }
+
+func TestObserverReceiptShortSignedPrefixBlocksFalseUniqueRoutingIdentity(t *testing.T){
+ db,_:=fixture(t)
+ at:=time.Now().UTC().Add(-2*time.Minute)
+ frame:=sha256.Sum256([]byte("anchor-short-key-"+t.Name()))
+ record,err:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,hash_size,hop_count,path_hashes)
+  VALUES('short-key-anchor','HE','internal',?,?,9,24,3,1,JSON_ARRAY('f1e299'))`,at,frame[:])
+ if err!=nil{t.Fatal(err)}
+ anchorID,err:=record.LastInsertId();if err!=nil{t.Fatal(err)}
+ candidates:=[]struct{name,prefix string}{
+  {"Exact three bytes","f1e299"},
+  {"Possible one byte","f1"},
+ }
+ for i,item:=range candidates {
+  pseudo:=sha256.Sum256([]byte(t.Name()+item.name))
+  fp:=sha256.Sum256([]byte{0x8f,byte(i)})
+  _,err:=db.db.Exec(`INSERT INTO observer_observations
+   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,
+    advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name)
+   VALUES('short-key-advert','HE','internal',?,?,4,101,?,UNHEX(?),2,TRUE,?)`,
+   at.Add(-time.Second),fp[:],pseudo[:],item.prefix,item.name)
+  if err!=nil{t.Fatal(err)}
+ }
+ out,err:=loadObserverReceipts(t.Context(),db.db,uint64(anchorID))
+ if err!=nil{t.Fatal(err)}
+ if len(out.PathResolutions)!=1 || out.PathResolutions[0].State!="ambiguous" ||
+  len(out.PathResolutions[0].Matches)!=2 {
+  t.Fatalf("short on-air ADVERT prefix must block purported unique 3-byte identity: %+v",out.PathResolutions)
+ }
+ states:=map[string]bool{}
+ for _,c:=range out.PathResolutions[0].Matches {states[c.PrefixEvidence]=true}
+ if !states["full_prefix_match"] || !states["short_prefix_possible"] {
+  t.Fatalf("packet candidates do not distinguish proven versus possible prefix: %+v",out.PathResolutions[0].Matches)
+ }
+}
