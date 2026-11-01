@@ -3,7 +3,7 @@ import {csvField} from "./storage";
 export type ObserverComparisonSummary={
  source:string;mode?:"frame"|"content";observer_a:string;observer_b:string;
  window_hours:number;since:string;until:string;total_packets:number;
- only_a:number;both:number;only_b:number;evidence:string;
+ only_a:number;both:number;only_b:number;evidence:string;shared_latest_observation_id?:string;
 };
 
 /** Use an explicit data whitelist for both exports: never serialize an
@@ -21,7 +21,8 @@ export function exportObserverComparison(data:ObserverComparisonSummary){
   only_a:data.only_a,
   both:data.both,
   only_b:data.only_b,
-  evidence:data.evidence
+  evidence:data.evidence,
+  shared_latest_observation_id:data.shared_latest_observation_id??""
  };
 }
 export function observerComparisonCsv(data:ObserverComparisonSummary):string{
