@@ -23,15 +23,15 @@ export function compareObservedPaths(anchor:readonly string[],candidate:readonly
 }
 
 export type ExportablePathCandidate={
- observer_id:string;received_at:string;offset_ms:number;exact_frame:boolean;path_hashes:string[];
+ id:string;observer_id:string;received_at:string;offset_ms:number;exact_frame:boolean;path_hashes:string[];
 };
 export function observedPathCandidateCsv(anchor:readonly string[],rows:readonly ExportablePathCandidate[]):string{
- const header="observer;received_at;offset_ms;exact_frame;public_path;path_relation;shared_prefix_hops";
+ const header="observer;received_at;offset_ms;exact_frame;public_path;path_relation;shared_prefix_hops;receipt_id";
  return [header,...rows.map(row=>{
   const comparison=compareObservedPaths(anchor,row.path_hashes);
   return [
    row.observer_id,row.received_at,String(row.offset_ms),row.exact_frame?"yes":"no",
-   row.path_hashes.join(" → "),comparison.description,String(comparison.sharedPrefixHops),
+   row.path_hashes.join(" → "),comparison.description,String(comparison.sharedPrefixHops),row.id,
   ].map(csvField).join(";");
  })].join("\r\n");
 }
