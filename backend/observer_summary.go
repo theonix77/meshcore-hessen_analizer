@@ -43,6 +43,7 @@ type observerCatalogLimits struct {
  ScopeProfiles bool `json:"scope_profiles"`
 }
 type observerPathProfile struct {
+	LatestObservationID string `json:"latest_observation_id"`
 	HashSize   *uint8 `json:"hash_size,omitempty"`
 	HopCount   *uint8 `json:"hop_count,omitempty"`
 	PacketType *uint8 `json:"packet_type,omitempty"`
@@ -291,7 +292,7 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 		return res, scanErr
 	}
 
-	rows, err = db.QueryContext(ctx, `SELECT hash_size,hop_count,packet_type,route_type,COUNT(*),COUNT(DISTINCT observer_id)
+	rows, err = db.QueryContext(ctx, `SELECT hash_size,hop_count,packet_type,route_type,COUNT(*),COUNT(DISTINCT observer_id),MAX(id)
 		FROM observer_observations WHERE received_at>=?
 		GROUP BY hash_size,hop_count,packet_type,route_type
 		ORDER BY COUNT(*) DESC LIMIT 257`, since)
@@ -301,13 +302,15 @@ func loadObserverSummary(ctx context.Context, db *sql.DB, hours int) (observerSu
 	for rows.Next() {
 		var x observerPathProfile
 		var hashSize, hopCount, packetType, routeType sql.NullInt64
-		if err = rows.Scan(&hashSize, &hopCount, &packetType, &routeType, &x.Count, &x.Observers); err != nil {
+		var latestReceiptID uint64
+		if err = rows.Scan(&hashSize, &hopCount, &packetType, &routeType, &x.Count, &x.Observers, &latestReceiptID); err != nil {
 			break
 		}
 		x.HashSize = sqlByteOrNil(hashSize)
 		x.HopCount = sqlByteOrNil(hopCount)
 		x.PacketType = sqlByteOrNil(packetType)
 		x.RouteType = sqlByteOrNil(routeType)
+		x.LatestObservationID=strconv.FormatUint(latestReceiptID,10)
 		if len(res.PathProfiles)>=256 {res.CatalogLimits.PathProfiles=true;continue}
 		res.PathProfiles = append(res.PathProfiles, x)
 	}
