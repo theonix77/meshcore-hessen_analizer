@@ -44,7 +44,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       };
     }
     else if(path.endsWith("/observer/receipts"))data={
-      anchor_id:"17",packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
+      anchor_id:url.searchParams.get("id")||"17",packet_fingerprint:"cafebabe11223344",full_packet_fingerprint:"cafebabe11223344"+"0".repeat(48),
       path_hashes:["a1"],path_resolutions:[],path_resolution_limited:false,scope_state:"unscoped",
       anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,
       observer_count:2,receipt_count:2,truncated:false,
@@ -197,9 +197,13 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   const dataStream=await candidateArchive.createReadStream();
   for await(const part of dataStream) candidateCsv+=part.toString();
   expect(candidateCsv).toContain("RP-B");
+  expect(candidateCsv).toContain("receipt_id");
+  expect(candidateCsv).toContain(";22");
   expect(candidateCsv).toContain("Ankerfolge ist Präfix des Kandidaten");
   expect(candidateCsv).not.toContain("mqtt-secret");
 
+  await detail.getByRole("button",{name:"Paketbeleg öffnen"}).click();
+  await expect(detail).toContainText("Beobachtung #22");
   await detail.getByRole("button",{name:"Vergleich schließen"}).click();
   await expect(detail).toHaveCount(0);
 });
