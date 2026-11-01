@@ -51,6 +51,8 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
   const [selected,setSelected]=useState<{id:string;region:string}>();
   const [selectedTrace,setSelectedTrace]=useState<number>();
   const [selectedNode,setSelectedNode]=useState<string>();
+  const [scopeStateFilter,setScopeStateFilter]=useState("");
+  const [pathWidthFilter,setPathWidthFilter]=useState("");
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{
@@ -83,6 +85,10 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
     (!region || node.region===region) &&
     (!filter || node.observer_id.toLocaleLowerCase("de-DE").includes(filter.toLocaleLowerCase("de-DE")))
   ),[summary,region,filter]);
+  const scopeStates=useMemo(()=>[...new Set((summary?.scope_profiles??[]).map(item=>item.scope_state))].sort(),[summary]);
+  const filteredScopes=useMemo(()=>(summary?.scope_profiles??[]).filter(item=>!scopeStateFilter||item.scope_state===scopeStateFilter),[summary,scopeStateFilter]);
+  const filteredPaths=useMemo(()=>(summary?.path_profiles??[]).filter(item=>!pathWidthFilter||
+    (pathWidthFilter==="unknown"?item.hash_size==null:String(item.hash_size)===pathWidthFilter)),[summary,pathWidthFilter]);
   const maxCount=Math.max(1,...(summary?.hourly??[]).map(row=>row.count));
   const exportVisibleObservers = () => {
     const data=observerCsv(shown);
@@ -110,7 +116,7 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
   };
   const downloadAuditCsv = () => {
     if (!summary) return;
-    const csv=observerAuditCsv(summary);
+    const csv=observerAuditCsv({...summary,scope_profiles:filteredScopes,path_profiles:filteredPaths});
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const link=document.createElement("a");link.href=url;link.download=`observer-routing-audit-${hours}h.csv`;link.click();
     window.setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -192,11 +198,14 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
           <td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td>
         </tr>)}</tbody>
       </table></div>
-      <h4>Route-/Scope-Profile</h4>{summary.catalog_limits?.scope_profiles&&<p role="status">Mehr als 128 Scope-Gruppen vorhanden. Tabelle und Audit-CSV enthalten nur die 128 häufigsten Gruppen.</p>}<p className="caption">Transportcodes sind öffentliche Paketmetadaten. „Nicht aufgelöst“ bedeutet nicht fehlerhaft, sondern dass ohne freigegebene Regionsschlüssel keine eindeutige Bezeichnung möglich ist.</p><div className="table-wrap"><table aria-label="Route- und Scope-Profile"><thead><tr><th>Scope-Zustand</th><th>Transportcode</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{summary.scope_profiles.map((row,i)=><tr key={`${row.scope_state}-${row.transport_code1}-${row.route_type}-${i}`}><td>{row.scope_state}</td><td><code>{row.transport_code1||"—"}</code></td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Scope-Beleg öffnen</button>}</td></tr>)}</tbody></table></div>
+      <h4>Route-/Scope-Profile</h4>{summary.catalog_limits?.scope_profiles&&<p role="status">Mehr als 128 Scope-Gruppen vorhanden. Tabelle und Audit-CSV enthalten nur die 128 häufigsten Gruppen.</p>}<p className="caption">Transportcodes sind öffentliche Paketmetadaten. „Nicht aufgelöst“ bedeutet nicht fehlerhaft, sondern dass ohne freigegebene Regionsschlüssel keine eindeutige Bezeichnung möglich ist.</p>
+       <label>Scope-Zustand filtern <select aria-label="Scope-Zustand filtern" value={scopeStateFilter} onChange={event=>setScopeStateFilter(event.target.value)}><option value="">Alle geladenen Scope-Gruppen</option>{scopeStates.map(state=><option key={state} value={state}>{state||"Unbekannt"}</option>)}</select></label><div className="table-wrap"><table aria-label="Route- und Scope-Profile"><thead><tr><th>Scope-Zustand</th><th>Transportcode</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Ø RSSI/SNR</th><th>Paketbeleg</th></tr></thead><tbody>{filteredScopes.map((row,i)=><tr key={`${row.scope_state}-${row.transport_code1}-${row.route_type}-${i}`}><td>{row.scope_state}</td><td><code>{row.transport_code1||"—"}</code></td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td><td>{signal(row.average_rssi,"dBm")} / {signal(row.average_snr,"dB")}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Scope-Beleg öffnen</button>}</td></tr>)}</tbody></table></div>
       <h4>Paketpfad-, Hashbreiten- und Scope-Audit</h4>{summary.catalog_limits?.path_profiles&&<p role="status">Mehr als 256 Paketpfad-/Hashbreitengruppen vorhanden. Tabelle und Audit-CSV enthalten nur die 256 häufigsten Gruppen.</p>}
-      <p className="caption">Die Matrix zählt ausschließlich gespeicherte öffentliche Header- und Pfadmetadaten. Hopzahl und Hashbreite beschreiben den empfangenen Rahmen; sie belegen keine Weiterleitung.</p>
+      <p className="caption">Die Matrix zählt ausschließlich gespeicherte öffentliche Header- und Pfadmetadaten. Hopzahl und Hashbreite beschreiben den empfangenen Rahmen; sie belegen keine Weiterleitung. Die Filter wirken auf bereits geladene, gegebenenfalls serverseitig begrenzte Gruppen.</p>
+       <label>Matrix-Hashbreite filtern <select aria-label="Matrix-Hashbreite filtern" value={pathWidthFilter} onChange={event=>setPathWidthFilter(event.target.value)}><option value="">Alle geladenen Hashbreiten</option><option value="1">1 Byte</option><option value="2">2 Byte</option><option value="3">3 Byte</option><option value="unknown">Unbekannt</option></select></label>
       <button type="button" onClick={downloadAuditCsv}>Routing-Audit als CSV exportieren</button>
-      <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Paketbeleg</th></tr></thead><tbody>{summary.path_profiles.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Pfad-Beleg öffnen</button>}</td></tr>)}</tbody></table></div>
+       <p className="caption">Der Audit-Export berücksichtigt die aktiven Scope- und Matrixfilter; andere Analysegruppen bleiben enthalten. Serverseitige Datenbegrenzungen sind in der Datei markiert.</p>
+      <div className="table-wrap"><table aria-label="Paketpfad- und Hashbreitenmatrix"><thead><tr><th>Hashbreite</th><th>Hops</th><th>Pakettyp</th><th>Route</th><th>Empfänge</th><th>Observer</th><th>Paketbeleg</th></tr></thead><tbody>{filteredPaths.map((row,i)=><tr key={`${row.hash_size}-${row.hop_count}-${row.packet_type}-${row.route_type}-${i}`}><td>{row.hash_size===undefined?"Unbekannt":row.hash_size+" Byte"}</td><td>{row.hop_count??"Unbekannt"}</td><td>{row.packet_type??"Unbekannt"}</td><td>{row.route_type??"Unbekannt"}</td><td>{row.count}</td><td>{row.observers}</td><td>{onOpenObservation&&<button type="button" onClick={()=>onOpenObservation(row.latest_observation_id)}>Pfad-Beleg öffnen</button>}</td></tr>)}</tbody></table></div>
       <h4>TRACE-Tags und beobachtete Pfadvarianten</h4>
        {summary.trace_profiles_truncated&&<p role="status">Mehr als 100 TRACE-Gruppen vorhanden. Tabelle und Audit-CSV zeigen ausschließlich die 100 neuesten Gruppen im gewählten Zeitraum.</p>}
       <p className="caption">TRACE-Tags sind technische Korrelationswerte. Gezählt werden ausschließlich gespeicherte Empfangsbelege; gleiche Tags beweisen weder denselben Sender noch eine erfolgreiche Ende-zu-Ende-Zustellung.</p>
