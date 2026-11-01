@@ -493,7 +493,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 			http.Error(w, "Ungültige Suche", 400)
 			return
 		}
-		conditions = append(conditions, `(LOCATE(?,LOWER(o.observer_id))>0 OR LOCATE(?,LOWER(o.region_code))>0 OR LOWER(HEX(o.packet_fingerprint)) LIKE CONCAT(?,'%') OR LOWER(HEX(o.advert_node_hash)) LIKE CONCAT(?,'%'))`)
+		conditions = append(conditions, `(LOCATE(?,LOWER(o.observer_id))>0 OR LOCATE(?,LOWER(o.region_code))>0 OR LOCATE(?,LOWER(HEX(o.packet_fingerprint)))=1 OR LOCATE(?,LOWER(HEX(o.advert_node_hash)))=1)`)
 		args = append(args, search, search, search, search)
 	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
