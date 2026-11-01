@@ -56,6 +56,11 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 		}
 	}
 	if !shared {t.Fatalf("missing multiple-receiver evidence: %+v",out.Shared)}
+	for _,scope:=range out.ScopeProfiles{
+		if scope.LatestObservationID==""{
+			t.Fatalf("Scope aggregate lacks stored receipt drilldown: %+v",scope)
+		}
+	}
 	if len(out.Hourly)==0 || len(out.PacketTypes)==0 || len(out.PathProfiles)==0 || len(out.RepeatCandidates)==0 {
 		t.Fatal("timeline, packet, path or repeat aggregates missing")
 	}
