@@ -64,7 +64,7 @@ func TestObserverSummaryAggregatesRealReceiptsWithoutRawPayload(t *testing.T) {
 	if len(out.Hourly)==0 || len(out.PacketTypes)==0 || len(out.PathProfiles)==0 || len(out.RepeatCandidates)==0 {
 		t.Fatal("timeline, packet, path or repeat aggregates missing")
 	}
-	if out.PathProfiles[0].HashSize==nil || *out.PathProfiles[0].HashSize!=2 || out.PathProfiles[0].HopCount==nil || *out.PathProfiles[0].HopCount!=3 {
+	if out.PathProfiles[0].LatestObservationID=="" || out.PathProfiles[0].HashSize==nil || *out.PathProfiles[0].HashSize!=2 || out.PathProfiles[0].HopCount==nil || *out.PathProfiles[0].HopCount!=3 {
 		t.Fatalf("path/hash matrix missing: %+v",out.PathProfiles)
 	}
 	repeatedFrameReceiptFound:=false
