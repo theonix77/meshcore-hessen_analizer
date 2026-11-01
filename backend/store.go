@@ -195,15 +195,13 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("MariaDB-Migration %03d: %w", step.version, verifyErr)
 		}
 		if !alreadyApplied {
-		for _, query := range strings.Split(step.sql, ";") {
-			query = strings.TrimSpace(query)
-			if query == "" {
-				continue
+			statements, splitErr:=splitMigrationStatements(step.sql)
+			if splitErr!=nil{return fmt.Errorf("MariaDB-Migration %03d: %w",step.version,splitErr)}
+			for _,query:=range statements{
+				if _,err:=db.ExecContext(ctx,query);err!=nil{
+					return fmt.Errorf("MariaDB-Migration %03d: %w",step.version,err)
+				}
 			}
-			if _, err := db.ExecContext(ctx, query); err != nil {
-				return fmt.Errorf("MariaDB-Migration %03d: %w", step.version, err)
-			}
-		}
 		}
 		// Migration 011 contains a DML backfill AFTER the implicit-commit
 		// ALTER TABLE. A crash between the ALTER and UPDATE leaves correct
