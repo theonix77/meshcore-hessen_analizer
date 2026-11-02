@@ -22,6 +22,8 @@ func fixture(t *testing.T) (*MariaDB, *server) {
 	// The GitHub workflow reuses one ephemeral MariaDB schema across Go
 	// tests. Without a clean Observer/MHC catalog, an unrelated earlier
 	// test silently changes counts, prefix uniqueness and pagination.
+	// This includes corrupt stored health-check targets deliberately injected by
+	// fail-closed API tests; do not disable validation to hide cross-test rows.
 	// Restrict cleanup to the named disposable GitHub CI database: never
 	// erase a developer or production database merely because tests run.
 	if os.Getenv("GITHUB_ACTIONS")=="true" && os.Getenv("DB_NAME")=="analyzer_test" {
@@ -29,7 +31,7 @@ func fixture(t *testing.T) (*MariaDB, *server) {
 		if err:=s.db.QueryRow("SELECT DATABASE()").Scan(&actual);err!=nil||actual!="analyzer_test" {
 			t.Fatalf("refusing CI fixture cleanup for DB %q: %v",actual,err)
 		}
-		for _,table:=range []string{"observer_mhc_sessions","observer_observations"} {
+		for _,table:=range []string{"observer_mhc_sessions","observer_health_checks","observer_observations"} {
 			if _,err:=s.db.Exec("DELETE FROM "+table);err!=nil {
 				t.Fatalf("cannot isolate %s in disposable CI schema: %v",table,err)
 			}
