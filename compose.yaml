@@ -65,7 +65,7 @@ services:
   # Start: docker compose --profile tls-test run --rm tls-test
   tls-test:
     profiles: [tls-test]
-    image: golang:1.26.9-bookworm
+    image: golang:1.26.10-bookworm
     working_dir: /src/backend
     depends_on:
       db:
