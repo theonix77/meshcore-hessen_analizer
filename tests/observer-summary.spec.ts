@@ -229,8 +229,8 @@ test("Observervergleich verwirft widersprüchliche Aggregatwerte vor Anzeige und
  });
  await loginAsSyntheticAdmin(page);
  const comparison=page.getByRole("region",{name:"Zwei Observer vergleichen"});
- await comparison.getByLabel("Observer A").selectOption("HE-A");
- await comparison.getByLabel("Observer B").selectOption("RP-B");
+ await comparison.getByLabel("Observer A",{exact:true}).selectOption("HE-A");
+ await comparison.getByLabel("Observer B",{exact:true}).selectOption("RP-B");
  await comparison.getByRole("button",{name:"Vergleichen"}).click();
  await expect(comparison).toContainText("Unvollständiger oder widersprüchlicher Observer-Vergleich.");
  await expect(comparison.getByRole("button",{name:"Vergleich als CSV exportieren"})).toHaveCount(0);
@@ -306,7 +306,7 @@ test("ADVERT-Präfixmatrix öffnet Node-Drilldown ohne SHA-Pseudonyme als Public
 
 test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz",async({page})=>{
  await mockObserverAdmin(page);
- await page.route("**/api/admin/observer/network",route=>route.fulfill({
+ await page.route("**/api/admin/observer/network?*",route=>route.fulfill({
   status:200,contentType:"application/json",body:JSON.stringify({nodes:[],window_hours:24}),
  }));
  await loginAsSyntheticAdmin(page);
