@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.9'
+          go-version: '1.26.10'
           cache-dependency-path: backend/go.sum
       - name: MariaDB-Start überprüfen
         run: |
@@ -155,7 +155,7 @@ jobs:
           echo "Backup: $source_tables Tabellen, Schema $source_schema; Restore: $restored_tables Tabellen, Schema $restored_schema"
           test "$source_tables" = "$restored_tables"
           test "$source_schema" = "$restored_schema"
-          test "$restored_schema" = 5
+          test "$restored_schema" = 23
           rm -f "$BACKUP_FILE" "$BACKUP_FILE.meta.json"
   compose-tls:
     # Independent CI job: real MariaDB TLS, not a replacement for the other jobs.
