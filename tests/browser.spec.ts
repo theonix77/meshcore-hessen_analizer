@@ -362,7 +362,7 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
-    else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],retention_days:30};
+    else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],series:[],retention_days:30,has_more:false,next_cursor:""};
     else if(path.endsWith("/config/integrations")){
       if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
         mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
@@ -386,9 +386,9 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByRole("button",{name:"Bestätigen"}).click();
   await page.getByLabel("MQTT aktivieren").check();
   await page.getByLabel("Observer aktivieren").check();
-  await page.getByLabel("Broker (nur mqtts://)").fill("mqtts://broker.example.invalid:8883");
+  await page.getByLabel("Broker (bis zu vier, je Zeile nur mqtts://)").fill("mqtts://broker.example.invalid:8883");
   await page.getByLabel("Client-ID").fill("meshcore-hessen-r1");
-  await page.getByLabel("Observer-Kennung").fill("observer-hessen");
+  await page.getByLabel("Freigegebene Observer-Kennungen (kommagetrennt)").fill("observer-hessen");
   await page.getByLabel("Topic-Filter").fill("meshcore/hessen/packets");
   await page.getByLabel("TLS-CA-Zertifikat").fill("-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----");
   await page.getByLabel("MQTT-Benutzer").fill("mqtt-user");
