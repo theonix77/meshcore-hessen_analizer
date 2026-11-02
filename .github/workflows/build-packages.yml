@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - dev/modernisierung-mariadb-admin-20261019
+  # Build release candidates from the actual PR head; never publish automatically.
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +30,9 @@ jobs:
       DB_TLS_MODE: disabled
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Do not package GitHub's synthetic pull-request merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -76,7 +81,7 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - name: Fuenf getrennte Installationspakete erstellen
         shell: pwsh
-        run: ./deploy/downloads/build-packages.ps1 -SourceCommit '${{ github.sha }}'
+        run: ./deploy/downloads/build-packages.ps1 -SourceCommit '${{ github.event.pull_request.head.sha || github.sha }}'
       - name: Archive und Pruefsummen verifizieren
         run: |
           cd release-assets

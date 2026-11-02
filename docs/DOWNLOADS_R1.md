@@ -9,7 +9,7 @@
 3. Die SHA-256-Prüfsumme vor dem Entpacken kontrollieren.
 4. Genau die passende XAMPP- oder KeyHelp-Variante installieren; die Varianten nicht miteinander vermischen.
 
-Der korrigierte Pre-Release zeigt auf Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` und enthält ausschließlich daraus neu gebaute Pakete. Der ältere Satz stammt aus `bdf33f9d54b8351b623980f74634cb0da38c3963`; seine fünf ZIPs wurden am 27.10.2026 unabhängig gegen Manifest und GitHub-Digests bestätigt. Die GitHub-Actions-Jobs scheitern weiterhin vor ihren ersten eigentlichen Schritten; maßgeblich ist deshalb das reproduzierbare lokale Gate. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
+Der korrigierte Pre-Release zeigt auf Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` und enthält ausschließlich daraus neu gebaute Pakete. Der ältere Satz stammt aus `bdf33f9d54b8351b623980f74634cb0da38c3963`; seine fünf ZIPs wurden am 27.10.2026 unabhängig gegen Manifest und GitHub-Digests bestätigt. Der neue Stand in Draft-PR #7 besteht die GitHub-CI vollständig (Lauf #41429276799 vom 02.11.2026); die historischen Releasepakete gehören weiterhin zu ihrem jeweiligen älteren Quellcommit. Ein neuer PR-#7-Paketbau wird separat geprüft, bevor daraus ein Release werden kann. Das ersetzt keine reale USB-/BLE-, Funk-, SMTP- oder Hostingabnahme.
 
 ## Eine Anwendung – zielabhängige Installationsvarianten
 
@@ -42,7 +42,7 @@ Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine
 
 ## Alternativ auf Windows selbst Vorabpakete bauen
 
-Voraussetzung: vollständiger GitHub-Quellstand, **Node.js 24 mit npm**, die projektgebundenen npm-Abhängigkeiten sowie das passende **Playwright-Chromium**. Der lokale Paketbauer führt vor dem Archivieren jetzt die vorhandene Vitest- und Playwright-Browsertestmatrix aus. Für Backendpakete werden außerdem Go 1.26.9, die originalen Go-Tests und `go vet` vorausgesetzt; erforderliche MariaDB-Testbedingungen müssen erfüllt sein. Bei einem fehlgeschlagenen Test wird kein neuer Archivsatz veröffentlicht.
+Voraussetzung: vollständiger GitHub-Quellstand, **Node.js 24 mit npm**, die projektgebundenen npm-Abhängigkeiten sowie das passende **Playwright-Chromium**. Der lokale Paketbauer führt vor dem Archivieren jetzt die vorhandene Vitest- und Playwright-Browsertestmatrix aus. Für Backendpakete werden außerdem Go 1.26.10, die originalen Go-Tests und `go vet` vorausgesetzt; erforderliche MariaDB-Testbedingungen müssen erfüllt sein. Bei einem fehlgeschlagenen Test wird kein neuer Archivsatz veröffentlicht.
 
 Den Testbrowser nach `npm ci` einmalig mit `npx playwright install chromium` installieren (offizielle Dokumentation: https://playwright.dev/docs/browsers).
 
@@ -52,7 +52,7 @@ Im Stammordner des Projekts in PowerShell ausführen:
 
 Bei einem Git-Checkout muss der Arbeitsbaum sauber sein; eine angegebene `-SourceCommit` muss mit dem tatsächlichen HEAD übereinstimmen. Bei einer ZIP ohne `.git` ist die vollständige 40-stellige Commit-ID im entpackten Ordnernamen oder ausdrücklich als `-SourceCommit <SHA>` erforderlich. Ohne nachverfolgbare Herkunft verweigert das Skript den Paketbau; bei reinen ZIPs ist die SHA-Angabe durch den Betreiber anhand von GitHub zu bestätigen.
 
-Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.9 installieren und den Schalter -FrontendOnly weglassen.
+Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.10 installieren und den Schalter -FrontendOnly weglassen.
 
 Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Der vorhandene GitHub-Eintrag ist deshalb ausdrücklich ein **Pre-Release**. PR #4 wurde nach ausdrücklicher Freigabe in `main` gemergt; reale Hardware-, SMTP- und Hostingprüfungen bleiben getrennt nachzuweisen.
 
