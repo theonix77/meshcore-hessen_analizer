@@ -34,6 +34,21 @@ Container, **niemals** eine unverschlüsselte Netzwerk-Datenbankverbindung.
    Ohne funktionierende Datenbank-/CA-/Hostnamen-Verifikation darf der Backendstart
    **nicht** erfolgreich sein.
 
+## Browser-Origin in der isolierten Entwicklung
+
+Die Compose-Voreinstellung erlaubt WebSocket-Verbindungen ausschließlich
+mit der exakten Origin `http://localhost:5173`. Falls die lokale Vite-Oberfläche
+stattdessen als `http://127.0.0.1:5173` geöffnet wird, muss **vor dem Start**
+`ANALYZER_BROWSER_ORIGIN=http://127.0.0.1:5173` in der isolierten Compose-Umgebung
+gesetzt sein. Das Backend prüft diese Origin weiterhin strikt; kein
+Wildcard-CORS und keine Übernahme für KeyHelp/Produktivserver.
+
+Der CI-Compose-Job verwendet diesen Wert explizit und führt unter
+`playwright.live-backend.config.ts` zusätzliche Desktop-/Mobil-Browsertests
+mit einem **echten** Go-Backend und MariaDB-TLS aus. Anders als die regulären
+gemockten Browserprüfungen prüfen sie die REST-/WebSocket-Strecke und
+anonymen API-Zugriff über einen tatsächlichen Vite-Reverse-Proxy.
+
 ## Was die Konfiguration tatsächlich absichert
 
 - MariaDB wird mit `--require-secure-transport=ON` gestartet und benutzt das

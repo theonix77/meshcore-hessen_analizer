@@ -158,10 +158,27 @@ jobs:
           test "$restored_schema" = 23
           rm -f "$BACKUP_FILE" "$BACKUP_FILE.meta.json"
   compose-tls:
-    # Independent CI job: real MariaDB TLS, not a replacement for the other jobs.
+    # Independent CI job: real MariaDB TLS and a browser->API/WebSocket
+    # smoke test. Never replaces the full frontend and backend test jobs.
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Isolierte Compose-/MariaDB-TLS-Integration
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Isolierte Compose-/MariaDB-TLS- und echte Browserintegration
         run: bash deploy/compose/ci-tls-test.sh
+      - name: Live-Backend-Browserprotokolle bei Fehlern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyzer-real-backend-browser-failures
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

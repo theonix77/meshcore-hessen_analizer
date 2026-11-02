@@ -10,6 +10,15 @@
 - **Go und MariaDB:** `go test -race -count=1 ./...`, `go vet`, Build und Backup/Restore bestanden. Wiederherstellung: 18 Tabellen, Schema **23**, mit Negativtest für überprivilegierten Restore. `govulncheck` meldet **0 durch den Code erreichte bekannte Schwachstellen**; es nennt zusätzlich drei Befunde in erforderlichen Modulen ohne erkannte betroffene Aufrufe. Das ist keine generelle Garantie der Schwachstellenfreiheit.
 - **Compose/TLS:** Echter Backendstart mit MariaDB-TLS, geprüftem Cipher, Migrationen, Rechteprüfung und Negativtests laut [Compose-CI-Job](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/41429276799).
 
+## Weitere technische Abnahme (nach dem ersten grünen CI-Lauf)
+
+Eine zusätzliche **echte** Browser-zu-Go-/MariaDB-TLS-Abnahme wird in
+`playwright.live-backend.config.ts`, `tests/live-backend.spec.ts` und
+`deploy/compose/ci-tls-test.sh` festgelegt. Sie prüft Desktop/Mobil,
+`/api/health`, `/api/status`, den Status-WebSocket, eine fremde Origin
+und gesperrte anonyme Admin-/Observer-API. Diese Tests dürfen **erst nach
+einem tatsächlich erfolgreichen neuen GitHub-Job** als bestanden gelten.
+
 ## Verbleibende Freigabegrenzen
 
 1. **Noch keine reale BLE-/WebSerial-, Companion-Firmware-, Hop-/Funk- und Mehrbroker-/Observer-E2E-Abnahme** an der tatsächlichen Hardware.

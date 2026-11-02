@@ -36,6 +36,9 @@ umask 077
 export DB_PASSWORD="$(openssl rand -hex 32)"
 export DB_ROOT_PASSWORD="$(openssl rand -hex 32)"
 export ADMIN_OTP_SECRET="$(openssl rand -hex 32)"
+# Vite and Playwright use 127.0.0.1, not localhost; the backend requires
+# the precise browser Origin for WebSocket upgrades.
+export ANALYZER_BROWSER_ORIGIN="http://127.0.0.1:5173"
 bash deploy/compose/generate-tls.sh >/dev/null
 openssl verify -CAfile .local-compose-tls/ca.crt -verify_hostname db \
   .local-compose-tls/server.crt >/dev/null
@@ -46,4 +49,7 @@ docker compose -p "$PROJECT" up --build --detach --wait db backend
 curl --fail --silent --show-error --retry 12 --retry-connrefused \
   --retry-delay 2 --max-time 10 http://127.0.0.1:8081/api/health >/dev/null
 docker compose -p "$PROJECT" --profile tls-test run --rm tls-test
-echo "Compose-TLS: realer Backendstart, geprüfter MariaDB-Cipher, Migrationen, Grants und Negativtests erfolgreich."
+# No API mocks: use a real Chromium UI through the Vite /api and /ws proxy
+# to the still-running TLS-backed Go/MariaDB Compose service.
+npx playwright test --config playwright.live-backend.config.ts
+echo "Compose-TLS: realer Backendstart, geprüfter MariaDB-Cipher, Migrationen, Grants, Negativtests und Browser-REST/WebSocket-Datenweg erfolgreich."
