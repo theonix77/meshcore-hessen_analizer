@@ -214,6 +214,29 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   await expect(detail).toHaveCount(0);
 });
 
+
+test("Observervergleich verwirft widersprüchliche Aggregatwerte vor Anzeige und Export",async({page})=>{
+ await mockObserverAdmin(page);
+ await page.route("**/api/admin/observer/compare?*",async route=>{
+  const url=new URL(route.request().url());
+  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+   source:"admin_observer_metadata",mode:url.searchParams.get("mode")||"frame",
+   observer_a:"HE-A",observer_b:"RP-B",window_hours:24,
+   since:"2026-11-01T00:00:00Z",until:"2026-11-01T01:00:00Z",
+   total_packets:2,only_a:1,both:1,only_b:1,
+   shared_latest_observation_id:"not-a-numeric-id",evidence:"invalid fixture"
+  })});
+ });
+ await loginAsSyntheticAdmin(page);
+ const comparison=page.getByRole("region",{name:"Zwei Observer vergleichen"});
+ await comparison.getByLabel("Observer A").selectOption("HE-A");
+ await comparison.getByLabel("Observer B").selectOption("RP-B");
+ await comparison.getByRole("button",{name:"Vergleichen"}).click();
+ await expect(comparison).toContainText("Unvollständiger oder widersprüchlicher Observer-Vergleich.");
+ await expect(comparison.getByRole("button",{name:"Vergleich als CSV exportieren"})).toHaveCount(0);
+ await expect(comparison.getByRole("button",{name:"Gemeinsamen Frame-Empfang öffnen"})).toHaveCount(0);
+});
+
 test("Observervergleich trennt Roh-Frames und pfadunabhängige Empfangskandidaten",async({page})=>{
  await mockObserverAdmin(page);
  await loginAsSyntheticAdmin(page);
