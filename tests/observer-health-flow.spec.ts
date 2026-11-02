@@ -60,7 +60,7 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
  await page.getByRole("button",{name:"Beobachtetes Paket #717 als Health-Check-Ausgangspunkt auswählen"}).click();
  const panel=page.getByRole("region",{name:"Observer Health-Checks"});
  await expect(panel.getByLabel("Oder vollständiger Paketfingerabdruck")).toHaveValue(hash);
- await expect(panel.getByLabel("Bezeichnung")).toHaveValue("Observer-Empfang #717");
+ await expect(panel.getByLabel("Bezeichnung",{exact:true})).toHaveValue("Observer-Empfang #717");
  await expect(panel.getByText("Bitte prüfen, ob dies wirklich dein eigenes Testpaket ist",{exact:false})).toBeVisible();
  // A mere selection must not create a Health-Check or start radio transmission.
  await expect(page.getByRole("heading",{name:"Observer Health-Checks"})).toBeVisible();
