@@ -65,7 +65,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [selectedReceiptId,setSelectedReceiptId] = useState<string|null>(null);
   const [selectedHealthObservation,setSelectedHealthObservation]=useState<SelectedHealthObservation|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
-    if (event.kind!=="observation" || !Number.isSafeInteger(event.id) || !event.id ||
+    if (event.kind!=="observation" || !/^[1-9][0-9]*$/.test(event.id) ||
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
     const filterSearch=observerFilters.search.trim().toLowerCase();
     if(observerFilters.observer&&event.observer_id!==observerFilters.observer)return;
@@ -181,8 +181,18 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");
     const load=()=>void api<{observations:ObserverObservation[];series:ObserverSeriesPoint[];retention_days:number;has_more:boolean;next_cursor:string}>("observer/observations?"+query)
-      .then(x=>{if(!cancelled){setObserverObservations(x.observations);setObserverSeries(x.series);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · serverseitig gefiltert und seitenweise geladen · automatisch aktualisiert`);}})
-      .catch(reportError);
+      .then(x=>{if(cancelled)return;
+        if(!Array.isArray(x?.observations)||!Array.isArray(x.series)||typeof x.has_more!=="boolean"||
+          (x.has_more&&!/^[1-9][0-9]*$/.test(x.next_cursor))||
+          !x.observations.every(row=>row&&typeof row.id==="string"&&/^[1-9][0-9]*$/.test(row.id)&&typeof row.observer_id==="string"&&typeof row.received_at==="string")||
+          !x.series.every(row=>row&&typeof row.bucket==="string"&&Number.isFinite(row.packets)))
+          throw Error("Unvollständige Observer-Empfangshistorie vom Backend.");
+        setObserverObservations(x.observations);setObserverSeries(x.series);
+        setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");
+        setObserverNotice(`Aufbewahrung ${x.retention_days} Tage · serverseitig gefiltert und seitenweise geladen · automatisch aktualisiert`);
+      }).catch(e=>{if(cancelled)return;setObserverObservations([]);setObserverSeries([]);
+        setObserverHasMore(false);setObserverNextCursor("");setObserverNotice(e instanceof Error?e.message:String(e));
+      });
     load();
     const interval=window.setInterval(load,10_000);
     return()=>{cancelled=true;window.clearInterval(interval);};
@@ -192,6 +202,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");query.set("before",String(observerNextCursor));
     try{const x=await api<{observations:ObserverObservation[];has_more:boolean;next_cursor:string}>("observer/observations?"+query);
+      if(!Array.isArray(x?.observations)||typeof x.has_more!=="boolean"||(x.has_more&&!/^[1-9][0-9]*$/.test(x.next_cursor))||!x.observations.every(row=>row&&typeof row.id==="string"&&/^[1-9][0-9]*$/.test(row.id)))throw Error("Unvollständige Observer-Historienseite vom Backend.");
       setObserverObservations(current=>[...current,...x.observations.filter(row=>!current.some(old=>old.id===row.id))]);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");
     }catch(e){reportError(e)}
   }
