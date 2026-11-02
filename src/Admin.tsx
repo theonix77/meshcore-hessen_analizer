@@ -65,7 +65,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [selectedReceiptId,setSelectedReceiptId] = useState<string|null>(null);
   const [selectedHealthObservation,setSelectedHealthObservation]=useState<SelectedHealthObservation|null>(null);
   const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
-    if (event.kind!=="observation" || !/^[1-9][0-9]*$/.test(event.id) ||
+    if (event.kind!=="observation" || typeof event.id!=="string" || !/^[1-9][0-9]*$/.test(event.id) ||
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
     const filterSearch=observerFilters.search.trim().toLowerCase();
     if(observerFilters.observer&&event.observer_id!==observerFilters.observer)return;
