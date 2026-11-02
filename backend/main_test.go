@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/coder/websocket"
 	"net/http"
+	"os"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -18,6 +19,22 @@ func fixture(t *testing.T) (*MariaDB, *server) {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { s.db.Close() })
+	// The GitHub workflow reuses one ephemeral MariaDB schema across Go
+	// tests. Without a clean Observer/MHC catalog, an unrelated earlier
+	// test silently changes counts, prefix uniqueness and pagination.
+	// Restrict cleanup to the named disposable GitHub CI database: never
+	// erase a developer or production database merely because tests run.
+	if os.Getenv("GITHUB_ACTIONS")=="true" && os.Getenv("DB_NAME")=="analyzer_test" {
+		var actual string
+		if err:=s.db.QueryRow("SELECT DATABASE()").Scan(&actual);err!=nil||actual!="analyzer_test" {
+			t.Fatalf("refusing CI fixture cleanup for DB %q: %v",actual,err)
+		}
+		for _,table:=range []string{"observer_mhc_sessions","observer_observations"} {
+			if _,err:=s.db.Exec("DELETE FROM "+table);err!=nil {
+				t.Fatalf("cannot isolate %s in disposable CI schema: %v",table,err)
+			}
+		}
+	}
 	if _, e = s.db.Exec("DELETE FROM service_events"); e != nil { t.Fatal(e) }
  // Test cases share an ephemeral CI schema; isolate persistent rate limits per fixture.
  if _, e = s.db.Exec("DELETE FROM login_limits"); e != nil { t.Fatal(e) }
