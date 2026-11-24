@@ -1,6 +1,6 @@
 module github.com/theonix77/meshcore-hessen_analizer/backend
 
-go 1.26.10
+go 1.26.11
 
 require (
 	github.com/coder/websocket v1.8.14
@@ -11,7 +11,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
-	github.com/gorilla/websocket v1.5.3 // indirect
+	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/sync v0.17.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect

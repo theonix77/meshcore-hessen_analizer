@@ -8,12 +8,20 @@ for tool in git node npm go pwsh sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || fail "$tool fehlt. Keine Pakete gebaut."
 done
 [[ -d .git ]] || fail "Vollstaendiger Git-Checkout (.git) erforderlich, kein Quellcode-ZIP."
-[[ "$(git branch --show-current)" == "dev/modernisierung-mariadb-admin-20261019" ]] || fail "Falscher Entwicklungsbranch."
+branch="$(git branch --show-current)"
+case "$branch" in
+  dev/modernisierung-mariadb-admin-20261019|assist/observer-complete-integration-20261028) ;;
+  "")
+    tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+    [[ "$tag" =~ ^r1-rc-[0-9]{8}-[a-z0-9-]+$ ]] || fail "Nicht freigegebener Git-Tag/Commit."
+    ;;
+  *) fail "Falscher Entwicklungsbranch: $branch." ;;
+esac
 [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || fail "Git-Arbeitskopie ist nicht sauber."
 commit="$(git rev-parse --verify HEAD)"
 [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || fail "Kein gueltiger Git-HEAD."
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == "24" ]] || fail "Node.js 24 erforderlich."
-[[ "$(go version)" == *"go1.26.9 "* ]] || fail "Go 1.26.9 erforderlich."
+[[ "$(go version)" == *"go1.26.11 "* ]] || fail "Go 1.26.11 erforderlich."
 [[ -f package-lock.json && -f backend/go.sum ]] || fail "Lockdateien fehlen."
 [[ -n "${DB_NAME:-}" && "${DB_NAME}" == *_test ]] || fail "DB_NAME muss auf eine getrennte Testdatenbank (_test) zeigen."
 [[ "${DB_HOST:-}" == "127.0.0.1" || "${DB_HOST:-}" == "localhost" ]] || fail "DB_HOST muss die isolierte lokale MariaDB sein."

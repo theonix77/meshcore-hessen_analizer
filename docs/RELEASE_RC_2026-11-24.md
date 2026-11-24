@@ -16,6 +16,15 @@ Dieser **GitHub-Pre-Release** enthält die volle auf dem Entwicklungsbranch inte
 
 Das Release wird **nur erstellt, wenn im selben GitHub-Actions-Lauf** alle Pflichtschritte bestanden sind: `npm ci`, Vite-Produktions- und XAMPP-Builds, Vitest, npm-Audit, normale Desktop-/Mobil-Playwright-Tests, Go-Race-/Vet-/Vulnerability-Checks in isolierter MariaDB, echter Compose-MariaDB-TLS-/Backend-/Browser-REST-/WebSocket-Test, vollständiger Paketbau, Archivstruktur und `sha256sum -c` für alle fünf ZIPs. Eine grüne Workflow-Anzeige und die Assets sind Voraussetzung für eine Aussage über diesen Quellcommit.
 
+## Sicherheitsaktualisierung
+
+Für den Stand vom 24.11.2026 sind `GO-2026-6859` (net/http,
+Fix ab Go 1.26.11) und `GO-2026-6278` (gorilla/websocket,
+Fixcommit `d67f41855da4`) zwingende Release-Blocker.
+Die aktualisierte Toolchain, Modulchecksummen und `govulncheck` müssen
+im selben Release-Gate erfolgreich geprüft werden. Ältere Go-1.26.10-Pakete
+sind für diese neu bekannt gewordenen Schwachstellen nicht freigegeben.
+
 ## Noch **nicht** produktiv abgenommen
 
 Es gibt **keinen** Nachweis für echte BLE-/WebSerial-Companion-Hardware, realen Hop-/Trace-Funkverkehr, Last und Verhalten mehrerer produktiver MQTT-Broker/Observer, reale SMTP-E-Mail-OTP-Zustellung oder die konkrete KeyHelp-/Apache-/TLS-Zielumgebung. Diese Prüfungen bleiben Betreiberabnahme. Das Release ist daher ausdrücklich **Pre-Release und keine Produktivfreigabe**.
