@@ -119,8 +119,8 @@ jobs:
           unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/index.html'
           unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/htaccess.fullmode.example'
           unzip -Z1 MeshCore-Analyzer-KeyHelp-Frontend.zip | grep -Fx 'index.html'
-          unzip -Z1 MeshCore-Analyzer-Backend-Linux-amd64.zip | grep -Fx 'analyzer'
-          unzip -Z1 MeshCore-Analyzer-Backend-Windows-amd64.zip | grep -Fx 'analyzer.exe'
+          unzip -Z1 MeshCore-Analyzer-Backend-Linux-amd64.zip | grep -Fx 'backend-linux/analyzer'
+          unzip -Z1 MeshCore-Analyzer-Backend-Windows-amd64.zip | grep -Fx 'backend-windows/analyzer.exe'
           ! unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Eq '(^|/)\.htaccess$'
           ! unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Eq '(^|/)\.htaccess$'
           grep -Fq "$GITHUB_SHA" BITTE-LESEN.txt
