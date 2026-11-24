@@ -10,7 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: r1-verified-release-candidate
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   verified-prerelease:
     name: Vollständiger Gate, fünf Archive und dauerhaftes GitHub-Pre-Release
@@ -52,7 +52,7 @@ jobs:
           cache: npm
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.11'
           cache-dependency-path: backend/go.sum
       - name: Kein eingechecktes Secret zulassen
         shell: bash
