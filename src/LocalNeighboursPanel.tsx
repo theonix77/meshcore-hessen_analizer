@@ -2,6 +2,7 @@ import{useState}from"react";
 import type{NodeClient}from"./node";
 import{csvField,download}from"./storage";
 import{resolveLocalNeighbour,type LocalNeighbourOrder}from"./localNeighbours";
+import{collateLocalNeighbourPages,filterLocalNeighbourEvidence,localNeighbourEvidenceCsv,type NeighbourAssignment}from"./localNeighbourEvidence";
 
 const orderLabels:Record<LocalNeighbourOrder,string>={
  0:"neueste zuerst",1:"älteste zuerst",2:"stärkstes SNR zuerst",3:"schwächstes SNR zuerst",
@@ -10,11 +11,15 @@ const orderLabels:Record<LocalNeighbourOrder,string>={
 export function LocalNeighboursPanel({node,demo,onChooseRepeater}:{node:NodeClient;demo:boolean;onChooseRepeater?:(key:string)=>void}){
  const[target,setTarget]=useState(""),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState(false),[notice,setNotice]=useState("");
  const[offset,setOffset]=useState(0),[order,setOrder]=useState<LocalNeighbourOrder>(2),[prefixBytes,setPrefixBytes]=useState(8);
+ const[evidenceQuery,setEvidenceQuery]=useState(""),[evidenceAssignment,setEvidenceAssignment]=useState<"all"|NeighbourAssignment>("all");
  const pageSize=20;
  const repeaters=node.stations.filter(x=>x.type===2&&/^[0-9a-f]{64}$/i.test(x.key)).filter((x,i,a)=>a.findIndex(y=>y.key.toLowerCase()===x.key.toLowerCase())===i).sort((a,b)=>a.name.localeCompare(b.name,"de"));
  const current=repeaters.find(x=>x.key===target);
  const sample=node.contactNeighbours.find(x=>x.key===target&&x.result.offset===offset&&x.result.order===order&&x.result.prefixBytes===prefixBytes);
  const fetchedPages=node.contactNeighbours.filter(x=>x.key===target&&x.result.order===order&&x.result.prefixBytes===prefixBytes).sort((a,b)=>(a.result.offset??0)-(b.result.offset??0));
+ const evidence=current?collateLocalNeighbourPages(fetchedPages,node.stations,current.key,order,prefixBytes):undefined;
+ const evidenceRows=evidence?filterLocalNeighbourEvidence(evidence.rows,evidenceQuery,evidenceAssignment):[];
+ const visibleEvidence=evidenceRows.slice(0,100);
  async function request(){
   if(!current||!confirmed)return;
   setPending(true);setNotice("");
@@ -44,6 +49,25 @@ export function LocalNeighboursPanel({node,demo,onChooseRepeater}:{node:NodeClie
    ...sample.result.neighbours.map(x=>{const resolution=resolveLocalNeighbour(x.publicKeyPrefix,node.stations);return[sample.at,current.name,current.key.slice(0,12),offset,orderLabels[order],prefixBytes,x.publicKeyPrefix,x.heardSecondsAgo,x.snr,resolution.state,resolution.matches.length,resolution.state==="unique"?resolution.matches[0].key:""].map(v=>csvField(String(v))).join(";")}),
   ].join("\r\n"),"text/csv;charset=utf-8")
  }
+ function allPagesJson(){
+  if(!current||!evidence)return;
+  download("meshcore-repeater-nachbarn-gesammelt.json",JSON.stringify({
+   version:1,source:"Mehrere manuell geladene lokale GET_NEIGHBOURS-Seiten",
+   repeater:{name:current.name,keyPrefix:current.key.slice(0,12)},
+   query:{order,orderLabel:orderLabels[order],prefixBytes,search:evidenceQuery,assignment:evidenceAssignment},
+   pages:evidence.pages,reportedTotal:evidence.reportedTotal,conflictingTotals:evidence.conflictingTotals,
+   overlappingPages:evidence.overlappingPages,discardedPages:evidence.discardedPages,
+   missingPositions:evidence.missing.map(g=>({from:g.from+1,to:g.to+1})),
+   completePositions:evidence.completePositions,filteredRows:evidenceRows.length,
+   neighbours:evidenceRows,
+   evidenceLimit:"Manuell geladene, zeitversetzte Einzelseiten, keine atomare Momentaufnahme, kein direkter Funklink, kein aktueller Online- oder Zustellnachweis.",
+  },null,2));
+ }
+ function allPagesCsv(){
+  if(!current||!evidence||!evidenceRows.length)return;
+  download("meshcore-repeater-nachbarn-gesammelt.csv",
+   localNeighbourEvidenceCsv(evidenceRows),"text/csv;charset=utf-8");
+ }
  function changeQuery(nextOrder:LocalNeighbourOrder,nextPrefix:number){
   setOrder(nextOrder);setPrefixBytes(nextPrefix);setOffset(0);setConfirmed(false);setNotice("");
  }
@@ -68,5 +92,46 @@ export function LocalNeighboursPanel({node,demo,onChooseRepeater}:{node:NodeClie
     <button type="button" onClick={json}>Diese Seite als JSON</button><button type="button" onClick={csv}>Diese Seite als CSV</button>
    </div>
   </>}
+  {current&&evidence&&evidence.pages>0&&<section aria-label="Seitenübergreifender Nachbarbericht">
+   <h3>Gesammelte Nachbarbelege aus geladenen Seiten</h3>
+   <p className="caption">Nur bereits manuell abgefragte, browserlokale Seiten zu <strong>{current.name||"diesem Repeater"}</strong>, Sortierung {orderLabels[order]} und {prefixBytes}-Byte-Präfix. Die Seiten wurden möglicherweise zu verschiedenen Zeitpunkten gemeldet. Eine vollständige Positionsliste wäre weder ein aktuelles Netzabbild noch ein Nachweis einer direkten Funkstrecke.</p>
+   <p role="status">{evidence.pages} gespeicherte Seiten · {evidence.rows.length} unterschiedliche Eintragspositionen · gemeldete Gesamtzahl: {evidence.reportedTotal??"widersprüchlich/unklar"}.</p>
+   {!evidence.completePositions&&<p className="caption">Unvollständiger oder zeitlich widersprüchlicher Bericht. Nicht geladene Positionen und geänderte Gesamtzahlen werden nicht als unbekannte Funkteilnehmer interpretiert.</p>}
+   {evidence.conflictingTotals&&<p role="status">Der Repeater meldete auf verschiedenen Seiten unterschiedliche Gesamtzahlen. Eine gemeinsame Gesamtaufnahme ist nicht möglich.</p>}
+   {evidence.overlappingPages&&<p role="status">Überlappende Seiten erkannt: Für doppelt geladene Positionen wird die zeitlich neueste Antwort gezeigt.</p>}
+   {evidence.discardedPages>0&&<p role="status">{evidence.discardedPages} ungültige oder über die 50-Seiten-Grenze hinausgehende Seiten nicht in die Zusammenfassung übernommen.</p>}
+   {evidence.missing.length>0&&<p className="caption">Nicht geladene Positionen: {evidence.missing.slice(0,8).map(g=>g.from+1===g.to+1?String(g.from+1):`${g.from+1}–${g.to+1}`).join(", ")}{evidence.missing.length>8?` und ${evidence.missing.length-8} weitere Bereiche`:""}.</p>}
+   <div className="actions">
+    <label>Nachbarpräfix oder lokaler Kontakt
+     <input aria-label="Geladene Nachbarbelege suchen" value={evidenceQuery} onChange={e=>setEvidenceQuery(e.target.value)} placeholder="Kennung oder Kontaktname"/>
+    </label>
+    <label>Lokale Zuordnung
+     <select aria-label="Nachbarbelege nach Zuordnung filtern" value={evidenceAssignment} onChange={e=>setEvidenceAssignment(e.target.value as "all"|NeighbourAssignment)}>
+      <option value="all">Alle Zuordnungen</option>
+      <option value="unique">Eindeutige lokale Kontakte</option>
+      <option value="ambiguous">Mehrdeutige Präfixe</option>
+      <option value="unknown">Keine lokale Zuordnung</option>
+      <option value="invalid">Ungültige Präfixe</option>
+     </select>
+    </label>
+   </div>
+   <p className="caption">Filter: {evidenceRows.length} von {evidence.rows.length} geladenen Positionen. Die Tabelle zeigt höchstens 100 Treffer; CSV und JSON enthalten alle {evidenceRows.length} gefilterten Positionen (maximal 1000). Jedes Ergebnis enthält seinen eigenen Abfragezeitpunkt.</p>
+   {evidenceRows.length>100&&<p role="status">Tabellenausschnitt bei 100 Treffern begrenzt. Für alle gefilterten Cache-Einträge den Export verwenden.</p>}
+   {visibleEvidence.length?<div className="table-wrap"><table>
+    <thead><tr><th>Position</th><th>Abfragezeit</th><th>Nachbarpräfix</th><th>Lokale Zuordnung</th><th>Alter laut Repeater</th><th>SNR</th></tr></thead>
+    <tbody>{visibleEvidence.map(row=>{
+     const match=row.assignment==="unique"?row.matches[0]:undefined;
+     return <tr key={row.position}><td>{row.position+1}</td><td>{new Date(row.at).toLocaleString("de-DE")}</td><td><code>{row.prefix}</code></td>
+      <td>{row.assignment==="ambiguous"?`mehrdeutig (${row.matches.length})`:row.assignment==="unknown"?"Kein vollständiger lokaler Kontakt":row.assignment==="invalid"?"Ungültiger Präfix":<>{match?.name||match?.key.slice(0,12)}{match?.type===2&&onChooseRepeater&&<><br/><button type="button" onClick={()=>onChooseRepeater(match.key)}>Repeater in Hoproute übernehmen</button></>}</>}</td>
+      <td>vor {row.heardSecondsAgo} Sek.</td><td>{row.snr} dB</td>
+     </tr>
+    } )}</tbody>
+   </table></div>:<p className="empty">Keine geladenen Nachbareinträge entsprechen dem Filter.</p>}
+   <div className="actions">
+    <button type="button" disabled={!evidenceRows.length} onClick={allPagesCsv}>Alle gefilterten Cache-Einträge als CSV</button>
+    <button type="button" onClick={allPagesJson}>Bericht mit Lücken und Zeitgrenzen als JSON</button>
+   </div>
+   <p className="caption">Keine automatische Funkabfrage, kein Upload, keine private Schlüssel- oder Nachrichtenübernahme. Vollständige öffentliche Kontaktkennungen und lokale Namen erscheinen im ausdrücklich ausgelösten Export nur bei vorhandener lokaler Zuordnung.</p>
+  </section>}
  </article>;
 }
