@@ -5,6 +5,7 @@ on:
       - assist/observer-complete-integration-20261028
     paths:
       - release/RC_VERSION
+      - .github/workflows/release-candidate.yml
 permissions:
   contents: write
 concurrency:
@@ -13,7 +14,7 @@ concurrency:
 jobs:
   verified-prerelease:
     name: Vollständiger Gate, fünf Archive und dauerhaftes GitHub-Pre-Release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:
       mariadb:

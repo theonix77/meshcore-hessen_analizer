@@ -10,6 +10,8 @@ Dieser **GitHub-Pre-Release** enthält die volle auf dem Entwicklungsbranch inte
 - `MeshCore-Analyzer-Backend-Linux-amd64.zip` und `MeshCore-Analyzer-Backend-Windows-amd64.zip` – alternativ passender Go-Backenddienst mit MariaDB.
 - `SHA256SUMS.txt` und `BITTE-LESEN.txt` – Integritätsprüfung, genaue Quellkennung und Einschränkungen.
 
+**CI-Plattform:** GitHub Actions `ubuntu-24.04` (festgesetzt, weil Playwright 1.56.1 auf dem zuvor automatisch gewählten Ubuntu 26.04 die Chromium-Installation verweigert). Die technische Einschränkung der Testumgebung bedeutet keine ungeprüfte Kompatibilitätszusage für das Zielsystem.
+
 ## Tatsächliche technische Prüfungen
 
 Das Release wird **nur erstellt, wenn im selben GitHub-Actions-Lauf** alle Pflichtschritte bestanden sind: `npm ci`, Vite-Produktions- und XAMPP-Builds, Vitest, npm-Audit, normale Desktop-/Mobil-Playwright-Tests, Go-Race-/Vet-/Vulnerability-Checks in isolierter MariaDB, echter Compose-MariaDB-TLS-/Backend-/Browser-REST-/WebSocket-Test, vollständiger Paketbau, Archivstruktur und `sha256sum -c` für alle fünf ZIPs. Eine grüne Workflow-Anzeige und die Assets sind Voraussetzung für eine Aussage über diesen Quellcommit.
