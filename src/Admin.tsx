@@ -2,6 +2,7 @@ import {compareDecimalReceiptIds} from "./decimalReceiptId";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
+import { ProtectedCentralSearch } from "./ProtectedCentralSearch";
 import { ObserverReceiptPanel } from "./ObserverReceiptPanel";
 import { ObserverHealthChecks } from "./ObserverHealthChecks";
 import type {NodeClient} from "./node";
@@ -75,7 +76,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     if(observerFilters.route_type&&String(event.route_type??"")!==observerFilters.route_type)return;
     if(observerFilters.scope_state&&(event.scope_state||"unscoped")!==observerFilters.scope_state)return;
     if(observerFilters.transport_code1&&(event.transport_code1||"")!==observerFilters.transport_code1.toLowerCase())return;
-    if(filterSearch&&![event.observer_id,event.region||"",event.packet_fingerprint].some(value=>value.toLowerCase().includes(filterSearch)))return;
+    // A live event omits signed names and full node/paket fingerprints. Do not mix approximate hits into the server-filtered history.
+    if(filterSearch)return;
     const record:ObserverObservation = {
       id:event.id, observer_id:event.observer_id, source_id:event.source_id||"", region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
@@ -506,6 +508,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <button className="primary" disabled={busy}>Sicher speichern</button>
         </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
         <h3>Interne Empfangsauswertung</h3>
+        <ProtectedCentralSearch />
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
         <ObserverSummary onOpenObservation={setSelectedReceiptId} />

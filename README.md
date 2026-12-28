@@ -4,7 +4,7 @@ Eine deutschsprachige, selbst hostbare Webanwendung zur Analyse von MeshCore-Fun
 
 ## Oberfläche
 
-Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten.
+Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten. Im geschützten Adminbereich verbindet eine zentrale Schnellsuche die serverseitig paginierten Empfangsbelege, signaturgeprüfte Node-Namen und exakte Paket-, Node- und Observer-Detailansichten.
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
@@ -26,7 +26,7 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Ic
 | --- | --- |
 | [![Schnellsuche](docs/images/design-20261228/schnellsuche-desktop.png)](docs/images/design-20261228/schnellsuche-desktop.png) | [![Routingdiagnose](docs/images/design-20261228/routingdiagnose-desktop.png)](docs/images/design-20261228/routingdiagnose-desktop.png) |
 
-**[Alle 49 Original-Screenshots – jedes Modul, Desktop/Mobil, hell/dunkel](docs/images/design-20261228/README.md)**. Die Bilder sind dauerhaft in diesem Branch gespeichert und stammen aus dem erfolgreichen [Design-Testlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für `6db7026914df8252f9106ce1866a1a0da26fff00`. Sie zeigen leere lokale Ansichten bzw. synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die manuelle visuelle Gesamtabnahme ist noch nicht bestätigt.
+**[Alle 51 Original-Screenshots – jedes Modul, Desktop/Mobil, hell/dunkel](docs/images/design-20261228/README.md)**. Die Bilder sind dauerhaft in diesem Branch gespeichert und stammen aus dem erfolgreichen [Design-Testlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842510) für `a016d30bb6020d29c0a49f08c3022474d1a2ac56`. Sie zeigen leere lokale Ansichten bzw. synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die manuelle visuelle Gesamtabnahme ist noch nicht bestätigt.
 
 ## Funktionsumfang des integrierten Entwicklungsstands
 
@@ -53,7 +53,7 @@ Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zu
 | Bereich | Funktionen |
 | --- | --- |
 | Ingest | Mehrbroker-MQTT über TLS, zugelassene Quellen, Schema-/Paketvalidierung, dedizierte Brokerkennung, serverseitige Persistenz; QoS-1-Bestätigung erst nach erfolgreicher Speicherung bzw. permanenter Validierungsablehnung; Empfangsbelege bleiben getrennt |
-| Live-Pakete | Admin-geschützter WebSocket, begrenztes Nachladen, Paginierung, Suche und Filter, Datenherkunft, Paketdetail, Empfangsperspektiven und Verknüpfungen zu Node, Observer, Pfad und Health Check |
+| Live-Pakete | Admin-geschützter WebSocket, begrenztes Nachladen, Paginierung, zentrale Schnellsuche und Filter, Datenherkunft, Paketdetail, Empfangsperspektiven und Verknüpfungen zu Node, Observer, Pfad und Health Check |
 | Nodes und Observer | Signaturgeprüfte ADVERT-Metadaten, pseudonyme Kennungen, Typ/Rolle, Aktivitäts-/Signalzeitreihen, ADVERT-Uhrdrift, Profile, Heatmap, Paket- und Pfadbelege, Beobachtervergleich und Empfangsregionen |
 | Netz-Explorer | Empfangs-Reach an belegten Observern/Regionen, bestätigte Stationspunkte, belegbasierte Pfad-/Nachbarschaftsansichten, Kollisionen/Mehrdeutigkeiten, Hash-/Hop-Analysen, Datensatzgrenzen und sichere Rückverknüpfung zum lokalen Hop-Test |
 | Statistik und Scope-Audit | Traffic, RSSI/SNR, Paket-/Routingtypen, Scope, Pfadlänge/Hashbreite, Empfangsvergleich und konservative Wiederholungskandidaten; Routenkatalog, Präfixmatrix, Clock-Diagnose, CSV-Exporte |
@@ -113,7 +113,7 @@ Für den XAMPP-Standardordner: `npm run build -- --mode xampp`. Nur den erzeugte
 ## Prüfstand und ausdrücklich offene Abnahmen
 
 - Erfolgreiches [vollständiges Release-Gate](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52286816578), Quellcommit `2354bec3`: vollständige Releaseprüfung inkl. Datenbank, TLS, Browser, Sicherheitsprüfungen und Paketbau.
-- Erfolgreiche [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065644) und [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für den zuletzt vollständig geprüften Programmstand `6db7026914df8252f9106ce1866a1a0da26fff00`: **384/384 Unit-Tests, 164/164 Playwright-Prüfungen, 4 TLS-/Browser-Integrationstests**, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore; npm- und Go-Sicherheitsprüfung ohne Befund. Der Designlauf erzeugte 49 Screenshots. [Paketbau des neuen Stands](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065496) erfolgreich: fünf Installationspakete und Prüfsummen; ein neuer dauerhafter Release wurde nicht veröffentlicht. Der nachfolgende REST-03-Code wird mit der erweiterten Browser-Prüfung erneut geprüft.
+- Erfolgreiche [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842511) und [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842510) für den zuletzt vollständig geprüften Programmstand `a016d30bb6020d29c0a49f08c3022474d1a2ac56`: **384/384 Unit-Tests, 164/164 Playwright-Prüfungen, 4 TLS-/Browser-Integrationstests**, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore; npm- und Go-Sicherheitsprüfung ohne Befund. Der Designlauf erzeugte 51 Screenshots. [Paketbau des neuen Stands](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842518) erfolgreich: fünf Installationspakete und Prüfsummen; ein neuer dauerhafter Release wurde nicht veröffentlicht. Der nachfolgende REST-02-Code wird mit neuen Backend-, Unit- und Browser-Prüfungen erneut geprüft.
 - Offen bleiben funktionsgenaue vollständige Soll-Ist-Parität, manuelle visuelle Gesamtabnahme, reale BLE-/USB-/Funkhardware, echte SMTP-Zustellung, produktive Mehrbroker-/Observerlast und KeyHelp-/XAMPP-Zielsystemabnahme. Der produktive Raspberry Pi mit Hessen-TestBot bleibt ausdrücklich unangetastet.
 - Keine vollständige Produktivfreigabe. [Draft-PR #7](https://github.com/theonix77/meshcore-hessen_analizer/pull/7) bleibt geöffnet und ungemergt.
 

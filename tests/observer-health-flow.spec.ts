@@ -262,3 +262,67 @@ test("Routingdiagnose führt Zielgruppenbefund und lokale Trace-Grenzen zusammen
  await panel.getByRole("button",{name:"Routingdiagnose schließen"}).click();
  await expect(panel).not.toBeVisible();
 });
+
+
+test("Geschützte zentrale Schnellsuche verbindet paginierte Empfangsbelege mit exakten Details",async({page},info)=>{
+ const at=new Date(Date.now()-60000).toISOString(),node="a".repeat(64),first="9007199254741100",cursor=(9007199254741100n-24n).toString();
+ const row=(i:number)=>({id:(9007199254741100n-BigInt(i)).toString(),observer_id:"HE-Search",region:"HE",received_at:at,packet_fingerprint:"0123456789abcdef",
+  ...(i===0?{advert_verified:true,advert_search_node_id:node,advert_name:"Verifizierter Testnode"}:i===1?{advert_verified:false,advert_search_node_id:"b".repeat(64),advert_name:"Unbestätigter Name",private_message:"Privater Inhalt"}:{})});
+ const requests:string[]=[];
+ await page.route("**/api/admin/**",async route=>{
+  const req=route.request(),u=new URL(req.url()),path=u.pathname;
+  if(req.method()!=="GET")requests.push(req.method()+" "+path);
+  let status=200;
+  let body:unknown;
+  if(path.endsWith("/observer/observations")&&u.searchParams.get("search_only")==="1"){
+   expect(u.searchParams.get("search")).toBe("Testnode");
+   expect(u.searchParams.get("limit")).toBe("25");
+   expect(u.searchParams.get("hours")).toBe("24");
+   if(u.searchParams.has("before")){
+    expect(u.searchParams.get("before")).toBe(cursor);
+    body={observations:[row(25)],has_more:false,next_cursor:""};
+   }else body={observations:Array.from({length:25},(_,i)=>row(i)),has_more:true,next_cursor:cursor};
+  }else if(/\/observer\/(node|detail|receipts)$/.test(path)){
+   // The existing detail views handle service errors. Here verify that the
+   // central search uses exact server targets, not shortened hashes or labels.
+   status=503;body={};
+  }else body=path.endsWith("/session")?{status:"authenticated",csrf:"c".repeat(64),role:"admin"}:
+   path.endsWith("/profile")?{email:"admin@example.invalid",role:"admin"}:
+   path.endsWith("/observer/health-checks")?{health_checks:[]}:
+   path.endsWith("/observer/mhc-sessions")?{sessions:[],has_more:false,next_cursor:"0"}:
+   path.endsWith("/observer/health-targets")?{targets:[]}:
+   path.endsWith("/observer/observations")?{observations:[],series:[],retention_days:30,has_more:false,next_cursor:""}:
+   path.endsWith("/observer/network")?mockNetwork:path.endsWith("/config")?mockConfig:
+   path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[]}:
+   path.endsWith("/audit")?{events:[]}:path.endsWith("/accounts")?{accounts:[]}:path.endsWith("/invitations")?{invitations:[]}:
+   path.endsWith("/security-alerts")?{alerts:[]}:path.endsWith("/backups")?{status:"not_configured",backups:[]}:{status:"ok"};
+  await route.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
+ });
+ await page.goto("/#Administration");
+ await page.getByRole("button",{name:"MQTT & Observer"}).click();
+ await page.getByRole("button",{name:"Zentrale Schnellsuche öffnen"}).click();
+ const panel=page.getByRole("region",{name:"Geschützte zentrale Schnellsuche"});
+ await panel.getByLabel("Suchbegriff").fill("Testnode");
+ await panel.getByRole("button",{name:"Empfangsbelege suchen"}).click();
+ await expect(panel.getByRole("table",{name:"Zentrale Suchbelege"}).getByRole("row")).toHaveCount(26);
+ await expect(panel.getByText("Verifizierter Testnode")).toBeVisible();
+ await expect(panel).not.toContainText("Unbestätigter Name");
+ await expect(panel).not.toContainText("Privater Inhalt");
+ await expect(panel.getByRole("button",{name:"Node aus Suchbeleg #"+(9007199254741100n-1n).toString()+" öffnen"})).toHaveCount(0);
+ await panel.screenshot({path:"test-results/zentrale-schnellsuche-"+info.project.name+".png"});
+ const receipt=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/receipts")&&new URL(r.url()).searchParams.get("id")===first);
+ await panel.getByRole("button",{name:"Suchbeleg #"+first+" öffnen"}).click();await receipt;
+ await panel.getByRole("button",{name:"Vergleich schließen"}).click();
+ const observer=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/detail")&&new URL(r.url()).searchParams.get("id")==="HE-Search"&&new URL(r.url()).searchParams.get("region")==="HE");
+ await panel.getByRole("button",{name:"Observer HE-Search aus Suchbeleg #"+first+" öffnen"}).click();await observer;
+ await panel.getByRole("region",{name:"Observer-Detail HE-Search"}).getByRole("button",{name:"Schließen",exact:true}).click();
+ const detail=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/node")&&new URL(r.url()).searchParams.get("id")===node);
+ await panel.getByRole("button",{name:"Node aus Suchbeleg #"+first+" öffnen"}).click();await detail;
+ await panel.getByRole("region",{name:"Knotendetail "+node}).getByRole("button",{name:"Schließen",exact:true}).click();
+ await panel.getByRole("button",{name:"Weitere Suchbelege laden"}).click();
+ await expect(panel.getByRole("table",{name:"Zentrale Suchbelege"}).getByRole("row")).toHaveCount(27);
+ await expect(panel.getByRole("button",{name:"Weitere Suchbelege laden"})).toHaveCount(0);
+ expect(requests).toEqual([]);
+ await page.getByRole("button",{name:"Zentrale Schnellsuche schließen"}).click();
+ await expect(panel).toHaveCount(0);
+});

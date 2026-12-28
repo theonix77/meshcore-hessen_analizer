@@ -45,6 +45,9 @@ type observerObservation struct {
 	TraceTag       *uint32  `json:"trace_tag,omitempty"`
 	PathHashes     []string `json:"path_hashes,omitempty"`
 	AdvertNodeID   string   `json:"advert_node_id,omitempty"`
+	AdvertVerified bool     `json:"advert_verified,omitempty"`
+	AdvertSearchNodeID string `json:"advert_search_node_id,omitempty"`
+	AdvertName string `json:"advert_name,omitempty"`
 	AdvertRole     *uint8   `json:"advert_role,omitempty"`
 	TransportCode1 string   `json:"transport_code1,omitempty"`
 	TransportCode2 string   `json:"transport_code2,omitempty"`
@@ -414,8 +417,19 @@ func nilIfEmpty(value string) any {
 	return value
 }
 
-func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adminSession) {
+func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess adminSession) {
+	if sess.role != "admin" {
+		http.Error(w, "Nicht berechtigt", http.StatusForbidden)
+		return
+	}
 	q := r.URL.Query()
+	searchOnly := q.Get("search_only") == "1"
+	if searchOnly && strings.TrimSpace(q.Get("search")) == "" {
+		http.Error(w, "Suchbegriff erforderlich", 400)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
 	limit := 100
 	if raw := q.Get("limit"); raw != "" {
 		parsed, parseErr := strconv.Atoi(raw)
@@ -493,8 +507,8 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 			http.Error(w, "Ungültige Suche", 400)
 			return
 		}
-		conditions = append(conditions, `(LOCATE(?,LOWER(o.observer_id))>0 OR LOCATE(?,LOWER(o.region_code))>0 OR LOCATE(?,LOWER(HEX(o.packet_fingerprint)))=1 OR LOCATE(?,LOWER(HEX(o.advert_node_hash)))=1)`)
-		args = append(args, search, search, search, search)
+		conditions = append(conditions, `(LOCATE(?,LOWER(o.observer_id))>0 OR LOCATE(?,LOWER(o.region_code))>0 OR LOCATE(?,LOWER(HEX(o.packet_fingerprint)))=1 OR LOCATE(?,LOWER(HEX(o.advert_node_hash)))=1 OR (o.advert_verified=TRUE AND LOCATE(?,LOWER(COALESCE(o.advert_name,'')))>0))`)
+		args = append(args, search, search, search, search, search)
 	}
 	where := " WHERE " + strings.Join(conditions, " AND ")
 	listWhere, listArgs := where, append([]any(nil), args...)
@@ -508,8 +522,8 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		listArgs = append(listArgs, before)
 	}
 	listArgs = append(listArgs, limit+1)
-	rows, err := s.adminDB().QueryContext(r.Context(), `SELECT o.id,o.observer_id,o.source_id,o.region_code,o.received_at,o.reported_at,
-	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,HEX(o.transport_code1),HEX(o.transport_code2),o.scope_state,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.rssi,o.snr,o.raw_bytes,
+	rows, err := s.adminDB().QueryContext(ctx, `SELECT o.id,o.observer_id,o.source_id,o.region_code,o.received_at,o.reported_at,
+	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,HEX(o.transport_code1),HEX(o.transport_code2),o.scope_state,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.advert_verified,o.advert_name,o.rssi,o.snr,o.raw_bytes,
  (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
 	 FROM observer_observations o`+listWhere+` ORDER BY o.id DESC LIMIT ?`, listArgs...)
 	if err != nil {
@@ -526,9 +540,10 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		var version, packetType, routeType, hashSize, hopCount, traceTag, advertRole sql.NullInt64
 		var code1, code2 sql.NullString
 		var pathJSON []byte
-		var advertHash sql.NullString
+		var advertHash, advertName sql.NullString
+		var advertVerified sql.NullBool
 		var rssi, snr sql.NullFloat64
-		if err = rows.Scan(&observationID, &item.ObserverID, &item.SourceID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
+		if err = rows.Scan(&observationID, &item.ObserverID, &item.SourceID, &item.Region, &received, &reported, &item.Fingerprint, &version, &packetType, &routeType, &code1, &code2, &item.ScopeState, &hashSize, &hopCount, &traceTag, &pathJSON, &advertHash, &advertRole, &advertVerified, &advertName, &rssi, &snr, &item.RawBytes, &item.SeenBy); err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
@@ -556,6 +571,12 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 		if advertHash.Valid && len(advertHash.String) >= 16 {
 			item.AdvertNodeID = strings.ToLower(advertHash.String[:16])
 		}
+		// Full SHA-256 pseudonym only from a signature-verified ADVERT; never a routing prefix or public key.
+		if advertVerified.Valid && advertVerified.Bool && advertHash.Valid && len(advertHash.String) == 64 {
+			item.AdvertVerified = true
+			item.AdvertSearchNodeID = strings.ToLower(advertHash.String)
+			item.AdvertName = advertName.String
+		}
 		item.AdvertRole=sqlByteOrNil(advertRole)
 		if rssi.Valid {
 			item.RSSI = &rssi.Float64
@@ -578,33 +599,35 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, _ adm
 	if hasMore && len(items) > 0 {
 		nextCursor = items[len(items)-1].ID
 	}
-	seriesRows, err := s.adminDB().QueryContext(r.Context(), `SELECT DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT o.observer_id),AVG(o.rssi),AVG(o.snr) FROM observer_observations o`+where+` GROUP BY 1 ORDER BY 1`, args...)
-	if err != nil {
-		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
-		return
-	}
-	defer seriesRows.Close()
 	series := make([]observerSeriesPoint, 0)
-	for seriesRows.Next() {
-		var p observerSeriesPoint
-		var ar, as sql.NullFloat64
-		if err = seriesRows.Scan(&p.Bucket, &p.Packets, &p.Observers, &ar, &as); err != nil {
+	if !searchOnly {
+		seriesRows, err := s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT o.observer_id),AVG(o.rssi),AVG(o.snr) FROM observer_observations o`+where+` GROUP BY 1 ORDER BY 1`, args...)
+		if err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
 			return
 		}
-		if ar.Valid {
-			p.AverageRSSI = &ar.Float64
+		defer seriesRows.Close()
+		for seriesRows.Next() {
+			var p observerSeriesPoint
+			var ar, as sql.NullFloat64
+			if err = seriesRows.Scan(&p.Bucket, &p.Packets, &p.Observers, &ar, &as); err != nil {
+				http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
+				return
+			}
+			if ar.Valid {
+				p.AverageRSSI = &ar.Float64
+			}
+			if as.Valid {
+				p.AverageSNR = &as.Float64
+			}
+			series = append(series, p)
 		}
-		if as.Valid {
-			p.AverageSNR = &as.Float64
+		if seriesRows.Err() != nil {
+			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
+			return
 		}
-		series = append(series, p)
-	}
-	if seriesRows.Err() != nil {
-		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
-		return
 	}
 	retention := 30
-	_ = s.adminDB().QueryRowContext(r.Context(), "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
+	_ = s.adminDB().QueryRowContext(ctx, "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
 	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

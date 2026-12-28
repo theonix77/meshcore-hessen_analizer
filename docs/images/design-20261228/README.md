@@ -1,6 +1,6 @@
 # Oberflächenaufnahmen – 28.12.2026
 
-Die 49 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52347065505](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für Commit `6db7026914df8252f9106ce1866a1a0da26fff00`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
+Die 51 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52348842510](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842510) für Commit `a016d30bb6020d29c0a49f08c3022474d1a2ac56`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
 
 ## Dashboard
 
@@ -78,3 +78,6 @@ Die 49 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf
 
 - [Schnellsuche mit synthetischem Paketreffer](schnellsuche-desktop.png)
 - [Routingdiagnose für die gewählte Zielgruppe](routingdiagnose-desktop.png)
+
+- [MHC-Zielkatalog](mhc-zielkatalog-desktop.png)
+- [MHC-Ersatztest](mhc-ersatztest-desktop.png)

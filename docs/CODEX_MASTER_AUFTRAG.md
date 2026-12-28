@@ -58,3 +58,5 @@ Lies jetzt die oben genannten Dateien, entscheide dokumentiert zwischen vorhande
 Verbindlich zusätzlich zur Integrationsmatrix: [konkrete Restlücken und Abnahmegrenzen](RESTLUECKEN_R1.md). Insbesondere tatsächlich fehlende zulässige Codepfade für geschützte zentrale Schnellsuche und HMAC-MHC-Zielauswahl/Wechsel vor verwertbaren Messungen weiter programmieren. Eine grüne CI, ein Designlauf oder ein Releasekandidat ersetzt keinen funktionsgenauen Originalvergleich. Weiterhin ausschließlich der vorhandene Draft-PR #7 und die Betreiber-, Datenschutz- und Lizenzgrenzen.
 
 REST-03 ist um den vorhandenen geschützten Zielkatalog und eine unabhängige Ersatztest-Vorbereitung erweitert; die neue Testsuite ist auszuführen. Die alte Sitzung wird bewusst nicht rückwirkend verändert oder ohne Klick gestoppt. REST-02 bleibt als konkrete Codearbeit offen.
+
+REST-03 (Zielkatalog und unabhängiger Ersatztest) technisch geprüft; REST-02 (zentrale geschützte Suche über Empfangsbelege und exakte Detailverknüpfungen) implementiert, neue Prüfungen ausführen. Die übrigen Daten-/Funktions- und Paritätsgrenzen stehen weiterhin in der Restlückenliste.

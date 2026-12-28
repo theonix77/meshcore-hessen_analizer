@@ -323,3 +323,45 @@ func TestObserverHistoryLiteralHashSearchDoesNotInterpretSQLWildcards(t *testing
   }
  }
 }
+
+func TestCentralSearchSignedNamesAndExactPseudonyms(t *testing.T) {
+ db,s:=fixture(t)
+ suffix,_:=randomHex(8)
+ observer:="search-origin-"+suffix
+ node:=sha256.Sum256([]byte("signed-node-"+suffix))
+ forged:=sha256.Sum256([]byte("unverified-node-"+suffix))
+ name:="SearchNode-"+suffix
+ fingerprint:=sha256.Sum256([]byte("search-packet-"+suffix))
+ for i,x:=range []struct{verified bool; hash [32]byte}{{true,node},{false,forged}}{
+  _,err:=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes,advert_node_hash,advert_verified,advert_name) VALUES(?,'HE','internal',?,?,24,?,?,?)`,observer,time.Now().UTC().Add(-time.Duration(i)*time.Second),fingerprint[:],x.hash[:],x.verified,name)
+  if err!=nil{t.Fatal(err)}
+ }
+ t.Cleanup(func(){_,_=db.db.Exec("DELETE FROM observer_observations WHERE observer_id=?",observer)})
+ query:=func(term string) []observerObservation{
+  w:=httptest.NewRecorder()
+  r:=httptest.NewRequest("GET","/api/admin/observer/observations?hours=1&limit=25&search_only=1&search="+term,nil)
+  s.observerAnalytics(w,r,adminSession{role:"admin"})
+  if w.Code!=200 {t.Fatalf("central search HTTP %d: %s",w.Code,w.Body.String())}
+  var data struct{Observations []observerObservation;Series []observerSeriesPoint}
+  if err:=json.Unmarshal(w.Body.Bytes(),&data);err!=nil{t.Fatal(err)}
+  if len(data.Series)!=0 {t.Fatal("unneeded aggregate returned by quick search")}
+  return data.Observations
+ }
+ rows:=query(name)
+ if len(rows)!=1||!rows[0].AdvertVerified||rows[0].AdvertSearchNodeID!=hex.EncodeToString(node[:])||rows[0].AdvertName!=name{
+  t.Fatalf("signed-name lookup returned incorrect evidence: %+v",rows)
+ }
+ rows=query(hex.EncodeToString(forged[:]))
+ if len(rows)!=1||rows[0].AdvertVerified||rows[0].AdvertSearchNodeID!=""||rows[0].AdvertName!=""{
+  t.Fatalf("unverified identity escaped evidence boundary: %+v",rows)
+ }
+ rows=query(hex.EncodeToString(node[:]))
+ if len(rows)!=1||rows[0].AdvertSearchNodeID!=hex.EncodeToString(node[:]){t.Fatalf("exact pseudonym lookup failed: %+v",rows)}
+}
+func TestCentralSearchRequiresAdminAndExplicitTerm(t *testing.T){
+ for _,x:=range []struct{role string;code int}{{"auditor",403},{"admin",400}}{
+  w:=httptest.NewRecorder()
+  (&server{}).observerAnalytics(w,httptest.NewRequest("GET","/api/admin/observer/observations?search_only=1",nil),adminSession{role:x.role})
+  if w.Code!=x.code{t.Fatalf("role %s got %d want %d",x.role,w.Code,x.code)}
+ }
+}
