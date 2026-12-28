@@ -1,0 +1,8 @@
+{
+  "name": "meshcore-health-check-mit-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/mesh-health-core.test.js"
+  }
+}
