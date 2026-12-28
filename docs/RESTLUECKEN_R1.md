@@ -51,3 +51,9 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 
 - `f8e4e352bb1a2651b489a3b6c37eb18678a82bf8`: Suche nach Observer-Kennung, Sortierung nach Beobachtungszeit, Empfangsanzahl oder Kennung, sichtbare und ausgeblendete Auswahlzahlen sowie Rücksetzen der Auswahl in `ObserverHealthTargets.tsx`. Auswahl bleibt explizit und auf zehn begrenzt; Suche wirkt nur auf die höchstens 50 geladenen Kandidaten. Keine geografische Zuordnung oder automatische Funkaktion. Eigenimplementierung.
 - Build, Regressionstest und visuelle Abnahme ausstehend; REST-05 bleibt offen.
+
+### Designweiterentwicklung
+
+- `02467334fb5dd9a8715c0d1abd187b17d269ee20`: gemeinsames Stylesheet `src/style.css` für beide bestehenden Themes weiterentwickelt. Markenakzent, Überschriftenhierarchie, kompaktere Filter und Kennzahlen, Tabellen, Mehrfachauswahl, dunkle Karten-Tooltips sowie responsive Desktop-/Mobilabstände angepasst.
+- Gestaltungsziel: professionelle technische Arbeitsoberfläche mit vorhandener MeshCore-Hessen-Farbpalette, ohne dekorative Effekte oder neue externe UI-Abhängigkeiten. Keine Änderung der Berechtigungen oder Fachlogik.
+- Visuelle Abnahme, Kontrastprüfung im gerenderten Kontext, Browserregression und aktuelle Screenshots für README noch ausstehend. CSS-Commit allein ist kein Nachweis einer vollständigen Designabnahme.
