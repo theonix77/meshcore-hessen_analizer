@@ -60,3 +60,5 @@ Verbindlich zusätzlich zur Integrationsmatrix: [konkrete Restlücken und Abnahm
 REST-03 ist um den vorhandenen geschützten Zielkatalog und eine unabhängige Ersatztest-Vorbereitung erweitert; die neue Testsuite ist auszuführen. Die alte Sitzung wird bewusst nicht rückwirkend verändert oder ohne Klick gestoppt. REST-02 bleibt als konkrete Codearbeit offen.
 
 REST-03 (Zielkatalog und unabhängiger Ersatztest) technisch geprüft; REST-02 (zentrale geschützte Suche über Empfangsbelege und exakte Detailverknüpfungen) implementiert, neue Prüfungen ausführen. Die übrigen Daten-/Funktions- und Paritätsgrenzen stehen weiterhin in der Restlückenliste.
+
+REST-02 und REST-03 sind im Quellcommit `a144806f2700c4738453034febda84ace24dc8ac` technisch bestätigt. Die verbleibenden Daten- und Funktionsparitätsgrenzen, ausstehende Hardware-/Produktivabnahmen sowie die Fortsetzungsaufgaben stehen in RESTLUECKEN_R1.md; kein Merge oder produktiver Start.

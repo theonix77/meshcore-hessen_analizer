@@ -109,3 +109,8 @@ Weder Commitzahl noch neue Dokumentation noch UI-Anzahl beweisen Vollständigkei
 Wenn alle zulässigen Datenwege vollständig sind, zu den über GitHub möglichen Test-, Sicherheits- und Installationsprüfungen übergehen. Erkannte Probleme beheben und die Prüfung fortsetzen. Abschließend einen funktionsweisen Soll-Ist-Nachweis mit Originalquellen, Analyzer-Codepfaden, Commitbelegen, tatsächlich ausgeführten Tests und getrennt gekennzeichneten externen Abnahmen erstellen.
 
 **JETZT UNMITTELBAR IM BESTEHENDEN PR #7 WEITERARBEITEN. NICHT NACH EINEM EINZELNEN MODUL ODER EINER WEITEREN ZWISCHENMELDUNG ALS FERTIG ERKLÄREN.**
+
+
+## Fortgeschriebener Referenzabgleich – 28.12.2026
+
+Die pauschale Funktionsgruppen-Zusammenfassung vom 31.10.2026 ist kein Nachweis vollständiger Unterfunktionsparität. Die erneute Quellprüfung führte zur verbindlichen [Restlückenliste](RESTLUECKEN_R1.md). Lokale RX-Hash-/Signalstatistik mit Einzelbelegen, lokale Schnellsuche, geschützte Routingdiagnose, direkte MHC-Zielauswahl und unabhängiger Ersatztest sowie zentrale Suche über tatsächliche MariaDB-Empfangsbelege wurden ergänzt. REST-02 und REST-03 sind im beschriebenen Freigabeumfang technisch geprüft. Die noch fehlenden autorisierten Scope-Deklarationsdaten, Radio-/Airtime-Parameter, verifizierten Observerstandorte, ungeklärte SDK-Polyline-Kodierung und explizite Freigabe für automatische Funkwiederholungen werden nicht als implementiert ausgegeben. Der vollständige Originalablaufvergleich und externe Abnahmen bleiben offen. [Aktueller Testnachweis](TESTS.md) und [61 gerenderte Aufnahmen](images/design-20261228/README.md).

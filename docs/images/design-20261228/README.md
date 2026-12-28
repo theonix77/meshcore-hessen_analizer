@@ -1,6 +1,6 @@
 # Oberflächenaufnahmen – 28.12.2026
 
-Die 51 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52348842510](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842510) für Commit `a016d30bb6020d29c0a49f08c3022474d1a2ac56`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
+Die 61 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52351838797](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838797) für Commit `a144806f2700c4738453034febda84ace24dc8ac`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
 
 ## Dashboard
 
@@ -79,5 +79,23 @@ Die 51 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf
 - [Schnellsuche mit synthetischem Paketreffer](schnellsuche-desktop.png)
 - [Routingdiagnose für die gewählte Zielgruppe](routingdiagnose-desktop.png)
 
-- [MHC-Zielkatalog](mhc-zielkatalog-desktop.png)
-- [MHC-Ersatztest](mhc-ersatztest-desktop.png)
+
+### MHC-Zielkatalog
+
+| Desktop hell | Desktop dunkel | Mobil hell | Mobil dunkel |
+| --- | --- | --- | --- |
+| [![MHC-Zielkatalog, Desktop hell](mhc-zielkatalog-desktop.png)](mhc-zielkatalog-desktop.png) | [![MHC-Zielkatalog, Desktop dunkel](mhc-zielkatalog-desktop-dark.png)](mhc-zielkatalog-desktop-dark.png) | [![MHC-Zielkatalog, Mobil hell](mhc-zielkatalog-mobile.png)](mhc-zielkatalog-mobile.png) | [![MHC-Zielkatalog, Mobil dunkel](mhc-zielkatalog-mobile-dark.png)](mhc-zielkatalog-mobile-dark.png) |
+
+
+### MHC-Ersatztest
+
+| Desktop hell | Desktop dunkel | Mobil hell | Mobil dunkel |
+| --- | --- | --- | --- |
+| [![MHC-Ersatztest, Desktop hell](mhc-ersatztest-desktop.png)](mhc-ersatztest-desktop.png) | [![MHC-Ersatztest, Desktop dunkel](mhc-ersatztest-desktop-dark.png)](mhc-ersatztest-desktop-dark.png) | [![MHC-Ersatztest, Mobil hell](mhc-ersatztest-mobile.png)](mhc-ersatztest-mobile.png) | [![MHC-Ersatztest, Mobil dunkel](mhc-ersatztest-mobile-dark.png)](mhc-ersatztest-mobile-dark.png) |
+
+
+### Geschützte zentrale Schnellsuche
+
+| Desktop hell | Desktop dunkel | Mobil hell | Mobil dunkel |
+| --- | --- | --- | --- |
+| [![Geschützte zentrale Schnellsuche, Desktop hell](zentrale-schnellsuche-desktop.png)](zentrale-schnellsuche-desktop.png) | [![Geschützte zentrale Schnellsuche, Desktop dunkel](zentrale-schnellsuche-desktop-dark.png)](zentrale-schnellsuche-desktop-dark.png) | [![Geschützte zentrale Schnellsuche, Mobil hell](zentrale-schnellsuche-mobile.png)](zentrale-schnellsuche-mobile.png) | [![Geschützte zentrale Schnellsuche, Mobil dunkel](zentrale-schnellsuche-mobile-dark.png)](zentrale-schnellsuche-mobile-dark.png) |
