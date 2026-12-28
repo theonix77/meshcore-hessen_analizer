@@ -353,3 +353,39 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
 
 .health-targets-table { min-width: 430px; }
 .health-targets-table th { overflow-wrap: normal; word-break: normal; }
+
+/* MeshCore Hessen analyst workspace: restrained surfaces, compact controls,
+   clear hierarchy; existing light/dark tokens remain the source of truth. */
+:root { --radius: 5px; --space: 16px; }
+.brand { border-left: 3px solid var(--accent-ink); padding-left: 10px; }
+.heading { border-bottom: 1px solid var(--outline); margin-bottom: var(--space); }
+.panel > :is(h2,h3):first-child { padding-bottom: 10px; border-bottom: 1px solid var(--outline); }
+.panel .panel { background: var(--surface); }
+.filters { background: var(--surface); border: 0; border-bottom: 1px solid var(--outline); border-radius: 0; padding: 8px 0 12px; }
+.metric strong { letter-spacing: -.035em; }
+.metric small { min-height: 0; }
+.metric { justify-content: flex-start; }
+.table-wrap { border-radius: 3px; }
+thead th { font-size: .79rem; letter-spacing: .01em; }
+tbody tr:nth-child(even) { background: var(--surface); }
+tbody tr:hover { background: var(--hover); }
+select[multiple] { width: 100%; min-height: 140px; padding: 5px; }
+select[multiple] option { padding: 5px 8px; }
+:root[data-theme="dark"] .leaflet-tooltip { background: var(--card); color: var(--ink); border-color: var(--outline); }
+@media (min-width: 1251px) {
+  .shell { grid-template-columns: 232px minmax(0,1fr); }
+  .shell > aside { padding-top: 20px; gap: 20px; }
+  main { padding-inline: clamp(20px,2vw,36px); }
+  .app-toolbar { min-height: 54px; }
+  .heading { padding: 18px 0 14px; }
+  .panel { padding: 16px; }
+  .metrics-panel { padding: 0; }
+  .metric { padding: 12px 16px; }
+}
+@media (max-width: 720px) {
+  :root { --space: 12px; }
+  .brand { padding-left: 8px; }
+  .heading { padding-bottom: 10px; }
+  .filters { padding: 6px 0 10px; }
+  .panel > :is(h2,h3):first-child { padding-bottom: 8px; }
+}
