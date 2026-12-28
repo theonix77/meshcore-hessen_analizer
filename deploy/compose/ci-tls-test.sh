@@ -46,8 +46,11 @@ openssl verify -CAfile .local-compose-tls/ca.crt -verify_hostname db \
 # Never weaken the regular frontend/backend CI checks.
 docker compose -p "$PROJECT" config --quiet
 docker compose -p "$PROJECT" up --build --detach --wait db backend
-curl --fail --silent --show-error --retry 12 --retry-connrefused \
-  --retry-delay 2 --max-time 10 http://127.0.0.1:8081/api/health >/dev/null
+# The Docker port proxy can briefly reset an idempotent health GET even
+# after the container healthcheck is green. Retry within a strict time box;
+# a real failing health endpoint still fails the job.
+curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-all-errors \
+  --retry-delay 2 --retry-max-time 35 --max-time 10 http://127.0.0.1:8081/api/health >/dev/null
 docker compose -p "$PROJECT" --profile tls-test run --rm tls-test
 # No API mocks: use a real Chromium UI through the Vite /api and /ws proxy
 # to the still-running TLS-backed Go/MariaDB Compose service.

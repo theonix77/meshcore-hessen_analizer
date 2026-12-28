@@ -74,9 +74,9 @@ function SearchPanel(){
  }
  const openPacket=(id:string)=>{if(validReceipt(id))setDetail({kind:"packet",id});};
  const openNode=(id:string)=>{if(nodeID.test(id))setDetail({kind:"node",id});};
- return <section className="panel" aria-label="Geschützte zentrale Schnellsuche">
+ return <section className="panel central-search-panel" aria-label="Geschützte zentrale Schnellsuche">
   <h4>Zentrale Schnellsuche</h4>
-  <form className="admin-form" onSubmit={submit}>
+  <form className="admin-form central-search-form" onSubmit={submit}>
    <label>Suchbegriff<input value={term} maxLength={64} required onChange={e=>setTerm(e.target.value)} placeholder="Paketfingerabdruck, Observer, Region oder verifizierter Node-Name"/></label>
    <label>Suchzeitraum<select value={hours} onChange={e=>setHours(Number(e.target.value))}><option value={1}>1 Stunde</option><option value={24}>24 Stunden</option><option value={168}>7 Tage</option><option value={720}>30 Tage</option></select></label>
    <button type="submit" className="primary" disabled={!term.trim()}>Empfangsbelege suchen</button>
@@ -84,7 +84,7 @@ function SearchPanel(){
   <p className="caption">Serverseitige Suche ausschließlich in gespeicherten Empfangsmetadaten; Namen nur aus signaturgeprüften ADVERTs. Die Ergebnisse sind Empfangsbelege, keine eindeutigen Funkstrecken oder Zustellnachweise.</p>
   {status&&<p role="status">{status}</p>}
   {submitted&&<p>{rows.length} geladene Belege für „{submitted.term}“ · {submitted.hours} h</p>}
-  {rows.length>0&&<div className="table-wrap"><table aria-label="Zentrale Suchbelege"><thead><tr><th>Empfangen</th><th>Paketbeleg</th><th>Observer / Region</th><th>Signaturgeprüfter Node</th></tr></thead><tbody>
+  {rows.length>0&&<div className="table-wrap"><table className="central-search-table" aria-label="Zentrale Suchbelege"><thead><tr><th>Empfangen</th><th>Paketbeleg</th><th>Observer / Region</th><th>Signaturgeprüfter Node</th></tr></thead><tbody>
   {rows.map(row=><tr key={row.id}><td>{new Date(row.received_at).toLocaleString("de-DE")}</td>
    <td><code>{row.packet_fingerprint}</code><br/><button type="button" onClick={()=>openPacket(row.id)} aria-label={"Suchbeleg #"+row.id+" öffnen"}>Paketdetails</button></td>
    <td>{row.observer_id}{row.region&&" · "+row.region}<br/>{observerID.test(row.observer_id)&&regionID.test(row.region)&&<button type="button" onClick={()=>setDetail({kind:"observer",id:row.observer_id,region:row.region})} aria-label={"Observer "+row.observer_id+" aus Suchbeleg #"+row.id+" öffnen"}>Observer-Details</button>}</td>

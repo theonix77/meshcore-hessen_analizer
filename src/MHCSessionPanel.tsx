@@ -191,10 +191,10 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   }catch(e){setNotice(e instanceof Error?e.message:String(e))}
   finally{setBusy(false)}
  }
- return <section className="panel" aria-label="Autorisierter Mesh Health Check">
+ return <section className="panel mhc-session-panel" aria-label="Autorisierter Mesh Health Check">
   <h4>Mesh Health Check – automatischer Beobachterabgleich</h4>
   <p className="caption">Nur für einen eigenen, ausdrücklich freigegebenen privaten Testkanal; der allgemeine Public-Kanal sowie all-zero-Schlüssel sind gesperrt. Nach dem Start wird die zufällige MHC-Kennung manuell über den eigenen Companion gesendet. Der Analyzer ordnet ausschließlich bei gültigem Kanal-HMAC und exakter Testkennung tatsächlich empfangene MQTT-Pakete zu. Keine Schlüssel, entschlüsselten Nachrichten oder fremden Inhalte werden gespeichert. Maximal zehn Minuten aktiv, höchstens vier parallele Tests.</p>
-  <div className="admin-form">
+  <div className="admin-form mhc-security-form">
    <h5>1. Sicherheitsbestätigung</h5>
    <p className="caption">Vor jeder Testsitzung sind wie bei der MQTT-Konfiguration erneut Admin-Passwort und der E-Mail-Einmalcode erforderlich. Der Nachweis wird nach genau einem Start verbraucht.</p>
    {proofPhase==="password"&&<div className="actions">
@@ -213,7 +213,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   {preparedReplacement&&<p className="caption" role="status">Neue Sitzung mit neuer Testkennung vorbereiten. Der bisherige Empfangsnachweis bleibt unverändert; ein aktiver früherer Test läuft bis zum Ablauf oder ausdrücklichen Stoppen weiter.</p>}
   <button ref={targetControl} type="button" aria-expanded={showTargetCatalog} disabled={busy} onClick={()=>setShowTargetCatalog(value=>!value)}>{showTargetCatalog?"Observer-Zielkatalog schließen":"MHC-Ziel-Observer aus Katalog auswählen"}</button>
   {showTargetCatalog&&<ObserverHealthTargets onSelect={ids=>{setTargets(ids.join(","));setShowTargetCatalog(false);setNotice("Ausgewählte Observer in die MHC-Zielgruppe übernommen. Noch kein Test gestartet.");targetControl.current?.focus();}}/>}
-  <form className="admin-form" onSubmit={e=>void start(e)} autoComplete="off">
+  <form className="admin-form mhc-start-form" onSubmit={e=>void start(e)} autoComplete="off">
    <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
    <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
    <label>Geheimnis des eigenen Testkanals (32 Hexzeichen bei üblichen Companion-Kanälen; 64 bei 256-Bit-Sonderkanälen)
@@ -221,7 +221,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
      minLength={32} maxLength={64} pattern="(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})" required
      value={secret} onChange={e=>setSecret(e.target.value)}/>
    </label>
-   <label><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
+   <label className="mhc-confirm"><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
     Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten berechtigt und starte den Test ausdrücklich.
    </label>
    <button type="submit" className="primary" disabled={busy||proofPhase!=="ready"||!authorized||(secret.length!==32&&secret.length!==64)||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
@@ -241,7 +241,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
         {node.channels.filter(c=>c.name).map(c=><option key={c.index} value={c.index}>{c.index}: {c.name}</option>)}
        </select>
       </label>
-      <label><input type="checkbox" checked={radioConfirm} onChange={e=>setRadioConfirm(e.target.checked)}/>
+      <label className="mhc-confirm"><input type="checkbox" checked={radioConfirm} onChange={e=>setRadioConfirm(e.target.checked)}/>
        Ich habe den eigenen Kanal geprüft und bestätige den einmaligen Funkversand dieser MHC-Kennung.
       </label>
       <button type="button" disabled={devicePending||node.busy||!localChannel||!radioConfirm||sentSession===active.id||Date.now()>=Date.parse(active.ends_at)}
@@ -257,7 +257,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    {historyTruncated&&<p className="caption" role="status">Weitere ältere Testsitzungen vorhanden. Die aktuelle Seite enthält maximal 30 vollständig ausgewertete Testberichte.</p>}
    {historyTruncated&&<button type="button" disabled={busy} onClick={()=>void loadOlder()}>Ältere MHC-Tests laden</button>}
    {historyExpanded&&<button type="button" disabled={busy} onClick={()=>void refresh()}>Zur neuesten MHC-Testübersicht</button>}
-   <div className="table-wrap"><table aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppen-Empfang</th><th>Observer-Nachweise</th><th>Öffentliche Pfadbelege</th><th>Aktion</th></tr></thead>
+   <div className="table-wrap"><table className="mhc-history-table" aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppe</th><th>Observer-Nachweise</th><th>Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
     <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="stopped"?"Manuell abgebrochen":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
@@ -270,7 +270,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
     <td>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</td>
-    <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>} {item.status==="listening"&&item.receipts===0&&<button type="button" disabled={busy} onClick={()=>prepareReplacement(item)}>Ersatztest mit neuer Zielgruppe vorbereiten</button>}</td>
+    <td className="mhc-history-actions"><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>} {item.status==="listening"&&item.receipts===0&&<button type="button" disabled={busy} onClick={()=>prepareReplacement(item)} aria-label="Ersatztest mit neuer Zielgruppe vorbereiten">Ersatztest vorbereiten</button>}</td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>
   </>}

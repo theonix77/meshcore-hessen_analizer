@@ -319,3 +319,34 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
   .local-search-dialog { padding: 12px; }
   .search-result { grid-template-columns: minmax(0,1fr); gap: 3px; }
 }
+
+
+/* Compact analyst workflows: align controls, preserve readable table headers
+   and keep horizontal overflow inside the evidence table on narrow screens. */
+.mhc-session-panel .mhc-security-form { max-width: none; gap: 8px; margin-bottom: 16px; }
+.mhc-session-panel .mhc-security-form > :is(h5,p,.actions) { margin: 0; }
+.mhc-session-panel > h5 { margin: 16px 0 8px; }
+.mhc-session-panel .mhc-security-form .actions { margin: 0; }
+.mhc-session-panel .mhc-start-form { max-width: none; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 12px; }
+.mhc-session-panel .mhc-start-form > :nth-child(n+3) { grid-column: 1 / -1; }
+.mhc-session-panel .mhc-start-form > button { justify-self: start; }
+.mhc-session-panel .mhc-confirm { flex-direction: row; align-items: flex-start; gap: 9px; }
+.mhc-session-panel .mhc-confirm input { margin-top: 2px; }
+.mhc-session-panel .mhc-history-table { min-width: 1040px; }
+.mhc-session-panel .mhc-history-table :is(th,td) { overflow-wrap: normal; word-break: normal; }
+.mhc-session-panel .mhc-history-table th { white-space: normal; }
+.mhc-session-panel .mhc-history-table td { overflow-wrap: break-word; }
+.mhc-session-panel .mhc-history-table td:nth-child(1) { min-width: 110px; }
+.mhc-session-panel .mhc-history-table td:nth-child(2) { min-width: 132px; }
+.mhc-session-panel .mhc-history-table td:nth-child(3) { min-width: 104px; }
+.mhc-session-panel .mhc-history-table td:nth-child(5) { min-width: 150px; }
+.mhc-session-panel .mhc-history-table td:nth-child(6) { min-width: 142px; }
+.mhc-session-panel .mhc-history-actions { min-width: 132px; }
+.mhc-session-panel .mhc-history-actions button { margin: 0 4px 4px 0; }
+.central-search-panel .central-search-form { max-width: none; grid-template-columns: minmax(0,1fr) minmax(125px,175px) auto; align-items: end; }
+.central-search-panel .central-search-table { min-width: 670px; }
+.central-search-panel .central-search-table th { overflow-wrap: normal; }
+@media (max-width: 700px) {
+  .mhc-session-panel .mhc-start-form, .central-search-panel .central-search-form { grid-template-columns: minmax(0,1fr); }
+  .mhc-session-panel .mhc-start-form > button { justify-self: stretch; }
+}

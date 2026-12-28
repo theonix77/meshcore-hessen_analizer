@@ -1,4 +1,15 @@
-import {expect,test}from "@playwright/test";
+import {expect,test,type Page,type Locator,type TestInfo}from "@playwright/test";
+
+async function captureAnalystPanel(page:Page,panel:Locator,info:TestInfo,name:string){
+ await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+ expect(await panel.evaluate(el=>{const box=el.getBoundingClientRect();return box.width<=innerWidth+1&&Array.from(el.querySelectorAll(".table-wrap")).every(table=>table.getBoundingClientRect().right<=box.right+1);})).toBe(true);
+ await panel.screenshot({path:`test-results/${name}-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+ await panel.screenshot({path:`test-results/${name}-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+}
 
 const mockNetwork={
  source:"authorized_observer_public_metadata",window_hours:24,nodes:[],edges:[],routes:[],collisions:[],truncated:false,
@@ -180,7 +191,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await widget.getByLabel("Region aus MQTT (optional)").fill("HE");
  await widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"}).check();
  await widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"}).check();
- await widget.screenshot({path:"test-results/mhc-zielkatalog-"+info.project.name+".png"});
+ await captureAnalystPanel(page,widget,info,"mhc-zielkatalog");
  await widget.getByRole("button",{name:"Diese 2 ausgewählten Observer als Zielgruppe übernehmen"}).click();
  await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);
  await expect(widget.getByLabel("Ziel-Observer (kommagetrennt)")).toHaveValue("HE-A,HE-B");
@@ -196,11 +207,11 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(widget.getByLabel("Eigenes MHC-Testkanalgeheimnis")).toHaveValue("");
  await expect(widget.getByRole("button",{name:"Autorisierte MHC-Testsitzung starten"})).toBeDisabled();
  await expect(widget.getByLabel("MHC-Admin-Passwort")).toBeVisible();
- await widget.screenshot({path:"test-results/mhc-ersatztest-"+info.project.name+".png"});
  expect(startCalls).toBe(1);expect(stepUpCalls).toBe(1);expect(stopped).toBe(false);
  await widget.getByLabel("Region aus MQTT (optional)").fill("HE");
  await widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"}).check();
- await widget.getByRole("button",{name:"Diese 1 ausgewählten Observer als Zielgruppe übernehmen"}).click();
+ await captureAnalystPanel(page,widget,info,"mhc-ersatztest");
+ await widget.getByRole("button",{name:"Diesen ausgewählten Observer als Zielgruppe übernehmen"}).click();
  await expect(widget.getByLabel("Ziel-Observer (kommagetrennt)")).toHaveValue("HE-B");
  await widget.getByLabel("MHC-Admin-Passwort").fill("test-password");
  await widget.getByRole("button",{name:"Bestätigungscode anfordern"}).click();
@@ -309,9 +320,9 @@ test("Geschützte zentrale Schnellsuche verbindet paginierte Empfangsbelege mit 
  await expect(panel).not.toContainText("Unbestätigter Name");
  await expect(panel).not.toContainText("Privater Inhalt");
  await expect(panel.getByRole("button",{name:"Node aus Suchbeleg #"+(9007199254741100n-1n).toString()+" öffnen"})).toHaveCount(0);
- await panel.screenshot({path:"test-results/zentrale-schnellsuche-"+info.project.name+".png"});
+ await captureAnalystPanel(page,panel,info,"zentrale-schnellsuche");
  const receipt=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/receipts")&&new URL(r.url()).searchParams.get("id")===first);
- await panel.getByRole("button",{name:"Suchbeleg #"+first+" öffnen"}).click();await receipt;
+ await panel.getByRole("button",{name:"Suchbeleg #"+first+" öffnen",exact:true}).click();await receipt;
  await panel.getByRole("button",{name:"Vergleich schließen"}).click();
  const observer=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/detail")&&new URL(r.url()).searchParams.get("id")==="HE-Search"&&new URL(r.url()).searchParams.get("region")==="HE");
  await panel.getByRole("button",{name:"Observer HE-Search aus Suchbeleg #"+first+" öffnen"}).click();await observer;

@@ -37,12 +37,12 @@ jobs:
           cp test-results/routingdiagnose-desktop.png review-images/
       - name: MHC-Zielkatalog und Ersatztest mit Test-Fixtures
         run: |
-          npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Autorisierter MHC: Passwort'
-          cp test-results/mhc-zielkatalog-desktop.png test-results/mhc-ersatztest-desktop.png review-images/
+          npx playwright test tests/observer-health-flow.spec.ts -g 'Autorisierter MHC: Passwort'
+          cp test-results/mhc-zielkatalog-*.png test-results/mhc-ersatztest-*.png review-images/
       - name: Zentrale Schnellsuche mit synthetischen Testbelegen
         run: |
-          npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Geschützte zentrale Schnellsuche'
-          cp test-results/zentrale-schnellsuche-desktop.png review-images/
+          npx playwright test tests/observer-health-flow.spec.ts -g 'Geschützte zentrale Schnellsuche'
+          cp test-results/zentrale-schnellsuche-*.png review-images/
       - name: Screenshot-Dateien
         run: find review-images -type f -name '*.png' -print
       - uses: actions/upload-artifact@v4
