@@ -38,3 +38,11 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - Commit `c03be8f7eecb08b771186475b41f7574004897d6`: `src/ObserverSummary.tsx` um kombinierbare Suche nach Scope-Zustand, Transportcode und Routingtyp sowie Trefferanzeige erweitert. Der bestehende Audit-CSV-Export verwendet die gefilterten Scope-Profile. Eigenimplementierung ohne Fremdcodeübernahme.
 - REST-01 bleibt teilweise offen: autorisierte deklarierte Konfiguration und verifizierte Repeater-Zuordnung fehlen weiterhin. Die Suche erfasst nur geladene, gegebenenfalls begrenzte Aggregate.
 - Build, Browserregression und visuelle Abnahme für diesen neuen Commit noch nicht ausgeführt; frühere Testergebnisse gelten nicht als Nachweis für die Änderung.
+
+### Weitere Umsetzung: lokaler Routing-Mehrfachvergleich
+
+- `fee164a04511c982bf21dbff60b8df57f780400a`: Mehrfachauswertung ausdrücklich ausgewählter Paketbeobachtungen mit getrennten Ergebniszahlen und bestehenden Herkunfts-/Datenschutzgrenzen.
+- `762c1a543d0af8ad1b60ad138160ec8717b7cab9`: Unit-Testfälle für Ergebniszahlen, ungültige Header, leere Auswahl und Ausschluss privater Texte ergänzt.
+- `dc80d733ad13a08a4a0cb9b962336182939a799e`: Integration in RoutingBaselinePanel mit Mehrfachauswahl, Ergebnisübersicht, Zurücksetzen und lokalem JSON-Export. Nur im aktuellen Filter verfügbare Beobachtungen werden ausgewertet.
+- Eigenimplementierung; keine Fremdcodeübernahme, keine Serverübertragung, keine Funkaktion. Keine automatische Repeater-Zuordnung. REST-01 bleibt teilweise offen, insbesondere zentrale deklarierte Konfiguration und verifizierte Zuordnung.
+- Build, Testausführung und visuelle Prüfung stehen für diese Änderungen noch aus.
