@@ -31,3 +31,10 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - Vollständige manuelle visuelle Abnahme aller Ansichten und unterstützten Bildschirmgrößen sowie vollständiger Quellen-/Pflichtenheft-Paritätsnachweis.
 
 **Weiterarbeitsregel:** REST-02 (zentrale geschützte Suche) und REST-03 (Zielkatalog und unabhängiger Ersatztest) sind im technisch geprüften Stand implementiert. Die tatsächliche Gesamtparität und externe Abnahme bleiben offen.  REST-01, REST-04 und REST-05 benötigen eine tatsächlich zulässige Datengrundlage; Funktionen ohne reale Daten dürfen nicht als verifiziert ausgegeben werden.
+
+## Weiterarbeit am 28.12.2026
+
+- Bestehende Scope-Aggregation und lokalen Routing-Soll-Ist-Vergleich eingelesen.
+- Commit `c03be8f7eecb08b771186475b41f7574004897d6`: `src/ObserverSummary.tsx` um kombinierbare Suche nach Scope-Zustand, Transportcode und Routingtyp sowie Trefferanzeige erweitert. Der bestehende Audit-CSV-Export verwendet die gefilterten Scope-Profile. Eigenimplementierung ohne Fremdcodeübernahme.
+- REST-01 bleibt teilweise offen: autorisierte deklarierte Konfiguration und verifizierte Repeater-Zuordnung fehlen weiterhin. Die Suche erfasst nur geladene, gegebenenfalls begrenzte Aggregate.
+- Build, Browserregression und visuelle Abnahme für diesen neuen Commit noch nicht ausgeführt; frühere Testergebnisse gelten nicht als Nachweis für die Änderung.
