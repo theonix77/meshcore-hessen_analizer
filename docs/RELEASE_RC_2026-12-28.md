@@ -1,6 +1,6 @@
 # MeshCore Hessen Analyzer – technischer Integrations-Releasekandidat (28.12.2026)
 
-**Stand:** Integrierter Draft-PR #7 auf `assist/observer-complete-integration-20261028`, einschließlich der zuletzt neu eingebauten seitenübergreifenden lokalen Repeater-Nachbaranalyse. Der Pre-Release wird ausschließlich nach erfolgreichem vollständigem GitHub-Release-Gate aus dem **exakten Quellcommit** erstellt.
+**Stand:** Integrierter Draft-PR #7 auf `assist/observer-complete-integration-20261028`, einschließlich der seitenübergreifenden lokalen Repeater-Nachbaranalyse und des separat bestätigten Routing-Soll-Ist-Vergleichs. Der Pre-Release wird ausschließlich nach erfolgreichem vollständigem GitHub-Release-Gate aus dem **exakten Quellcommit** erstellt.
 
 ## Die fünf alternativen Installationspakete
 
@@ -17,6 +17,8 @@ Alle fünf ZIPs sind alternative Teile/Varianten **derselben** Webanwendung, kei
 Eine gemeinsame React-/Go-/MariaDB-Anwendung: lokaler Companion über ausdrücklich freigegebenes BLE/USB, manuelle Hop-/Trace-Tests, Empfangsmonitor, belegbasierte Routing-/Hashanalyse, Testhistorie, sichere Berichte und geschützter Backend-/Admin-/Observerbereich. Der Observer-/MQTT-Dienst bleibt standardmäßig deaktiviert und darf nur mit vollständiger Admin- und Step-up-Prüfung bewusst aktiviert werden. Sechs Referenzbereiche dienen als **Funktionsvorbilder**; deren Quellcode wird aus Lizenz-/Datenschutzgründen nicht ungeprüft zusammenkopiert.
 
 **Neue Nachbaranalyse:** Mehrere bereits manuell abgefragte `GET_NEIGHBOURS`-Seiten können browserlokal gemeinsam durchsucht und gefiltert werden. Der Bericht weist widersprüchliche Gesamtzahlen, fehlende Positionen, Überlappungen und Präfixkollisionen aus. CSV-/JSON-Export nur auf ausdrückliche Aktion. Keine automatische Funkübertragung, keine Aussage über direkte Funkstrecken oder tatsächlichen Online-Status.
+
+**ROUTE-05:** Im vorhandenen Bereich „Regionen & Routing“ können berechtigt separat erfasste Sollwerte (Routingart, numerischer Scope-Code, optional Pfadbreite und -Hashfolge) mit einem bewusst ausgewählten, gefilterten Paket verglichen werden. Version-1-Header werden mit derselben vorhandenen Metadatenvalidierung geprüft; andere Pfadsemantik oder Hashbreite wird nicht als vergleichbare Folge behandelt. Importierte Beobachtungen bleiben als solche gekennzeichnet. Die Angaben verbleiben in der lokalen Ansicht, der JSON-Export ist ausdrücklich auszulösen. Kein Geräte- oder Serverkonfigurationsschreibzugriff, kein Nachweis einer tatsächlichen Weiterleitung oder eines Fehlers. Primärquelle: [offizielle Paketstruktur](https://github.com/meshcore-dev/MeshCore/blob/81dbae592ffad40b4212bc0b37e82b38da08f4bc/docs/packet_format.md). Implementierung: `src/routingBaseline.ts`, `src/RoutingBaselinePanel.tsx` und `src/main.tsx`; Unit- und Browserregressionen liegen vor, Ausführung erst durch die Prüfläufe nachzuweisen.
 
 ## Verbindlicher Test- und Sicherheitsnachweis für diesen Release
 

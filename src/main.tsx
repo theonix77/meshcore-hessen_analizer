@@ -32,6 +32,7 @@ import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
 import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
+import { RoutingBaselinePanel } from "./RoutingBaselinePanel";
 import { payloadTypeMeaning } from "./protocol";
 import { publicPacketMetadata } from "./privacy";
 import { AdminPanel } from "./Admin";
@@ -836,6 +837,7 @@ function App() {
               </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
               <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
+            <RoutingBaselinePanel records={filteredRoutingObservations} />
             <LiteScopeHashMatrix stations={node.stations} onChooseRepeater={key => {
               const station=node.stations.find(station => station.key.toLowerCase() === key);
               if (station) choose(station);

@@ -890,3 +890,39 @@ test("Hop-Test integriert eine durchsuchbare Repeaterauswahl und lokale Trace-Vo
   await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("Wähle mindestens einen Ziel-Repeater");
   await expect(page.getByRole("button", { name: "Einzeltest senden" })).toBeDisabled();
 });
+
+test("ROUTE-05: Sollwerte separat erfassen, bewusst mit einem Import vergleichen und exportieren", async ({page}) => {
+  await page.goto("/#Paketmonitor");
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+    name:"route05.json", mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({version:1,events:[{
+      at:new Date().toISOString(),type:"Empfang",source:"Lokaler Companion",detail:"PRIVATE_MARKER",
+      packet:{route:"Transport-Flood",type:4,version:1,width:2,hashes:["aabb","ccdd"],scopes:[4660,0],payloadBytes:1}
+    }]}))
+  });
+  await page.getByRole("navigation").getByRole("link",{name:"Regionen & Routing",exact:true}).click();
+  const panel=page.getByRole("article",{name:"Routing-Soll-Ist-Vergleich"});
+  await panel.getByLabel("Erwartete Routingart").selectOption("Transport-Flood");
+  await panel.getByLabel("Erwarteter Scope-Code (dezimal)").fill("4660");
+  await panel.getByLabel("Erwartete Pfad-Hashfolge vergleichen").check();
+  await panel.getByLabel("Erwartete Hashbreite").selectOption("2");
+  await panel.getByLabel("Erwartete Pfad-Hashes (Hex, durch Leerzeichen getrennt)").fill("aabb ccdd");
+  await expect(panel.getByRole("button",{name:"Sollangaben übernehmen"})).toBeDisabled();
+  await panel.getByLabel("Ich bin zur Nutzung dieser separat erfassten Sollangaben berechtigt.").check();
+  await panel.getByRole("button",{name:"Sollangaben übernehmen"}).click();
+  await panel.getByLabel("Beobachtetes Paket auswählen").selectOption({index:1});
+  await expect(panel.getByText("Importiert (nicht live verifiziert)",{exact:false}).filter({hasText:"Datenherkunft:"})).toBeVisible();
+  await expect(panel.getByRole("cell",{name:"Gleich",exact:true})).toHaveCount(4);
+  const pending=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Vergleich als JSON exportieren"}).click();
+  const stream=await (await pending).createReadStream();
+  let output="";
+  for await (const part of stream) output+=part.toString();
+  expect(JSON.parse(output).provenance).toBe("imported");
+  expect(output).not.toContain("PRIVATE_MARKER");
+  await panel.getByLabel("Erwarteter Scope-Code (dezimal)").fill("12");
+  await expect(panel.getByRole("button",{name:"Vergleich als JSON exportieren"})).toHaveCount(0);
+  await panel.getByRole("button",{name:"Sollangaben übernehmen"}).click();
+  await panel.getByLabel("Beobachtetes Paket auswählen").selectOption({index:1});
+  await expect(panel.getByRole("row").filter({hasText:"Scope-Code (Transportcode 1)"})).toContainText("Abweichend");
+});
