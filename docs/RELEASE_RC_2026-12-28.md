@@ -29,3 +29,7 @@ Dieser Release wird nur automatisch veröffentlicht, wenn **im selben GitHub-Act
 Folgende externe Nachweise fehlen: tatsächliches BLE-/USB-Companion-Gerät und realer Funk-/Traceverkehr, produktive Mehrbroker-MQTT-/Observerlast, SMTP-Einmalcodezustellung an echte Postfächer, KeyHelp/Apache/TLS-Installation im Zielsystem und die optionale Raspberry-Pi-/Hessen-TestBot-Gatewayintegration (gemäß bisheriger Freigabe zurückgestellt). Die vollständige Funktionsparität aller zulässigen Referenzfunktionen ist nicht allein durch grüne CI beweisbar.
 
 Historische Releases, produktive Webseiten, Pi, TestBot, bestehende Datenbanken und `main` wurden durch diesen Release **nicht verändert**. PR #7 bleibt gemäß verbindlicher Vorgabe Draft.
+
+## Sicherheitsaktualisierung
+
+Der erste wieder tatsächlich ausgeführte Release-Lauf am 28.12.2026 bestätigte die Frontend-Builds und 372/372 Unit-Tests (83 Dateien), stoppte jedoch berechtigt beim npm-Audit wegen GHSA-p4f5-76q4-ffq7. Vite wurde gezielt von 7.3.7 auf 7.3.8 aktualisiert. Der Lockfile-Patch inklusive Registry-Integritätswert wurde in einem isolierten GitHub-Runner durch npm selbst erzeugt; dessen Audit meldete 0 Schwachstellen. Alle obligatorischen Release-Prüfungen werden für den aktualisierten Quellstand erneut ausgeführt und nicht durch diesen Einzeltest ersetzt.
