@@ -181,3 +181,49 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(widget).not.toContainText("Aktive, nur für diese Sitzung sichtbare Testkennung");
  expect(stopped).toBe(true);
 });
+
+test("Routingdiagnose führt Zielgruppenbefund und lokale Trace-Grenzen zusammen",async({page},info)=>{
+ const at=new Date(Date.now()-60000).toISOString();
+ const item={id:"health-test",label:"Synthetische Zielgruppe",starts_at:new Date(Date.now()-120000).toISOString(),ends_at:at,created_at:at,status:"beobachtet",trace_tag:12,
+  expected_observers:["HE-PRIVATE-A","HE-PRIVATE-B"],observers:[
+   {observer_id:"HE-PRIVATE-A",receipts:2,status:"beobachtet",first_seen:at},
+   {observer_id:"HE-PRIVATE-B",receipts:0,status:"nicht beobachtet"},
+   {observer_id:"OTHER-PRIVATE",receipts:1,status:"beobachtet",first_seen:at}
+  ],paths:[{path:["ab","cd"],receipts:1,observers:1}],routing_evidence:"Synthetischer Pfadbeleg"};
+ const writes:string[]=[];
+ await page.route("**/api/admin/**",async route=>{
+  const req=route.request(),path=new URL(req.url()).pathname;
+  if(req.method()==="POST")writes.push(path);
+  const body=path.endsWith("/session")?{status:"authenticated",csrf:"c".repeat(64),role:"admin"}:
+  path.endsWith("/profile")?{email:"admin@example.invalid",role:"admin"}:
+  path.endsWith("/observer/health-checks")?{health_checks:[item]}:
+  path.endsWith("/observer/health-targets")?{targets:[]}:
+  path.endsWith("/observer/observations")?{observations:[],series:[],retention_days:30,has_more:false,next_cursor:""}:
+  path.endsWith("/observer/network")?mockNetwork:path.endsWith("/config")?mockConfig:
+  path.endsWith("/observer/summary")?{source:"admin_observer_metadata",window_hours:24,total_observations:0,unique_observers:0,observers:[],hourly:[],packet_types:[],shared_observations:[],diagnostics:[],scope_profiles:[],observer_packet_profiles:[],path_profiles:[],repeat_candidates:[],trace_profiles:[]}:
+  path.endsWith("/audit")?{events:[]}:path.endsWith("/accounts")?{accounts:[]}:path.endsWith("/invitations")?{invitations:[]}:
+  path.endsWith("/security-alerts")?{alerts:[]}:path.endsWith("/backups")?{status:"not_configured",backups:[]}:{status:"ok"};
+  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(body)});
+ });
+ await page.goto("/#Administration");
+ await page.getByRole("button",{name:"MQTT & Observer"}).click();
+ await page.getByRole("button",{name:"Routingdiagnose öffnen"}).click();
+ const panel=page.getByRole("region",{name:"Routingdiagnose für die gewählte Zielgruppe"});
+ await expect(panel).toBeVisible();
+ await expect(panel).toContainText("1 von 2 ausgewählten Ziel-Observern mit zugeordnetem Empfang; 1 nicht beobachtet");
+ await expect(panel).toContainText("Kein ausdrücklich zugeordneter lokaler Trace-Beleg");
+ await expect(panel).toContainText("Weitere empfangende Observer");
+ const downloaded=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Aggregierten Diagnosebericht als JSON exportieren"}).click();
+ const file=await downloaded;
+ let data="";const stream=await file.createReadStream();
+ for await(const part of stream)data+=part.toString();
+ const report=JSON.parse(data);
+ expect(report.targets).toEqual({total:2,observed:1,notObserved:1,undetermined:0});
+ expect(report.otherObserved).toBe(1);
+ expect(data).not.toContain("PRIVATE");
+ expect(writes).toEqual([]);
+ await page.screenshot({path:"test-results/routingdiagnose-"+info.project.name+".png",fullPage:true});
+ await panel.getByRole("button",{name:"Routingdiagnose schließen"}).click();
+ await expect(panel).not.toBeVisible();
+});

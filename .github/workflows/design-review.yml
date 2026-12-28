@@ -25,12 +25,16 @@ jobs:
       - run: mkdir review-images && cp -r test-results/design review-images/
       - name: Gefüllte synthetische Ansichten
         run: |
-          npx playwright test tests/browser.spec.ts --project=desktop -g 'Administration verlangt Code|Historie zeigt belastbaren SNR-Vergleich|Paketmonitor filtert Import'
-          cp test-results/admin-synthetisch-desktop.png test-results/trace-vergleich-desktop.png test-results/monitor-filter-desktop.png review-images/
+          npx playwright test tests/browser.spec.ts --project=desktop -g 'Administration verlangt Code|Historie zeigt belastbaren SNR-Vergleich|Paketmonitor filtert Import|Lokale Schnellsuche verzahnt'
+          cp test-results/admin-synthetisch-desktop.png test-results/trace-vergleich-desktop.png test-results/monitor-filter-desktop.png test-results/schnellsuche-desktop.png review-images/
       - name: Geschützte Analyseansichten mit Test-Fixtures
         run: |
           npx playwright test tests/observer-summary.spec.ts -g 'Geschützte Analyseansichten'
           cp test-results/observer-summary-*.png test-results/observer-network-*.png review-images/
+      - name: Routingdiagnose mit synthetischen Zielbelegen
+        run: |
+          npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Routingdiagnose führt'
+          cp test-results/routingdiagnose-desktop.png review-images/
       - name: Screenshot-Dateien
         run: find review-images -type f -name '*.png' -print
       - uses: actions/upload-artifact@v4
