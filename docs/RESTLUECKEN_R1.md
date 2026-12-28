@@ -64,3 +64,9 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - `db4e7d2ebf4073a8925056b4bd936342283fe075`: kompakte Navigation mit grüner aktiver Umrandung und Statusbereich.
 - `224a92f9110293418eb28bafd78bfcdd50b3c808`, `d3aa4bd8a36aebe4bc12526e322d5c7d4b7e7ae1`: lokale Trace-Karte mit grünen statt blauen belegten Abschnitten, aktualisierter Legende und themeabhängigem dezentem Leuchteffekt. Keine Live-Animation implementiert, keine Änderung der Belegprüfung.
 - Build, Browser-Tests, visuelle Abnahme, Logo/Versionsintegration und vollständige Live-Hop-Animation weiterhin offen.
+
+### Weitere Kartenintegration
+
+- `95dd104948edf05c798f4dfc64205339a371efd6`: Auswahl einzelner validierter historischer Trace-Antworten auf der bestehenden Stationskarte. Keine automatische Funkaktion, keine neuen Standortannahmen.
+- `82b5dd1f54b1108ea06d488e4cca43edf00052fa`: statische Hervorhebung ausgewählter Trace-Abschnitte in beiden Themes.
+- Live-Animation, zeitgetreue Wiedergabe, Browser-/Buildprüfung und visuelle Abnahme weiterhin offen. Logo-Dateien vom Betreiber bereitgestellt, binärer Transfer ins Repository noch nicht erfolgt.
