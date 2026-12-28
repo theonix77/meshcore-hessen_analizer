@@ -17,6 +17,20 @@ for (const [view, filename] of views) {
       await expect(page.getByRole("navigation").locator("svg")).toHaveCount(8);
       // A wide data table may scroll in its own container, never the whole page.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (view === "Regionen & Routing") {
+        const checkbox = page.getByLabel("Erwartete Pfad-Hashfolge vergleichen");
+        const box = await checkbox.boundingBox();
+        expect(box?.width).toBeLessThan(30);
+        const labelBox = await checkbox.locator("..").boundingBox();
+        expect(labelBox?.height).toBeLessThan(105);
+      }
+      if (view === "Hop-Test" && info.project.name === "desktop") {
+        const status = await page.getByRole("region", {name:"Lokaler Verbindungsstatus"}).boundingBox();
+        const route = await page.getByRole("heading", {name:"Route zusammenstellen"}).boundingBox();
+        const map = await page.getByRole("heading", {name:"Geplante Route"}).boundingBox();
+        expect(status!.width).toBeGreaterThan(900);
+        expect(Math.abs(route!.y-map!.y)).toBeLessThan(5);
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({path: `test-results/design/${filename}-${info.project.name}-${theme}.png`,fullPage:true,animations:"disabled"});
     });

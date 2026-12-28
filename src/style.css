@@ -67,7 +67,7 @@ button, .button {
   gap: 7px; min-height: 38px; padding: 8px 13px;
   border: 1px solid var(--outline); border-radius: var(--radius);
   background: var(--button); color: var(--ink); cursor: pointer;
-  font-size: .87rem; line-height: 1.35; font-weight: 550; text-align: center;
+  font-size: .87rem; line-height: 1.35; font-weight: 500; text-align: center;
   max-width: 100%; overflow-wrap: anywhere;
 }
 button:disabled { opacity: .53; cursor: not-allowed; }
@@ -80,7 +80,7 @@ button[aria-pressed="true"] { border-color: var(--accent-ink); background: var(-
 input, select, textarea {
   background: var(--field); border: 1px solid var(--outline);
   border-radius: var(--radius); color: var(--ink); padding: 8px 10px;
-  min-height: 38px; min-width: 0; max-width: 100%; font-size: .9rem;
+  min-height: 38px; min-width: 0; max-width: 100%; font-size: .9rem; font-weight: 400;
 }
 textarea { width: 100%; min-height: 105px; resize: vertical; }
 input[type="file"] { width: 100%; padding: 6px; }
@@ -89,7 +89,7 @@ input::file-selector-button {
   border-radius: 4px; padding: 5px 8px; margin-right: 8px; font: inherit; cursor: pointer;
 }
 input[type="checkbox"], input[type="radio"] { min-height: auto; accent-color: var(--accent-ink); width: 17px; height: 17px; flex: 0 0 auto; }
-label { display: flex; flex-direction: column; gap: 5px; font-size: .86rem; font-weight: 550; min-width: 0; }
+label { display: flex; flex-direction: column; gap: 5px; font-size: .86rem; font-weight: 500; min-width: 0; }
 h1, h2, h3, h4 { line-height: 1.3; overflow-wrap: anywhere; }
 h1 { font-size: clamp(1.55rem, 2.4vw, 2rem); letter-spacing: -.025em; margin: 0; font-weight: 680; }
 h2 { font-size: 1.12rem; margin: 0 0 12px; font-weight: 680; }
@@ -114,10 +114,10 @@ nav { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 nav a {
   display: flex; align-items: center; gap: 10px; padding: 9px 10px;
   border: 1px solid transparent; border-left: 3px solid transparent; border-radius: 4px;
-  color: var(--muted); font-size: .88rem; font-weight: 500; min-height: 42px;
+  color: var(--muted); font-size: .86rem; font-weight: 500; min-height: 42px;
 }
 nav a:hover { background: var(--hover); color: var(--ink); }
-nav a[aria-current="page"] { color: var(--accent-ink); background: var(--sidebar-active); border-left-color: var(--accent-ink); font-weight: 650; }
+nav a[aria-current="page"] { color: var(--accent-ink); background: var(--sidebar-active); border-left-color: var(--accent-ink); font-weight: 600; }
 .nav-icon { width: 19px; height: 19px; flex: 0 0 19px; }
 .sidebar-foot { margin-top: auto; border-top: 1px solid var(--outline); padding: 13px 10px 3px; font-size: .78rem; color: var(--muted); }
 .sidebar-label { display: block; color: var(--subtle); margin-bottom: 5px; }
@@ -169,9 +169,16 @@ main:focus { outline: none; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-bar a { background: var(--card); color: var(--ink); }
 .actions, .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; margin: 12px 0; }
 .filters { align-items: end; background: var(--table-head); border: 1px solid var(--outline); border-radius: 5px; padding: 12px; }
-.filters label { flex: 1 1 180px; min-width: 0; max-width: 100%; }
-.filters :is(input,select) { width: 100%; min-width: 0; }
+.filters label { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+.filters :is(input:not([type="checkbox"]):not([type="radio"]), select) { width: 100%; min-width: 0; }
 .check { flex-direction: row; align-items: center; line-height: 1.5; }
+.filters .check { align-self: center; }
+.filters .check input { width: 17px; min-width: 17px; max-width: 17px; }
+.contact-search { width: min(100%, 340px); }
+.hop-layout > .connection-status { grid-column: 1 / -1; margin-bottom: 0; }
+.hop-layout { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }
+.hop-layout > article > select[aria-label="Repeater auswählen"] { width: 100%; margin: 8px 0 12px; }
+form > .check { margin: 10px 0; }
 .station { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 11px 0; border-bottom: 1px solid var(--outline); }
 .station > div { flex: 1 1 180px; min-width: 0; }
 .station small { display: block; margin-top: 4px; }
@@ -222,6 +229,7 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
   .shell { grid-template-columns: 200px minmax(0,1fr); }
   main { padding: 0 18px; }
   .columns, .dashboard-workspace { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .hop-layout > .connection-status { margin-bottom: var(--space); }
   .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .metric:nth-child(even) { border-right: 0; }
   .toolbar-context { display: none; }
@@ -254,7 +262,7 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
   .connection-status dd { font-size: .86rem; }
   .network-map, .dashboard-map .network-map { height: 280px; }
   .filters { padding: 9px; }
-  .filters label { flex-basis: 140px; }
+  .filters label { flex-basis: 220px; }
   .actions button { flex-grow: 1; }
   button, .button, input, select { min-height: 40px; }
   input[type="checkbox"],input[type="radio"] { min-height: auto; }
@@ -273,6 +281,8 @@ footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12
 
 /* Expanding packet rows: timestamp, packet / source, RX measurement. */
 .packet-entry { padding: 0; }
+.packet-monitor .filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 255px),1fr)); }
+.packet-monitor .filters label { align-self: end; }
 .packet-row { display: grid; grid-template-columns: 12px minmax(0,.8fr) minmax(0,1.8fr) minmax(0,1fr); align-items: start; gap: 12px; padding: 12px 6px; list-style: none; }
 .packet-row::-webkit-details-marker { display: none; }
 .packet-row::before { content: "›"; font-size: 1.15rem; line-height: 1.2; color: var(--subtle); }

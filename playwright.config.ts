@@ -10,7 +10,7 @@ export default defineConfig({
   // Windows/XAMPP and small CI runners can stall when Playwright launches one
   // browser worker per CPU. Two workers keep desktop/mobile coverage stable.
   workers: 2,
-  use: { baseURL: "http://127.0.0.1:5173", headless: true },
+  use: { baseURL: "http://127.0.0.1:5173", headless: true, locale: "de-DE" },
   webServer: {
     command: webCommand,
     url: "http://127.0.0.1:5173",

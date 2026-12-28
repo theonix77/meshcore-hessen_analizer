@@ -492,3 +492,19 @@ test("Zwei-Observer-Vergleich akzeptiert verifizierte manuelle Kennungen außerh
  await expect(comparison).toContainText("Bitte zwei unterschiedliche Observer auswählen.");
  await expect(comparison.getByRole("button",{name:"Vergleich als JSON exportieren"})).toHaveCount(0);
 });
+
+for(const theme of ["light", "dark"] as const) {
+ test(`Geschützte Analyseansichten – visuelle Testdaten (${theme})`,async({page},info)=>{
+   await mockObserverAdmin(page);
+   await loginAsSyntheticAdmin(page);
+   if(theme==="dark") await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+   await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+   const summary=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+   const explorer=page.getByRole("region",{name:"Zentraler Node- und Routing-Explorer"});
+   await expect(summary.getByRole("table",{name:"Observer-Statistik"})).toContainText("HE-A");
+   await expect(explorer.getByRole("table",{name:"Bekannte Observer-Nodes"})).toContainText("Signierter Repeater A");
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await summary.screenshot({path:`test-results/observer-summary-${info.project.name}-${theme}.png`,animations:"disabled"});
+   await explorer.screenshot({path:`test-results/observer-network-${info.project.name}-${theme}.png`,animations:"disabled"});
+ });
+}

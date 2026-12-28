@@ -529,6 +529,7 @@ function App() {
             <article className="panel">
               <h2>Kontakte ({node.stations.length})</h2>
               <input
+                className="contact-search"
                 aria-label="Kontakte durchsuchen"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -567,7 +568,7 @@ function App() {
           </>
         )}
         {page === "Hop-Test" && (
-          <div className="columns">
+          <div className="columns hop-layout">
             <ConnectionStatus node={node} />
             <article className="panel">
               <h2>Route zusammenstellen</h2>

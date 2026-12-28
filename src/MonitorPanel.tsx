@@ -82,13 +82,13 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      </label>
      <label>Pakettyp aus dem Header
        <select aria-label="Paketmonitor-Pakettyp" value={filters.packetType} onChange={e=>change("packetType",e.target.value)}>
-         <option value="all">Alle Pakettypen und Ereignisse ohne Paketheader</option>
+         <option value="all">Alle (auch ohne Paketheader)</option>
          {packetTypes.map(p=><option key={p.key} value={p.key}>{p.label} · Version {p.version}</option>)}
        </select>
      </label>
      <label>Datenherkunft
        <select aria-label="Paketmonitor-Datenherkunft" value={filters.origin} onChange={e=>change("origin",e.target.value as MonitorFilters["origin"])}>
-         <option value="all">Alle nachgewiesenen Herkünfte</option>
+         <option value="all">Alle Herkünfte</option>
          {origins.map(o=><option key={o} value={o}>{monitorOriginName[o]}</option>)}
        </select>
      </label>
