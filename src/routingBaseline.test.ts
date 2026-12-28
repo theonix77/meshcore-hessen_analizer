@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { LocalEvent } from "./node";
-import { compareRoutingBaseline, parseRoutingBaseline, type RoutingBaselineDraft } from "./routingBaseline";
+import { compareRoutingBaselineBatch, compareRoutingBaseline, parseRoutingBaseline, type RoutingBaselineDraft } from "./routingBaseline";
 
 const draft: RoutingBaselineDraft = { authorized: true, route: "Transport-Flood", scope: "4660", comparePath: true, width: "2", hashes: "AABB ccdd" };
 const event: LocalEvent = {
@@ -39,4 +39,12 @@ describe("ROUTE-05: separat erfasste Sollangaben", () => {
     for (const packet of [undefined, { ...event.packet!, version: 2 }, { ...event.packet!, hashes: ["aabbcc"] }])
       expect(compareRoutingBaseline(parseRoutingBaseline(draft), { ...event, packet })).toBeUndefined();
   });
+});
+
+it("aggregates selected baseline reports without counting invalid headers as conflicts", () => {
+  const changed = { ...event, packet: { ...event.packet!, scopes: [12, 0] } };
+  const report = compareRoutingBaselineBatch(parseRoutingBaseline(draft), [event, changed, {...event, packet: undefined}]);
+  expect(report).toMatchObject({selected: 3, comparable: 2, excluded: 1, matching: 1, conflicting: 1, inconclusive: 0});
+  expect(JSON.stringify(report)).not.toContain("PRIVATE_TEXT");
+  expect(compareRoutingBaselineBatch(parseRoutingBaseline(draft), [])).toMatchObject({selected: 0, comparable: 0, matching: 0});
 });
