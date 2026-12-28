@@ -83,3 +83,19 @@ export function compareRoutingBaseline(baseline: RoutingBaseline, event: LocalEv
     limitation: baselineLimit,
   };
 }
+
+/** Explicitly selected observations only; never attribute packets to repeaters. */
+export function compareRoutingBaselineBatch(baseline: RoutingBaseline, events: LocalEvent[]) {
+  const reports = events.map(event => compareRoutingBaseline(baseline, event)).filter((report): report is NonNullable<typeof report> => report !== undefined);
+  return {
+    version: 1 as const,
+    selected: events.length,
+    comparable: reports.length,
+    excluded: events.length - reports.length,
+    matching: reports.filter(report => report.rows.every(row => row.status === "Gleich")).length,
+    conflicting: reports.filter(report => report.rows.some(row => row.status === "Abweichend")).length,
+    inconclusive: reports.filter(report => !report.rows.some(row => row.status === "Abweichend") && report.rows.some(row => row.status === "Nicht vergleichbar")).length,
+    reports,
+    limitation: baselineLimit,
+  };
+}
