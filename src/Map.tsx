@@ -105,7 +105,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
     if(a&&c&&hasMapLocation(a)&&hasMapLocation(c)){
      const label=document.createElement("span");
      label.textContent=traceMapSegmentLabel(t,i);
-     L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#3c75d4",weight:3})
+     L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#087A2B",weight:3,className:"mesh-trace-segment"})
       .bindTooltip(label).addTo(layers);
     }
    }
@@ -156,7 +156,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    Kartenausschnitt auf sichtbare Stationen anpassen
   </button>}
   <p className="caption">Grüner Punkt: lokal bekannter Kontakt, <strong>keine bestätigte Verbindung</strong>.
-   Grau gestrichelt: geplante Route, kein Nachweis. Blau: in einem gespeicherten lokalen Trace gemeldeter eindeutiger Abschnitt, kein aktueller Online-Status.
+   Grau gestrichelt: geplante Route, kein Nachweis. Grüne durchgezogene Linie: in einem gespeicherten lokalen Trace gemeldeter eindeutiger Abschnitt, kein aktueller Online-Status.
    Externe Kartenkacheln ausschließlich nach deiner ausdrücklichen Aktivierung.</p>
   <div className="filters">
    <label>Station anhand Name oder Kennung auswählen
