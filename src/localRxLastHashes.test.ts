@@ -1,5 +1,5 @@
 import {describe,expect,it}from"vitest";
-import {localRxLastHashes,localRxLastHashesCsv,visibleLocalRxLastHashes}from"./localRxLastHashes";
+import {localRxLastHashes,localRxLastHashesCsv,visibleLocalRxLastHashes,localRxHashReceipts,localRxHashKey,visibleRxHashReceipts,filterLocalRxHashes,defaultRxHashFilters,localRxLastHashesJson,localRxHashReceiptsCsv}from"./localRxLastHashes";
 import type {LocalEvent}from"./node";
 
 const now=Date.parse("2026-10-29T12:00:00Z");
@@ -50,5 +50,65 @@ describe("HopRadar-RX-Referenz: nur belegte lokale Pfad-Hashes",()=>{
   const result=localRxLastHashes([rx()],stations.slice(0,1),now);
   expect(result[0].assignment).toBe("local-prefix-candidate");
   expect(result[0].candidates).toEqual(["RPT-A"]);
+ });
+});
+
+describe("RX-Pfadradar: Signalstatistik, Filter und exakte Einzelbelege",()=>{
+ it("berechnet Min/Max/Mittelwert pro Hash ausschließlich aus gültigen RX-Werten",()=>{
+  const result=localRxLastHashes([
+   rx(undefined,{snr:-4.25,rssi:-94}),
+   rx("2026-10-29T11:58:00Z",{snr:2.75,rssi:-70}),
+   rx(undefined,{snr:-4.1,rssi:-90.5}),
+   rx(undefined,{snr:32,rssi:-129}),
+   rx(undefined,{provenance:"imported",snr:30,rssi:0}),
+   rx(undefined,{timeBasis:"recorded",snr:30,rssi:0}),
+  ],stations,now);
+  expect(result).toHaveLength(1);
+  expect(result[0].receptions).toBe(4);
+  expect(result[0].snr).toEqual({count:2,min:-4.25,max:2.75,mean:-0.75});
+  expect(result[0].rssi).toEqual({count:2,min:-94,max:-70,mean:-82});
+ });
+ it("trennt Hashbreiten, ermöglicht kombinierte Filter und sortiert fehlende Werte zuletzt",()=>{
+  const two={...rx().packet!,width:2,hashes:["b012"]};
+  const rows=localRxLastHashes([rx(undefined,{snr:-10}),rx(undefined,{packet:two,snr:5}),
+   rx(undefined,{packet:{...rx().packet!,hashes:["ff"]}})],stations,now);
+  expect(rows).toHaveLength(3);
+  const filtered=filterLocalRxHashes(rows,{...defaultRxHashFilters,query:"b0",width:1,assignment:"ambiguous"});
+  expect(filtered.map(localRxHashKey)).toEqual(["1:b0"]);
+  expect(filterLocalRxHashes(rows,{...defaultRxHashFilters,order:"snr"}).map(localRxHashKey)).toEqual(["2:b012","1:b0","1:ff"]);
+  expect(filterLocalRxHashes(rows,{...defaultRxHashFilters,query:"rpt-a"}).map(localRxHashKey)).toEqual(["1:b0"]);
+ });
+ it("derselbe vollständige Schlüssel ist kein zweiter Kandidat",()=>{
+  const rows=localRxLastHashes([rx()],[stations[0],{...stations[0],key:stations[0].key.toUpperCase()}],now);
+  expect(rows[0].assignment).toBe("local-prefix-candidate");
+  expect(rows[0].candidates).toEqual(["RPT-A"]);
+ });
+ it("zeigt und exportiert nur die neuesten 100 Belege der exakt ausgewählten Hashbreite ohne Freitexte",()=>{
+  const receipts=localRxHashReceipts([
+   ...Array.from({length:105},(_,i)=>rx(new Date(now-i*1000).toISOString(),{snr:1.25,rssi:-93,detail:"PRIVATE_PAYLOAD"})),
+   rx(undefined,{packet:{...rx().packet!,width:2,hashes:["b012"]}}),
+   rx(undefined,{provenance:"imported"}),rx(undefined,{timeBasis:"recorded"}),
+  ],now);
+  const visible=visibleRxHashReceipts(receipts,"1:b0");
+  expect(visible).toHaveLength(100);
+  expect(visible.every(row=>row.hash==="b0"&&row.width===1)).toBe(true);
+  expect(visible[0].at).toBe(new Date(now).toISOString());
+  expect(visible[99].at).toBe(new Date(now-99_000).toISOString());
+  const csv=localRxHashReceiptsCsv(visible);
+  expect(csv.split("\r\n")).toHaveLength(101);
+  expect(csv).not.toContain("PRIVATE_PAYLOAD");
+  expect(csv).not.toContain("b012");
+  expect(csv).toContain(";1.25;-93");
+ });
+ it("erhält null statt erfundener Null-Messwerte und gibt nur ausgewählte Gruppen aus",()=>{
+  const rows=localRxLastHashes([rx(),rx(undefined,{packet:{...rx().packet!,hashes:["ff"]},snr:0,rssi:0})],stations,now);
+  const visible=filterLocalRxHashes(rows,{...defaultRxHashFilters,query:"b0"});
+  const data=JSON.parse(localRxLastHashesJson(visible,60,new Date(now).toISOString()));
+  expect(data.rows).toHaveLength(1);
+  expect(data.rows[0]).toMatchObject({hash:"b0",snr:null,rssi:null});
+  const zero=rows.find(row=>row.hash==="ff");
+  expect(zero?.snr).toEqual({count:1,min:0,max:0,mean:0});
+  expect(localRxLastHashesCsv(visible)).toContain("snr_samples;snr_min_db");
+  expect(localRxLastHashesCsv(visible)).not.toContain('"ff"');
  });
 });

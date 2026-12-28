@@ -926,3 +926,19 @@ test("ROUTE-05: Sollwerte separat erfassen, bewusst mit einem Import vergleichen
   await panel.getByLabel("Beobachtetes Paket auswählen").selectOption({index:1});
   await expect(panel.getByRole("row").filter({hasText:"Scope-Code (Transportcode 1)"})).toContainText("Abweichend");
 });
+
+test("RX-Pfadradar: Aufzeichnungen sind keine echten RX-Belege und Exporte bleiben deaktiviert", async ({page})=>{
+ await page.goto("/#Paketmonitor");
+ const radar=page.getByRole("region",{name:"Lokaler RX-Pfadradar"});
+ await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als CSV"})).toBeDisabled();
+ await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als JSON"})).toBeDisabled();
+ await radar.getByLabel("RX-Pfadradar-Hashbreite").selectOption("2");
+ await radar.getByLabel("RX-Pfadradar-Zuordnung").selectOption("ambiguous");
+ await radar.getByLabel("RX-Pfadradar-Suche").fill("b0");
+ await radar.getByLabel("RX-Pfadradar-Sortierung").selectOption("snr");
+ await radar.getByRole("button",{name:"RX-Filter zurücksetzen"}).click();
+ await expect(radar.getByLabel("RX-Pfadradar-Hashbreite")).toHaveValue("0");
+ await expect(radar.getByLabel("RX-Pfadradar-Suche")).toHaveValue("");
+ await expect(radar.getByText("Keine passenden lokalen RX-Logs", {exact:false})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

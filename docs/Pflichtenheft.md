@@ -441,3 +441,7 @@ Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden 
 12. Bundesnetzagentur: https://www.bundesnetzagentur.de/
 
 **Prüfhinweis:** Dieses Pflichtenheft legt Anforderungen und Prüfbedingungen fest. Es bestätigt weder die unbekannte aktuelle Firmware des Pi-Nodes noch das tatsächliche Verhalten des vorhandenen Bot-Codes oder des nicht direkt abrufbaren HessenMesh-Analyzers. Diese Nachweise sind ausdrücklich Gegenstand von Etappe 0.
+
+### Konkretisierung RX-02/RX-07 (28.12.2026)
+
+Der lokale RX-Pfadradar muss pro beobachtetem letztem Pfad-Hash und Hashbreite die Anzahl echter lokaler Empfangsbeobachtungen sowie vorhandene RSSI-/SNR-Messwerte (Anzahl, Minimum, Maximum, Mittelwert) anzeigen. Kombinierte Filter, sortierte Einzelbelege, sichtbare CSV-/JSON-Exporte und klare Puffer-/Zeitgrenzen sind Bestandteil des Datenwegs. Importierte, abgeleitete oder Demo-Ereignisse zählen nicht als echter RX-Empfang. Der letzte Hash ist kein Sender- oder Weiterleitungsbeweis. Die reale Hardwareabnahme bleibt offen. Der aktuelle Code- und Prüfstand steht in der [Integrationsmatrix](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md).
