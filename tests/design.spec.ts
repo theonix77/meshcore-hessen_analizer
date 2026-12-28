@@ -36,3 +36,17 @@ for (const [view, filename] of views) {
     });
   }
 }
+
+for (const theme of ["light", "dark"] as const) {
+ test("Schnellsuche – "+theme, async({page},info)=>{
+  await page.goto("/#Dashboard");
+  if(theme==="dark")await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await page.getByRole("button",{name:"Lokale Schnellsuche öffnen"}).click();
+  const dialog=page.getByRole("dialog",{name:"Lokale Schnellsuche"});
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(el=>el.getBoundingClientRect().width<=innerWidth)).toBe(true);
+  await page.screenshot({path:"test-results/design/schnellsuche-"+info.project.name+"-"+theme+".png",fullPage:true,animations:"disabled"});
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+ });
+}

@@ -7,12 +7,13 @@ import { download } from "./storage";
 import { exportMonitorCsv } from "./monitorExport";
 import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginName, monitorPacketTypeKey, nextMonitorRefreshDelay, type MonitorFilters } from "./monitorFilters";
 
-export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>}) {
+export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>;focus?:{id:string;at:string}}) {
  const [filters,setFilters]=useState<MonitorFilters>(defaultMonitorFilters);
  const [paused,setPaused]=useState<LocalEvent[]|null>(null);
  const [failure,setFailure]=useState("");
  const [busy,setBusy]=useState(false);
- const available=paused ?? events;
+ const source=paused ?? events;
+ const available=focus?source.filter(event=>event.id===focus.id&&event.at===focus.at):source;
  const [now,setNow]=useState(()=>Date.now());
  const delay=nextMonitorRefreshDelay(available,filters.period,now);
  // Relative time windows must expire without waiting for another RX frame.

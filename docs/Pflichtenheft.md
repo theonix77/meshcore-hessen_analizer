@@ -445,3 +445,7 @@ Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden 
 ### Konkretisierung RX-02/RX-07 (28.12.2026)
 
 Der lokale RX-Pfadradar muss pro beobachtetem letztem Pfad-Hash und Hashbreite die Anzahl echter lokaler Empfangsbeobachtungen sowie vorhandene RSSI-/SNR-Messwerte (Anzahl, Minimum, Maximum, Mittelwert) anzeigen. Kombinierte Filter, sortierte Einzelbelege, sichtbare CSV-/JSON-Exporte und klare Puffer-/Zeitgrenzen sind Bestandteil des Datenwegs. Importierte, abgeleitete oder Demo-Ereignisse zählen nicht als echter RX-Empfang. Der letzte Hash ist kein Sender- oder Weiterleitungsbeweis. Die reale Hardwareabnahme bleibt offen. Der aktuelle Code- und Prüfstand steht in der [Integrationsmatrix](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md).
+
+### Konkretisierung UI/RX-02/DATA-04 – modulübergreifende Schnellsuche (28.12.2026)
+
+Die eine Anwendung benötigt eine von jeder Hauptansicht erreichbare browserlokale Suche mit Kategorien für Kontakte, Paket-/Ereignismetadaten und Testhistorie. Treffer führen gezielt in die bereits vorhandenen Fachansichten; eine Auswahl ist wieder aufhebbar. Der lokale Suchdialog darf keine privaten Paketnutzdaten, Schlüssel oder zentralen Admin-Daten durchsuchen und keinen Suchbegriff oder Trefferbezeichner an den Server übertragen. Geschützte zentrale Daten werden weiterhin nur über entsprechend berechtigte Fachansichten durchsucht.

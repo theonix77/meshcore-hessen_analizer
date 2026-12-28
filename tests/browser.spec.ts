@@ -930,6 +930,12 @@ test("ROUTE-05: Sollwerte separat erfassen, bewusst mit einem Import vergleichen
 test("RX-Pfadradar: Aufzeichnungen sind keine echten RX-Belege und Exporte bleiben deaktiviert", async ({page})=>{
  await page.goto("/#Paketmonitor");
  const radar=page.getByRole("region",{name:"Lokaler RX-Pfadradar"});
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"rx-history.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,events:[{at:new Date().toISOString(),type:"Empfang",source:"Lokaler Companion",
+    snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:2,hashes:["b012"],scopes:[],payloadBytes:0}}]}))
+ });
+ await expect(page.getByText("1 sichtbar von 1 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als CSV"})).toBeDisabled();
  await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als JSON"})).toBeDisabled();
  await radar.getByLabel("RX-Pfadradar-Hashbreite").selectOption("2");
@@ -941,4 +947,51 @@ test("RX-Pfadradar: Aufzeichnungen sind keine echten RX-Belege und Exporte bleib
  await expect(radar.getByLabel("RX-Pfadradar-Suche")).toHaveValue("");
  await expect(radar.getByText("Keine passenden lokalen RX-Logs", {exact:false})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("Lokale Schnellsuche verzahnt Paketmonitor und Historie ohne Backend-Suche",async({page},info)=>{
+ const at=new Date().toISOString();
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+ await page.goto("/#Paketmonitor");
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"spotlight-events.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,events:[
+    {at,type:"Empfang",packet:{route:"Flood",type:9,version:1,width:2,hashes:["cafe"],scopes:[],payloadBytes:0}},
+    {at,type:"Empfang",packet:{route:"Flood",type:9,version:1,width:2,hashes:["beef"],scopes:[],payloadBytes:0}}
+  ]}))
+ });
+ await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Dashboard",exact:true}).click();
+ await page.getByRole("button",{name:"Lokale Schnellsuche öffnen"}).click();
+ const search=page.getByRole("dialog",{name:"Lokale Schnellsuche"});
+ await search.getByLabel("Suchbegriff").fill("cafe");
+ await expect(search.getByText("1 von 1 Treffern",{exact:false})).toBeVisible();
+ await expect(search.getByText("Importiert (nicht live verifiziert)",{exact:false})).toBeVisible();
+ await page.screenshot({path:"test-results/schnellsuche-"+info.project.name+".png",fullPage:true});
+ await search.getByLabel("Suchbegriff").press("Enter");
+ await expect(page.getByRole("heading",{name:"Paketmonitor",exact:true})).toBeVisible();
+ await expect(page.getByText("Gezielte lokale Auswahl aus der Schnellsuche.")).toBeVisible();
+ await expect(page.getByText("1 sichtbar von 1 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ expect(page.url()).not.toContain("cafe");
+ await page.getByRole("button",{name:"Auswahl aufheben"}).click();
+ await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Testhistorie",exact:true}).click();
+ await page.getByLabel("Datei lokal importieren").setInputFiles({
+  name:"spotlight-tests.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,tests:[
+   {id:"test-1",at,route:[],status:"Zeitüberschreitung",detail:"synthetisch",firmware:"Test"},
+   {id:"test-2",at,route:[],status:"Abgebrochen",detail:"synthetisch",firmware:"Test"}
+  ]}))
+ });
+ await expect(page.getByRole("heading",{name:"Zeitüberschreitung",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Lokale Schnellsuche öffnen"}).click();
+ await search.getByLabel("Suchbegriff").fill("Zeitüberschreitung");
+ await search.getByRole("button",{name:"Testhistorie",exact:true}).click();
+ await expect(search.getByText("1 von 1 Treffern",{exact:false})).toBeVisible();
+ await search.getByLabel("Suchbegriff").press("Enter");
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Auswahl aufheben"}).click();
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
+ expect(posts).toEqual([]);
 });

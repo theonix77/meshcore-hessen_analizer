@@ -22,6 +22,8 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
 import { LocalRxRadar } from "./LocalRxRadar";
+import { LocalSearch } from "./LocalSearch";
+import type { LocalSearchTarget } from "./localSearch";
 import { LocalChannelPanel } from "./LocalChannelPanel";
 import { LocalContactMessagePanel } from "./LocalContactMessagePanel";
 import { LocalContactStatusPanel } from "./LocalContactStatusPanel";
@@ -77,6 +79,7 @@ function pageFromHash(): string {
 }
 function App() {
   const navRef = useRef<HTMLElement>(null);
+  const [searchSelection,setSearchSelection]=useState<LocalSearchTarget>();
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -128,6 +131,7 @@ function App() {
   useEffect(() => {
     const cb = () => {
       setPage(pageFromHash());
+      setSearchSelection(undefined);
       setFilter("");
       setSince("");
       setType("");
@@ -162,6 +166,7 @@ function App() {
     choose(station);
   },[choose,node]);
   const stations = node.stations.filter((s) =>
+    (searchSelection?.kind!=="station"||s.key.toLowerCase()===searchSelection.id) &&
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
   ).sort((a,b)=>Number(favoriteStations.includes(b.key.toLowerCase()))-Number(favoriteStations.includes(a.key.toLowerCase())));
   const events = node.events.filter(
@@ -185,11 +190,21 @@ function App() {
   const mapTests = useMemo(()=>node.tests.filter(t=>t.reply),[node.tests,mapTraceKey]);
   const tests = node.tests.filter(
     (t) =>
+      (searchSelection?.kind!=="test"||(t.id===searchSelection.id&&t.at===searchSelection.at)) &&
       (!type || t.status === type) &&
       (!since || t.at >= new Date(since).toISOString()) &&
       JSON.stringify(t).toLowerCase().includes(filter.toLowerCase()),
   );
   const selectedVisible = tests.filter(t=>selected.includes(t));
+  function openLocalSearchResult(target:LocalSearchTarget){
+    const next=target.kind==="station"?"Mein Node":target.kind==="event"?"Paketmonitor":"Testhistorie";
+    setSearchSelection(target);setFilter("");setSince("");setType("");setSelected([]);
+    // Do not put private local queries or identifiers into the URL. pushState
+    // changes only the existing page hash without firing the reset handler.
+    if(pageFromHash()!==next)history.pushState(null,"","#"+encodeURIComponent(next));
+    setPage(next);
+    requestAnimationFrame(()=>document.getElementById("main-content")?.focus());
+  }
   const tools = (
     <div className="filters">
       <label>
@@ -313,6 +328,7 @@ function App() {
         <header className="app-toolbar">
           <span className="toolbar-context">Netzwerkdiagnose</span>
           <div className="header-actions">
+            <LocalSearch stations={node.stations} events={node.events} tests={node.tests} onSelect={openLocalSearchResult}/>
             <button type="button" aria-pressed={demo}
               disabled={!demo&&(node.connected||node.busy)}
               onClick={()=>setDemo(current=>!current)}>
@@ -334,6 +350,7 @@ function App() {
             Node verbinden ↗
           </a>}
         </section>
+        {searchSelection&&<div className="local-selection" role="status"><span>Gezielte lokale Auswahl aus der Schnellsuche.</span><button type="button" onClick={()=>setSearchSelection(undefined)}>Auswahl aufheben</button></div>}
         {demo && <div className="panel demo-banner" role="status">
           DEMOMODUS AKTIV – die folgenden Beispiele sind künstlich, kein Funkempfang und keine Node-Verbindung.
           <button type="button" onClick={()=>setDemo(false)}>Demo beenden</button>
@@ -726,7 +743,7 @@ function App() {
           </div>
         )}
         {page === "Paketmonitor" && (
-          <><ConnectionStatus node={node} /><MonitorPanel events={node.events} onImport={async (file) => {
+          <><ConnectionStatus node={node} /><MonitorPanel key={searchSelection?.kind==="event"?JSON.stringify(searchSelection):"monitor"} focus={searchSelection?.kind==="event"?searchSelection:undefined} events={node.events} onImport={async (file) => {
             if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
