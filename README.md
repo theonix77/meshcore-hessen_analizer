@@ -1,13 +1,16 @@
-# MeshCore Hessen Analyzer – technischer R1-Releasekandidat
+# MeshCore Hessen Analyzer
 
-**Installationsdownloads für XAMPP und KeyHelp:** [korrigierter GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Der vorherige Pre-Release `r1-rc-20261026-bdf33f9` bleibt unverändert als historischer technischer Kandidat erhalten. Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
+**Ein Analyzer für lokale MeshCore-Funkdiagnose und zentrale Netzwerkanalyse.**
 
+[![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-green)](LICENSE) [![Releasekandidat](https://img.shields.io/badge/Release-R1%20RC-orange)](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit)
 
-**Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
+> Entwicklungsstand: 28.12.2026. Der veröffentlichte R1-Kandidat ist nicht die vollständige Zielanwendung. Die Erweiterung um zentrale Dienste und weitere Referenzfunktionen läuft; eine neue Gesamtabnahme steht aus.
+
+[Downloads](#downloads-und-installation) · [Funktionen](#funktionsumfang) · [Oberfläche](#oberfläche-in-bildern) · [Entwicklung](#entwicklung-und-quellprojekte) · [Dokumentation](#dokumentation)
 
 ## Oberfläche in Bildern
 
-Die folgenden unveränderten Full-Page-Aufnahmen stammen aus der automatisierten Chromium-Testumgebung. Sie enthalten keine echten Nutzer-, Funk- oder Zugangsdaten. Gefüllte Ansichten sind ausdrücklich synthetische Test-Fixtures. Ein Klick öffnet das jeweilige Bild in voller Auflösung.
+Die folgenden vorhandenen R1-Full-Page-Aufnahmen stammen aus der automatisierten Chromium-Testumgebung. Sie enthalten keine echten Nutzer-, Funk- oder Zugangsdaten. Gefüllte Ansichten sind ausdrücklich synthetische Test-Fixtures. Sie zeigen den dokumentierten bisherigen Designstand, nicht eine neu abgenommene Oberfläche. Ein Klick öffnet das jeweilige Bild in voller Auflösung.
 
 [![Dashboard des MeshCore Hessen Analyzer](docs/images/readme/dashboard-desktop.png)](docs/images/readme/dashboard-desktop.png)
 
@@ -46,36 +49,52 @@ Die folgenden unveränderten Full-Page-Aufnahmen stammen aus der automatisierten
 
 </details>
 
-Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. Der zentrale Observer-/MQTT-Datenweg ist für R1 deaktiviert, bleibt aber langfristiges Produktziel.
 
-## Originalauftrag und Fremdcode-Wiederverwendung (Korrektur 25.10.2026)
+## Funktionsumfang
 
-Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
+| Bereich | Vorhandener R1-Code | Ziel der Erweiterung |
+| --- | --- | --- |
+| Dashboard | Lokale Übersicht, helles Design und Dunkelmodus | Einheitliche lokale und zentrale Übersicht |
+| Companion | USB/BLE, Kontakte, lokale Node-Verbindung | Reale Hardwareabnahme |
+| Hop/Trace | Hop-Test, Trace-Vergleich, Routenvorprüfung | Vollständiger HopRadar-Funktionsabgleich |
+| Paketmonitor | Filter, Pause, Details, CSV/JSON | Zentrale Live-Pakete, Decoder, Wiedergabe |
+| Karte | Kontakte, lokale Trace-Routen | Live-Netztopologie und Observer-Ansichten |
+| Routing | Scopes, lokale Routenauswertung | Zentrale Routenanalyse |
+| Health Check | Noch nicht vollständig integriert | Testsitzungen, Empfangs- und Erreichbarkeitsanalyse |
+| MQTT / Observer / RX | Deaktivierte vorbereitete Schnittstellen | Vollständige zentrale Erfassung und Auswertung |
+| Raspberry Pi | Deaktiviert | Separates Gateway ohne Eingriff in Testbot |
+| Administration | Passwort, E-Mail-OTP, Rollen, Sessions, Audit, Backup | Geschützte Modulkonfiguration und Aktivierung |
+| Datenbank | Go-Backend mit MariaDB/MySQL | Erweiterung für zentrale Messdaten |
 
-**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. Aktive Observer/MQTT-/Pi-Integration ist in R1 ausdrücklich gesperrt, bleibt für R2 als Produktziel erhalten.
+Lokale Browserfunktionen bleiben ohne Login und Backend nutzbar. Private Funkdaten werden nicht automatisch hochgeladen. Die bestehende Gelände- und Reichweitenplanung auf meshcore-hessen.de wird nicht dupliziert.
 
-**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md).
+## Architektur und Sicherheit
 
-## Aktueller Integrations- und Abnahmestand (27.10.2026)
+React/TypeScript/Vite bilden eine einzige Weboberfläche; Go stellt REST und WebSocket bereit, MariaDB/MySQL dient als Serverdatenbank. XAMPP und KeyHelp sind alternative Installationsziele, keine getrennten Produkte. Helles Design ist Standard, Dunkelmodus bleibt verfügbar.
 
-PR [#4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) ist gemergt; Ausgangs-`main` der Abschlussprüfung war `8a4fb6a696a5282ed41a100178b011e636416b73`. Der alte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde unabhängig heruntergeladen: alle fünf ZIP-Hashes stimmen mit `SHA256SUMS.txt` und den GitHub-Digests überein, die Archive sind strukturell sicher und die Windows-Binärdatei startet. Der damalige genaue Buildbefehl ist jedoch nicht beweisbar, weil das unveränderte Skript ohne Race-Toolchain nicht bis zu den Backendpaketen gelangen konnte.
+**Betreiberentscheidung vom 28.12.2026:** Alle zentralen Funktionen vollständig implementieren, aber standardmäßig ausgeschaltet lassen. Aktivierung ausschließlich durch berechtigte Administratoren im geschützten Admin-Panel, mit persistentem serverseitigem Zustand, Audit, Abhängigkeitsprüfung und sicherem Abschalten. Keine automatische Aktivierung durch Installation, Migration, Neustart oder SSH. Diese Schalter sind Zielumfang, nicht bereits fertiggestellte R1-Funktionen. Der produktive Pi/Testbot bleibt unverändert.
 
-Der korrigierte Paketbauer protokolliert jeden Gate-Befehl und Exitcode, verlangt Node 24, Go 1.26.9, eine lokale `*_test`-MariaDB sowie GCC/CGO und führt normale Go-Tests **und** `go test -race` getrennt aus. Der finale Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` bestand 210 Vitest-Tests, 68 serielle Playwright-Prüfungen für Desktop/Mobil, alle Vite-/TypeScript-Zielbuilds, `npm audit` ohne Befund, `go mod verify`, die vollständige Go-Suite gegen MariaDB 10.4.32, `go vet`, Windows-/Linux-Crossbuild und den Race Detector. Ein echter Offline-Dump mit Manifest und Restore in eine zweite eingeschränkte Testdatenbank wurde ebenfalls erfolgreich ausgeführt. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
+## Entwicklung und Quellprojekte
 
-## Tatsächlicher Code in diesem Branch
+| Referenz | Lizenz / Verwendung | Stand |
+| --- | --- | --- |
+| [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Aktuell GPL-3.0; historischer MIT-Stand 592061ec | Isolierter Decoder-Pilot mit 84 Original-Testfunktionen |
+| [liteScope](https://github.com/RikoDEV/litescope) | MIT; Decoder-Herkunft gesondert prüfen | Paketabschnittslogik teilweise übernommen |
+| [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) | AGPL-3.0 | Referenz für zentrale Erfassung, Integration offen |
+| [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) | Aktuell GPL-3.0; historische Version 1.4.2 MIT | Isolierter Hilfsfunktions-Pilot mit 8 Original-Testfunktionen |
+| [HopRadar](https://hopradar.net/) | Funktionsreferenz, keine bestätigte Quellcodefreigabe | Vollständiger Abgleich offen |
+| [HessenMesh Analyzer](https://analyzer.hessenmesh.de/#map?map=live) | Zusätzliche Funktions- und Designreferenz | Live-Inspektion offen |
+| [meshcore.js](https://github.com/meshcore-dev/meshcore.js) / meshcore_py | MIT, Protokollreferenzen | Paketlayout teilweise übernommen; Gateway offen |
 
-- **Helles Design ist Standard**, mit persistentem manuellem Dunkelmodus. Das vorhandene MeshCore-Hessen-Logo wird nicht nachgezeichnet.
-- Browserlokale Node-/Trace-Funktionen stammen aus `codex/release-r1`; diagnostische Meldungen für gescheitertes Öffnen von USB-Ports wurden ergänzt. Reale Funkhardwaretests stehen weiterhin aus.
-- Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
-- Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
-- Umfangreiche **Admin-Implementierung**: Bootstrap, Passwort/OTP, Sessions, CSRF, Rollen/Step-up, Audit, Konten- und Backupfunktionen. Implementierung ist nicht gleich vollständige Sicherheits- und Datenbankabnahme.
-- Raspberry-Pi-/Observer-Datenaufnahme bleibt vollständig deaktiviert.
+Die beiden Pilotmodule liegen im [separaten Entwicklungszweig](https://github.com/theonix77/meshcore-hessen_analizer/tree/integration/corescope-mit-pilot/pilots). Die 92 Original-Testfunktionen sind noch nicht ausgeführt; die Piloten sind nicht Bestandteil des veröffentlichten R1-Pakets. Vor jeder weiteren Eigenentwicklung werden vorhandene Quellen, Lizenzen und tatsächlicher Funktionsbestand verglichen. Siehe [Quellcode- und Lizenzprüfung](docs/QUELLCODE_LIZENZPRUEFUNG_2026-12-28.md) und [Drittanbieterhinweise](THIRD_PARTY_NOTICES.md).
 
-## Aktuelle Einschränkungen
+## Downloads und Installation
 
-Der Adminbereich einschließlich Passwort plus synthetisch zugestelltem E-Mail-Einmalcode, Rollen, Step-up, Sessions, Rate-Limits und Backup/Restore ist in der isolierten Entwicklungsumgebung automatisiert geprüft. Offen bleiben echte SMTP-Zustellung, reale USB-/BLE-/Funkhardware sowie Installation und Sicherheitsabnahme auf dem produktiven KeyHelp-Zielsystem. Diese externen Prüfungen sind keine Freigabe zur Änderung des Servers oder Raspberry Pi.
+Der letzte dokumentierte [R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) bietet XAMPP- und KeyHelp-Pakete. [Downloadanleitung](docs/DOWNLOADS_R1.md). Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
 
-**Build-/Testergebnisse:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) für Commit **232e32b7** ist erfolgreich: Frontend, XAMPP-Assetpfade einschließlich des tatsächlichen Ordners mit Leerzeichen, Node-Mocktests, Admin-Browserprüfungen, MariaDB-Go-Tests und isolierter Restore. Die reale PC-Node-Verbindung und Hosting sind noch nicht abgenommen.
+## Tests und Abnahme
+
+Für den historischen Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` dokumentiert die R1-Abnahme 210 Vitest-Tests, 68 Playwright-Prüfungen, Vite-/TypeScript-Builds, Go/MariaDB-Tests, Race Detector, Crossbuilds und isolierten Backup/Restore. Diese Ergebnisse gelten nicht automatisch für den aktuellen Entwicklungsstand. Reale USB-/BLE-/Funkhardware, SMTP, KeyHelp und die vollständige neue Integration sind noch nicht abgenommen. [Tests](docs/TESTS.md) · [R1-Abnahme](docs/ABNAHME_R1.md).
 
 ## Lokaler Start
 
@@ -165,7 +184,7 @@ sudo chmod 0640 /etc/meshcore-analyzer/environment
 sudo test "$(stat -c %a /etc/meshcore-analyzer/environment)" = 640
 ```
 
-`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. MQTT-/Observer-Ziel, CA und Kennung erscheinen in der Admin-GUI nur als „serverseitig hinterlegt“; konkrete Werte oder Passwörter werden nicht an den Browser übertragen. Es gibt keinen Web-Schalter zur Aktivierung.
+`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. MQTT-/Observer-Ziel, CA und Kennung erscheinen in der Admin-GUI nur als „serverseitig hinterlegt“; konkrete Werte oder Passwörter werden nicht an den Browser übertragen. Im veröffentlichten R1-Kandidaten gibt es noch keinen Web-Schalter zur Aktivierung. Die neue Betreiberentscheidung verlangt dessen vollständige Implementierung im geschützten Admin-Panel; bis dahin bleiben die Dienste aus.
 
 ### 4. Backend als Loopback-Dienst
 
@@ -213,11 +232,6 @@ optionale und vollständig getrennte Container-TLS-Testumgebung bleibt ausschlie
 für zusätzliche Entwicklungsprüfungen dokumentiert: [Compose-Testanleitung](deploy/compose/README.md).
 Sie ist kein Bestandteil der Livekonfiguration.
 
-## Anforderungen und Dokumentation
-
-Verbindlich sind [AGENTS.md](AGENTS.md), [Pflichtenheft](docs/Pflichtenheft.md), [Originalauftrag und Quellprojektvergleich](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md), [MariaDB-Entscheidung](docs/DATENBANK_MARIADB_R1.md), [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md), [KeyHelp-Hosting](docs/DEPLOYMENT_KEYHELP.md). Die neuen Anforderungen haben Vorrang vor älteren Aussagen in anderen Dateien.
-
-Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companion_protocol/), [offizielles meshcore.js](https://github.com/meshcore-dev/meshcore.js), [Go MySQL Driver](https://github.com/go-sql-driver/mysql) und [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
 ## Isolierte Datenbanksicherung (Operator-CLI)
 
@@ -235,24 +249,13 @@ Der lokale Companion initialisiert zuerst `APP_START` und dann `DEVICE_QUERY`. S
 
 Historisch ergänzte Migration 004 zeitlich begrenzte Administrator-Einladungen; spätere Rollen-, E-Mail- und Recovery-Funktionen wurden weiterbearbeitet. Die damals offene Liste beschreibt **nicht** den aktuellen HEAD.
 
-Für Standardordner und vorhandenen XAMPP-Ordner mit Leerzeichen bestehen getrennte Build-/Paketkonfigurationen: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Pi-Testbot und Observer bleiben unangetastet.
+Für Standardordner und vorhandenen XAMPP-Ordner mit Leerzeichen bestehen getrennte Build-/Paketkonfigurationen: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Der produktive Pi-Testbot bleibt unangetastet; zentrale Dienste bleiben deaktiviert.
 
-## Historischer Entwicklungsstand vom 19.10.2026 (nicht aktueller HEAD)
 
-**Neuer bestätigter CI-Stand:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) – Commit `232e32b7`, beide Jobs erfolgreich. Enthält MariaDB-Migration 004, geschützte Administrator-Einladungen mit Einmalcode und selbst gewähltem Passwort sowie das Aktivieren/Deaktivieren vorhandener Admin-Konten mit Step-up und Session-Widerruf. Der gesonderte Windows-PC-Companion initialisiert jetzt vor DEVICE_QUERY mit APP_START; Simulations-Tests prüfen Portverlust und Wiederverbindung.
+## Dokumentation
 
-**XAMPP:** Für den Projektordner `MeshCore Hessen Analizer` überprüft der CI-Build die echten HTML-Asset-Referenzen mit Leerzeichen. Der Browser führt das URL-Encoding aus; es ist falsch, schon im generierten HTML zwingend `%20` zu erwarten.
+[Pflichtenheft](docs/Pflichtenheft.md) · [Verbindliche Arbeitsanweisungen](AGENTS.md) · [Master-Auftrag](docs/CODEX_MASTER_AUFTRAG.md) · [Umsetzungsfreigabe](docs/UMSETZUNGSFREIGABE.md) · [Originalauftrag](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) · [MariaDB](docs/DATENBANK_MARIADB_R1.md) · [Admin-Sicherheit](docs/SICHERHEIT_ADMIN_R1.md) · [KeyHelp](docs/DEPLOYMENT_KEYHELP.md) · [Rollenmatrix](docs/RBAC_ADMIN_R1.md) · [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) · [Backupverwaltung](docs/BACKUP_ADMIN_R1.md) · [Datenherkunft](docs/FUNKTIONEN_DATENHERKUNFT_R1.md).
 
-**Damals offen:** reale USB-/Bluetooth-Prüfung mit dem **PC-Node**, SMTP, KeyHelp/XAMPP und Sicherheitsabnahme. Die historischen Hinweise auf fehlende Rechte-/Recovery-/E-Mail-/Backup-Funktionen sind aufgrund nachfolgender Codecommits nicht mehr als aktuelle Bestandsaussage zu verwenden. Der separate Pi-Node bleibt ausschließlich dem Hessen-Testbot zugeordnet und unverändert.
+## Lizenz
 
-## Rollen, Einladungswiderruf und Betreiber-Recovery
-
-Serverseitige Rollenmatrix mit Admin- und rein lesender Prüferrolle, kritische Rollenänderungen mit Einmal-Step-up, Audit/Session-Widerruf und Schutz des letzten Administrators: [Rollenmatrix](docs/RBAC_ADMIN_R1.md). Ausstehende Admin-Einladungen können nach erneuter Bestätigung widerrufen werden; ein widerrufener Code aktiviert kein Konto mehr. Bei Postfachverlust gibt es **keinen OTP-Bypass**; der Betreiber-Notfallweg ist in [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) beschrieben.
-
-## Geschützte Backupverwaltung (Entwicklungsstand)
-
-Private SQL-Backups können jetzt über die Administratoransicht mit Metadaten aufgelistet, anhand eines privaten Prüfsummen-Manifests nachgeprüft und nach erneuter Passwort-/E-Mail-Bestätigung heruntergeladen werden. Die sichere Betreiberablage muss **außerhalb des Apache-Webroots** liegen. SQL-Upload, Web-Restore und Wiederherstellung in produktive Datenbanken bleiben verboten. [Betriebs-/Sicherheitsdetails](docs/BACKUP_ADMIN_R1.md).
-
-## Paketmonitor, Stationskarte und Metadaten-Herkunft (20.10.2026)
-
-Neue [Filter, Herkunftsregeln und Export-Semantik](docs/FUNKTIONEN_DATENHERKUNFT_R1.md) für den lokal betriebenen Paketmonitor und die Stationskarte. Empfangsereignisse können kombiniert nach Zeit, Typ, Herkunft und Kennung gefiltert und sortiert werden. JSON/CSV enthalten nur die sichtbare Ansicht. Die Karte zeigt tatsächliche Kontaktquellen, Details und trennt geplante Routen von eindeutig zugeordneten lokalen Trace-Antworten. Alte JSON-Aufzeichnungen werden nach erneutem Import ausdrücklich als **nicht live verifiziert** behandelt. [CI 39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084) bestätigt 64 Unit-Tests, 34 Browserprüfungen und erfolgreiche Go/MariaDB-Tests; die zusätzliche Routing-Herkunftszählung ist danach entstanden.
+Der Analyzer steht unter [MIT](LICENSE). Drittanbieterrechte und historische Quellstände werden gesondert in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dokumentiert. Keine pauschale Freigabe fremder GPL-/AGPL- oder ungeklärter Quellen.
