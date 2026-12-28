@@ -21,7 +21,7 @@ esac
 commit="$(git rev-parse --verify HEAD)"
 [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || fail "Kein gueltiger Git-HEAD."
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == "24" ]] || fail "Node.js 24 erforderlich."
-[[ "$(go version)" == *"go1.26.11 "* ]] || fail "Go 1.26.11 erforderlich."
+[[ "$(go version)" == *"go1.26.12 "* ]] || fail "Go 1.26.12 erforderlich."
 [[ -f package-lock.json && -f backend/go.sum ]] || fail "Lockdateien fehlen."
 [[ -n "${DB_NAME:-}" && "${DB_NAME}" == *_test ]] || fail "DB_NAME muss auf eine getrennte Testdatenbank (_test) zeigen."
 [[ "${DB_HOST:-}" == "127.0.0.1" || "${DB_HOST:-}" == "localhost" ]] || fail "DB_HOST muss die isolierte lokale MariaDB sein."

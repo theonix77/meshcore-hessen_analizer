@@ -53,7 +53,7 @@ Die Zahl der erzeugten ZIP-Varianten ist weder eine Produktanforderung noch eine
 
 ## Alternativ auf Windows selbst Vorabpakete bauen
 
-Voraussetzung: vollständiger GitHub-Quellstand, **Node.js 24 mit npm**, die projektgebundenen npm-Abhängigkeiten sowie das passende **Playwright-Chromium**. Der lokale Paketbauer führt vor dem Archivieren jetzt die vorhandene Vitest- und Playwright-Browsertestmatrix aus. Für Backendpakete werden außerdem Go 1.26.11, die originalen Go-Tests und `go vet` vorausgesetzt; erforderliche MariaDB-Testbedingungen müssen erfüllt sein. Bei einem fehlgeschlagenen Test wird kein neuer Archivsatz veröffentlicht.
+Voraussetzung: vollständiger GitHub-Quellstand, **Node.js 24 mit npm**, die projektgebundenen npm-Abhängigkeiten sowie das passende **Playwright-Chromium**. Der lokale Paketbauer führt vor dem Archivieren jetzt die vorhandene Vitest- und Playwright-Browsertestmatrix aus. Für Backendpakete werden außerdem Go 1.26.12, die originalen Go-Tests und `go vet` vorausgesetzt; erforderliche MariaDB-Testbedingungen müssen erfüllt sein. Bei einem fehlgeschlagenen Test wird kein neuer Archivsatz veröffentlicht.
 
 Den Testbrowser nach `npm ci` einmalig mit `npx playwright install chromium` installieren (offizielle Dokumentation: https://playwright.dev/docs/browsers).
 
@@ -63,14 +63,14 @@ Im Stammordner des Projekts in PowerShell ausführen:
 
 Bei einem Git-Checkout muss der Arbeitsbaum sauber sein; eine angegebene `-SourceCommit` muss mit dem tatsächlichen HEAD übereinstimmen. Bei einer ZIP ohne `.git` ist die vollständige 40-stellige Commit-ID im entpackten Ordnernamen oder ausdrücklich als `-SourceCommit <SHA>` erforderlich. Ohne nachverfolgbare Herkunft verweigert das Skript den Paketbau; bei reinen ZIPs ist die SHA-Angabe durch den Betreiber anhand von GitHub zu bestätigen.
 
-Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.11 installieren und den Schalter -FrontendOnly weglassen.
+Der Befehl erstellt nach erfolgreichem npm-Installations- und Frontend-Build die drei Frontend-ZIPs im neuen Ordner release-assets. Für Backendpakete zusätzlich Go 1.26.12 installieren und den Schalter -FrontendOnly weglassen.
 
 Die Paketnamen bezeichnen **nicht** automatisch eine bestandene Qualitäts-, Sicherheits- oder Hardwareabnahme. Der vorhandene GitHub-Eintrag ist deshalb ausdrücklich ein **Pre-Release**. PR #4 wurde nach ausdrücklicher Freigabe in `main` gemergt; reale Hardware-, SMTP- und Hostingprüfungen bleiben getrennt nachzuweisen.
 
 
 ## Unabhaengiger vollstaendiger lokaler R1-Build (Windows und Linux)
 
-**Ausgangspunkt:** Vollstaendiger sauberer Git-Checkout des **konkreten Release-Tags bzw. des angezeigten 40-stelligen Commit-SHA**; niemals ein ungeprueftes Quellcode-ZIP mit erfundener Commit-Kennung versehen. Installiere Node.js **24**, Go **1.26.11**, PowerShell 7 (`pwsh` auf Linux), Chromium fuer Playwright und eine **isolierte MariaDB-Testinstanz** mit eigener Datenbank `analyzer_test` und einem eigens dafuer berechtigten Benutzer. Niemals die produktive KeyHelp-Datenbank verwenden. Docker ist weder fuer den Paketbau noch fuer den Livebetrieb erforderlich; die Compose-TLS-Integration ist lediglich ein separater optionaler Entwicklungstest.
+**Ausgangspunkt:** Vollstaendiger sauberer Git-Checkout des **konkreten Release-Tags bzw. des angezeigten 40-stelligen Commit-SHA**; niemals ein ungeprueftes Quellcode-ZIP mit erfundener Commit-Kennung versehen. Installiere Node.js **24**, Go **1.26.12**, PowerShell 7 (`pwsh` auf Linux), Chromium fuer Playwright und eine **isolierte MariaDB-Testinstanz** mit eigener Datenbank `analyzer_test` und einem eigens dafuer berechtigten Benutzer. Niemals die produktive KeyHelp-Datenbank verwenden. Docker ist weder fuer den Paketbau noch fuer den Livebetrieb erforderlich; die Compose-TLS-Integration ist lediglich ein separater optionaler Entwicklungstest.
 
 **Windows 11 / PowerShell**, im Wurzelverzeichnis des sauberen Checkouts:
 
@@ -87,7 +87,7 @@ $env:DB_TLS_MODE = 'disabled'
 powershell -ExecutionPolicy Bypass -File .\deploy\downloads\build-packages.ps1
 ```
 
-Die Platzhalter werden durch **eigene** Testzugangsdaten ersetzt; keine Geheimnisse in Git, Logs oder Tickets speichern. Zusätzlich muss `gcc` für CGO im `PATH` liegen. Der Paketbauer verlangt vor dem Archivieren `npm ci`, alle Vitest-Tests, 116 vorhandene Desktop-/Mobil-Playwright-Prüfungen, `npm audit --audit-level=high`, Vite/TypeScript-Build sowie bei den Backendvarianten Go 1.26.11, `go mod verify`, `go test -count=1 ./...`, `go vet ./...` und separat `go test -race -count=1 ./...`. `DB_NAME` muss auf `_test` enden und der Host Loopback sein. Jeder Befehl und Exitcode wird ausgegeben; ein fehlerhafter oder nicht ausführbarer Pflichtlauf erzeugt keinen neuen vollständigen Paketsatz.
+Die Platzhalter werden durch **eigene** Testzugangsdaten ersetzt; keine Geheimnisse in Git, Logs oder Tickets speichern. Zusätzlich muss `gcc` für CGO im `PATH` liegen. Der Paketbauer verlangt vor dem Archivieren `npm ci`, alle Vitest-Tests, 118 vorhandene Desktop-/Mobil-Playwright-Prüfungen, `npm audit --audit-level=high`, Vite/TypeScript-Build sowie bei den Backendvarianten Go 1.26.12, `go mod verify`, `go test -count=1 ./...`, `go vet ./...` und separat `go test -race -count=1 ./...`. `DB_NAME` muss auf `_test` enden und der Host Loopback sein. Jeder Befehl und Exitcode wird ausgegeben; ein fehlerhafter oder nicht ausführbarer Pflichtlauf erzeugt keinen neuen vollständigen Paketsatz.
 
 **Isoliertes Linux mit PowerShell 7**, im gleichen Checkout nach Installation der Toolchains und des Playwright-Browsers:
 
