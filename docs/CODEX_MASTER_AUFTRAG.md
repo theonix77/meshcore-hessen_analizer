@@ -52,3 +52,7 @@ Das Ziel ist **eine einzige** Anwendung aus vorhandenen bewährten MeshCore-Anal
 
 ## Start
 Lies jetzt die oben genannten Dateien, entscheide dokumentiert zwischen vorhandenen rechtmäßig nutzbaren Bibliotheken und einer kleinen Eigenimplementierung, und beginne **unmittelbar mit dem Code**. Führe jeden folgenden unabhängigen Arbeitsschritt selbst aus, bis alle prüfbaren Liefergegenstände fertig sind.
+
+## Fortsetzung nach dem Prüfstand vom 28.12.2026
+
+Verbindlich zusätzlich zur Integrationsmatrix: [konkrete Restlücken und Abnahmegrenzen](RESTLUECKEN_R1.md). Insbesondere tatsächlich fehlende zulässige Codepfade für geschützte zentrale Schnellsuche und HMAC-MHC-Zielauswahl/Wechsel vor verwertbaren Messungen weiter programmieren. Eine grüne CI, ein Designlauf oder ein Releasekandidat ersetzt keinen funktionsgenauen Originalvergleich. Weiterhin ausschließlich der vorhandene Draft-PR #7 und die Betreiber-, Datenschutz- und Lizenzgrenzen.

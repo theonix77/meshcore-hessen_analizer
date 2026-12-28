@@ -1,6 +1,6 @@
 # Oberflächenaufnahmen – 28.12.2026
 
-Die 43 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52291447448](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447448) für Commit `fe7a761924f6c172074bf7d8486e5c8374a43afd`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
+Die 49 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf 52347065505](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für Commit `6db7026914df8252f9106ce1866a1a0da26fff00`. Die Aufnahmen zeigen die Testumgebung von Chromium: leerer lokaler Datenbestand bzw. ausdrücklich synthetische Fixtures. Sie sind keine Messungen im hessischen Funknetz und keine reale Hardware- oder Produktivabnahme. Die automatisierten Layoutprüfungen sind bestanden; eine vollständige manuelle visuelle Abnahme ist noch offen.
 
 ## Dashboard
 
@@ -50,6 +50,12 @@ Die 43 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf
 | --- | --- | --- | --- |
 | [![Administration – Anmeldung, Desktop hell](design/admin-login-desktop-light.png)](design/admin-login-desktop-light.png) | [![Administration – Anmeldung, Desktop dunkel](design/admin-login-desktop-dark.png)](design/admin-login-desktop-dark.png) | [![Administration – Anmeldung, Mobil hell](design/admin-login-mobile-light.png)](design/admin-login-mobile-light.png) | [![Administration – Anmeldung, Mobil dunkel](design/admin-login-mobile-dark.png)](design/admin-login-mobile-dark.png) |
 
+## Lokale Schnellsuche
+
+| Desktop hell | Desktop dunkel | Mobil hell | Mobil dunkel |
+| --- | --- | --- | --- |
+| [![Schnellsuche Desktop hell](design/schnellsuche-desktop-light.png)](design/schnellsuche-desktop-light.png) | [![Schnellsuche Desktop dunkel](design/schnellsuche-desktop-dark.png)](design/schnellsuche-desktop-dark.png) | [![Schnellsuche Mobil hell](design/schnellsuche-mobile-light.png)](design/schnellsuche-mobile-light.png) | [![Schnellsuche Mobil dunkel](design/schnellsuche-mobile-dark.png)](design/schnellsuche-mobile-dark.png) |
+
 ## Geschützte Analyseansichten (synthetische Daten)
 
 ### Netz-Explorer
@@ -69,3 +75,6 @@ Die 43 PNG-Dateien stammen unverändert aus dem [erfolgreichen GitHub-Designlauf
 - [Geschützte Administration](admin-synthetisch-desktop.png)
 - [Paketmonitor mit Filtern](monitor-filter-desktop.png)
 - [Trace-Vergleich](trace-vergleich-desktop.png)
+
+- [Schnellsuche mit synthetischem Paketreffer](schnellsuche-desktop.png)
+- [Routingdiagnose für die gewählte Zielgruppe](routingdiagnose-desktop.png)

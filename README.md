@@ -22,7 +22,11 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Ic
 | --- | --- |
 | [![Netz-Explorer](docs/images/design-20261228/observer-network-desktop-dark.png)](docs/images/design-20261228/observer-network-desktop-dark.png) | [![Observer-Analyse](docs/images/design-20261228/observer-summary-desktop-light.png)](docs/images/design-20261228/observer-summary-desktop-light.png) |
 
-**[Alle 43 Original-Screenshots – jedes Modul, Desktop/Mobil, hell/dunkel](docs/images/design-20261228/README.md)**. Die Bilder sind dauerhaft in diesem Branch gespeichert und stammen aus dem erfolgreichen [Design-Testlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447448) für `fe7a761924f6c172074bf7d8486e5c8374a43afd`. Sie zeigen leere reale Ansichten bzw. synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die manuelle visuelle Gesamtabnahme ist noch nicht bestätigt.
+| Lokale Schnellsuche (Testdaten) | Routingdiagnose (Testdaten) |
+| --- | --- |
+| [![Schnellsuche](docs/images/design-20261228/schnellsuche-desktop.png)](docs/images/design-20261228/schnellsuche-desktop.png) | [![Routingdiagnose](docs/images/design-20261228/routingdiagnose-desktop.png)](docs/images/design-20261228/routingdiagnose-desktop.png) |
+
+**[Alle 49 Original-Screenshots – jedes Modul, Desktop/Mobil, hell/dunkel](docs/images/design-20261228/README.md)**. Die Bilder sind dauerhaft in diesem Branch gespeichert und stammen aus dem erfolgreichen [Design-Testlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für `6db7026914df8252f9106ce1866a1a0da26fff00`. Sie zeigen leere lokale Ansichten bzw. synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die manuelle visuelle Gesamtabnahme ist noch nicht bestätigt.
 
 ## Funktionsumfang des integrierten Entwicklungsstands
 
@@ -58,7 +62,7 @@ Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zu
 | MQTT-/Observer-Konfiguration | Ausdrücklicher Admin-Step-up für jede Änderung, bis zu vier TLS-Broker, Allowlist, Topic-Filter, Aufbewahrung, verschlüsselte Zugangsdaten (AES-256-GCM), Zertifikatsprüfung; keine Geheimnisse in Browserantwort/Logs |
 | Server und Betrieb | Go REST/WebSocket, MariaDB/MySQL mit Migrationen 001–023, eigenständige Health-API, Offline-Sicherung und isolierter Test-Restore, Deployment für KeyHelp/Apache und XAMPP, statischer lokaler Modus ohne Backend |
 
-**Wichtig:** Die Auflistung beschreibt den implementierten Entwicklungsumfang, nicht einen Nachweis, dass jede Unterfunktion jedes Upstream-Projekts bereits gleichwertig abgenommen wurde. Fehlende, teilweise umgesetzte und ausgeschlossene Anforderungen sind im verbindlichen [Pflichtenheft](docs/Pflichtenheft.md), [Vollinventar](docs/UPSTREAM_VOLLINVENTAR_2026-10-30.md), [Integrationsmatrix](docs/VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md) und [Folgeauftrag zur Funktionsparität](docs/CODEX_FUNKTIONSPARITAET_GESAMTPRUEFUNG_2026-10-31.md) nachvollziehbar zu führen.
+**Wichtig:** Die Auflistung beschreibt den implementierten Entwicklungsumfang, nicht einen Nachweis, dass jede Unterfunktion jedes Upstream-Projekts bereits gleichwertig abgenommen wurde. Fehlende, teilweise umgesetzte und ausgeschlossene Anforderungen sind im verbindlichen [Pflichtenheft](docs/Pflichtenheft.md), [Vollinventar](docs/UPSTREAM_VOLLINVENTAR_2026-10-30.md), [Integrationsmatrix](docs/VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md) und **[konkreten Restlücken](docs/RESTLUECKEN_R1.md)** sowie [Folgeauftrag zur Funktionsparität](docs/CODEX_FUNKTIONSPARITAET_GESAMTPRUEFUNG_2026-10-31.md) nachvollziehbar zu führen.
 
 ## Originalauftrag und Wiederverwendung
 
@@ -109,7 +113,7 @@ Für den XAMPP-Standardordner: `npm run build -- --mode xampp`. Nur den erzeugte
 ## Prüfstand und ausdrücklich offene Abnahmen
 
 - Erfolgreiches [vollständiges Release-Gate](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52286816578), Quellcommit `2354bec3`: vollständige Releaseprüfung inkl. Datenbank, TLS, Browser, Sicherheitsprüfungen und Paketbau.
-- Erfolgreiche [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447416), [Paketbau](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447449) und [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447448) für den späteren Designstand `fe7a7619`. Die 43 Bilder entstanden in diesem Lauf.
+- Erfolgreiche [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065644) und [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065505) für den aktuellen Programmstand `6db7026914df8252f9106ce1866a1a0da26fff00`: **384/384 Unit-Tests, 164/164 Playwright-Prüfungen, 4 TLS-/Browser-Integrationstests**, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore; npm- und Go-Sicherheitsprüfung ohne Befund. Der Designlauf erzeugte 49 Screenshots. [Paketbau des neuen Stands](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065496) separat prüfen; ein neuer dauerhafter Release wurde nicht veröffentlicht.
 - Offen bleiben funktionsgenaue vollständige Soll-Ist-Parität, manuelle visuelle Gesamtabnahme, reale BLE-/USB-/Funkhardware, echte SMTP-Zustellung, produktive Mehrbroker-/Observerlast und KeyHelp-/XAMPP-Zielsystemabnahme. Der produktive Raspberry Pi mit Hessen-TestBot bleibt ausdrücklich unangetastet.
 - Keine vollständige Produktivfreigabe. [Draft-PR #7](https://github.com/theonix77/meshcore-hessen_analizer/pull/7) bleibt geöffnet und ungemergt.
 
