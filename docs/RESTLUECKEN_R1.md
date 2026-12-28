@@ -46,3 +46,8 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - `dc80d733ad13a08a4a0cb9b962336182939a799e`: Integration in RoutingBaselinePanel mit Mehrfachauswahl, Ergebnisübersicht, Zurücksetzen und lokalem JSON-Export. Nur im aktuellen Filter verfügbare Beobachtungen werden ausgewertet.
 - Eigenimplementierung; keine Fremdcodeübernahme, keine Serverübertragung, keine Funkaktion. Keine automatische Repeater-Zuordnung. REST-01 bleibt teilweise offen, insbesondere zentrale deklarierte Konfiguration und verifizierte Zuordnung.
 - Build, Testausführung und visuelle Prüfung stehen für diese Änderungen noch aus.
+
+### Weitere Umsetzung: MHC-Zielkatalog
+
+- `f8e4e352bb1a2651b489a3b6c37eb18678a82bf8`: Suche nach Observer-Kennung, Sortierung nach Beobachtungszeit, Empfangsanzahl oder Kennung, sichtbare und ausgeblendete Auswahlzahlen sowie Rücksetzen der Auswahl in `ObserverHealthTargets.tsx`. Auswahl bleibt explizit und auf zehn begrenzt; Suche wirkt nur auf die höchstens 50 geladenen Kandidaten. Keine geografische Zuordnung oder automatische Funkaktion. Eigenimplementierung.
+- Build, Regressionstest und visuelle Abnahme ausstehend; REST-05 bleibt offen.
