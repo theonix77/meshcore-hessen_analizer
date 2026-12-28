@@ -39,7 +39,7 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      filtered:true,events:visible.map(publicEventMetadata)},null,2));
  const exportCsv=()=>download("meshcore-ereignisse-gefiltert.csv",
    exportMonitorCsv(visible),"text/csv;charset=utf-8");
- return <article className="panel">
+ return <article className="panel packet-monitor">
    <h2>Lokale Empfangsereignisse</h2>
    <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung oder Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher. Bei Trace ist SNR ausschließlich der am eigenen Node beobachtete Empfangspegel – kein bestätigter Hop-SNR-Wert.</p>
    <div className="actions">
@@ -114,8 +114,8 @@ export function MonitorPanel({events,onImport}:{events:LocalEvent[];onImport:(fi
      const sections=safe.packet?safePacketSections(e.packet?.sections):[];
      const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
-     return <details key={e.id}>
-       <summary>{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"} · {safe.type}{meaning?" · "+meaning.label:""}{safe.type==="Trace"?" (beobachteter Rahmen)":""} · {monitorOriginName[eventOrigin(e)]} · {safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB · RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</summary>
+     return <details className="packet-entry" key={e.id}>
+       <summary className="packet-row"><span className="packet-time">{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"}</span><span className="packet-kind">{safe.type}{meaning?" · "+meaning.label:""}{safe.type==="Trace"?" (beobachteter Rahmen)":""}<small>{monitorOriginName[eventOrigin(e)]}</small></span><span className="packet-signal">{safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB <small>RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</small></span></summary>
        <p>{e.detail}</p>
        <dl>{meaning&&<><dt>Pakettyp und Version</dt><dd>{meaning.label} · Payload-Version {safe.packet!.version}. {meaning.note}</dd></>}
          <dt>Quelle/Kennung</dt><dd>{e.source||"Unbekannt"}</dd>

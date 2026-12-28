@@ -1,0 +1,55 @@
+name: R1 design screenshot review
+on:
+  pull_request:
+    branches: [assist/mqtt-observer-policy-20261027]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    if: github.event.pull_request.head.ref == 'assist/observer-complete-integration-20261028' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/design.spec.ts
+      - run: mkdir review-images && cp -r test-results/design review-images/
+      - name: Gefüllte synthetische Ansichten
+        run: |
+          npx playwright test tests/browser.spec.ts --project=desktop -g 'Administration verlangt Code|Historie zeigt belastbaren SNR-Vergleich|Paketmonitor filtert Import'
+          cp test-results/admin-synthetisch-desktop.png test-results/trace-vergleich-desktop.png test-results/monitor-filter-desktop.png review-images/
+      - name: Screenshot-Dateien
+        run: find review-images -type f -name '*.png' -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r1-design-screenshots
+          path: review-images/**/*.png
+          retention-days: 7
+  blobs:
+    needs: screenshots
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: r1-design-screenshots
+          path: screenshots
+      - name: Git-Bildobjekte ohne Branch-Änderung
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          find screenshots -type f -name '*.png' -print0 | sort -z | while IFS= read -r -d '' file; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{encoding:"base64",content:.}' | gh api "repos/$GITHUB_REPOSITORY/git/blobs" --method POST --input - --jq '.sha')
+            echo "SCREENSHOT ${file#screenshots/} $sha"
+          done

@@ -7,15 +7,14 @@ export function ConnectionStatus({node}:{node:NodeClient}){
  const last=node.lastReceivedAt;
  const hasOldData=node.events.some(e=>e.provenance==="imported"||
   (e.connectionId!==undefined&&e.connectionId!==node.currentConnectionId));
- return <section className="panel" aria-label="Lokaler Verbindungsstatus">
+ return <section className="panel connection-status" aria-label="Lokaler Verbindungsstatus">
   <h2>Lokale Datenquelle und Verbindungsstatus</h2>
   <dl>
-   <dt>Verbindung</dt><dd>{status}</dd>
-   <dt>Übertragung</dt><dd>{mode}</dd>
-   <dt>Letztes empfangenes Gerätepaket</dt>
-   <dd>{format(last)}{!node.connected&&last?" (frühere Verbindung – nicht live)":""}</dd>
-   <dt>Zuletzt verbunden</dt><dd>{node.lastConnectedAt?format(node.lastConnectedAt):"Noch nicht"}</dd>
-   <dt>Letzte Trennung</dt><dd>{node.lastDisconnectAt?format(node.lastDisconnectAt):"Keine"}</dd>
+   <div><dt>Verbindung</dt><dd className={node.connected?"status-ok":node.busy?"status-pending":""}>{status}</dd></div>
+   <div><dt>Übertragung</dt><dd>{mode}</dd></div>
+   <div><dt>Letztes empfangenes Gerätepaket</dt><dd>{format(last)}{!node.connected&&last?" (frühere Verbindung – nicht live)":""}</dd></div>
+   <div><dt>Zuletzt verbunden</dt><dd>{node.lastConnectedAt?format(node.lastConnectedAt):"Noch nicht"}</dd></div>
+   <div><dt>Letzte Trennung</dt><dd>{node.lastDisconnectAt?format(node.lastDisconnectAt):"Keine"}</dd></div>
   </dl>
   {node.connectionError&&<p role="alert" className="error">{node.connectionError}</p>}
   {!node.connected&&<p className="caption">Keine aktive Live-Datenquelle. Gespeicherte Tests und frühere Ereignisse bleiben erhalten, sind jedoch nicht aktuell.</p>}

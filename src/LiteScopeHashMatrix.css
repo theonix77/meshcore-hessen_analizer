@@ -13,12 +13,12 @@
 .hash-matrix-cell.hash-matrix-empty{opacity:.55}
 .hash-matrix-cell:disabled{cursor:default}
 .hash-matrix-cell[aria-pressed="true"]{outline:3px solid var(--accent-ink);outline-offset:-2px}
-.hash-matrix-detail{min-width:240px;flex:1 1 260px;max-width:650px}
+.hash-matrix-detail{min-width:0;flex:1 1 260px;max-width:650px}
 .hash-matrix-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.hash-matrix-stats>div{padding:12px;border:1px solid var(--outline);border-radius:8px;display:grid;gap:3px;min-width:0}
+.hash-matrix-stats>div{padding:12px;border:1px solid var(--outline);border-radius:4px;display:grid;gap:3px;min-width:0}
 .hash-matrix-stats small{color:var(--subtle)}
 .hash-matrix-stats strong{font-size:20px}
-.hash-matrix-subgroup{margin:14px 0;padding:10px;border:1px solid var(--outline);border-radius:8px;overflow-wrap:anywhere}
+.hash-matrix-subgroup{margin:14px 0;padding:10px;border:1px solid var(--outline);border-radius:4px;overflow-wrap:anywhere}
 .hash-matrix-subgroup>small{display:block;margin-top:5px}
 .hash-matrix-subgroup ul{padding-left:22px;margin-bottom:0}
 .hash-matrix-subgroup li{padding:6px 0}

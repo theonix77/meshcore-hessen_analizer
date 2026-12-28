@@ -48,6 +48,19 @@ import { applyLocalSettings,exportLocalSettings,getLocalRoutesRaw,parseLocalSett
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
 const node = new NodeClient();
 node.tests = loadHistory();
+const navigationIcons: Record<string, React.ReactNode> = {
+  "Dashboard": <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+  "Mein Node": <><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M12 7V3m-3 13h6m-3-4h.01"/></>,
+  "Hop-Test": <><circle cx="5" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h4a5 5 0 0 1 5 5v2m1 0h-4a5 5 0 0 0-5 5v2H7"/></>,
+  "Paketmonitor": <path d="M3 12h4l3-7 4 14 3-7h4"/>,
+  "Regionen & Routing": <><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m11 7-5 10m7-10 5 10M7 19h10"/></>,
+  "Testhistorie": <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  "Hilfe": <><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/></>,
+  "Administration": <><path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></>,
+};
+function NavIcon({page}: {page: string}) {
+  return <svg className="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{navigationIcons[page]}</svg>;
+}
 const pages = [
   "Dashboard",
   "Mein Node",
@@ -273,31 +286,32 @@ function App() {
   }
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content" onClick={event=>{event.preventDefault();document.getElementById("main-content")?.focus();}}>Zum Inhalt springen</a>
       <aside>
         <a className="brand" href="#Dashboard">
-          MESHCORE <strong>HESSEN</strong>
-          <small>NETZWERK ANALYZER</small>
+          <span>MeshCore <strong>Hessen</strong></span>
+          <small>Netzwerk-Analyzer</small>
         </a>
         <nav ref={navRef} aria-label="Hauptnavigation">
-          {pages.map((p, i) => (
+          {pages.map(p => (
             <a
               key={p}
               href={"#" + p}
               aria-current={page === p ? "page" : undefined}
             >
-              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <NavIcon page={p} />
               {p}
             </a>
           ))}
         </nav>
         <div className="sidebar-foot">
-          <span className="dot" /> Lokale Node-Daten
-          <p>Dein Gerät. Deine Messungen.</p>
+          <span className="sidebar-label">Datenquelle</span>
+          <span className="sidebar-value"><span className={"dot"+(node.connected?" is-connected":"")} />{node.connected?"Lokaler Companion":"Keine aktive Verbindung"}</span>
         </div>
       </aside>
-      <main>
-        <header>
-          <span>HESSEN / FUNKDIAGNOSE</span>
+      <main id="main-content" tabIndex={-1}>
+        <header className="app-toolbar">
+          <span className="toolbar-context">Netzwerkdiagnose</span>
           <div className="header-actions">
             <button type="button" aria-pressed={demo}
               disabled={!demo&&(node.connected||node.busy)}
@@ -307,22 +321,20 @@ function App() {
             <button className="theme-toggle" type="button" aria-label="Farbschema umschalten" aria-pressed={theme === "dark"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
               {theme === "light" ? "☾ Dunkel" : "☀ Hell"}
             </button>
-            <span className="badge">{node.connected
-   ? "● "+(node.connectionKind==="serial"?"USB":"Bluetooth")+" verbunden"
-   : node.busy?"◌ Verbindung wird aufgebaut":"○ Kein Node verbunden"}</span>
+            <span className={"badge connection-badge"+(node.connected?" is-connected":node.busy?" is-pending":"")}><span className="status-dot" aria-hidden="true"/>{node.connected
+   ? (node.connectionKind==="serial"?"USB":"Bluetooth")+" verbunden"
+   : node.busy?"Verbindung wird aufgebaut":"Kein Node verbunden"}</span>
           </div>
         </header>
         <section className="heading">
           <div>
-            <span className="eyebrow">MESHCORE HESSEN ANALYZER</span>
             <h1>{pages.includes(page) ? page : "Seite nicht gefunden"}</h1>
-            <p>Funkwege verstehen. Messungen nachvollziehen.</p>
           </div>
           {page !== "Administration" && <a className="button primary" href="#Mein Node">
             Node verbinden ↗
           </a>}
         </section>
-        {demo && <div className="panel" role="status">
+        {demo && <div className="panel demo-banner" role="status">
           DEMOMODUS AKTIV – die folgenden Beispiele sind künstlich, kein Funkempfang und keine Node-Verbindung.
           <button type="button" onClick={()=>setDemo(false)}>Demo beenden</button>
         </div>}
@@ -342,6 +354,7 @@ function App() {
         {page === "Dashboard" && (
           <>
             <ConnectionStatus node={node} />
+            <section className="panel metrics-panel" aria-label="Lokale Kennzahlen">
             <div className="metrics">
               {[
                 ["Bekannte Stationen", node.stations.length],
@@ -359,13 +372,20 @@ function App() {
                     : "—",
                 ],
               ].map(([label, value]) => (
-                <article className="panel metric" key={label}>
+                <div className="metric" key={label}>
                   <small>{label}</small>
                   <strong>{value}</strong>
-                  <span>Browserbestand · keine automatische Live-Bestätigung</span>
-                </article>
+                </div>
               ))}
             </div>
+            <p className="caption metrics-note">Browserbestand · keine automatische Live-Bestätigung</p>
+            </section>
+            <div className="dashboard-workspace">
+              <article className="panel dashboard-map">
+                <h2>Deine Netzansicht</h2>
+                <NetworkMap stations={node.stations} tests={mapTests} route={route} onSelect={choose} />
+              </article>
+              <div className="dashboard-side">
             <article className="panel">
               <h2>Mein Companion · aktueller Gerätestatus</h2>
               <dl>
@@ -378,19 +398,8 @@ function App() {
               <p className="caption">Die Angaben stammen ausschließlich aus der lokalen Verbindung und ausdrücklich gespeicherten Tests.</p>
             </article>
             <Activity events={node.events} connected={node.connected} />
-            <div className="columns">
-              <article className="panel">
-                <h2>Deine Netzansicht</h2>
-                <NetworkMap
-                  stations={node.stations}
-                  tests={mapTests}
-                  route={route}
-                  onSelect={choose}
-                />
-              </article>
-              <article className="panel">
-                <span className="eyebrow">ERSTE SCHRITTE</span>
-                <h2>Dein Blick ins Mesh.</h2>
+              {!node.connected && <article className="panel">
+                <h2>Erste Schritte</h2>
                 <p>
                   Verbinde deinen eigenen Companion, wähle eine Repeaterroute
                   und prüfe die tatsächlich empfangenen Antworten.
@@ -407,7 +416,8 @@ function App() {
                   Ohne Gerät bleiben Messansichten leer. Bekannte Kontakte sind
                   kein Nachweis aktueller Erreichbarkeit.
                 </p>
-              </article>
+              </article>}
+              </div>
             </div>
           </>
         )}
