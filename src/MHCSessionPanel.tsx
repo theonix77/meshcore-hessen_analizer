@@ -4,6 +4,7 @@ import {createLocalTestMarker} from "./localTestMarker";
 import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
 import {mhcCoverage} from "./mhcCoverage";
 import {validateMHCPage} from "./mhcHistoryPage";
+import {ObserverHealthTargets} from "./ObserverHealthTargets";
 import type {NodeClient} from "./node";
 
 type MHCReport=MHCExportReport;
@@ -15,6 +16,9 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[label,setLabel]=useState("MeshCore Hessen Test");
  const[secret,setSecret]=useState("");
  const[targets,setTargets]=useState("");
+ const[showTargetCatalog,setShowTargetCatalog]=useState(false);
+ const[preparedReplacement,setPreparedReplacement]=useState(false);
+ const targetControl=useRef<HTMLButtonElement>(null);
  const[authorized,setAuthorized]=useState(false);
  const[active,setActive]=useState<MHCCreated|null>(null);
  const[items,setItems]=useState<MHCReport[]>([]);
@@ -139,6 +143,17 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   }catch(e){setNotice(e instanceof Error?e.message:String(e))}
   finally{setBusy(false)}
  }
+ // Prepare a distinct session, never edit evidence or move a live session. A
+ // previously empty report may have received packets since the last refresh.
+ function prepareReplacement(item:MHCReport){
+  if(busy||item.status!=="listening"||item.receipts!==0)return;
+  setLabel(item.label);setTargets(item.expected_observers.join(","));
+  setSecret("");setAuthorized(false);setProofPassword("");setProofCode("");
+  setProofChallenge("");setProofPhase("password");setPreparedReplacement(true);
+  setShowTargetCatalog(true);
+  setNotice("Neuen, unabhängigen Ersatztest vorbereiten. Der bisherige Test bleibt unverändert und kann weiter Empfänge erhalten; bei Bedarf ausdrücklich stoppen. Erneute Sicherheitsbestätigung erforderlich.");
+  targetControl.current?.focus();
+ }
  async function start(e:FormEvent){
   e.preventDefault();
   if(busy||!authorized||proofPhase!=="ready")return;
@@ -156,6 +171,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    });
    if(result.marker!==marker||!result.id||result.status!=="listening")throw Error("Ungültige Bestätigung für MHC-Testsitzung.");
    setActive(result);
+   setPreparedReplacement(false);setShowTargetCatalog(false);
    setSentSession(null);
    setRadioConfirm(false);
    setProofPhase("password");
@@ -194,6 +210,9 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    {proofPhase==="ready"&&<p role="status">Zusätzliche Sicherheitsbestätigung erteilt. Jetzt den eigenen Testkanal aktivieren.</p>}
   </div>
   <h5>2. Autorisierten Testkanal für zehn Minuten aktivieren</h5>
+  {preparedReplacement&&<p className="caption" role="status">Neue Sitzung mit neuer Testkennung vorbereiten. Der bisherige Empfangsnachweis bleibt unverändert; ein aktiver früherer Test läuft bis zum Ablauf oder ausdrücklichen Stoppen weiter.</p>}
+  <button ref={targetControl} type="button" aria-expanded={showTargetCatalog} disabled={busy} onClick={()=>setShowTargetCatalog(value=>!value)}>{showTargetCatalog?"Observer-Zielkatalog schließen":"MHC-Ziel-Observer aus Katalog auswählen"}</button>
+  {showTargetCatalog&&<ObserverHealthTargets onSelect={ids=>{setTargets(ids.join(","));setShowTargetCatalog(false);setNotice("Ausgewählte Observer in die MHC-Zielgruppe übernommen. Noch kein Test gestartet.");targetControl.current?.focus();}}/>}
   <form className="admin-form" onSubmit={e=>void start(e)} autoComplete="off">
    <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
    <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
@@ -251,7 +270,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
     <td>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</td>
-    <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>}</td>
+    <td><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>} {item.status==="listening"&&item.receipts===0&&<button type="button" disabled={busy} onClick={()=>prepareReplacement(item)}>Ersatztest mit neuer Zielgruppe vorbereiten</button>}</td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>
   </>}

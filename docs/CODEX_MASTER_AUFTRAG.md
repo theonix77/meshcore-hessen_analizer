@@ -56,3 +56,5 @@ Lies jetzt die oben genannten Dateien, entscheide dokumentiert zwischen vorhande
 ## Fortsetzung nach dem Prüfstand vom 28.12.2026
 
 Verbindlich zusätzlich zur Integrationsmatrix: [konkrete Restlücken und Abnahmegrenzen](RESTLUECKEN_R1.md). Insbesondere tatsächlich fehlende zulässige Codepfade für geschützte zentrale Schnellsuche und HMAC-MHC-Zielauswahl/Wechsel vor verwertbaren Messungen weiter programmieren. Eine grüne CI, ein Designlauf oder ein Releasekandidat ersetzt keinen funktionsgenauen Originalvergleich. Weiterhin ausschließlich der vorhandene Draft-PR #7 und die Betreiber-, Datenschutz- und Lizenzgrenzen.
+
+REST-03 ist um den vorhandenen geschützten Zielkatalog und eine unabhängige Ersatztest-Vorbereitung erweitert; die neue Testsuite ist auszuführen. Die alte Sitzung wird bewusst nicht rückwirkend verändert oder ohne Klick gestoppt. REST-02 bleibt als konkrete Codearbeit offen.
