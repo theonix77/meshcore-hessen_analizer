@@ -92,6 +92,6 @@ export function routingHealthDiagnosisText(report:RoutingHealthDiagnosis):string
   "Zielgruppe: "+report.targets.observed+"/"+report.targets.total+" beobachtet, "+report.targets.notObserved+" nicht beobachtet, "+report.targets.undetermined+" nicht bestimmbar",
   "Lokaler Trace: "+report.trace.state,
   ...(report.trace.hops===undefined?[]:["Geplante Hopzahl: "+report.trace.hops]),
-  ...(report.trace.receiveSnr===undefined?[]:["SNR am eigenen Node: "+report.trace.receiveSnr+" dB"]),
+  ...(report.trace.receiveSnr===undefined?[]:["Empfangs-SNR am eigenen Node: "+report.trace.receiveSnr+" dB"]),
   "", "BELEGE",...report.findings.map(v=>"- "+v),"","NÄCHSTE PRÜFUNGEN",...report.checks.map(v=>"- "+v),"",report.limitation].join("\n");
 }
