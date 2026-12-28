@@ -14,6 +14,12 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 
 [Downloads](#downloads-und-installation) · [Funktionen](#funktionsumfang) · [Oberfläche](#oberfläche-in-bildern) · [Entwicklung](#entwicklung-und-quellprojekte) · [Dokumentation](#dokumentation)
 
+## Modernisierte Oberfläche – Entwicklungsstand PR #7
+
+Die Designänderungen sind in den Commits [062bc016](https://github.com/theonix77/meshcore-hessen_analizer/commit/062bc01634d9ab5bc7ed303ff070497d906208e9) und [fe7a7619](https://github.com/theonix77/meshcore-hessen_analizer/commit/fe7a761924f6c172074bf7d8486e5c8374a43afd) gespeichert. Für den letzten Commit meldet GitHub erfolgreiche [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447448), [Anwendungsprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447416) und [Paketerstellung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447449).
+
+[43 neue echte Browseraufnahmen als GitHub-Actions-Artefakt](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52291447448/artifacts/18049161271) (zeitlich begrenztes Archiv, synthetische Testdaten). Enthalten sind Dashboard, Mein Node, Hop-Test, Paketmonitor, Regionen/Routing, Testhistorie, Hilfe und Admin-Login jeweils in Desktop/Mobil und Hell/Dunkel (32 Bilder), Observer-Übersicht und Netzwerkexplorer in denselben vier Varianten (8 Bilder), sowie gefüllte Admin-, Trace- und Monitoransichten (3 Bilder). Die dauerhafte Übernahme der PNG-Dateien und die visuelle Einzelabnahme stehen noch aus; die folgenden älteren R1-Bilder sind ausdrücklich nicht die modernisierte Oberfläche.
+
 ## Oberfläche in Bildern
 
 Die folgenden vorhandenen R1-Full-Page-Aufnahmen stammen aus der automatisierten Chromium-Testumgebung. Sie enthalten keine echten Nutzer-, Funk- oder Zugangsdaten. Gefüllte Ansichten sind ausdrücklich synthetische Test-Fixtures. Sie zeigen den dokumentierten bisherigen Designstand, nicht eine neu abgenommene Oberfläche. Ein Klick öffnet das jeweilige Bild in voller Auflösung.
