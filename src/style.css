@@ -397,3 +397,7 @@ select[multiple] option { padding: 5px 8px; }
 .shell > aside nav a[aria-current="page"] .nav-icon { opacity: 1; }
 .sidebar-foot { background: var(--button); border: 1px solid var(--outline); border-radius: 5px; padding: 10px; }
 @media (max-width: 720px) { .shell > aside nav a { min-height: 40px; } }
+
+/* Recorded trace evidence: theme-specific green, not a live transmission claim. */
+.mesh-trace-segment { stroke: var(--accent-ink); }
+:root[data-theme="dark"] .mesh-trace-segment { stroke: #50D926; filter: drop-shadow(0 0 3px #50d92666); }
