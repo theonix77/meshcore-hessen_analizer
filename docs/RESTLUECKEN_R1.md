@@ -57,3 +57,10 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - `02467334fb5dd9a8715c0d1abd187b17d269ee20`: gemeinsames Stylesheet `src/style.css` für beide bestehenden Themes weiterentwickelt. Markenakzent, Überschriftenhierarchie, kompaktere Filter und Kennzahlen, Tabellen, Mehrfachauswahl, dunkle Karten-Tooltips sowie responsive Desktop-/Mobilabstände angepasst.
 - Gestaltungsziel: professionelle technische Arbeitsoberfläche mit vorhandener MeshCore-Hessen-Farbpalette, ohne dekorative Effekte oder neue externe UI-Abhängigkeiten. Keine Änderung der Berechtigungen oder Fachlogik.
 - Visuelle Abnahme, Kontrastprüfung im gerenderten Kontext, Browserregression und aktuelle Screenshots für README noch ausstehend. CSS-Commit allein ist kein Nachweis einer vollständigen Designabnahme.
+
+### Navigation und Live-Karten-Design
+
+- `c7cbf48b2cf38a0d0091f24390b84db4d9463e9e`: [Designvorgaben](DESIGNVORGABEN_ANALYZER.md) mit Betreiberreferenz pyMC:Console und Live-Hop-Karten-Sollumfang hinterlegt.
+- `db4e7d2ebf4073a8925056b4bd936342283fe075`: kompakte Navigation mit grüner aktiver Umrandung und Statusbereich.
+- `224a92f9110293418eb28bafd78bfcdd50b3c808`, `d3aa4bd8a36aebe4bc12526e322d5c7d4b7e7ae1`: lokale Trace-Karte mit grünen statt blauen belegten Abschnitten, aktualisierter Legende und themeabhängigem dezentem Leuchteffekt. Keine Live-Animation implementiert, keine Änderung der Belegprüfung.
+- Build, Browser-Tests, visuelle Abnahme, Logo/Versionsintegration und vollständige Live-Hop-Animation weiterhin offen.
