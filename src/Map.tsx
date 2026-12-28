@@ -16,6 +16,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  const layersRef=useRef<L.LayerGroup|null>(null);
  const tilesRef=useRef<L.TileLayer|null>(null);
  const [mapBackground,setMapBackground]=useState(false);
+ const [highlightTrace,setHighlightTrace]=useState("");
  const initiallyFitted=useRef(false);
  const [now,setNow]=useState(()=>Date.now());
  const [kind,setKind]=useState<MapKind>("alle");
@@ -94,6 +95,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
     L.polyline([[a.lat!,a.lon!],[b.lat!,b.lon!]],{color:"#84919a",dashArray:"5 8",weight:2}).addTo(layers);
   }
   for(const t of tests){
+   if(highlightTrace && t.id+"|"+t.at!==highlightTrace)continue;
    // Imported results, queued ACKs and timeouts are not proof of a radio trace.
    if(!validatedLocalTrace(t,stations)||!t.reply)continue;
    const unique=(hash:string)=>{
@@ -105,7 +107,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
     if(a&&c&&hasMapLocation(a)&&hasMapLocation(c)){
      const label=document.createElement("span");
      label.textContent=traceMapSegmentLabel(t,i);
-     L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#087A2B",weight:3,className:"mesh-trace-segment"})
+     L.polyline([[a.lat!,a.lon!],[c.lat!,c.lon!]],{color:"#087A2B",weight:3,className:"mesh-trace-segment"+(highlightTrace?" mesh-trace-highlight":"")})
       .bindTooltip(label).addTo(layers);
     }
    }
@@ -114,7 +116,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    map.fitBounds(L.latLngBounds(points),{padding:[35,35],maxZoom:12});
    initiallyFitted.current=true;
   }
- },[locations,visible,route,tests,stations]);
+ },[locations,visible,route,tests,stations,highlightTrace]);
  const fitVisible=()=>{
   const map=mapRef.current;
   if(!map||locations.length===0)return;
@@ -151,6 +153,13 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    </button>
   </div>
   <p className="caption">Der geografische OpenStreetMap-Kartenhintergrund wird erst auf ausdrücklichen Klick geladen. Dabei stellt dein Browser eine Verbindung zum externen Kartenserver her und übermittelt unter anderem die IP-Adresse. Ohne Zustimmung werden keine externen Kartendaten angefordert.</p>
+  <label>Gespeicherten Trace hervorheben
+   <select value={highlightTrace} onChange={e=>setHighlightTrace(e.target.value)}>
+    <option value="">Alle belegten Trace-Abschnitte</option>
+    {tests.filter(t=>validatedLocalTrace(t,stations)&&t.reply).map(t=><option key={t.id+"|"+t.at} value={t.id+"|"+t.at}>{t.at} · Trace {t.id}</option>)}
+   </select>
+  </label>
+  <p className="caption">Hervorhebung gespeicherter Antworten, keine zeitgetreue Live-Weiterleitung.</p>
   <div ref={ref} className="network-map" aria-label="Interaktive Stationskarte"/>
   {locations.length>0&&<button type="button" onClick={fitVisible}>
    Kartenausschnitt auf sichtbare Stationen anpassen
