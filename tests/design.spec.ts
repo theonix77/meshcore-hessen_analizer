@@ -50,3 +50,16 @@ for (const theme of ["light", "dark"] as const) {
   await expect(dialog).not.toBeVisible();
  });
 }
+
+
+test("Tastatur-Sprunglink bleibt ohne Fokus verborgen und mit Fokus erreichbar",async({page})=>{
+ await page.goto("/#Dashboard");
+ const skip=page.getByRole("link",{name:"Zum Inhalt springen"});
+ await expect(skip).toHaveCSS("opacity","0");
+ await skip.focus();
+ await expect(skip).toBeFocused();
+ await expect(skip).toHaveCSS("opacity","1");
+ await skip.press("Enter");
+ await expect(page.locator("#main-content")).toBeFocused();
+ await expect(skip).toHaveCSS("opacity","0");
+});

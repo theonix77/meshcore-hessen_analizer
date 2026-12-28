@@ -34,7 +34,7 @@ export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}
   </div>
   {error&&<p role="status">{error}</p>}
   {data&&<><p className="caption">{data.targets.length} zuletzt beobachtete {data.targets.length===1?"Kennung":"Kennungen"} im gewählten Zeitfenster (höchstens 50 angezeigt). {data.interpretation}</p>
-   {candidates.length>0?<><p className="caption">Bis zu zehn Ziel-Observer ausdrücklich auswählen. Keine automatische Übernahme.</p><div className="table-wrap"><table aria-label="Aktive Observer-Kandidaten">
+   {candidates.length>0?<><p className="caption">Bis zu zehn Ziel-Observer ausdrücklich auswählen. Keine automatische Übernahme.</p><div className="table-wrap"><table className="health-targets-table" aria-label="Aktive Observer-Kandidaten">
     <thead><tr><th>Testziel</th><th>Observer</th><th>Empfänge</th><th>Zuletzt beobachtet</th></tr></thead>
     <tbody>{candidates.map(x=><tr key={x.observer_id}><td><input type="checkbox" aria-label={`Observer ${x.observer_id} als Testziel`} checked={selected.includes(x.observer_id)} disabled={!selected.includes(x.observer_id)&&selected.length>=10} onChange={e=>toggle(x.observer_id,e.target.checked)}/></td><td>{x.observer_id}</td><td>{x.observations}</td><td>{new Date(x.last_seen).toLocaleString("de-DE")}</td></tr>)}</tbody>
    </table></div>
