@@ -147,12 +147,12 @@ jobs:
             exit 1
           fi
           {
-            cat docs/RELEASE_RC_2026-11-24.md
+            cat docs/RELEASE_RC_2026-12-28.md
             printf '\n**Exakter Quellcommit:** \x60%s\x60\n' "$GITHUB_SHA"
           } > "$RUNNER_TEMP/release-notes.md"
           gh release create "$RELEASE_TAG" \
             --target "$GITHUB_SHA" \
-            --title "MeshCore Hessen Analyzer – Integrationskandidat 24.11.2026" \
+            --title "MeshCore Hessen Analyzer – Integrationskandidat 28.12.2026" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --prerelease \
             release-assets/MeshCore-Analyzer-*.zip \
