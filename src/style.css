@@ -401,3 +401,7 @@ select[multiple] option { padding: 5px 8px; }
 /* Recorded trace evidence: theme-specific green, not a live transmission claim. */
 .mesh-trace-segment { stroke: var(--accent-ink); }
 :root[data-theme="dark"] .mesh-trace-segment { stroke: #50D926; filter: drop-shadow(0 0 3px #50d92666); }
+
+/* Explicit historical trace selection: static emphasis, no simulated live timing. */
+.mesh-trace-highlight { stroke-width: 5px; }
+:root[data-theme="dark"] .mesh-trace-highlight { filter: drop-shadow(0 0 5px #50d92699); }
