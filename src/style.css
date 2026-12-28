@@ -389,3 +389,11 @@ select[multiple] option { padding: 5px 8px; }
   .filters { padding: 6px 0 10px; }
   .panel > :is(h2,h3):first-child { padding-bottom: 8px; }
 }
+
+/* Navigation reference: compact technical console, not a copied UI. */
+.shell > aside nav a { border: 1px solid transparent; border-radius: 5px; min-height: 36px; padding: 7px 9px; gap: 9px; }
+.shell > aside nav a[aria-current="page"] { border-color: var(--accent-ink); background: var(--sidebar-active); color: var(--accent-ink); }
+.shell > aside nav a .nav-icon { opacity: .85; }
+.shell > aside nav a[aria-current="page"] .nav-icon { opacity: 1; }
+.sidebar-foot { background: var(--button); border: 1px solid var(--outline); border-radius: 5px; padding: 10px; }
+@media (max-width: 720px) { .shell > aside nav a { min-height: 40px; } }
