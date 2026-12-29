@@ -405,3 +405,10 @@ select[multiple] option { padding: 5px 8px; }
 /* Explicit historical trace selection: static emphasis, no simulated live timing. */
 .mesh-trace-highlight { stroke-width: 5px; }
 :root[data-theme="dark"] .mesh-trace-highlight { filter: drop-shadow(0 0 5px #50d92699); }
+
+/* Authorized geographic target selection; no external maps requested. */
+.observer-geo-targets { margin-block: 10px; }
+.observer-geo-targets textarea { width: 100%; min-width: 0; resize: vertical; }
+.observer-nearby-map { height: 300px; min-height: 220px; }
+.mesh-observer-location { stroke: var(--accent-ink); fill: var(--accent-ink); }
+:root[data-theme="dark"] .mesh-observer-location { stroke: #50d926; fill: #50d926; }

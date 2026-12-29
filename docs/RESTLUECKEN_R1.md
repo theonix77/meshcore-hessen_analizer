@@ -70,3 +70,11 @@ Stand der Codeprüfung: 28.12.2026 (technisch geprüfter Quellcommit), Entwicklu
 - `95dd104948edf05c798f4dfc64205339a371efd6`: Auswahl einzelner validierter historischer Trace-Antworten auf der bestehenden Stationskarte. Keine automatische Funkaktion, keine neuen Standortannahmen.
 - `82b5dd1f54b1108ea06d488e4cca43edf00052fa`: statische Hervorhebung ausgewählter Trace-Abschnitte in beiden Themes.
 - Live-Animation, zeitgetreue Wiedergabe, Browser-/Buildprüfung und visuelle Abnahme weiterhin offen. Logo-Dateien vom Betreiber bereitgestellt, binärer Transfer ins Repository noch nicht erfolgt.
+
+
+### 29.12.2026 – geografische MHC-Zielauswahl (REST-05)
+
+- Originalabläufe `renderNearbySelection`, `selectNearbyObservers` und `renderObserverMap` aus Mesh Health Check, festgeschriebener Commit `8ac330b8`, erneut geprüft. Eigenimplementierung, keine Kopie unlizenzierter Quellen.
+- Im vorhandenen geschützten Zielkatalog: ausdrücklich autorisierter temporärer JSON-Standortkatalog mit exakter Observer-Kennung, numerischen Koordinaten, Herkunft und Prüfdatum; eindeutige IDs, Größen- und Datumsgrenzen. Nur exakte Übereinstimmungen mit realen geladenen Empfangskandidaten (maximal 50) werden verwendet. Bezugsort und Umkreis manuell wählbar, Großkreisentfernung berechnet, Punktkarte ohne externe Kartenanfragen und Tabelle mit Herkunft. Ein gesonderter Klick markiert bis zu zehn nächste Observer; bestehende Auswahl, Übernahme, Admin-Step-up und Sendegrenzen bleiben erhalten.
+- Standortdaten bleiben im Komponenten-Arbeitsspeicher; keine Speicherung, keine automatische Standortbestimmung, keine Serverübertragung oder neue öffentliche Route. Nur die ausdrücklich übernommenen Observer-IDs gelangen ins vorhandene MHC-Formular. Standortbestätigung durch Betreiber, keine unabhängige Verifizierung oder Funkreichweitenbestimmung durch Software.
+- REST-05: geografischer Auswahl-/Vergleichsablauf für eine freigegebene lokale Datengrundlage implementiert; zentraler automatisch befüllter Standortkatalog und tatsächliche Betreiberstandorte bleiben offen. Unit-Regressionen ergänzt; Ausführung und visuelle Prüfung ausstehend.

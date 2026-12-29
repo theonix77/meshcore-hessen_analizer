@@ -122,3 +122,8 @@ Für den XAMPP-Standardordner: `npm run build -- --mode xampp`. Nur den erzeugte
 [Pflichtenheft](docs/Pflichtenheft.md) · [Masterauftrag](docs/CODEX_MASTER_AUFTRAG.md) · [Entwicklungsfreigabe](docs/UMSETZUNGSFREIGABE.md) · [Betreiberentscheidungen](docs/VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md) · [Architektur](docs/ARCHITEKTUR.md) · [API](docs/API.md) · [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) · [MariaDB](docs/DATENBANK_MARIADB_R1.md) · [Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md) · [Sicherheitshinweise](SECURITY.md) · [Lizenz](LICENSE).
 
 Der Analyzer speichert keine privaten Nachrichten oder Schlüssel aus dem lokalen Companion zentral. Ausbleibende Antworten, Präfixe und Beobachtungen werden nicht als eindeutige Zustellung, Funkstrecke, Online-Status oder Fehlerursache ausgegeben. Die vorhandene externe Funknetzplanung wird nicht nachgebaut. MQTT/Observer müssen bewusst im geschützten und erneut bestätigten Adminbereich freigeschaltet werden.
+
+
+### Geografische MHC-Zielauswahl
+
+Im geschützten Observer-Zielkatalog kann ein berechtigter Administrator einen zuvor geprüften JSON-Standortkatalog temporär lokal einfügen. Nach Eingabe eines Bezugsorts und Umkreises zeigt die Anwendung ausschließlich exakt bekannte Observer mit bestätigter Koordinate nach Luftlinienentfernung sowie eine datensparsame Punktkarte. Die Auswahl von bis zu zehn Kandidaten erfordert einen Klick; der bestehende MHC-Teststart bleibt separat freigabepflichtig. Keine Standortübertragung, Funkreichweitenschätzung oder öffentliche Observerkarte. Siehe [Restlücken und Prüfstatus](docs/RESTLUECKEN_R1.md).

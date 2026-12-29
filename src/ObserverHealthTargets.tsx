@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {adminApi} from "./adminApi";
+import {ObserverGeoTargets} from "./ObserverGeoTargets";
 
 type Target={observer_id:string;observations:number;last_seen:string;broker_sources:number};
 type Catalog={source:string;window_hours:number;region:string;targets:Target[];interpretation:string};
@@ -10,6 +11,7 @@ export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}
  const[checked,setChecked]=useState<string[]>([]);
  const[search,setSearch]=useState("");
  const[sort,setSort]=useState("recent");
+ const[geoOpen,setGeoOpen]=useState(false);
  const[data,setData]=useState<Catalog|null>(null),[error,setError]=useState("");
  useEffect(()=>{
   let active=true;
@@ -37,7 +39,9 @@ export function ObserverHealthTargets({onSelect}:{onSelect:(ids:string[])=>void}
   </div>
   {error&&<p role="status">{error}</p>}
   {data&&<><p className="caption">{data.targets.length} zuletzt beobachtete {data.targets.length===1?"Kennung":"Kennungen"} im gewählten Zeitfenster (höchstens 50 angezeigt). {data.interpretation}</p>
-   {candidates.length>0?<><div className="filters"><label>Observer-Kennung suchen<input value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Sortierung<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Zuletzt beobachtet</option><option value="count">Meiste Empfänge</option><option value="name">Kennung</option></select></label></div><p role="status">{visible.length} sichtbare Kandidaten · {selected.length} ausgewählt · {selected.filter(id=>!visible.some(x=>x.observer_id===id)).length} durch Suche ausgeblendet</p><button type="button" onClick={()=>setChecked([])} disabled={!selected.length}>Zielauswahl zurücksetzen</button><p className="caption">Bis zu zehn Ziel-Observer ausdrücklich auswählen. Keine automatische Übernahme.</p><div className="table-wrap"><table className="health-targets-table" aria-label="Aktive Observer-Kandidaten">
+   {candidates.length>0?<><button type="button" aria-expanded={geoOpen} onClick={()=>setGeoOpen(v=>!v)}>{geoOpen?"Geografische Auswahl schließen":"Geografische Zielauswahl öffnen"}</button>
+   {geoOpen&&<ObserverGeoTargets candidateIds={candidates.map(x=>x.observer_id)} onSelect={ids=>setChecked(ids.filter(id=>known.has(id)).slice(0,10))}/>}
+   <div className="filters"><label>Observer-Kennung suchen<input value={search} onChange={e=>setSearch(e.target.value)}/></label><label>Sortierung<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Zuletzt beobachtet</option><option value="count">Meiste Empfänge</option><option value="name">Kennung</option></select></label></div><p role="status">{visible.length} sichtbare Kandidaten · {selected.length} ausgewählt · {selected.filter(id=>!visible.some(x=>x.observer_id===id)).length} durch Suche ausgeblendet</p><button type="button" onClick={()=>setChecked([])} disabled={!selected.length}>Zielauswahl zurücksetzen</button><p className="caption">Bis zu zehn Ziel-Observer ausdrücklich auswählen. Keine automatische Übernahme.</p><div className="table-wrap"><table className="health-targets-table" aria-label="Aktive Observer-Kandidaten">
     <thead><tr><th>Testziel</th><th>Observer</th><th>Empfänge</th><th>Zuletzt beobachtet</th></tr></thead>
     <tbody>{visible.map(x=><tr key={x.observer_id}><td><input type="checkbox" aria-label={`Observer ${x.observer_id} als Testziel`} checked={selected.includes(x.observer_id)} disabled={!selected.includes(x.observer_id)&&selected.length>=10} onChange={e=>toggle(x.observer_id,e.target.checked)}/></td><td>{x.observer_id}</td><td>{x.observations}</td><td>{new Date(x.last_seen).toLocaleString("de-DE")}</td></tr>)}</tbody>
    </table></div>
