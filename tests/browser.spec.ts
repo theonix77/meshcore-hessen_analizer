@@ -1041,6 +1041,7 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
  await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
  await page.getByLabel("Repeater auswählen").selectOption("ab".repeat(32));
+ await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("1 Ziel-Repeater");
  await page.getByLabel("Repeater auswählen").selectOption("cd".repeat(32));
  await expect(page.getByText("2 Ziel-Repeater",{exact:false})).toBeVisible();
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();

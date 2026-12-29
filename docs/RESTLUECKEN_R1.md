@@ -129,3 +129,8 @@ Die offizielle Firmware `meshcore-dev/MeshCore@0ec908371c9e3e6c9244edff323990cfc
 
 
 Weitere Zwischenprüfung Quellcommit `9c668f0d`, R1-Lauf `52452955158`: 400 Unit-Tests, Build, Go/MariaDB und Compose-TLS grün. Browser- und Paketworkflow scheiterten weiterhin am neuen synthetischen Trace-Fixture (vor Versand deaktivierter Button bzw. nach Antwort noch deaktivierte Wiedergabe). Zusätzliche explizite Testprüfungen für Bewegungspräferenz, beide geladenen Koordinaten, gültige Route, einzelne Funkbestätigung, Folgeauswahl und tatsächliche Layer ergänzen die Regression; keine Lockerung von Geräte-, Pfad- oder Sendesperren. Scope-JSON-Export begrenzt Kandidatenhinweise zusätzlich auf die sichtbaren Repeater; RF-Detailverknüpfung übernimmt den aktuell gewählten Regionsfilter statt bei mehreren Regionen beliebig die erste Gruppe zu öffnen.
+
+
+### 29.12.2026 – Korrektur tatsächlicher Mehrfachroutenauswahl
+
+Vorabpaket-Lauf `52453708653`: 172/174 Browserprüfungen erfolgreich; neue Desktop-/Mobilregression konnte unmittelbar nach zwei nacheinander gewählten Repeatern keine Zweierroute bestätigen. Im kontrollierten, nach der Auswahl sofort zurückgesetzten Repeater-Select war der Zugriff auf `e.target.value` in den verzögerten React-State-Updater verschoben. Auswahlwert wird jetzt synchron kopiert; leere, nicht lokal bekannte und doppelte Auswahl wird nicht übernommen. Browserregression prüft bereits nach der ersten Auswahl exakt den Routenzähler und weiterhin die zweite Station, Vorprüfung, bestätigte Antwort sowie Wiedergabe. Erneute technische Prüfung erforderlich; keine Funk-/Validierungssperre gelockert.

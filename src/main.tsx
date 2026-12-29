@@ -604,7 +604,13 @@ function App() {
               <select
                 aria-label="Repeater auswählen"
                 value=""
-                onChange={(e) => setRoute((r) => [...r, e.target.value])}
+                onChange={(e) => {
+                  // The controlled select is reset after every choice. Capture
+                  // its value now, not inside a deferred React state updater.
+                  const key = e.currentTarget.value;
+                  if (key && node.stations.some(s => s.type === 2 && s.key === key))
+                    setRoute(r => r.includes(key) ? r : [...r, key]);
+                }}
               >
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations
