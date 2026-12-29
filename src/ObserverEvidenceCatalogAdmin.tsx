@@ -67,7 +67,7 @@ export function ObserverEvidenceCatalogAdmin({csrf}:{csrf:string}){
   <p className="caption">Ein gemeinsamer geschützter Katalog für CoreScope-Sollwerte, RF-/TX-Messungen und die geografische MHC-Zielauswahl. Nur Betreiberfreigaben und eigene, tatsächlich verifizierte Daten bereitstellen. Keine Funkaktion, keine automatische MQTT-Erhebung. Speicherung verschlüsselt mit dem vorhandenen serverseitigen Konfigurationsschlüssel.</p>
   <button type="button" aria-expanded={open} onClick={()=>{if(open)reset();setOpen(!open);}}>{open?"Katalogverwaltung schließen":"Katalogverwaltung öffnen"}</button>
   {open&&<>
-   <label>Katalog<select value={kind} disabled={busy} onChange={e=>{reset();setKind(e.target.value as EvidenceKind);}}>{(["scope","rf","geo"] as const).map(k=><option key={k} value={k}>{evidenceLabels[k]}</option>)}</select></label>
+   <label>Katalog<select aria-label="Analysedaten-Katalogtyp" value={kind} disabled={busy} onChange={e=>{reset();setKind(e.target.value as EvidenceKind);}}>{(["scope","rf","geo"] as const).map(k=><option key={k} value={k}>{evidenceLabels[k]}</option>)}</select></label>
    <div className="actions"><button type="button" disabled={busy} onClick={()=>void refresh()}>Katalogstatus laden</button>
     <button type="button" disabled={busy} onClick={()=>void refresh(true)}>Freigegebene Daten zur Bearbeitung laden</button></div>
    {catalog&&<>

@@ -604,7 +604,7 @@ test("Zentraler Operator-Messkatalog verbindet sichere Verwaltung und RF-Auswert
  await loginAsSyntheticAdmin(page);
  const catalog=page.getByRole("region",{name:"Zentraler freigegebener Analysedatenkatalog"});
  await catalog.getByRole("button",{name:"Katalogverwaltung öffnen"}).click();
- await catalog.getByLabel("Katalog",{exact:true}).selectOption("rf");
+ await catalog.getByRole("combobox",{name:"Analysedaten-Katalogtyp",exact:true}).selectOption("rf");
  await catalog.getByRole("button",{name:"Katalogstatus laden"}).click();
  await expect(catalog.getByText("Kein aktiver Katalog mit freigegebenen Datensätzen.")).toBeVisible();
  await catalog.getByLabel("Autorisierte Katalogdaten (JSON)").fill(JSON.stringify([sample]));
