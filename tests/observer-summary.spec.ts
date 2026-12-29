@@ -672,3 +672,24 @@ test("Explizit freigegebene MQTT-RF-Statusberichte erscheinen mit Quellzeit und 
  await panel.getByLabel("Status-Observer suchen").fill("unbekannt");
  await expect(table).toHaveCount(0);
 });
+
+test("Signaturgeprüfte Standortangaben werden vor geographischer Übernahme getrennt bestätigt",async({page})=>{
+ await mockObserverAdmin(page);
+ await page.route("**/api/admin/observer/signed-geo",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({source:"signed_advert_exact_observer_key",rows:[{observer_id:"a".repeat(64),lat:50.5,lon:8.5,source:"Signaturgeprüftes ADVERT, eigene Standortangabe",verified_on:"2026-10-28"}]})}));
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Funkparameter und TX-Airtime auswerten"}).click();
+ const panel=root.getByRole("region",{name:"Observer-Funkparameter und Airtime"});
+ const end=new Date(Date.now()-60000).toISOString(),start=new Date(Date.parse(end)-3600000).toISOString();
+ await panel.getByLabel("Autorisierte Messdaten als JSON einfügen").fill(JSON.stringify([{observer_id:"HE-A",source:"Synthetischer Messbericht",start,end,frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8}]));
+ await panel.getByRole("checkbox").check();
+ await panel.getByRole("button",{name:"RF-Messdaten auswerten"}).click();
+ await panel.getByText("RF-Profile geografisch vergleichen",{exact:true}).click();
+ const geo=panel.locator(".rf-neighbor-review");
+ await geo.getByRole("button",{name:"Signierte Observer-Standorte aus ADVERTs laden"}).click();
+ await expect(geo.getByLabel("Autorisierte Standorte für RF-Vergleich (JSON)")).toHaveValue(/Signaturgeprüftes ADVERT/);
+ await expect(geo.getByRole("button",{name:"Standorte für RF-Vergleich übernehmen"})).toBeDisabled();
+ await geo.getByRole("checkbox").check();
+ await geo.getByRole("button",{name:"Standorte für RF-Vergleich übernehmen"}).click();
+ await expect(geo).toContainText("0 von 1 RF-Messungen");
+});

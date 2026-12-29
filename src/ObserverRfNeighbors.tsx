@@ -1,4 +1,5 @@
 import {useMemo,useState} from "react";
+import {ObserverSignedGeoLoad} from "./ObserverSignedGeoLoad";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import {parseObserverLocations,type ObserverLocation} from "./observerGeoTargets";
 import {rfNeighbors} from "./observerRfNeighbors";
@@ -18,6 +19,7 @@ export function ObserverRfNeighbors({fleet}:{fleet:RfResult[]}){
   <summary>RF-Profile geografisch vergleichen</summary>
   <p className="caption">Vergleicht zusätzlich zu den RF-Messwerten separat bestätigte Observer-Standorte. Nur exakte IDs, überschneidende Messintervalle, der gewählte Frequenzabstand und Luftlinienradius werden berücksichtigt. Das Standortprüfdatum belegt nicht die Position während eines früheren Messintervalls. Verschiedene Profile sind kein Beweis einer Fehlkonfiguration oder einer Funkverbindung.</p>
   <EvidenceCatalogLoad kind="geo" onLoad={reset}/>
+  <ObserverSignedGeoLoad onLoad={reset}/>
   <label>Autorisierte Standorte für RF-Vergleich (JSON)<textarea rows={4} maxLength={65536} value={raw} onChange={e=>reset(e.target.value)}/></label>
   <label className="mhc-confirm"><input type="checkbox" checked={authorized} onChange={e=>{setAuthorized(e.target.checked);if(!e.target.checked){setLocations([]);setAnchor("");}}}/>Ich habe die Standortdaten für diesen Vergleich geprüft und bin zur Nutzung berechtigt.</label>
   <div className="actions"><button type="button" disabled={!authorized||!raw.trim()} onClick={()=>{
