@@ -35,6 +35,10 @@ jobs:
         run: |
           npx playwright test tests/observer-summary.spec.ts -g 'Geschützter RF-Flottenvergleich|Geschützter Scope-Audit|Zentraler Operator-Messkatalog'
           cp test-results/rf-flottenvergleich-*.png test-results/repeater-scope-audit-*.png test-results/zentraler-analysedatenkatalog-*.png review-images/
+      - name: Neue originale und ergänzende Analysebausteine
+        run: |
+          npx playwright test tests/observer-summary.spec.ts -g 'Paketempfang wird über echte Observer-IDs|Explizit freigegebene MQTT-RF-Statusberichte|Geschützte MQTT-Scope-Selbstdeklarationen|Observer-Distanzvergleich nutzt'
+          cp test-results/litescope-pfadgraph-*.png test-results/rf-status-*.png test-results/scope-selbstberichte-*.png test-results/observer-empfangsdistanzen-*.png review-images/
       - name: Belegte Hop-Trace-Wiedergabe mit synthetischen Funkantworten
         run: |
           npx playwright test tests/browser.spec.ts -g 'HopRadar-Wiedergabe folgt'

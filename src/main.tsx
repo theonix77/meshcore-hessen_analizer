@@ -83,6 +83,7 @@ function pageFromHash(): string {
 }
 function App() {
   const navRef = useRef<HTMLElement>(null);
+  const routeChoiceRef = useRef<HTMLSelectElement>(null);
   const [searchSelection,setSearchSelection]=useState<LocalSearchTarget>();
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
@@ -609,15 +610,8 @@ function App() {
                   maxLength={120} onChange={event=>setRouteSearch(event.target.value)}
                   placeholder="Name oder öffentliche Kennung"/>
               </label>
-              <select
-                aria-label="Repeater auswählen"
-                defaultValue=""
-                onChange={(e) => {
-                  const selection=e.currentTarget.value;
-                  e.currentTarget.value="";
-                  addRouteChoice(selection);
-                }}
-              >
+              <div className="actions">
+              <select ref={routeChoiceRef} aria-label="Repeater auswählen" defaultValue="">
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations
                   .filter((s) => s.type === 2 && !route.includes(s.key) && (s.name+" "+s.key).toLocaleLowerCase("de-DE").includes(routeSearch.trim().toLocaleLowerCase("de-DE"))).slice(0,200)
@@ -627,6 +621,13 @@ function App() {
                     </option>
                   ))}
               </select>
+              <button type="button" onClick={()=>{
+                const input=routeChoiceRef.current;
+                const key=input?.value??"";
+                if(!key||!node.stations.some(s=>s.type===2&&s.key===key)){setError("Bitte einen lokal bekannten Repeater auswählen.");return;}
+                setError("");addRouteChoice(key);if(input)input.value="";
+              }}>Repeater zur Route hinzufügen</button>
+              </div>
               <label>
                 Trace-Hashbreite
                 <select

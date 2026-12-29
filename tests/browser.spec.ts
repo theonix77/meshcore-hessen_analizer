@@ -710,6 +710,7 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
  const key=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticKey:string}).__meshcoreSyntheticKey);
  await page.getByLabel("Repeater auswählen").selectOption(key);
+ await page.getByRole("button",{name:"Repeater zur Route hinzufügen"}).click();
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
  await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
  await page.getByRole("button",{name:"Einzeltest senden"}).click();
@@ -1044,9 +1045,11 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await expect(repeaterChoice.locator("option")).toHaveCount(3);
  await expect(repeaterChoice.locator('option[value="'+"ab".repeat(32)+'"]')).toHaveCount(1);
  await repeaterChoice.selectOption("ab".repeat(32));
+ await page.getByRole("button",{name:"Repeater zur Route hinzufügen"}).click();
  await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("1 Ziel-Repeater");
  await expect(repeaterChoice.locator("option")).toHaveCount(2);
  await repeaterChoice.selectOption("cd".repeat(32));
+ await page.getByRole("button",{name:"Repeater zur Route hinzufügen"}).click();
  await expect(page.getByText("2 Ziel-Repeater",{exact:false})).toBeVisible();
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
  await expect(page.getByText("2 Station(en) mit verwendbarer Koordinate von 2 passenden Kontakten.",{exact:false})).toBeVisible();

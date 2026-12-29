@@ -174,7 +174,7 @@ test("Ungültige Observer-Antwort führt zu Hinweis statt weißer Admin-Seite",a
   await expect(page.getByRole("heading",{name:"MQTT und Observer"})).toBeVisible();
 });
 
-test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen",async({page})=>{
+test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen",async({page},info)=>{
   await mockObserverAdmin(page);
   await loginAsSyntheticAdmin(page);
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"}))
@@ -189,7 +189,12 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   await detail.getByRole("button",{name:"Pfadvarianten aus geschützten Empfangsdaten prüfen"}).click();
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Gleicher Inhalt, abweichender Frame");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Exakter Frame");
-  await expect(detail.getByRole("region",{name:"Scrollbarer Hashpfadgraph"})).toBeVisible();
+  const trie=detail.getByRole("region",{name:"Scrollbarer Hashpfadgraph"});
+  await expect(trie).toBeVisible();
+  await trie.screenshot({path:`test-results/litescope-pfadgraph-${info.project.name}.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await trie.screenshot({path:`test-results/litescope-pfadgraph-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await expect(detail).toContainText("kein Beweis einer Funkstrecke");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Ankerfolge ist Präfix des Kandidaten");
   await detail.getByLabel("Nur abweichende Funkframes anzeigen").check();
