@@ -8,29 +8,33 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, Original-Logo j
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
-| [![Dashboard hell](docs/images/design-20261228/design/dashboard-desktop-light.png)](docs/images/design-20261228/design/dashboard-desktop-light.png) | [![Dashboard dunkel](docs/images/design-20261228/design/dashboard-desktop-dark.png)](docs/images/design-20261228/design/dashboard-desktop-dark.png) |
+| [![Dashboard hell](docs/images/design-20261229/design/dashboard-desktop-light.png)](docs/images/design-20261229/design/dashboard-desktop-light.png) | [![Dashboard dunkel](docs/images/design-20261229/design/dashboard-desktop-dark.png)](docs/images/design-20261229/design/dashboard-desktop-dark.png) |
 
 | Hop-Test | Regionen und Routing |
 | --- | --- |
-| [![Hop-Test](docs/images/design-20261228/design/hop-test-desktop-light.png)](docs/images/design-20261228/design/hop-test-desktop-light.png) | [![Routing](docs/images/design-20261228/design/routing-desktop-light.png)](docs/images/design-20261228/design/routing-desktop-light.png) |
+| [![Hop-Test](docs/images/design-20261229/design/hop-test-desktop-light.png)](docs/images/design-20261229/design/hop-test-desktop-light.png) | [![Routing](docs/images/design-20261229/design/routing-desktop-light.png)](docs/images/design-20261229/design/routing-desktop-light.png) |
 
 | Paketmonitor (Testdaten) | Trace-Vergleich (Testdaten) |
 | --- | --- |
-| [![Paketmonitor](docs/images/design-20261228/monitor-filter-desktop.png)](docs/images/design-20261228/monitor-filter-desktop.png) | [![Trace-Vergleich](docs/images/design-20261228/trace-vergleich-desktop.png)](docs/images/design-20261228/trace-vergleich-desktop.png) |
+| [![Paketmonitor](docs/images/design-20261229/monitor-filter-desktop.png)](docs/images/design-20261229/monitor-filter-desktop.png) | [![Trace-Vergleich](docs/images/design-20261229/trace-vergleich-desktop.png)](docs/images/design-20261229/trace-vergleich-desktop.png) |
 
 | Geschützter Netz-Explorer (Testdaten) | Geschützte Empfangsanalyse (Testdaten) |
 | --- | --- |
-| [![Netz-Explorer](docs/images/design-20261228/observer-network-desktop-dark.png)](docs/images/design-20261228/observer-network-desktop-dark.png) | [![Observer-Analyse](docs/images/design-20261228/observer-summary-desktop-light.png)](docs/images/design-20261228/observer-summary-desktop-light.png) |
+| [![Netz-Explorer](docs/images/design-20261229/observer-network-desktop-dark.png)](docs/images/design-20261229/observer-network-desktop-dark.png) | [![Observer-Analyse](docs/images/design-20261229/observer-summary-desktop-light.png)](docs/images/design-20261229/observer-summary-desktop-light.png) |
 
 | Lokale Schnellsuche (Testdaten) | Routingdiagnose (Testdaten) |
 | --- | --- |
-| [![Schnellsuche](docs/images/design-20261228/schnellsuche-desktop.png)](docs/images/design-20261228/schnellsuche-desktop.png) | [![Routingdiagnose](docs/images/design-20261228/routingdiagnose-desktop.png)](docs/images/design-20261228/routingdiagnose-desktop.png) |
+| [![Schnellsuche](docs/images/design-20261229/schnellsuche-desktop.png)](docs/images/design-20261229/schnellsuche-desktop.png) | [![Routingdiagnose](docs/images/design-20261229/routingdiagnose-desktop.png)](docs/images/design-20261229/routingdiagnose-desktop.png) |
 
-**[Alle 61 Original-Screenshots – jedes Modul, Desktop/Mobil, hell/dunkel](docs/images/design-20261228/README.md)**. Die Bilder sind dauerhaft in diesem Branch gespeichert und stammen aus dem erfolgreichen [Design-Testlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838797) für `a144806f2700c4738453034febda84ace24dc8ac`. Sie zeigen leere lokale Ansichten bzw. synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die manuelle visuelle Gesamtabnahme ist noch nicht bestätigt. Neu: [zentrale Schnellsuche](docs/images/design-20261228/zentrale-schnellsuche-desktop.png), [MHC-Zielkatalog](docs/images/design-20261228/mhc-zielkatalog-desktop.png) und [MHC-Ersatztest](docs/images/design-20261228/mhc-ersatztest-desktop.png), jeweils auch in mobil und dunkel in der Galerie.
+| Hop-Trace-Wiedergabe – dunkel (synthetische Antwort) | Geografischer RF-Profilvergleich (Testdaten) |
+| --- | --- |
+| [![Trace-Wiedergabe](docs/images/design-20261229/trace-replay-desktop-dark.png)](docs/images/design-20261229/trace-replay-desktop-dark.png) | [![RF-Profilvergleich](docs/images/design-20261229/rf-flottenvergleich-nachbarn-desktop-light.png)](docs/images/design-20261229/rf-flottenvergleich-nachbarn-desktop-light.png) |
+
+**[Alle 103 Original-Screenshots – Desktop, Tablet, Mobil, hell und dunkel](docs/images/design-20261229/README.md)**. Die Bilder stammen aus dem erfolgreichen [Designworkflow 52508120821](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52508120821) für den Programmstand `5ad9ff46df2755e65f4e6307125b2cafef40fc1f`. Leere Ansichten oder synthetische Test-Fixtures, keine tatsächlichen Funkmessungen. Die automatisierte Designprüfung war erfolgreich; die vollständig manuelle Sichtabnahme sämtlicher Varianten bleibt getrennt davon.
 
 ## Funktionsumfang des integrierten Entwicklungsstands
 
-Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhandene lokale Zähler und bereits gelesene Companion-Werte mit Zeitstand. Die integrierte Stationskarte bietet explizite Parallelvergleiche bestätigter Trace-Antworten, visuelle Hop-Wiedergabe, anklickbare bzw. tastaturzugängliche Abschnittsdetails und den vorhandenen numerischen SNR-Vergleich. Die obige Galerie dokumentiert weiterhin ihren benannten historischen Quellstand; aktuelle Aufnahmen werden im Designworkflow erzeugt.
+Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhandene lokale Zähler und bereits gelesene Companion-Werte mit Zeitstand. Die integrierte Stationskarte bietet explizite Parallelvergleiche bestätigter Trace-Antworten, visuelle Hop-Wiedergabe, anklickbare bzw. tastaturzugängliche Abschnittsdetails und den vorhandenen numerischen SNR-Vergleich. Die obige Galerie dokumentiert den neuen Programmstand mit den beiden Original-Logos und den integrierten Analyseansichten.
 
 ### Browserlokaler Analyzer – ohne Registrierung und ohne Backend nutzbar
 
