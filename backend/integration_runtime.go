@@ -22,6 +22,8 @@ type integrationRuntimeStatus struct {
 	Connected bool   `json:"connected"`
 	LastError string `json:"last_error,omitempty"`
 	Received  uint64 `json:"received"`
+ RFStatusReceived uint64 `json:"rf_status_received"`
+ RFStatusError string `json:"rf_status_error,omitempty"`
 	UpdatedAt string `json:"updated_at"`
 }
 type integrationManager struct {
@@ -267,7 +269,9 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				m.setIfCurrent(generation, "mqtt_verbunden_observer_aus", "", m.anyConnected())
 				return
 			}
-			token := client.Subscribe(cfg.TopicFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
+			packetFilter,statusFilter,filterErr:=splitObserverFilters(cfg.TopicFilter)
+   if filterErr!=nil {m.setIfCurrent(generation,"fehler","Ungültige MQTT-Filterkonfiguration",false);return}
+   token := client.Subscribe(packetFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
 				if !m.isCurrent(generation) {
 					return
 				}
@@ -278,7 +282,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				}
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				ctx = context.WithValue(ctx, observerSourceContextKey{}, brokerSourceID(broker))
-				err := m.ingestObservationDelivery(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, cfg.TopicFilter, msg.Duplicate())
+				err := m.ingestObservationDelivery(ctx, msg.Topic(), msg.Payload(), cfg.ObserverID, packetFilter, msg.Duplicate())
 				cancel()
 				m.mu.Lock()
 				if m.generation != generation {
@@ -313,12 +317,34 @@ func (m *integrationManager) reload(ctx context.Context) error {
 			// evidence of an operational subscription.
 			completed := token.WaitTimeout(10*time.Second)
 			subscription, isSubscribe := token.(*mqtt.SubscribeToken)
-			if !completed || token.Error() != nil || !isSubscribe || subscription.Result()[cfg.TopicFilter] != 1 {
+			if !completed || token.Error() != nil || !isSubscribe || subscription.Result()[packetFilter] != 1 {
 				m.setIfCurrent(generation, "fehler", "MQTT-Abonnement mit QoS 1 nicht bestätigt", false)
 				go m.interruptMHCIfCurrent(generation)
 				return
 			}
 			m.setSubscriptionReady(generation, index, true)
+   // Opt-in via the existing admin step-up configuration. Packet health
+   // remains independent of the status subscription.
+   if statusFilter!="" {
+    statusToken:=client.Subscribe(statusFilter,1,func(_ mqtt.Client,msg mqtt.Message){
+     if !m.isCurrent(generation){return}
+     if len(msg.Payload())>16384||msg.Retained(){msg.Ack();return}
+     ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second)
+     err:=m.ingestRFStatus(ctx,msg.Topic(),msg.Payload(),brokerSourceID(broker),msg.Retained())
+     cancel()
+     m.mu.Lock()
+     if m.generation==generation {
+      if err==nil{m.status.RFStatusReceived++;m.status.RFStatusError=""}else if !permanentObserverPayloadError(err){m.status.RFStatusError="RF-Status konnte nicht gespeichert werden"}
+     }
+     m.mu.Unlock()
+     if err==nil||permanentObserverPayloadError(err){msg.Ack()}
+    })
+    complete:=statusToken.WaitTimeout(10*time.Second)
+    sub,ok:=statusToken.(*mqtt.SubscribeToken)
+    if !complete||statusToken.Error()!=nil||!ok||sub.Result()[statusFilter]!=1{
+     m.mu.Lock();if m.generation==generation{m.status.RFStatusError="RF-Statusabonnement nicht mit QoS 1 bestätigt"};m.mu.Unlock()
+    }
+   }
 		})
 		client := mqtt.NewClient(options)
 		m.mu.Lock()

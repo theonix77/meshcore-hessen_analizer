@@ -57,6 +57,7 @@ func validateServiceConfig(v serviceConfigInput) error {
 	if len(v.BrokerURL) > 4096 || len(v.ClientID) > 128 || len(v.ObserverID) > 1024 || len(v.TopicFilter) > 512 || len(v.TLScaPEM) > 262144 || len(v.Username) > 256 || len(v.Password) > 1024 {
 		return errors.New("Konfigurationswert ist zu lang")
 	}
+	if _,_,err:=splitObserverFilters(v.TopicFilter);err!=nil{return err}
 	if strings.ContainsAny(v.ClientID, "\r\n\x00") {
 		return errors.New("Kennung enthält unzulässige Zeichen")
 	}

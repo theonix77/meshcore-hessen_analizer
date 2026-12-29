@@ -1,5 +1,6 @@
 import {useMemo,useState} from "react";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
+import {ObserverRfStatus} from "./ObserverRfStatus";
 import {ObserverRfNeighbors} from "./ObserverRfNeighbors";
 import {parseRfSamples,rfFleet,type RfSample} from "./observerRfFleet";
 
@@ -24,6 +25,7 @@ export function ObserverRfFleet({observerIds,onOpenObserver}:{observerIds:string
  const fmt=(n:number)=>n.toLocaleString("de-DE",{maximumFractionDigits:3});
  return <section className="panel" aria-label="Observer-Funkparameter und Airtime">
   <h4>Funkparameter und TX-Airtime</h4>
+  <ObserverRfStatus onOpenObserver={onOpenObserver}/>
   <p className="caption">Nur tatsächlich gemessene und ausdrücklich zur Auswertung freigegebene Parameter je Observer verwenden. Ein Datensatz beschreibt eine eindeutige Kennung, ein abgeschlossenes Messintervall, die darin gültigen RF-Parameter und optional die tatsächlich gemessene Sendezeit in Millisekunden. Empfangsanzahlen, RSSI und SNR sind keine TX-Airtime-Messung.</p>
   <EvidenceCatalogLoad kind="rf" onLoad={text=>{setRaw(text);setAuthorized(false);setSamples([]);setError("");}}/>
   <label>Autorisierte Messdaten als JSON einfügen<textarea rows={5} maxLength={100000} autoComplete="off" value={raw}

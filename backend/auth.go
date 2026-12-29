@@ -655,6 +655,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/observer/observations", s.protected(s.observerAnalytics, false))
 	s.registerObserverHealthRoutes(mux)
     s.registerEvidenceCatalog(mux)
+    mux.HandleFunc("GET /api/admin/observer/rf-status",s.protected(s.observerRFStatus,false))
 	mux.HandleFunc("GET /api/admin/observer/network", s.protected(s.observerNetwork, false))
 	mux.HandleFunc("GET /api/admin/observer/node", s.protected(s.observerNodeDetail, false))
 	mux.HandleFunc("GET /api/admin/observer/detail", s.protected(s.observerDetail, false))

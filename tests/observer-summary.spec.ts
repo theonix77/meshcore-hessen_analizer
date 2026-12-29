@@ -189,6 +189,7 @@ test("Paketempfang wird über echte Observer-IDs statt erfundene Hops verglichen
   await detail.getByRole("button",{name:"Pfadvarianten aus geschützten Empfangsdaten prüfen"}).click();
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Gleicher Inhalt, abweichender Frame");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Exakter Frame");
+  await expect(detail.getByRole("region",{name:"Scrollbarer Hashpfadgraph"})).toBeVisible();
   await expect(detail).toContainText("kein Beweis einer Funkstrecke");
   await expect(detail.getByRole("table",{name:"Beobachtete Pfadkandidaten"})).toContainText("Ankerfolge ist Präfix des Kandidaten");
   await detail.getByLabel("Nur abweichende Funkframes anzeigen").check();
@@ -651,4 +652,23 @@ test("Zentraler Operator-Messkatalog verbindet sichere Verwaltung und RF-Auswert
  await panel.getByRole("checkbox").check();
  await panel.getByRole("button",{name:"RF-Messdaten auswerten"}).click();
  await expect(panel.getByRole("table",{name:"RF-Flottenvergleich"})).toContainText("1 %");
+});
+
+test("Explizit freigegebene MQTT-RF-Statusberichte erscheinen mit Quellzeit und Zählerdelta",async({page},info)=>{
+ await mockObserverAdmin(page);
+ await page.route("**/api/admin/observer/rf-status",async route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({enabled:true,source:"authorized_mqtt_reported_status",rows:[{
+  observer_id:"HE-A",region:"HE",broker_source:"synthetic-broker",reported_at:"2026-10-28T12:00:00Z",profile:{frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8},uptime_secs:1060,tx_air_secs:36,interval_seconds:60,tx_delta_seconds:6,tx_percent:10,interval_start:"2026-10-28T11:59:00Z"
+ }]})}));
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Funkparameter und TX-Airtime auswerten"}).click();
+ const panel=root.getByRole("region",{name:"Gemeldete MQTT-Funkparameter"});
+ await panel.getByRole("button",{name:"MQTT-Statusberichte laden"}).click();
+ const table=panel.getByRole("table",{name:"Automatische RF-Statusberichte"});
+ await expect(table).toContainText("HE-A");await expect(table).toContainText("10 %");await expect(table).toContainText("869.618/62.5/8/8");
+ await panel.screenshot({path:`test-results/rf-status-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await panel.screenshot({path:`test-results/rf-status-${info.project.name}-dark.png`,animations:"disabled"});
+ await panel.getByLabel("Status-Observer suchen").fill("unbekannt");
+ await expect(table).toHaveCount(0);
 });
