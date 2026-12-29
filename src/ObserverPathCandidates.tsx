@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {ObserverPathTrie} from "./ObserverPathTrie";
 import {adminApi} from "./adminApi";
 import {compareObservedPaths,observedPathCandidateCsv} from "./observedPathCandidates";
 
@@ -52,6 +53,7 @@ export function ObserverPathCandidates({observationId,anchorPath,onOpenObservati
    
    <button type="button" disabled={!displayed.length} onClick={exportCsv}>Angezeigte Pfadkandidaten als CSV exportieren</button>
    {data.truncated&&<p role="status">Nur die ersten {data.candidates.length} Kandidaten werden angezeigt. Die Suche ist serverseitig begrenzt.</p>}
+   {displayed.length>0&&<ObserverPathTrie rows={displayed} onOpenObservation={onOpenObservation}/>}
    {displayed.length>0&&<div className="table-wrap"><table aria-label="Beobachtete Pfadkandidaten">
     <thead><tr><th>Observer</th><th>Empfangszeit</th><th>Zeitversatz zum Anker</th><th>Frame</th><th>Öffentliche Pfadfolge</th><th>Pfadbezug zum Anker</th><th>Gespeicherter Beleg</th></tr></thead>
     <tbody>{displayed.map(c=><tr key={c.id}><td>{c.observer_id}</td><td>{new Date(c.received_at).toLocaleString("de-DE")}</td><td>{c.offset_ms>0?"+":""}{c.offset_ms} ms</td><td>{c.exact_frame?"Exakter Frame":"Gleicher Inhalt, abweichender Frame"}</td><td>{c.path_hashes.length?c.path_hashes.join(" → "):"keine Hashfolge"}</td><td>{compareObservedPaths(anchorPath,c.path_hashes).description} · {compareObservedPaths(anchorPath,c.path_hashes).sharedPrefixHops} gemeinsame Präfixposition(en)</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(c.id)}>Paketbeleg öffnen</button>:<code>{c.id}</code>}</td></tr>)}</tbody>

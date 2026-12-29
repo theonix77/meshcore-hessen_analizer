@@ -649,3 +649,11 @@ Copyright (c) 2026 riko.dev.
 - Original-MIT-Lizenztext: `third_party/litescope/LICENSE.md`
 - Integration: `src/protocol.ts`, `src/MonitorPanel.tsx`, `src/litescopePacketSections.test.ts`
 - Kein Code aus dem CoreScope-abgeleiteten liteScope-Go-Decoder übernommen.
+
+## Mesh Health Check – Standortverfeinerung (MIT)
+
+`yellowcooln/meshcore-health-check@98de59f816d95b1f3385ce6b8f15dd8f9e0dabcf` (Tag v1.4.2), `public/location-refinement.js`, Copyright (c) 2026 yellowcooln and contributors, MIT. In `src/mhcLocationRefinement.ts` als explizit gestartete, abbrechbare Standortverfeinerung für den geschützten Zielkatalog adaptiert. Unveränderter Lizenztext in `third_party/mesh-health-check/LICENSE.md`. Keine Übernahme aus späteren Lizenzständen.
+
+## liteScope – Pfadgraph (MIT)
+
+`RikoDEV/litescope@f4ac86b26cd907484fd49b46d9b80b6a9fe21bb9`, `frontend/src/pages/PacketTrace.tsx` (`buildTrie`, `assignLayout`, `collectAll`), Copyright (c) 2026 riko.dev, MIT. In `src/litescopePathTrie.ts` und `src/ObserverPathTrie.tsx` anhand bereits autorisierter Pfadkandidaten adaptiert; keine behauptete Funkweiterleitung. Vollständiger Lizenztext unter `third_party/litescope/LICENSE.md`.

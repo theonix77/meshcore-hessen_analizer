@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Map as LeafletMap,LatLngTuple} from "leaflet";
+import {refineLocation} from "./mhcLocationRefinement";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import "leaflet/dist/leaflet.css";
 import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
@@ -43,8 +44,23 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
  const [error,setError]=useState("");
  const [locating,setLocating]=useState(false),[locationNotice,setLocationNotice]=useState("");
  const locationRequest=useRef(0);
- useEffect(()=>()=>{locationRequest.current++;},[]);
- function cancelLocation(){locationRequest.current++;setLocating(false);setLocationNotice("");}
+ const cancelRefinement=useRef<(()=>void)|null>(null);
+ useEffect(()=>()=>{locationRequest.current++;cancelRefinement.current?.();},[]);
+ function cancelLocation(){locationRequest.current++;cancelRefinement.current?.();cancelRefinement.current=null;setLocating(false);setLocationNotice("");}
+ function useRefinedLocation(){
+  if(locating)return;
+  if(!window.isSecureContext||!navigator.geolocation){setLocationNotice("Browserstandort nicht verfügbar. Bitte Bezugsort manuell eingeben.");return;}
+  const token=++locationRequest.current;
+  setLocating(true);setLocationNotice("Standort wird bis zu zwölf Sekunden lokal verfeinert.");
+  cancelRefinement.current=refineLocation(navigator.geolocation,result=>{
+   if(token!==locationRequest.current)return;
+   setLocating(false);cancelRefinement.current=null;
+   if(!result.fix){setLocationNotice("Keine gültige Standortschätzung. Manuelle Eingabe bleibt möglich.");return;}
+   const {lat,lon,accuracy}=result.fix;
+   setLat(String(lat));setLon(String(lon));
+   setLocationNotice(Number.isFinite(accuracy)?"Browser-Standortschätzung, gemeldete Genauigkeit ca. "+Math.round(accuracy).toLocaleString("de-DE")+" m. "+(result.approximate?"Nur grobe Näherung. ":"")+"Bezugsort prüfen, bevor Ziele markiert werden.":"Browser-Standortschätzung ohne Genauigkeitsangabe. Bezugsort prüfen.");
+  });
+ }
  function useBrowserLocation(){
   if(locating)return;
   if(!window.isSecureContext||!navigator.geolocation){setLocationNotice("Browserstandort nicht verfügbar. Bitte Bezugsort manuell eingeben.");return;}
@@ -102,7 +118,7 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
      {[5,10,25,50,100,200,500,1000].map(k=><option key={k} value={k}>{k} km</option>)}
     </select></label>
    </div>
-   <div className="actions"><button type="button" disabled={locating} onClick={useBrowserLocation}>Browserstandort einmalig als Bezugsort verwenden</button>{locating&&<button type="button" onClick={cancelLocation}>Standortabfrage verwerfen</button>}</div>
+   <div className="actions"><button type="button" disabled={locating} onClick={useBrowserLocation}>Browserstandort einmalig als Bezugsort verwenden</button><button type="button" disabled={locating} onClick={useRefinedLocation}>Browserstandort verfeinern (max. 12 s)</button>{locating&&<button type="button" onClick={cancelLocation}>Standortabfrage verwerfen</button>}</div>
    <p className="caption">Nur nach Klick und Browserfreigabe. Der eigene Bezugsort bleibt im Browser und wird weder gespeichert noch gesendet. Die Auswahl der Observer bleibt separat.</p>
    {locationNotice&&<p role="status">{locationNotice}</p>}
    {!origin?<p className="caption">Gültigen Bezugsort eingeben, um Luftlinienentfernungen zu berechnen.</p>:<>

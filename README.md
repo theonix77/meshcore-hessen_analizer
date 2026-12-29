@@ -77,9 +77,9 @@ Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zu
 | Referenz | Funktion und Entscheidung |
 | --- | --- |
 | [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Zuerst geprüfte Pilotbasis: Ingest, RF, Scope-Audit, Node-Reach, Nachbarn/Netzgraph und Flottenanalyse. GPL-3.0; keine ungeprüfte Übernahme in MIT. |
-| [liteScope](https://github.com/RikoDEV/litescope) | Go-/React-Alternative: Paketstruktur, Hashmatrix, RF-Verteilungen, Such-/Filter-/Detailansichten und Exporte. Dokumentierte MIT-Adaptionen mit Lizenzhinweisen. |
+| [liteScope](https://github.com/RikoDEV/litescope) | Go-/React-Alternative: Paketstruktur, Hashmatrix, RF-Verteilungen, Such-/Filter-/Detailansichten und Exporte. Dokumentierte MIT-Adaptionen mit Lizenzhinweisen, einschließlich verzweigtem Hashpfadgraphen im geschützten Paketvergleich. |
 | [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) / [Web](https://github.com/MeshCore-Beacon/beacon-web) | Zentrale Mehrbroker-, Traffic-, Pfad-, Scope-, Signal-, Observer- und Clock-Auswertungen; AGPL-3.0, unabhängige fachliche Umsetzung. |
-| [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) | Empfangs-/Testsitzungen, Zielobserver, Korrelation, Historie und Berichte. Keine bestätigte Übernahmelizenz, daher eigener Integrationscode. |
+| [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) | Empfangs-/Testsitzungen, Zielobserver, Korrelation, Historie und Berichte. Historischer MIT-Stand v1.4.2: Standortverfeinerung integriert; übrige Funktionsintegration eigenständig, kein Import aus späteren GPL-Ständen. |
 | [meshcore.js](https://github.com/meshcore-dev/meshcore.js) und [meshcore_py](https://github.com/meshcore-dev/meshcore_py) | Offizielle Protokollreferenzen für BLE/USB, Companion-Befehle, Trace, Header, ADVERT, Kontakt- und Empfangsdiagnose; dokumentierte MIT-Quellübernahmen. |
 | [HopRadar](https://hopradar.net/) | Funktionsreferenz für lokalen Node-/Hop-/Trace-/RX-Test; kein zur Kopie freigegebener Quellcode. |
 
