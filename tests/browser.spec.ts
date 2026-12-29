@@ -1089,6 +1089,6 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await page.locator(".network-map").screenshot({path:`test-results/trace-replay-${info.project.name}-dark.png`,animations:"disabled"});
  await page.emulateMedia({reducedMotion:"reduce"});
- await expect(page.getByRole("button",{name:"Pfad wiedergeben"})).toBeDisabled();
+ await expect(replay).toBeDisabled();
  expect(posts).toEqual([]);
 });
