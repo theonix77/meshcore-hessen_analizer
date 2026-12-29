@@ -31,7 +31,7 @@ type Config = {
   broker_url: string; client_id: string; observer_id: string; topic_filter: string; observer_retention_days:number;
   username_configured: boolean; password_configured: boolean;
   managed_via: "admin_gui_2fa";
-  runtime: { state:string; connected:boolean; last_error?:string; received:number; updated_at:string };
+  runtime: { state:string; connected:boolean; last_error?:string; received:number; rf_status_received?:number; rf_status_error?:string; scope_reports_received?:number; scope_reports_error?:string; updated_at:string };
 };
 type System = { status: string; database: string; uptime_seconds: number; recorded_starts: number };
 type Metrics = { active_sessions: number; audit_events: number; service_starts: number; pending_login_codes: number; schema_version: number };
@@ -484,6 +484,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
             <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
             <dt>Laufzeitstatus</dt><dd>{config.runtime?.state === "mqtt_verbunden_observer_aus" ? "MQTT verbunden, Observer deaktiviert" : (config.runtime?.state || "Deaktiviert")}{config.runtime?.connected && config.runtime?.state !== "mqtt_verbunden_observer_aus" ? " · verbunden" : ""}</dd>
             <dt>Empfangene MQTT-Nachrichten</dt><dd>{config.runtime?.received ?? 0}</dd>
+            <dt>Gespeicherte RF-Statusmeldungen</dt><dd>{config.runtime?.rf_status_received ?? 0}{config.runtime?.rf_status_error && <span role="alert"> · {config.runtime.rf_status_error}</span>}</dd>
+            <dt>Gespeicherte Scope-Selbstberichte</dt><dd>{config.runtime?.scope_reports_received ?? 0}{config.runtime?.scope_reports_error && <span role="alert"> · {config.runtime.scope_reports_error}</span>}</dd>
             <dt>Verwaltung</dt><dd>{config.managed_via === "admin_gui_2fa" ? "Geschützte Admin-GUI mit erneuter E-Mail-Bestätigung" : "Nicht verfügbar"}</dd>
           </dl> : <p>Dienststatus wird geladen.</p>}
           <p className="caption">Zugangsdaten werden niemals zurück an den Browser übertragen. Änderungen und Aktivierung erfolgen im geschützten Bereich „MQTT &amp; Observer“.</p>

@@ -611,9 +611,12 @@ function App() {
               </label>
               <select
                 aria-label="Repeater auswählen"
-                value=""
-                onInput={(e) => addRouteChoice(e.currentTarget.value)}
-                onChange={(e) => addRouteChoice(e.currentTarget.value)}
+                defaultValue=""
+                onChange={(e) => {
+                  const selection=e.currentTarget.value;
+                  e.currentTarget.value="";
+                  addRouteChoice(selection);
+                }}
               >
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations

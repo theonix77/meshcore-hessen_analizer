@@ -1043,14 +1043,10 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  const repeaterChoice=page.getByLabel("Repeater auswählen");
  await expect(repeaterChoice.locator("option")).toHaveCount(3);
  await expect(repeaterChoice.locator('option[value="'+"ab".repeat(32)+'"]')).toHaveCount(1);
- await repeaterChoice.focus();
- await repeaterChoice.press("Home");
- await repeaterChoice.press("ArrowDown");
+ await repeaterChoice.selectOption("ab".repeat(32));
  await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("1 Ziel-Repeater");
  await expect(repeaterChoice.locator("option")).toHaveCount(2);
- await repeaterChoice.focus();
- await repeaterChoice.press("Home");
- await repeaterChoice.press("ArrowDown");
+ await repeaterChoice.selectOption("cd".repeat(32));
  await expect(page.getByText("2 Ziel-Repeater",{exact:false})).toBeVisible();
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
  await expect(page.getByText("2 Station(en) mit verwendbarer Koordinate von 2 passenden Kontakten.",{exact:false})).toBeVisible();

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+ "crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -19,6 +20,7 @@ import (
 	"net"
 	"testing"
 	"sync"
+ "strings"
 	"time"
 )
 
@@ -386,4 +388,75 @@ func TestMQTTOnlyNeverSubscribesToObserverPackets(t *testing.T) {
  if status := manager.snapshot(); status.State != "mqtt_verbunden_observer_aus" {
   t.Fatalf("MQTT-only transport status was not distinguished: %+v", status)
  }
+}
+
+// Exercise actual independent subscriptions and durable acknowledgements on a
+// disposable local TLS broker. No deployed MQTT instance or device is used.
+func TestIntegrationRuntimeReceivesAuxiliaryReportsOverTLS(t *testing.T) {
+ db,_:=fixture(t)
+ var schema string
+ if e:=db.db.QueryRow("SELECT DATABASE()").Scan(&schema);e!=nil||schema!="analyzer_test"{t.Skip("requires isolated CI schema")}
+ id,e:=randomHex(32);if e!=nil{t.Fatal(e)}
+ hash,ok:=observerIDPublicHash(id);if !ok{t.Fatal("invalid fixture identity")}
+ fp:=sha256.Sum256([]byte(id))
+ now:=time.Now().UTC().Truncate(time.Second)
+ t.Setenv("ANALYZER_CONFIG_KEY",base64.StdEncoding.EncodeToString(make([]byte,32)))
+ if _,e=db.db.Exec("DELETE FROM observer_evidence_catalog WHERE kind IN (?,?)",rfStatusKind,scopeReportKind);e!=nil{t.Fatal(e)}
+ t.Cleanup(func(){
+  _,_=db.db.Exec("DELETE FROM observer_evidence_catalog WHERE kind IN (?,?)",rfStatusKind,scopeReportKind)
+  _,_=db.db.Exec("DELETE FROM observer_observations WHERE packet_fingerprint=?",fp[:])
+  _,_=db.db.Exec("UPDATE integration_settings SET mqtt_enabled=FALSE,observer_enabled=FALSE WHERE id=1")
+ })
+ if _,e=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_verified,advert_role) VALUES('tls-aux-fixture','HE','internal',?,?,4,101,?,TRUE,2)`,now.Add(-time.Minute),fp[:],hash);e!=nil{t.Fatal(e)}
+ ca,cert:=mqttTestCertificate(t)
+ l,e:=tls.Listen("tcp","127.0.0.1:0",&tls.Config{Certificates:[]tls.Certificate{cert},MinVersion:tls.VersionTLS12});if e!=nil{t.Fatal(e)}
+ defer l.Close()
+ done:=make(chan error,1)
+ release:=make(chan struct{})
+ defer close(release)
+ filters:=[]string{"meshcore/+/+/packets","meshcore/+/+/status","meshcore/+/+/neighbors"}
+ go func(){
+  result:=func()error{
+   c,e:=l.Accept();if e!=nil{return e};defer c.Close()
+   _=c.SetDeadline(time.Now().Add(20*time.Second))
+   r:=bufio.NewReader(c)
+   kind,_,e:=readMQTTPacket(r);if e!=nil||kind!=0x10{return fmt.Errorf("CONNECT: %x %v",kind,e)}
+   if _,e=c.Write([]byte{0x20,0x02,0,0});e!=nil{return e}
+   for _,filter:=range filters{
+    kind,body,e:=readMQTTPacket(r)
+    if e!=nil||kind!=0x82||len(body)!=5+len(filter)||int(binary.BigEndian.Uint16(body[2:4]))!=len(filter)||string(body[4:4+len(filter)])!=filter||body[len(body)-1]!=1{return fmt.Errorf("expected subscription %s: %x %v",filter,kind,e)}
+    if _,e=c.Write([]byte{0x90,0x03,body[0],body[1],1});e!=nil{return e}
+   }
+   send:=func(topic string,payload []byte,packetID uint16)error{
+    body:=make([]byte,4+len(topic)+len(payload))
+    binary.BigEndian.PutUint16(body,uint16(len(topic)));copy(body[2:],topic)
+    binary.BigEndian.PutUint16(body[2+len(topic):],packetID);copy(body[4+len(topic):],payload)
+    header:=[]byte{0x32};n:=len(body)
+    for {digit:=byte(n%128);n/=128;if n>0{digit|=128};header=append(header,digit);if n==0{break}}
+    if _,e:=c.Write(append(header,body...));e!=nil{return e}
+    kind,ack,e:=readMQTTPacket(r)
+    if e!=nil||kind!=0x40||len(ack)!=2||binary.BigEndian.Uint16(ack)!=packetID{return fmt.Errorf("PUBACK %d: %x %v",packetID,kind,e)}
+    return nil
+   }
+   topic:="meshcore/HE/"+id
+   status:=func(at time.Time,up,tx int)[]byte{return []byte(fmt.Sprintf(`{"timestamp":"%s","radio":"869.618,62.5,8,8","stats":{"uptime_secs":%d,"tx_air_secs":%d}}`,at.Format(time.RFC3339),up,tx))}
+   if e=send(topic+"/status",status(now.Add(-time.Minute),100,1),11);e!=nil{return e}
+   if e=send(topic+"/status",status(now,160,4),12);e!=nil{return e}
+   if e=send(topic+"/neighbors",scopeBody(now,id,"#he,*"),13);e!=nil{return e}
+   done<-nil
+   <-release
+   return nil
+  }()
+  if result!=nil{done<-result}
+ }()
+ _,e=db.db.Exec(`INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at) VALUES(1,TRUE,TRUE,?,?,?,?,?,'','',UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE mqtt_enabled=TRUE,observer_enabled=TRUE,broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher='',password_cipher=''`,"mqtts://"+l.Addr().String(),"runtime-aux-test",id,strings.Join(filters,";"),ca)
+ if e!=nil{t.Fatal(e)}
+ m:=newIntegrationManager(db.db);defer m.stop()
+ ctx,cancel:=context.WithTimeout(context.Background(),20*time.Second);defer cancel()
+ if e=m.reload(ctx);e!=nil{t.Fatal(e)}
+ select{case e=<-done:if e!=nil{t.Fatal(e)};case <-ctx.Done():t.Fatal("auxiliary MQTT subscriptions timed out",m.snapshot())}
+ rows,e:=decodeRFStatus(ctx,db.db,time.Now());if e!=nil||len(rows)!=1{t.Fatalf("RF rows: %#v %v",rows,e)}
+ view:=statusView(rows[0]);if view.TXPercent==nil||*view.TXPercent!=5{t.Fatalf("RF airtime: %#v",view)}
+ scopes,e:=decodeScopeReports(ctx,db.db,time.Now());if e!=nil||len(scopes)!=1||!scopes[0].Wildcard||strings.Join(scopes[0].Names,",")!="he"{t.Fatalf("scope rows: %#v %v",scopes,e)}
+ live:=m.snapshot();if live.RFStatusReceived!=2||live.ScopeReportsReceived!=1{t.Fatalf("auxiliary counters: %+v",live)}
 }
