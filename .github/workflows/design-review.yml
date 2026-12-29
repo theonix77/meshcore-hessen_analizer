@@ -31,6 +31,14 @@ jobs:
         run: |
           npx playwright test tests/observer-summary.spec.ts -g 'Geschützte Analyseansichten'
           cp test-results/observer-summary-*.png test-results/observer-network-*.png review-images/
+      - name: RF-Flottenvergleich, Scope-Audit und sicherer Katalog
+        run: |
+          npx playwright test tests/observer-summary.spec.ts -g 'Geschützter RF-Flottenvergleich|Geschützter Scope-Audit|Zentraler Operator-Messkatalog'
+          cp test-results/rf-flottenvergleich-*.png test-results/repeater-scope-audit-*.png test-results/zentraler-analysedatenkatalog-*.png review-images/
+      - name: Belegte Hop-Trace-Wiedergabe mit synthetischen Funkantworten
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'HopRadar-Wiedergabe folgt'
+          cp test-results/trace-replay-*.png review-images/
       - name: Routingdiagnose mit synthetischen Zielbelegen
         run: |
           npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Routingdiagnose führt'
@@ -38,7 +46,7 @@ jobs:
       - name: MHC-Zielkatalog und Ersatztest mit Test-Fixtures
         run: |
           npx playwright test tests/observer-health-flow.spec.ts -g 'Autorisierter MHC: Passwort'
-          cp test-results/mhc-zielkatalog-*.png test-results/mhc-ersatztest-*.png review-images/
+          cp test-results/mhc-zielkatalog-*.png test-results/mhc-ersatztest-*.png test-results/mhc-geo-zielauswahl-*.png review-images/
       - name: Zentrale Schnellsuche mit synthetischen Testbelegen
         run: |
           npx playwright test tests/observer-health-flow.spec.ts -g 'Geschützte zentrale Schnellsuche'

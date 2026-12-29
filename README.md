@@ -147,3 +147,10 @@ Die vorhandene Stationskarte kann eine bestätigte lokale Trace-Antwort mit eine
 ### Zentraler freigegebener Analysedatenkatalog
 
 Unter **MQTT & Observer → Interne Empfangsauswertung → Freigegebene Analysedaten** können Administratoren autorisierte Scope-Deklarationen, gemessene RF-/TX-Intervalle und verifizierte Observerstandorte zentral verwalten. Die Speicherung erfordert HTTPS, explizite Berechtigung, Passwort und erneuten E-Mail-Einmalcode; sie erfolgt verschlüsselt in MariaDB und zeitlich begrenzt. Die Fachansichten laden diese Kataloge auf ausdrücklichen Klick und behalten ihre lokalen Importwege. Ausschließlich konfigurierte Observer beziehungsweise signaturverifizierte Repeater sind zulässig; keine automatische Funkaktion, keine Übermittlung lokaler Node-Daten, keine automatische Standort- oder RF-Erhebung. Reale Daten sind durch den Betreiber freizugeben. [Prüfstand und verbleibende Grenzen](docs/RESTLUECKEN_R1.md).
+
+
+### Technischer Prüfstand – 29.12.2026
+
+[Gesamttest](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055175) für `5617b3f5`: 402/402 Unit-Tests, 176/176 Browserprüfungen und 4/4 TLS-Browserintegrationstests bestanden; Go/MariaDB, Backup/Restore und Sicherheitsprüfungen erfolgreich. [61 neu gerenderte Aufnahmen mit synthetischen Testdaten](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055176). Die älteren README-Aufnahmen bleiben datiert; reale Hardware, produktive Installation und vollständige manuelle Sichtprüfung sind nicht abgenommen. [Dokumentierter Prüfstand](docs/TESTS.md).
+
+Der [Vorabpaket-Lauf 52465055167](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055167) für `5617b3f5` ist ebenfalls erfolgreich. Fünf ZIP-Archive für Linux-/Windows-Backend, KeyHelp-Frontend sowie XAMPP-Standard und bestehenden XAMPP-Ordner; alle fünf SHA-256-Prüfsummen erfolgreich verifiziert. [Installationspakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055167/artifacts/18121466699) (GitHub-Artefakt, befristet verfügbar). Kein Produktionsdeployment.
