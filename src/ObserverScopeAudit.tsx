@@ -59,7 +59,7 @@ export function ObserverScopeAudit({onOpenObservation}:{onOpenObservation?:(id:s
    (!onlyHints||(r.comparable>0&&(r.not_observed.length>0||r.undeclared_observed.length>0||r.wildcard_hint))))
   .sort((a,b)=>Number(b.wildcard_hint)-Number(a.wildcard_hint)||b.undeclared_observed.length-a.undeclared_observed.length||b.not_observed.length-a.not_observed.length);
  function download(){
-  const url=URL.createObjectURL(new Blob([JSON.stringify({window_hours:hours,measured_until:new Date(end).toISOString(),candidate_search_hours:loadedHours,candidate_notes:candidateNotes,limitation,results},null,2)],{type:"application/json"}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify({window_hours:hours,measured_until:new Date(end).toISOString(),candidate_search_hours:loadedHours,candidate_notes:Object.fromEntries(results.filter(r=>candidateNotes[r.declaration.repeater_id]).map(r=>[r.declaration.repeater_id,candidateNotes[r.declaration.repeater_id]])),limitation,results},null,2)],{type:"application/json"}));
   const link=document.createElement("a");link.href=url;link.download="scope-soll-ist-audit.json";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  return <section className="panel" aria-label="Repeater-Scope-Soll-Ist-Audit">

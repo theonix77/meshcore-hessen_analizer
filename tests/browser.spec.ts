@@ -999,6 +999,7 @@ test("Lokale Schnellsuche verzahnt Paketmonitor und Historie ohne Backend-Suche"
 
 test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten USB-Trace-Antwort",async({page},info)=>{
  // Browser fixture only; no real radio or network send.
+ await page.emulateMedia({reducedMotion:"no-preference"});
  const posts:string[]=[];
  page.on("request",r=>{if(r.method()==="POST")posts.push(r.url());});
  await page.addInitScript(()=>{
@@ -1041,12 +1042,26 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
  await page.getByLabel("Repeater auswählen").selectOption("ab".repeat(32));
  await page.getByLabel("Repeater auswählen").selectOption("cd".repeat(32));
+ await expect(page.getByText("2 Ziel-Repeater",{exact:false})).toBeVisible();
+ await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
+ await expect(page.getByText("2 Station(en) mit verwendbarer Koordinate von 2 passenden Kontakten.",{exact:false})).toBeVisible();
  await page.getByLabel("Animationsdauer je Abschnitt").selectOption("1800");
- await page.getByRole("checkbox",{name:"Neueste bestätigte Antwort verfolgen"}).check();
+ const follow=page.getByRole("checkbox",{name:"Neueste bestätigte Antwort verfolgen"});
+ await follow.check();
+ await expect(follow).toBeChecked();
  await expect(page.getByRole("button",{name:"Trace-Wiedergabe",exact:true})).toBeDisabled();
- await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
- await page.getByRole("button",{name:"Einzeltest senden"}).click();
+ const confirm=page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.");
+ await confirm.check();
+ await expect(confirm).toBeChecked();
+ const send=page.getByRole("button",{name:"Einzeltest senden"});
+ await expect(send).toBeEnabled();
+ await send.click();
  await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toBeVisible();
+ await expect(follow).toBeChecked();
+ const selection=page.getByLabel("Gespeicherten Trace hervorheben");
+ await expect(selection.locator("option")).toHaveCount(2);
+ await expect(selection).not.toHaveValue("");
+ await expect(page.locator(".mesh-trace-highlight")).toHaveCount(2);
  const replay=page.getByRole("button",{name:"Trace-Wiedergabe",exact:true});
  await expect(replay).toBeEnabled();
  // The mobile scroll/interaction may finish a short replay before the assertion.

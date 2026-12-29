@@ -136,4 +136,9 @@ Die geschützte Observer-Netzwerkanalyse vergleicht ausdrücklich autorisierte, 
 
 ### Repeater-Scope-Audit
 
-Die zentrale geschützte Netzwerkanalyse bietet einen Soll-Ist-Abgleich für ausdrücklich autorisierte Repeater-Deklarationen und ausgewählte gespeicherte Paketbelege mit eindeutiger Präfixzuordnung. Vergleichsfenster, Prüfhinweise für abweichende/fehlende Transportcodes und Wildcard, Suchfilter, Detailbelege und JSON-Export ergänzen die bisherige aggregierte Scope-Statistik. Die Analyse behauptet keine verifizierte Weiterleitung oder automatisch ausgelesene Konfiguration. Weitere Voraussetzungen und aktueller Prüfstand: [Restlücken](docs/RESTLUECKEN_R1.md).
+Die zentrale geschützte Netzwerkanalyse bietet einen Soll-Ist-Abgleich für ausdrücklich autorisierte Repeater-Deklarationen und ausgewählte gespeicherte Paketbelege mit eindeutiger Präfixzuordnung. Eine leere Belegliste startet jetzt eine begrenzte serverseitige Suche nach passenden Flood-Pfadkandidaten; die vorhandene historische Einzelbelegprüfung verwirft nicht eindeutige Kandidaten. Vergleichsfenster, Prüfhinweise für abweichende/fehlende Transportcodes und Wildcard, Suchfilter, Detailbelege und JSON-Export ergänzen die bisherige aggregierte Scope-Statistik. Die Analyse behauptet keine verifizierte Weiterleitung oder automatisch ausgelesene Konfiguration. Weitere Voraussetzungen und aktueller Prüfstand: [Restlücken](docs/RESTLUECKEN_R1.md).
+
+
+### Gerichtete Trace-Wiedergabe
+
+Die vorhandene Stationskarte kann eine bestätigte lokale Trace-Antwort mit einem gerichteten grünen Impuls je darstellbarem Abschnitt rekonstruieren. Pausieren, Schrittwechsel, visuelle Geschwindigkeit und automatisches Folgen neuer gültiger Antworten stehen zur Verfügung. Reduzierte Bewegung wird berücksichtigt. Keine animierte Weiterleitung ohne echte passende Antwort, keine simulierte Funklaufzeit und keine überbrückten unbekannten Standorte. Die älteren Screenshots im README dokumentieren den jeweiligen früheren Stand; die aktuellen neuen Ansichten werden über die Browserregressionen gerendert.

@@ -17,3 +17,8 @@ Betreibervorgabe vom 28.12.2026. Die im Projektchat gezeigte pyMC:Console dient 
 
 ## Abnahme
 Alle Ansichten in beiden Themes auf Desktop, Tablet und Smartphone rendern, Kontrast, Navigation, Überlagerungen, Kartenlegenden und Bedienung prüfen. README mit tatsächlich gerenderten aktuellen Screenshots aktualisieren. Diese Vorgaben sind Sollumfang, keine Bestätigung der Umsetzung.
+
+
+## Entwicklungsstand 29.12.2026
+
+Die gerichtete Trace-Wiedergabe verwendet die vorhandenen hellen und dunklen MeshCore-Hessen-Farbtöne. Bestätigte Trace-Antwort, rekonstruierter Abschnitt und visuelle Animationsdauer sind explizit bezeichnet; die Benutzer können pausieren und manuell schalten. Neue Geo-, RF-, Scope- und Trace-Browserprüfungen rendern Desktop/Mobil und beide Themes. Die visuelle Gesamtprüfung und die Integration der vom Betreiber bereitgestellten binären Original-Logos bleiben offen; keine ersetzenden Logoentwürfe.
