@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {traceSegments,latestTrace} from "./traceReplay";
+import {traceSegments,latestTrace,resolveMapComparison,traceKey} from "./traceReplay";
 import type {Test} from "./node";
 import type {Station} from "./protocol";
 const a="aa".repeat(32),b="bb".repeat(32),c="cc".repeat(32);
@@ -18,4 +18,12 @@ it("weist Import und Hashkollision zurück",()=>{
 it("verfolgt nur die neueste tatsächlich gültige Antwort",()=>{
  const newer={...t,id:"8",reply:{...t.reply!,tag:8},replyAt:"2026-12-29T09:00:00Z"};
  expect(latestTrace([t,newer,{...newer,status:"Timeout",replyAt:"2026-12-29T10:00:00Z"}],stations)?.id).toBe("8");
+});
+
+it("beschränkt den expliziten Kartenvergleich auf drei eindeutige lokale Antworten",()=>{
+ const replies=[7,8,9,10].map(tag=>({...t,id:String(tag),reply:{...t.reply!,tag}}));
+ const imported={...replies[3],id:"11",provenance:"imported" as const,reply:{...t.reply!,tag:11}};
+ const keys=[traceKey(imported),traceKey(replies[1]),traceKey(replies[1]),traceKey(replies[0]),traceKey(replies[2]),traceKey(replies[3])];
+ expect(resolveMapComparison([...replies,imported],stations,keys).map(x=>x.id)).toEqual(["8","7","9"]);
+ expect(resolveMapComparison([replies[0],replies[0]],stations,[traceKey(replies[0])])).toEqual([]);
 });

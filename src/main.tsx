@@ -1,6 +1,8 @@
 import {selectVerifiedLocalRepeater} from "./verifiedLocalRepeater";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import packageInfo from "../package.json";
+import { SidebarStatus } from "./SidebarStatus";
 import { NodeClient, type Test } from "./node";
 import { capabilities } from "./transport";
 import { packet, unhex, type Station } from "./protocol";
@@ -309,7 +311,7 @@ function App() {
       <aside>
         <a className="brand" href="#Dashboard">
           <span>MeshCore <strong>Hessen</strong></span>
-          <small>Netzwerk-Analyzer</small>
+          <small>Netzwerk-Analyzer <span className="brand-version" aria-label={"Anwendungsversion "+packageInfo.version}>v{packageInfo.version}</span></small>
         </a>
         <nav ref={navRef} aria-label="Hauptnavigation">
           {pages.map(p => (
@@ -319,14 +321,14 @@ function App() {
               aria-current={page === p ? "page" : undefined}
             >
               <NavIcon page={p} />
-              {p}
+              <span className="nav-label">{p}</span>
+              {p==="Mein Node"&&node.stations.length>0&&<span className="nav-count" title="Bekannte lokale Kontakte" aria-hidden="true">{node.stations.length}</span>}
+              {p==="Paketmonitor"&&node.events.length>0&&<span className="nav-count" title="Lokal vorliegende Ereignisse" aria-hidden="true">{node.events.length}</span>}
+              {p==="Testhistorie"&&node.tests.length>0&&<span className="nav-count" title="Lokal vorliegende Tests" aria-hidden="true">{node.tests.length}</span>}
             </a>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <span className="sidebar-label">Datenquelle</span>
-          <span className="sidebar-value"><span className={"dot"+(node.connected?" is-connected":"")} />{node.connected?"Lokaler Companion":"Keine aktive Verbindung"}</span>
-        </div>
+        <SidebarStatus node={node}/>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="app-toolbar">

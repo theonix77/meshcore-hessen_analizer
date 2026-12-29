@@ -26,3 +26,14 @@ export function latestTrace(tests:Test[],stations:Station[]):Test|undefined{
  return tests.filter(t=>validatedLocalTrace(t,stations)&&Number.isFinite(Date.parse(t.replyAt??t.at)))
   .sort((a,b)=>Date.parse(b.replyAt??b.at)-Date.parse(a.replyAt??a.at))[0];
 }
+
+/** Explicit comparison only: unique, locally validated replies; never imports or ACKs. */
+export function resolveMapComparison(tests:Test[],stations:Station[],keys:readonly string[]):Test[]{
+ const selected:Test[]=[];
+ for(const key of new Set(keys)){
+  const found=tests.filter(t=>traceKey(t)===key&&validatedLocalTrace(t,stations));
+  if(found.length===1)selected.push(found[0]);
+  if(selected.length===3)break;
+ }
+ return selected;
+}

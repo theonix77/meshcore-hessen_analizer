@@ -15,6 +15,12 @@ for (const [view, filename] of views) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByRole("navigation").getByRole("link", { name: view, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("navigation").locator("svg")).toHaveCount(8);
+      await expect(page.locator(".brand-version")).toHaveText(/^v\d+\.\d+\.\d+/);
+      if(info.project.name==="desktop"){
+        const summary=page.getByRole("region",{name:"Companion-Kurzstatus"});
+        await expect(summary).toContainText("Keine aktive Verbindung");
+        await expect(summary).not.toContainText("Letzter RSSI");
+      }
       // A wide data table may scroll in its own container, never the whole page.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (view === "Regionen & Routing") {
@@ -33,6 +39,12 @@ for (const [view, filename] of views) {
       }
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({path: `test-results/design/${filename}-${info.project.name}-${theme}.png`,fullPage:true,animations:"disabled"});
+      if(info.project.name==="desktop"){
+        await page.setViewportSize({width:820,height:1180});
+        await expect(page.getByRole("heading",{name:view,exact:true})).toBeVisible();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await page.screenshot({path:`test-results/design/${filename}-tablet-${theme}.png`,fullPage:true,animations:"disabled"});
+      }
     });
   }
 }
