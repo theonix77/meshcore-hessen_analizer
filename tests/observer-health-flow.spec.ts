@@ -200,6 +200,15 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"})).toBeDisabled();
  await geo.getByRole("checkbox").check();
  await geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"}).click();
+ // Only synthetic browser-provided location; no real location access.
+ await page.context().grantPermissions(["geolocation"]);
+ await page.context().setGeolocation({latitude:50,longitude:8,accuracy:25});
+ await expect(geo.getByLabel("Breitengrad des Bezugsorts")).toHaveValue("");
+ await geo.getByRole("button",{name:"Browserstandort einmalig als Bezugsort verwenden"}).click();
+ await expect(geo.getByLabel("Breitengrad des Bezugsorts")).toHaveValue("50");
+ await expect(geo.getByLabel("Längengrad des Bezugsorts")).toHaveValue("8");
+ await expect(geo.getByText(/gemeldete Genauigkeit ca. 25 m/)).toBeVisible();
+ expect(startCalls).toBe(0);
  await geo.getByLabel("Breitengrad des Bezugsorts").fill("50");
  await geo.getByLabel("Längengrad des Bezugsorts").fill("8");
  const nearby=geo.getByRole("table",{name:"Observer nach Luftlinienentfernung"});

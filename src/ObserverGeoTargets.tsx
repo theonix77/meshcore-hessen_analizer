@@ -41,11 +41,34 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
  const [locations,setLocations]=useState<ObserverLocation[]>([]);
  const [lat,setLat]=useState(""),[lon,setLon]=useState(""),[radius,setRadius]=useState(50);
  const [error,setError]=useState("");
+ const [locating,setLocating]=useState(false),[locationNotice,setLocationNotice]=useState("");
+ const locationRequest=useRef(0);
+ useEffect(()=>()=>{locationRequest.current++;},[]);
+ function cancelLocation(){locationRequest.current++;setLocating(false);setLocationNotice("");}
+ function useBrowserLocation(){
+  if(locating)return;
+  if(!window.isSecureContext||!navigator.geolocation){setLocationNotice("Browserstandort nicht verfügbar. Bitte Bezugsort manuell eingeben.");return;}
+  const token=++locationRequest.current;
+  setLocating(true);setLocationNotice("Einmalige Browser-Standortfreigabe wird angefragt.");
+  navigator.geolocation.getCurrentPosition(result=>{
+   if(token!==locationRequest.current)return;
+   setLocating(false);
+   const p=result.coords;
+   if(!Number.isFinite(p.latitude)||!Number.isFinite(p.longitude)||Math.abs(p.latitude)>90||Math.abs(p.longitude)>180){setLocationNotice("Ungültige Standortantwort. Bitte Bezugsort manuell eingeben.");return;}
+   // The position is kept only in the two local input fields. It is not
+   // transmitted, persisted or silently used to mark target observers.
+   setLat(String(p.latitude));setLon(String(p.longitude));
+   setLocationNotice(Number.isFinite(p.accuracy)&&p.accuracy>=0?"Browser-Standortschätzung, gemeldete Genauigkeit ca. "+Math.round(p.accuracy).toLocaleString("de-DE")+" m. Bezugsort prüfen, bevor Ziele markiert werden.":"Browser-Standortschätzung ohne Genauigkeitsangabe. Bezugsort prüfen.");
+  },()=>{
+   if(token!==locationRequest.current)return;setLocating(false);
+   setLocationNotice("Standortfreigabe abgelehnt, nicht verfügbar oder Zeitüberschreitung. Manuelle Eingabe bleibt möglich.");
+  },{enableHighAccuracy:false,maximumAge:0,timeout:10000});
+ }
  const a=parseGeoCoordinate(lat,90),b=parseGeoCoordinate(lon,180);
  const origin=useMemo(()=>a===null||b===null?null:{lat:a,lon:b},[a,b]);
  const rows=useMemo(()=>origin?nearbyObservers(locations,candidateIds,origin,radius):[],[locations,candidateIds,origin,radius]);
  const matched=locations.filter(x=>candidateIds.includes(x.observer_id)).length;
- function reset(){setLocations([]);setRaw("");setAuthorized(false);setError("");setLat("");setLon("");}
+ function reset(){cancelLocation();setLocations([]);setRaw("");setAuthorized(false);setError("");setLat("");setLon("");}
  function load(){
   if(!authorized)return;
   setLocations([]);setError("");
@@ -73,12 +96,15 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
   {locations.length>0&&<>
    <p role="status">{locations.length} deklarierte Standorte · {matched} mit exakter Kennung im aktuell geladenen Beobachtungskatalog.</p>
    <div className="filters">
-    <label>Breitengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lat} onChange={e=>setLat(e.target.value)}/></label>
-    <label>Längengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lon} onChange={e=>setLon(e.target.value)}/></label>
+    <label>Breitengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lat} onChange={e=>{cancelLocation();setLat(e.target.value);}}/></label>
+    <label>Längengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lon} onChange={e=>{cancelLocation();setLon(e.target.value);}}/></label>
     <label>Umkreis<select value={radius} onChange={e=>setRadius(Number(e.target.value))}>
      {[5,10,25,50,100,200,500,1000].map(k=><option key={k} value={k}>{k} km</option>)}
     </select></label>
    </div>
+   <div className="actions"><button type="button" disabled={locating} onClick={useBrowserLocation}>Browserstandort einmalig als Bezugsort verwenden</button>{locating&&<button type="button" onClick={cancelLocation}>Standortabfrage verwerfen</button>}</div>
+   <p className="caption">Nur nach Klick und Browserfreigabe. Der eigene Bezugsort bleibt im Browser und wird weder gespeichert noch gesendet. Die Auswahl der Observer bleibt separat.</p>
+   {locationNotice&&<p role="status">{locationNotice}</p>}
    {!origin?<p className="caption">Gültigen Bezugsort eingeben, um Luftlinienentfernungen zu berechnen.</p>:<>
     <p role="status">{rows.length} passende Observer im gewählten Umkreis. Keine Aussage über Funkreichweite, Hindernisse oder Erreichbarkeit.</p>
     <NearbyMap origin={origin} rows={rows}/>
