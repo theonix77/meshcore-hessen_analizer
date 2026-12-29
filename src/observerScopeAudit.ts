@@ -3,7 +3,7 @@
  * proves that a repeater transmitted or enforced the reported configuration. */
 export type ScopeDeclaration={repeater_id:string;source:string;declared_at:string;scope_codes:string[];wildcard:boolean;observation_ids:string[]};
 export type ScopeAnchor={
- anchor_id:string;anchor_received_at:string;packet_version?:number;route_type?:number;
+ anchor_id:string;anchor_received_at:string;packet_version?:number;packet_type?:number;route_type?:number;
  transport_code1?:string;scope_state:string;path_resolution_limited:boolean;
  path_hashes:string[];path_resolutions:{hash:string;state:string;matches:{id:string;prefix_evidence:string}[]}[];
 };
@@ -39,7 +39,7 @@ export function evaluateScope(declaration:ScopeDeclaration,anchors:ReadonlyMap<s
   if(!a||a.anchor_id!==id)return excluded("Empfangsbeleg nicht verfügbar.");
   const at=Date.parse(a.anchor_received_at);
   if(!Number.isFinite(at)||at<since||at>until||at<Date.parse(declaration.declared_at))return excluded("Außerhalb des Zeitfensters oder vor der Deklaration.");
-  if(a.packet_version!==1||a.path_resolution_limited!==false||!Array.isArray(a.path_hashes)||!Array.isArray(a.path_resolutions)||
+  if(a.packet_version!==0||!Number.isInteger(a.packet_type)||a.packet_type===9||a.path_resolution_limited!==false||!Array.isArray(a.path_hashes)||!Array.isArray(a.path_resolutions)||
    a.path_hashes.length!==a.path_resolutions.length||!a.path_resolutions.some((p,i)=>
     p?.hash===a.path_hashes[i]&&p.state==="unique"&&Array.isArray(p.matches)&&p.matches.length===1&&
     p.matches[0]?.id===declaration.repeater_id&&p.matches[0]?.prefix_evidence==="full_prefix_match"))

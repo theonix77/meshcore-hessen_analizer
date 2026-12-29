@@ -544,10 +544,16 @@ test("Geschützter RF-Flottenvergleich verwendet nur autorisierte deklarierte Me
 test("Geschützter Scope-Audit verknüpft Deklaration mit eindeutigem gespeicherten Empfangsbeleg",async({page},info)=>{
  await mockObserverAdmin(page);
  const id="ab"+"10".repeat(31),at=new Date(Date.now()-60000).toISOString(),declared=new Date(Date.now()-1800000).toISOString();
+ await page.route(/\/api\/admin\/observer\/scope-candidates\?/,async route=>{
+  const params=new URL(route.request().url()).searchParams;
+  expect(params.get("id")).toBe(id);
+  expect(params.get("hours")).toBe("24");
+  await route.fulfill({contentType:"application/json",body:JSON.stringify({node_id:id,window_hours:24,ids:["17"],truncated:false})});
+ });
  await page.route(/\/api\/admin\/observer\/receipts\?/,async route=>{
   expect(new URL(route.request().url()).searchParams.get("id")).toBe("17");
   await route.fulfill({contentType:"application/json",body:JSON.stringify({
-   anchor_id:"17",anchor_received_at:at,packet_version:1,route_type:0,transport_code1:"1234",scope_state:"unresolved",
+   anchor_id:"17",anchor_received_at:at,packet_version:0,packet_type:5,route_type:0,transport_code1:"1234",scope_state:"unresolved",
    path_hashes:["ab"],path_resolution_limited:false,path_resolutions:[{hash:"ab",state:"unique",matches:[{id,prefix_evidence:"full_prefix_match"}]}]
   })});
  });
@@ -556,7 +562,7 @@ test("Geschützter Scope-Audit verknüpft Deklaration mit eindeutigem gespeicher
  await root.getByRole("button",{name:"Repeater-Scope-Soll-Ist-Audit öffnen"}).click();
  const panel=root.getByRole("region",{name:"Repeater-Scope-Soll-Ist-Audit"});
  await panel.getByLabel("Autorisierte Scope-Deklarationen mit gespeicherten Empfangs-IDs als JSON einfügen").fill(JSON.stringify([
-  {repeater_id:id,source:"Synthetische Deklaration",declared_at:declared,scope_codes:["1234","abcd"],wildcard:false,observation_ids:["17"]}
+  {repeater_id:id,source:"Synthetische Deklaration",declared_at:declared,scope_codes:["1234","abcd"],wildcard:false,observation_ids:[]}
  ]));
  await expect(panel.getByRole("button",{name:"Gespeicherte Scope-Belege vergleichen"})).toBeDisabled();
  await panel.getByRole("checkbox").check();

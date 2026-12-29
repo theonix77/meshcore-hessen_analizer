@@ -77,6 +77,7 @@ const observerReceiptWindow = 30
 const observerReceiptLimit = 250
 
 func (s *server) registerObserverReceipts(mux *http.ServeMux) {
+ mux.HandleFunc("GET /api/admin/observer/scope-candidates", s.protected(s.observerScopeCandidates, false))
 	mux.HandleFunc("GET /api/admin/observer/path-candidates", s.protected(s.observerPathCandidates, false))
 	mux.HandleFunc("GET /api/admin/observer/receipts", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		if sess.role != "admin" {
