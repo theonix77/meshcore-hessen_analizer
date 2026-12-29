@@ -1,5 +1,6 @@
 import {useMemo,useState} from "react";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
+import {ObserverRfNeighbors} from "./ObserverRfNeighbors";
 import {parseRfSamples,rfFleet,type RfSample} from "./observerRfFleet";
 
 export function ObserverRfFleet({observerIds,onOpenObserver}:{observerIds:string[];onOpenObserver?:(id:string)=>void}){
@@ -48,6 +49,7 @@ export function ObserverRfFleet({observerIds,onOpenObserver}:{observerIds:string
    </table></div>
    {!rows.length&&<p className="empty">Keine passenden RF-Messdatensätze im aktuellen Filter.</p>}
    <button type="button" disabled={!rows.length} onClick={download}>Gefilterte RF-Auswertung als JSON exportieren</button>
+   <ObserverRfNeighbors fleet={fleet}/>
    <p className="caption">TX-Zeitanteil = gemessene Sendemillisekunden / gemessene Intervalllänge. Unterschiedliche Intervalle sind nicht automatisch vergleichbar. Die Anzeige ist keine gesetzliche Duty-Cycle-Prüfung, keine Kanalbelegung und keine Messung der gesamten Funkflotte.</p>
   </>}
  </section>;

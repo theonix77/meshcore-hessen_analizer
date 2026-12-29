@@ -519,7 +519,7 @@ test("Geschützter RF-Flottenvergleich verwendet nur autorisierte deklarierte Me
  const end=new Date(Date.now()-60000).toISOString(),start=new Date(Date.parse(end)-3600000).toISOString();
  const base={source:"Synthetischer TX-Messbericht",start,end,frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8};
  await panel.getByLabel("Autorisierte Messdaten als JSON einfügen").fill(JSON.stringify([
-  {...base,observer_id:"HE-A",tx_airtime_ms:36000},{...base,observer_id:"RP-B"},{...base,observer_id:"UNBEKANNT",tx_airtime_ms:0}
+  {...base,observer_id:"HE-A",tx_airtime_ms:36000},{...base,observer_id:"RP-B",sf:9},{...base,observer_id:"UNBEKANNT",tx_airtime_ms:0}
  ]));
  await expect(panel.getByRole("button",{name:"RF-Messdaten auswerten"})).toBeDisabled();
  await panel.getByRole("checkbox").check();
@@ -539,6 +539,31 @@ test("Geschützter RF-Flottenvergleich verwendet nur autorisierte deklarierte Me
  const file=await pending,stream=await file.createReadStream();
  let json="";for await(const part of stream)json+=part.toString();
  expect(JSON.parse(json).rows.map((r:{observer_id:string})=>r.observer_id)).toEqual(["HE-A"]);
+ await panel.getByLabel("Observer suchen").fill("");
+ await panel.getByText("RF-Profile geografisch vergleichen",{exact:true}).click();
+ const geo=panel.locator(".rf-neighbor-review");
+ const position={source:"Synthetischer Standort",lat:50,lon:8,verified_on:new Date(Date.now()-86400000).toISOString().slice(0,10)};
+ await geo.getByLabel("Autorisierte Standorte für RF-Vergleich (JSON)").fill(JSON.stringify([{...position,observer_id:"HE-A"},{...position,observer_id:"RP-B",lat:50.01},{...position,observer_id:"UNBEKANNT"}]));
+ await expect(geo.getByRole("button",{name:"Standorte für RF-Vergleich übernehmen"})).toBeDisabled();
+ await geo.getByRole("checkbox").check();
+ await geo.getByRole("button",{name:"Standorte für RF-Vergleich übernehmen"}).click();
+ await geo.getByLabel("RF-Bezugsobserver").selectOption("HE-A");
+ const geoTable=geo.getByRole("table",{name:"Geografischer RF-Profilvergleich"});
+ await expect(geoTable.getByRole("row")).toHaveCount(2);
+ await expect(geoTable).toContainText("RP-B");
+ await expect(geoTable).toContainText("SF");
+ await expect(geoTable).not.toContainText("UNBEKANNT");
+ const geoPending=page.waitForEvent("download");
+ await geo.getByRole("button",{name:"RF-Profilvergleich ohne Koordinaten exportieren"}).click();
+ const geoFile=await geoPending,geoStream=await geoFile.createReadStream();
+ let report="";for await(const part of geoStream)report+=part.toString();
+ const data=JSON.parse(report);
+ expect(data.rows.map((r:{observer_id:string})=>r.observer_id)).toEqual(["RP-B"]);
+ expect(data.rows[0].different_fields).toEqual(["SF"]);
+ expect(data.rows[0]).not.toHaveProperty("lat");
+ await geo.screenshot({path:`test-results/rf-flottenvergleich-nachbarn-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await geo.screenshot({path:`test-results/rf-flottenvergleich-nachbarn-${info.project.name}-light.png`,animations:"disabled"});
 });
 
 test("Geschützter Scope-Audit verknüpft Deklaration mit eindeutigem gespeicherten Empfangsbeleg",async({page},info)=>{

@@ -449,3 +449,9 @@ select[multiple] option { padding: 5px 8px; }
 .mesh-trace-hop-label { border-color: var(--accent-ink); background: var(--card); color: var(--accent-ink); font-weight: 700; font-size: .75rem; box-shadow: none; }
 :root[data-theme="dark"] .mesh-trace-hop-label { color: #50d926; }
 @media (max-width: 720px) { .nav-count { padding-inline: 3px; } .brand-version { margin-left: 0; } }
+
+/* Authorized RF neighbor comparison: no nested fixed-width layout. */
+.rf-neighbor-review { margin-top: 12px; }
+.rf-neighbor-review summary { font-weight: 650; color: var(--ink); cursor: pointer; }
+.rf-neighbor-review table { min-width: 720px; }
+.rf-neighbor-review th { overflow-wrap: normal; }

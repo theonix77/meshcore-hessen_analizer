@@ -30,6 +30,8 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Ic
 
 ## Funktionsumfang des integrierten Entwicklungsstands
 
+Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhandene lokale Zähler und bereits gelesene Companion-Werte mit Zeitstand. Die integrierte Stationskarte bietet explizite Parallelvergleiche bestätigter Trace-Antworten, visuelle Hop-Wiedergabe, anklickbare bzw. tastaturzugängliche Abschnittsdetails und den vorhandenen numerischen SNR-Vergleich. Die obige Galerie dokumentiert weiterhin ihren benannten historischen Quellstand; aktuelle Aufnahmen werden im Designworkflow erzeugt.
+
 ### Browserlokaler Analyzer – ohne Registrierung und ohne Backend nutzbar
 
 | Bereich | Funktionen |
@@ -47,6 +49,8 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Ic
 | Lokale Kommunikation | Kanalname/-index ohne Schlüssel, ausdrücklicher Einzelabruf wartender Nachrichten ausschließlich als inhaltsfreie Metadaten; bewusst bestätigter Kanal-/Direkttext mit gemeinsamem 15-s-Sendelimit; Geräteannahme ist keine Zustellung |
 
 ### Geschützter zentraler Analyzer – Go, MariaDB, MQTT/TLS
+
+Die geschützte RF-Flottenanalyse kombiniert auf ausdrückliche Auswahl autorisierte Messintervalle mit separat bestätigten Observerstandorten. Geografischer RF-Profilvergleich nach exakter Identität, überlappender Messzeit, Frequenzabstand und Luftlinienradius, mit Quellenangabe und lokalem JSON-Bericht ohne Koordinaten. Keine automatische Funk- oder Standortdatenerhebung und keine Funkreichweitenbehauptung.
 
 Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zur Verfügung. MQTT und Observer sind im Auslieferungszustand deaktiviert; keine öffentliche Observer-Anzeige, kein automatisches Einschalten.
 
