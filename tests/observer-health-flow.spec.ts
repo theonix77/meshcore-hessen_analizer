@@ -189,8 +189,30 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(widget).toContainText("Zusätzliche Sicherheitsbestätigung erteilt");
  await widget.getByRole("button",{name:"MHC-Ziel-Observer aus Katalog auswählen"}).click();
  await widget.getByLabel("Region aus MQTT (optional)").fill("HE");
- await widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"}).check();
- await widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"}).check();
+ await widget.getByRole("button",{name:"Geografische Zielauswahl öffnen"}).click();
+ const geo=widget.getByRole("region",{name:"Geografische Observer-Zielauswahl"});
+ const verified=startedAt.slice(0,10);
+ await geo.getByLabel("Bestätigten Standortkatalog als JSON einfügen").fill(JSON.stringify([
+  {observer_id:"HE-A",lat:50,lon:8,source:"Synthetische Prüfquelle",verified_on:verified},
+  {observer_id:"HE-B",lat:50.1,lon:8,source:"Synthetische Prüfquelle",verified_on:verified},
+  {observer_id:"UNBEKANNT",lat:50,lon:8,source:"Synthetische Prüfquelle",verified_on:verified}
+ ]));
+ await expect(geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"})).toBeDisabled();
+ await geo.getByRole("checkbox").check();
+ await geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"}).click();
+ await geo.getByLabel("Breitengrad des Bezugsorts").fill("50");
+ await geo.getByLabel("Längengrad des Bezugsorts").fill("8");
+ const nearby=geo.getByRole("table",{name:"Observer nach Luftlinienentfernung"});
+ await expect(nearby.getByRole("row")).toHaveCount(3);
+ await expect(nearby).not.toContainText("UNBEKANNT");
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).not.toBeChecked();
+ await expect(geo.locator(".leaflet-container")).toBeAttached();
+ await captureAnalystPanel(page,geo,info,"mhc-geo-zielauswahl");
+ await geo.getByRole("button",{name:"Bis zu zehn nächste Observer als Zielgruppe markieren"}).click();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).toBeChecked();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"})).toBeChecked();
+ expect(startCalls).toBe(0);
+ await widget.getByRole("button",{name:"Geografische Auswahl schließen"}).click();
  await captureAnalystPanel(page,widget,info,"mhc-zielkatalog");
  await widget.getByRole("button",{name:"Diese 2 ausgewählten Observer als Zielgruppe übernehmen"}).click();
  await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);

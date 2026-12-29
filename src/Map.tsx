@@ -24,7 +24,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  const [duration,setDuration]=useState(900);
  const [reducedMotion,setReducedMotion]=useState(()=>typeof window!=="undefined"&&!!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
  const progress=useRef({key:"",step:0,ratio:0});
- const priorTrace=useRef("");
+ const priorTrace=useRef<{key:string;following:boolean}|null>(null);
  const initiallyFitted=useRef(false);
  const [now,setNow]=useState(()=>Date.now());
  const [kind,setKind]=useState<MapKind>("alle");
@@ -58,8 +58,8 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  useEffect(()=>{
   // Only a new correlated reply can start follow-mode playback. Filters and
   // selection changes reset the replay but never initiate a radio action.
-  const newer=!!priorTrace.current&&priorTrace.current!==chosenKey;
-  priorTrace.current=chosenKey;
+  const newer=!!chosenKey&&!!priorTrace.current?.following&&priorTrace.current.key!==chosenKey;
+  priorTrace.current={key:chosenKey,following:followLatest};
   progress.current={key:replayKey,step:0,ratio:0};
   setStep(0);setRunning(followLatest&&newer&&!reducedMotion&&replaySegments.length>0);
  },[replayKey,followLatest,reducedMotion]);

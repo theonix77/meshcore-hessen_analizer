@@ -508,3 +508,68 @@ for(const theme of ["light", "dark"] as const) {
    await explorer.screenshot({path:`test-results/observer-network-${info.project.name}-${theme}.png`,animations:"disabled"});
  });
 }
+
+
+test("Geschützter RF-Flottenvergleich verwendet nur autorisierte deklarierte Messungen",async({page},info)=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Funkparameter und TX-Airtime auswerten"}).click();
+ const panel=root.getByRole("region",{name:"Observer-Funkparameter und Airtime"});
+ const end=new Date(Date.now()-60000).toISOString(),start=new Date(Date.parse(end)-3600000).toISOString();
+ const base={source:"Synthetischer TX-Messbericht",start,end,frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8};
+ await panel.getByLabel("Autorisierte Messdaten als JSON einfügen").fill(JSON.stringify([
+  {...base,observer_id:"HE-A",tx_airtime_ms:36000},{...base,observer_id:"RP-B"},{...base,observer_id:"UNBEKANNT",tx_airtime_ms:0}
+ ]));
+ await expect(panel.getByRole("button",{name:"RF-Messdaten auswerten"})).toBeDisabled();
+ await panel.getByRole("checkbox").check();
+ await panel.getByRole("button",{name:"RF-Messdaten auswerten"}).click();
+ const table=panel.getByRole("table",{name:"RF-Flottenvergleich"});
+ await expect(table.getByRole("row")).toHaveCount(3);
+ await expect(table).toContainText("1 %");
+ await expect(table).toContainText("Nicht bestimmbar");
+ await expect(table).not.toContainText("UNBEKANNT");
+ await panel.screenshot({path:`test-results/rf-flottenvergleich-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await panel.screenshot({path:`test-results/rf-flottenvergleich-${info.project.name}-dark.png`,animations:"disabled"});
+ await panel.getByLabel("Observer suchen").fill("HE-A");
+ await expect(table.getByRole("row")).toHaveCount(2);
+ const pending=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Gefilterte RF-Auswertung als JSON exportieren"}).click();
+ const file=await pending,stream=await file.createReadStream();
+ let json="";for await(const part of stream)json+=part.toString();
+ expect(JSON.parse(json).rows.map((r:{observer_id:string})=>r.observer_id)).toEqual(["HE-A"]);
+});
+
+test("Geschützter Scope-Audit verknüpft Deklaration mit eindeutigem gespeicherten Empfangsbeleg",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const id="ab"+"10".repeat(31),at=new Date(Date.now()-60000).toISOString(),declared=new Date(Date.now()-1800000).toISOString();
+ await page.route(/\/api\/admin\/observer\/receipts\?/,async route=>{
+  expect(new URL(route.request().url()).searchParams.get("id")).toBe("17");
+  await route.fulfill({contentType:"application/json",body:JSON.stringify({
+   anchor_id:"17",anchor_received_at:at,packet_version:1,route_type:0,transport_code1:"1234",scope_state:"unresolved",
+   path_hashes:["ab"],path_resolution_limited:false,path_resolutions:[{hash:"ab",state:"unique",matches:[{id,prefix_evidence:"full_prefix_match"}]}]
+  })});
+ });
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Repeater-Scope-Soll-Ist-Audit öffnen"}).click();
+ const panel=root.getByRole("region",{name:"Repeater-Scope-Soll-Ist-Audit"});
+ await panel.getByLabel("Autorisierte Scope-Deklarationen mit gespeicherten Empfangs-IDs als JSON einfügen").fill(JSON.stringify([
+  {repeater_id:id,source:"Synthetische Deklaration",declared_at:declared,scope_codes:["1234","abcd"],wildcard:false,observation_ids:["17"]}
+ ]));
+ await expect(panel.getByRole("button",{name:"Gespeicherte Scope-Belege vergleichen"})).toBeDisabled();
+ await panel.getByRole("checkbox").check();
+ await panel.getByRole("button",{name:"Gespeicherte Scope-Belege vergleichen"}).click();
+ const table=panel.getByRole("table",{name:"Scope-Audit je Repeater"});
+ await expect(table).toContainText("Nicht beobachtet: abcd");
+ await expect(table).toContainText("1 vergleichbar · 0 ausgeschlossen");
+ await panel.screenshot({path:`test-results/repeater-scope-audit-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await panel.screenshot({path:`test-results/repeater-scope-audit-${info.project.name}-dark.png`,animations:"disabled"});
+ const pending=page.waitForEvent("download");
+ await panel.getByRole("button",{name:"Gefiltertes Scope-Audit als JSON exportieren"}).click();
+ const file=await pending,stream=await file.createReadStream();
+ let json="";for await(const part of stream)json+=part.toString();
+ expect(JSON.parse(json).results[0].observed_codes).toEqual(["1234"]);
+});

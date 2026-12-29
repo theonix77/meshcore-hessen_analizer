@@ -995,3 +995,69 @@ test("Lokale Schnellsuche verzahnt Paketmonitor und Historie ohne Backend-Suche"
  await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
  expect(posts).toEqual([]);
 });
+
+
+test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten USB-Trace-Antwort",async({page},info)=>{
+ // Browser fixture only; no real radio or network send.
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url());});
+ await page.addInitScript(()=>{
+  const queue:Uint8Array[]=[];
+  let waiting:((value:{value?:Uint8Array;done:boolean})=>void)|undefined;
+  let closed=false;
+  const enqueue=(payload:Uint8Array)=>{
+   const frame=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+   if(waiting){const finish=waiting;waiting=undefined;finish({value:frame,done:false});}else queue.push(frame);
+  };
+  const reader={read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):closed?Promise.resolve({done:true}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{waiting=resolve;}),
+   cancel:async()=>{closed=true;if(waiting){const finish=waiting;waiting=undefined;finish({done:true});}},releaseLock:()=>{}};
+  const writer={write:async(framed:Uint8Array)=>{
+   const cmd=framed.slice(3);
+   queueMicrotask(()=>{
+    if(cmd[0]===1){const self=new Uint8Array(80);self[0]=5;self.set(new TextEncoder().encode("Synthetischer Node"),58);enqueue(self);}
+    else if(cmd[0]===22){const device=new Uint8Array(80);device[0]=13;device[1]=3;device.set(new TextEncoder().encode("v1.12.0"),60);enqueue(device);}
+    else if(cmd[0]===4){
+     for(const [hash,lat,lon,name] of [[0xab,50500000,8500000,"Test-Repeater A"],[0xcd,50600000,8600000,"Test-Repeater B"]] as const){
+      const contact=new Uint8Array(144);contact[0]=3;contact.fill(hash,1,33);contact[33]=2;
+      contact.set(new TextEncoder().encode(name),100);const v=new DataView(contact.buffer);
+      v.setUint32(132,Math.floor(Date.now()/1000),true);v.setInt32(136,lat,true);v.setInt32(140,lon,true);enqueue(contact);
+     }
+     enqueue(Uint8Array.from([4]));
+    }else if(cmd[0]===36){
+     const tag=new DataView(cmd.buffer,cmd.byteOffset,cmd.byteLength).getUint32(1,true);
+     const ack=new Uint8Array(10);ack[0]=6;const av=new DataView(ack.buffer);av.setUint32(2,tag,true);av.setUint32(6,1000,true);enqueue(ack);
+     const path=cmd.slice(10),reply=new Uint8Array(13+2*path.length);reply[0]=0x89;reply[2]=path.length;reply[3]=0;
+     new DataView(reply.buffer).setUint32(4,tag,true);reply.set(path,12);reply.fill(4,12+path.length);
+     window.setTimeout(()=>enqueue(reply),100);
+    }
+   });
+  },releaseLock:()=>{}};
+  const port={readable:{getReader:()=>reader},writable:{getWriter:()=>writer},open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}};
+  Object.defineProperty(navigator,"serial",{configurable:true,value:{requestPort:async()=>port}});
+ });
+ await page.goto("/#Mein%20Node");
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
+ await page.getByLabel("Repeater auswählen").selectOption("ab".repeat(32));
+ await page.getByLabel("Repeater auswählen").selectOption("cd".repeat(32));
+ await page.getByLabel("Animationsdauer je Abschnitt").selectOption("1800");
+ await page.getByRole("checkbox",{name:"Neueste bestätigte Antwort verfolgen"}).check();
+ await expect(page.getByRole("button",{name:"Pfad wiedergeben"})).toBeDisabled();
+ await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
+ await page.getByRole("button",{name:"Einzeltest senden"}).click();
+ await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Wiedergabe pausieren"})).toBeEnabled();
+ await page.getByRole("button",{name:"Wiedergabe pausieren"}).click();
+ await expect(page.locator(".mesh-trace-pulse")).toHaveCount(1);
+ await expect(page.locator(".mesh-trace-active")).toHaveCount(1);
+ await page.getByRole("button",{name:"Vorheriger Abschnitt"}).isEnabled().then(async enabled=>{if(enabled)await page.getByRole("button",{name:"Vorheriger Abschnitt"}).click();});
+ await page.getByRole("button",{name:"Nächster Abschnitt"}).click();
+ await expect(page.getByText("Abschnitt 2 von 2 darstellbaren Abschnitten",{exact:false})).toBeVisible();
+ await page.locator(".network-map").screenshot({path:`test-results/trace-replay-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await page.locator(".network-map").screenshot({path:`test-results/trace-replay-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await expect(page.getByRole("button",{name:"Pfad wiedergeben"})).toBeDisabled();
+ expect(posts).toEqual([]);
+});
