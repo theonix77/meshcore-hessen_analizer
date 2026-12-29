@@ -914,7 +914,7 @@ test("ROUTE-05: Sollwerte separat erfassen, bewusst mit einem Import vergleichen
   await expect(panel.getByText("Importiert (nicht live verifiziert)",{exact:false}).filter({hasText:"Datenherkunft:"})).toBeVisible();
   await expect(panel.getByRole("cell",{name:"Gleich",exact:true})).toHaveCount(4);
   const pending=page.waitForEvent("download");
-  await panel.getByRole("button",{name:"Vergleich als JSON exportieren"}).click();
+  await panel.getByRole("button",{name:"Vergleich als JSON exportieren",exact:true}).click();
   const stream=await (await pending).createReadStream();
   let output="";
   for await (const part of stream) output+=part.toString();
@@ -1043,12 +1043,19 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await page.getByLabel("Repeater auswählen").selectOption("cd".repeat(32));
  await page.getByLabel("Animationsdauer je Abschnitt").selectOption("1800");
  await page.getByRole("checkbox",{name:"Neueste bestätigte Antwort verfolgen"}).check();
- await expect(page.getByRole("button",{name:"Pfad wiedergeben"})).toBeDisabled();
+ await expect(page.getByRole("button",{name:"Trace-Wiedergabe",exact:true})).toBeDisabled();
  await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
  await page.getByRole("button",{name:"Einzeltest senden"}).click();
  await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toBeVisible();
- await expect(page.getByRole("button",{name:"Wiedergabe pausieren"})).toBeEnabled();
- await page.getByRole("button",{name:"Wiedergabe pausieren"}).click();
+ const replay=page.getByRole("button",{name:"Trace-Wiedergabe",exact:true});
+ await expect(replay).toBeEnabled();
+ // The mobile scroll/interaction may finish a short replay before the assertion.
+ // Either active playback or its final second segment proves auto-follow.
+ await expect.poll(async()=>await replay.getAttribute("aria-pressed")==="true"||
+  await page.getByText("Abschnitt 2 von 2 darstellbaren Abschnitten",{exact:false}).isVisible()).toBe(true);
+ if(await replay.getAttribute("aria-pressed")==="true")await replay.click();
+ if(await replay.getAttribute("aria-pressed")==="true")await replay.click();
+ await expect(replay).toHaveAttribute("aria-pressed","false");
  await expect(page.locator(".mesh-trace-pulse")).toHaveCount(1);
  await expect(page.locator(".mesh-trace-active")).toHaveCount(1);
  await page.getByRole("button",{name:"Vorheriger Abschnitt"}).isEnabled().then(async enabled=>{if(enabled)await page.getByRole("button",{name:"Vorheriger Abschnitt"}).click();});

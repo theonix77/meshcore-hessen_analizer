@@ -210,7 +210,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
   </label>
   <label><input type="checkbox" checked={followLatest} onChange={e=>{setFollowLatest(e.target.checked);setRunning(false);if(!e.target.checked)setHighlightTrace(chosenKey);}}/> Neueste bestätigte Antwort verfolgen</label>
   <div className="actions">
-   <button type="button" disabled={!replaySegments.length||reducedMotion} onClick={()=>{
+   <button type="button" aria-label="Trace-Wiedergabe" aria-pressed={running} disabled={!replaySegments.length||reducedMotion} onClick={()=>{
     if(running){setRunning(false);return;}
     if(progress.current.ratio>=1&&step===replaySegments.length-1){progress.current={key:replayKey,step:0,ratio:0};setStep(0);}
     setRunning(true);
