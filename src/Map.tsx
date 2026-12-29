@@ -270,7 +270,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    <strong>Hop {detailSegment.index}: {detailSegment.fromName} → {detailSegment.toName}</strong>
    <p>{traceMapSegmentLabel(detailTest,detailSegment.index)}</p>
    <button type="button" onClick={()=>setSegmentDetail(undefined)}>Abschnittsdetails schließen</button>
-  </section>
+  </section>}
   {locations.length>0&&<button type="button" onClick={fitVisible}>
    Kartenausschnitt auf sichtbare Stationen anpassen
   </button>}
