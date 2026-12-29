@@ -157,6 +157,10 @@ function App() {
       location.hash = "Hop-Test";
     }
   }, []);
+  const addRouteChoice = (key:string) => {
+    if (key && node.stations.some(s => s.type === 2 && s.key === key))
+      setRoute(r => r.includes(key) ? r : [...r, key]);
+  };
   const chooseVerifiedObserverRepeater = useCallback((key:string)=>{
     const station=selectVerifiedLocalRepeater(node.stations,key);
     if(!station){
@@ -604,13 +608,8 @@ function App() {
               <select
                 aria-label="Repeater auswählen"
                 value=""
-                onChange={(e) => {
-                  // The controlled select is reset after every choice. Capture
-                  // its value now, not inside a deferred React state updater.
-                  const key = e.currentTarget.value;
-                  if (key && node.stations.some(s => s.type === 2 && s.key === key))
-                    setRoute(r => r.includes(key) ? r : [...r, key]);
-                }}
+                onInput={(e) => addRouteChoice(e.currentTarget.value)}
+                onChange={(e) => addRouteChoice(e.currentTarget.value)}
               >
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations
