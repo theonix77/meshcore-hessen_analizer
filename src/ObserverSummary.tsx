@@ -8,6 +8,7 @@ import{observerAuditCsv,type AuditPathProfile,type AuditRepeatCandidate,type Aud
 import {ObserverTraceDetail} from "./ObserverTraceDetail";
 import "./ObserverSummary.css";
 import {ObserverRfFleet} from "./ObserverRfFleet";
+import {ObserverScopeAudit} from "./ObserverScopeAudit";
 
 type ObserverNode = {
   observer_id:string;region:string;count:number;last_seen:string;
@@ -56,6 +57,7 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
   const [scopeSearch,setScopeSearch]=useState("");
   const [pathWidthFilter,setPathWidthFilter]=useState("");
   const [rfOpen,setRfOpen]=useState(false);
+  const [scopeAuditOpen,setScopeAuditOpen]=useState(false);
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{
@@ -157,6 +159,8 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
         <div><small>Unterschiedliche Observer</small><strong>{summary.unique_observers}</strong></div>
         <div><small>Mehrfach beobachtete Zeitgruppen</small><strong>{summary.shared_observations.length}</strong></div>
       </div>
+      <button type="button" aria-expanded={scopeAuditOpen} onClick={()=>setScopeAuditOpen(v=>!v)}>{scopeAuditOpen?"Scope-Soll-Ist-Audit schließen":"Repeater-Scope-Soll-Ist-Audit öffnen"}</button>
+      {scopeAuditOpen&&<ObserverScopeAudit onOpenObservation={onOpenObservation}/>}
       <h4>Belegbasierte Diagnose</h4>
       {summary.diagnostics.length?<ul>{summary.diagnostics.map(item=><li key={item.code}><strong>{item.severity==="warning"?"Hinweis":"Information"}: {item.message}</strong>{item.count>0?` (${item.count})`:""}<br/><span className="caption">{item.evidence}</span></li>)}</ul>:<p className="caption">Keine der geprüften datenbezogenen Auffälligkeiten im gewählten Zeitraum.</p>}
       <h4>Aktivität nach Stunde</h4>

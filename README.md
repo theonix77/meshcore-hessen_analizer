@@ -132,3 +132,8 @@ Im geschützten Observer-Zielkatalog kann ein berechtigter Administrator einen z
 ### RF- und Airtime-Flottenvergleich
 
 Die geschützte Observer-Netzwerkanalyse vergleicht ausdrücklich autorisierte, lokal eingefügte RF-Messberichte mit realen Observer-Kennungen. Frequenz, Bandbreite, SF und CR lassen sich nach Profil filtern; nur aus einer gemeldeten tatsächlichen TX-Zeit und ihrer Messintervalllänge wird ein TX-Zeitanteil berechnet. Unbekannte Werte bleiben unbekannt. Die gefilterte Auswertung ist lokal als JSON exportierbar. Ein automatischer Radio-/TX-Zählerdatenweg setzt weiterhin eine verlässliche freigegebene Datenquelle voraus.
+
+
+### Repeater-Scope-Audit
+
+Die zentrale geschützte Netzwerkanalyse bietet einen Soll-Ist-Abgleich für ausdrücklich autorisierte Repeater-Deklarationen und ausgewählte gespeicherte Paketbelege mit eindeutiger Präfixzuordnung. Vergleichsfenster, Prüfhinweise für abweichende/fehlende Transportcodes und Wildcard, Suchfilter, Detailbelege und JSON-Export ergänzen die bisherige aggregierte Scope-Statistik. Die Analyse behauptet keine verifizierte Weiterleitung oder automatisch ausgelesene Konfiguration. Weitere Voraussetzungen und aktueller Prüfstand: [Restlücken](docs/RESTLUECKEN_R1.md).

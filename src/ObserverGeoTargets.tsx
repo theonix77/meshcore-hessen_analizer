@@ -1,28 +1,34 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import L from "leaflet";
+import type {Map as LeafletMap,LatLngTuple} from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
 
 function NearbyMap({origin,rows}:{origin:GeoPoint;rows:NearbyObserver[]}){
  const host=useRef<HTMLDivElement>(null);
  useEffect(()=>{
-  if(!host.current)return;
-  // No external tiles: locations never leave the browser through a map request.
-  const map=L.map(host.current,{scrollWheelZoom:false}).setView([origin.lat,origin.lon],9);
-  const points:L.LatLngTuple[]=[[origin.lat,origin.lon]];
-  L.circleMarker(points[0],{radius:7,color:"#87959a",fillOpacity:1}).bindTooltip("Bezugsort").addTo(map);
-  for(const row of rows){
-   const point:L.LatLngTuple=[row.lat,row.lon];
-   points.push(point);
-   const label=document.createElement("span");
-   label.textContent=row.observer_id+" · "+row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})+" km Luftlinie";
-   L.circleMarker(point,{radius:7,color:"#087a2b",className:"mesh-observer-location",fillOpacity:.8})
-    .bindTooltip(label).addTo(map);
-  }
-  map.fitBounds(L.latLngBounds(points),{padding:[24,24],maxZoom:12});
-  const resize=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(()=>map.invalidateSize({pan:false}));
-  resize?.observe(host.current);
-  return()=>{resize?.disconnect();map.remove();};
+  const element=host.current;
+  if(!element)return;
+  let disposed=false,map:LeafletMap|undefined,resize:ResizeObserver|undefined;
+  // Leaflet accesses window at import time; defer it to the mounted browser.
+  void import("leaflet").then(({default:L})=>{
+   if(disposed)return;
+   const instance=L.map(element,{scrollWheelZoom:false}).setView([origin.lat,origin.lon],9);
+   map=instance;
+   const points:LatLngTuple[]=[[origin.lat,origin.lon]];
+   L.circleMarker(points[0],{radius:7,color:"#87959a",fillOpacity:1}).bindTooltip("Bezugsort").addTo(instance);
+   for(const row of rows){
+    const point:LatLngTuple=[row.lat,row.lon];
+    points.push(point);
+    const label=document.createElement("span");
+    label.textContent=row.observer_id+" · "+row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})+" km Luftlinie";
+    L.circleMarker(point,{radius:7,color:"#087a2b",className:"mesh-observer-location",fillOpacity:.8})
+     .bindTooltip(label).addTo(instance);
+   }
+   instance.fitBounds(L.latLngBounds(points),{padding:[24,24],maxZoom:12});
+   resize=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(()=>instance.invalidateSize({pan:false}));
+   resize?.observe(element);
+  }).catch(()=>{if(!disposed){map?.remove();map=undefined;element.textContent="Karte nicht verfügbar. Entfernungen stehen in der Tabelle."; }});
+  return()=>{disposed=true;resize?.disconnect();map?.remove();element.textContent="";};
  },[origin,rows]);
  return <div ref={host} className="network-map observer-nearby-map" aria-label="Bestätigte Observer-Standorte und Bezugsort"/>;
 }
