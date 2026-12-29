@@ -16,6 +16,10 @@ for (const [view, filename] of views) {
       await expect(page.getByRole("navigation").getByRole("link", { name: view, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("navigation").locator("svg")).toHaveCount(8);
       await expect(page.locator(".brand-version")).toHaveText(/^v\d+\.\d+\.\d+/);
+      const logo=page.getByRole("img",{name:"MeshCore Hessen",exact:true});
+      await expect(logo).toBeVisible();
+      await expect(logo).toHaveAttribute("src",new RegExp("logo-"+theme+".*\\.webp$"));
+      expect(await logo.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth===(el.getAttribute("width")==="465"?465:2048))).toBe(true);
       if(info.project.name==="desktop"){
         const summary=page.getByRole("region",{name:"Companion-Kurzstatus"});
         await expect(summary).toContainText("Keine aktive Verbindung");

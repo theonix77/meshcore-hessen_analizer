@@ -4,7 +4,7 @@ Eine deutschsprachige, selbst hostbare Webanwendung zur Analyse von MeshCore-Fun
 
 ## Oberfläche
 
-Helles Design als Standard, optionaler persistenter Dunkelmodus, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten. Im geschützten Adminbereich verbindet eine zentrale Schnellsuche die serverseitig paginierten Empfangsbelege, signaturgeprüfte Node-Namen und exakte Paket-, Node- und Observer-Detailansichten.
+Helles Design als Standard, optionaler persistenter Dunkelmodus, Original-Logo je Farbschema, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten. Im geschützten Adminbereich verbindet eine zentrale Schnellsuche die serverseitig paginierten Empfangsbelege, signaturgeprüfte Node-Namen und exakte Paket-, Node- und Observer-Detailansichten.
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |

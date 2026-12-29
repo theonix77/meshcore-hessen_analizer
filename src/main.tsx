@@ -2,6 +2,8 @@ import {selectVerifiedLocalRepeater} from "./verifiedLocalRepeater";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import packageInfo from "../package.json";
+import darkLogo from "./assets/logo-dark.webp";
+import lightLogo from "./assets/logo-light.webp";
 import { SidebarStatus } from "./SidebarStatus";
 import { NodeClient, type Test } from "./node";
 import { capabilities } from "./transport";
@@ -310,7 +312,7 @@ function App() {
       <a className="skip-link" href="#main-content" onClick={event=>{event.preventDefault();document.getElementById("main-content")?.focus();}}>Zum Inhalt springen</a>
       <aside>
         <a className="brand" href="#Dashboard">
-          <span>MeshCore <strong>Hessen</strong></span>
+          <span className="brand-logo-frame"><img src={theme==="dark"?darkLogo:lightLogo} alt="MeshCore Hessen" className="brand-logo" width={theme==="dark"?465:2048} height={theme==="dark"?186:682}/></span>
           <small>Netzwerk-Analyzer <span className="brand-version" aria-label={"Anwendungsversion "+packageInfo.version}>v{packageInfo.version}</span></small>
         </a>
         <nav ref={navRef} aria-label="Hauptnavigation">
