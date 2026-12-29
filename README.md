@@ -127,3 +127,8 @@ Der Analyzer speichert keine privaten Nachrichten oder Schlüssel aus dem lokale
 ### Geografische MHC-Zielauswahl
 
 Im geschützten Observer-Zielkatalog kann ein berechtigter Administrator einen zuvor geprüften JSON-Standortkatalog temporär lokal einfügen. Nach Eingabe eines Bezugsorts und Umkreises zeigt die Anwendung ausschließlich exakt bekannte Observer mit bestätigter Koordinate nach Luftlinienentfernung sowie eine datensparsame Punktkarte. Die Auswahl von bis zu zehn Kandidaten erfordert einen Klick; der bestehende MHC-Teststart bleibt separat freigabepflichtig. Keine Standortübertragung, Funkreichweitenschätzung oder öffentliche Observerkarte. Siehe [Restlücken und Prüfstatus](docs/RESTLUECKEN_R1.md).
+
+
+### RF- und Airtime-Flottenvergleich
+
+Die geschützte Observer-Netzwerkanalyse vergleicht ausdrücklich autorisierte, lokal eingefügte RF-Messberichte mit realen Observer-Kennungen. Frequenz, Bandbreite, SF und CR lassen sich nach Profil filtern; nur aus einer gemeldeten tatsächlichen TX-Zeit und ihrer Messintervalllänge wird ein TX-Zeitanteil berechnet. Unbekannte Werte bleiben unbekannt. Die gefilterte Auswertung ist lokal als JSON exportierbar. Ein automatischer Radio-/TX-Zählerdatenweg setzt weiterhin eine verlässliche freigegebene Datenquelle voraus.
