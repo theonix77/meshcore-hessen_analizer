@@ -1,4 +1,5 @@
 import {useMemo,useState} from "react";
+import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import {parseRfSamples,rfFleet,type RfSample} from "./observerRfFleet";
 
 export function ObserverRfFleet({observerIds,onOpenObserver}:{observerIds:string[];onOpenObserver?:(id:string)=>void}){
@@ -23,13 +24,14 @@ export function ObserverRfFleet({observerIds,onOpenObserver}:{observerIds:string
  return <section className="panel" aria-label="Observer-Funkparameter und Airtime">
   <h4>Funkparameter und TX-Airtime</h4>
   <p className="caption">Nur tatsächlich gemessene und ausdrücklich zur Auswertung freigegebene Parameter je Observer verwenden. Ein Datensatz beschreibt eine eindeutige Kennung, ein abgeschlossenes Messintervall, die darin gültigen RF-Parameter und optional die tatsächlich gemessene Sendezeit in Millisekunden. Empfangsanzahlen, RSSI und SNR sind keine TX-Airtime-Messung.</p>
+  <EvidenceCatalogLoad kind="rf" onLoad={text=>{setRaw(text);setAuthorized(false);setSamples([]);setError("");}}/>
   <label>Autorisierte Messdaten als JSON einfügen<textarea rows={5} maxLength={100000} autoComplete="off" value={raw}
    placeholder='[{"observer_id":"KENNUNG","source":"Messquelle","start":"JJJJ-MM-TTThh:mm:ssZ","end":"JJJJ-MM-TTThh:mm:ssZ","frequency_mhz":0,"bandwidth_khz":0,"sf":0,"cr":0,"tx_airtime_ms":0}]'
    onChange={e=>{setRaw(e.target.value);setAuthorized(false);setSamples([]);setError("");}}/></label>
   <label className="mhc-confirm"><input type="checkbox" checked={authorized} onChange={e=>{setAuthorized(e.target.checked);if(!e.target.checked)setSamples([]);}}/>
    Ich bin zur Nutzung berechtigt und habe die Herkunft der Parameter und gegebenenfalls die tatsächliche TX-Messung geprüft.
   </label>
-  <p className="caption">Frequenz in MHz, Bandbreite in kHz, SF 5–12, CR als Nenner 5–8 (4/CR). Ohne gemessene Sendezeit das Feld tx_airtime_ms weglassen. Höchstens 200 Datensätze, je Observer eine eindeutige Messung, Intervall maximal sieben Tage. Die Daten bleiben lokal und werden nicht an den Server übertragen.</p>
+  <p className="caption">Frequenz in MHz, Bandbreite in kHz, SF 5–12, CR als Nenner 5–8 (4/CR). Ohne gemessene Sendezeit das Feld tx_airtime_ms weglassen. Höchstens 200 Datensätze, je Observer eine eindeutige Messung, Intervall maximal sieben Tage. Lokale Eingaben werden nicht übertragen. Der zentral freigegebene Katalog kann alternativ geladen werden.</p>
   <div className="actions"><button type="button" disabled={!authorized||!raw.trim()} onClick={load}>RF-Messdaten auswerten</button><button type="button" onClick={clear}>Messdaten löschen</button></div>
   {error&&<p role="alert">{error}</p>}
   {samples.length>0&&<>

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {adminApi} from "./adminApi";
+import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import {evaluateScope,parseScopeDeclarations,type ScopeDeclaration,type ScopeAnchor} from "./observerScopeAudit";
 
 const limitation="Deklarationen stammen aus einer separat autorisierten Repeater-Konfiguration. Der Abgleich verwendet nur ausdrücklich zugeordnete MariaDB-Paketbelege mit eindeutiger signaturgeprüfter Präfixauflösung und passendem Zeitfenster. Eine Pfadzuordnung beweist weder Weiterleitung noch die tatsächlich angewandte Scope- oder Wildcard-Konfiguration. Nicht beobachtet bedeutet nicht blockiert.";
@@ -65,6 +66,7 @@ export function ObserverScopeAudit({onOpenObservation}:{onOpenObservation?:(id:s
  return <section className="panel" aria-label="Repeater-Scope-Soll-Ist-Audit">
   <h4>Repeater-Scope-Soll-Ist-Audit</h4>
   <p className="caption">{limitation}</p>
+  <EvidenceCatalogLoad kind="scope" disabled={busy} onLoad={text=>{clear();setRaw(text);setAuthorized(false);}}/>
   <label>Autorisierte Scope-Deklarationen mit gespeicherten Empfangs-IDs als JSON einfügen<textarea rows={6} maxLength={100000} autoComplete="off"
    value={raw} onChange={e=>{clear();setRaw(e.target.value);setAuthorized(false);}}/></label>
   <p className="caption">Je Datensatz: repeater_id (64-stellige SHA-256-Pseudonymkennung aus dem Node-Detail), source, declared_at (UTC, ISO 8601), scope_codes (Liste der exakt erwarteten 4-stelligen Hex-Transportcode-1-Bytefolgen in Serverdarstellung), wildcard (true/false), observation_ids (Liste ausdrücklich zugeordneter dezimaler Empfangs-IDs als Strings; [] sucht stattdessen begrenzt nach passenden Kandidaten in der zentralen Datenbank). Keine Scope-Namen aus dem Transportcode erraten. Bis zu 20 Repeater und 20 unterschiedliche Empfangsbelege.</p>

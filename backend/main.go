@@ -214,6 +214,7 @@ func main() {
 	httpServer := &http.Server{Addr: *addr, Handler: s.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 8192}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+    go runEvidenceCatalogExpiry(ctx, store.db)
 	go func() {
 		<-ctx.Done()
 		integrations.stop()

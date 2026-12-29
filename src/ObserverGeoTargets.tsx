@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {Map as LeafletMap,LatLngTuple} from "leaflet";
+import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import "leaflet/dist/leaflet.css";
 import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
 
@@ -53,7 +54,8 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
  }
  return <section className="panel observer-geo-targets" aria-label="Geografische Observer-Zielauswahl">
   <h5>Geografische Zielauswahl</h5>
-  <p className="caption">Nur von dir autorisierte und anhand einer verlässlichen Quelle bestätigte Standorte verwenden. Der Katalog und der Bezugsort bleiben ausschließlich vorübergehend im Browser. Es werden keine Koordinaten aus Regionscodes oder Funkmesswerten geschätzt.</p>
+  <p className="caption">Nur von dir autorisierte und anhand einer verlässlichen Quelle bestätigte Standorte verwenden. Der Bezugsort und die lokale Auswertung bleiben im Browser. Optional können zentral ausdrücklich freigegebene Standorte geladen werden. Es werden keine Koordinaten aus Regionscodes oder Funkmesswerten geschätzt.</p>
+  <EvidenceCatalogLoad kind="geo" onLoad={text=>{setRaw(text);setAuthorized(false);setLocations([]);setError("");}}/>
   <label>Bestätigten Standortkatalog als JSON einfügen
    <textarea rows={4} maxLength={65536} autoComplete="off" value={raw}
     placeholder='[{"observer_id":"KENNUNG","lat":0,"lon":0,"source":"Prüfquelle","verified_on":"JJJJ-MM-TT"}]'

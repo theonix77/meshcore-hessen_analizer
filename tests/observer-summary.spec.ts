@@ -579,3 +579,51 @@ test("Geschützter Scope-Audit verknüpft Deklaration mit eindeutigem gespeicher
  let json="";for await(const part of stream)json+=part.toString();
  expect(JSON.parse(json).results[0].observed_codes).toEqual(["1234"]);
 });
+
+test("Zentraler Operator-Messkatalog verbindet sichere Verwaltung und RF-Auswertung",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const end=new Date(Date.now()-60000).toISOString(),start=new Date(Date.parse(end)-3600000).toISOString();
+ const sample={observer_id:"HE-A",source:"Synthetische Messquelle",start,end,frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8,tx_airtime_ms:36000};
+ const expires_at=new Date(Date.now()+86400000).toISOString();
+ let rows:unknown[]=[],revision="",stepUp=false,writes=0;
+ await page.route(/\/api\/admin\/step-up\/(request|verify)$/,route=>{
+  if(route.request().url().endsWith("/verify"))stepUp=true;
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({challenge:"b".repeat(64),status:"confirmed"})});
+ });
+ await page.route(/\/api\/admin\/observer\/evidence-catalog\?/,async route=>{
+  expect(new URL(route.request().url()).searchParams.get("kind")).toBe("rf");
+  if(route.request().method()==="PUT"){
+   const input=route.request().postDataJSON();
+   expect(stepUp).toBe(true);expect(input.revision).toBe(revision);expect(input.confirm_authorized).toBe(true);
+   expect(route.request().headers()["x-csrf-token"]).toBe("c".repeat(64));
+   expect(input.rows).toEqual([sample]);rows=input.rows;revision="a".repeat(32);writes++;stepUp=false;
+   await route.fulfill({contentType:"application/json",body:JSON.stringify({kind:"rf",revision,expires_at,rows:[]})});return;
+  }
+  await route.fulfill({contentType:"application/json",body:JSON.stringify({kind:"rf",revision,rows,...(revision?{expires_at}:{})})});
+ });
+ await loginAsSyntheticAdmin(page);
+ const catalog=page.getByRole("region",{name:"Zentraler freigegebener Analysedatenkatalog"});
+ await catalog.getByRole("button",{name:"Katalogverwaltung öffnen"}).click();
+ await catalog.getByLabel("Katalog",{exact:true}).selectOption("rf");
+ await catalog.getByRole("button",{name:"Katalogstatus laden"}).click();
+ await expect(catalog.getByText("Kein aktiver Katalog mit freigegebenen Datensätzen.")).toBeVisible();
+ await catalog.getByLabel("Autorisierte Katalogdaten (JSON)").fill(JSON.stringify([sample]));
+ await catalog.getByRole("checkbox",{name:/Ich habe Quelle/}).check();
+ await catalog.getByLabel("Admin-Passwort").fill("synthetisches Passwort");
+ await catalog.getByRole("button",{name:"Katalog-Einmalcode anfordern"}).click();
+ await catalog.getByLabel("E-Mail-Einmalcode").fill("12345678");
+ await catalog.getByRole("button",{name:"Katalog-Einmalcode bestätigen"}).click();
+ await catalog.getByRole("button",{name:"Katalog verschlüsselt ersetzen"}).click();
+ await expect(catalog.getByText(/Katalog verschlüsselt gespeichert/)).toBeVisible();
+ expect(writes).toBe(1);
+ await catalog.screenshot({path:`test-results/zentraler-analysedatenkatalog-${info.project.name}.png`,animations:"disabled"});
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Funkparameter und TX-Airtime auswerten"}).click();
+ const panel=root.getByRole("region",{name:"Observer-Funkparameter und Airtime"});
+ await panel.getByRole("button",{name:"Zentrale RF-/TX-Messwerte laden"}).click();
+ await expect(panel.getByLabel("Autorisierte Messdaten als JSON einfügen")).toHaveValue(JSON.stringify([sample],null,2));
+ await expect(panel.getByRole("button",{name:"RF-Messdaten auswerten"})).toBeDisabled();
+ await panel.getByRole("checkbox").check();
+ await panel.getByRole("button",{name:"RF-Messdaten auswerten"}).click();
+ await expect(panel.getByRole("table",{name:"RF-Flottenvergleich"})).toContainText("1 %");
+});

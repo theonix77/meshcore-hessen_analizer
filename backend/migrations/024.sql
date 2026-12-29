@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS observer_evidence_catalog (
+ kind VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+ revision CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ expires_at DATETIME(6) NOT NULL,
+ encrypted_rows MEDIUMBLOB NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

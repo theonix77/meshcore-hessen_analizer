@@ -142,3 +142,8 @@ Die zentrale geschützte Netzwerkanalyse bietet einen Soll-Ist-Abgleich für aus
 ### Gerichtete Trace-Wiedergabe
 
 Die vorhandene Stationskarte kann eine bestätigte lokale Trace-Antwort mit einem gerichteten grünen Impuls je darstellbarem Abschnitt rekonstruieren. Pausieren, Schrittwechsel, visuelle Geschwindigkeit und automatisches Folgen neuer gültiger Antworten stehen zur Verfügung. Reduzierte Bewegung wird berücksichtigt. Keine animierte Weiterleitung ohne echte passende Antwort, keine simulierte Funklaufzeit und keine überbrückten unbekannten Standorte. Die älteren Screenshots im README dokumentieren den jeweiligen früheren Stand; die aktuellen neuen Ansichten werden über die Browserregressionen gerendert.
+
+
+### Zentraler freigegebener Analysedatenkatalog
+
+Unter **MQTT & Observer → Interne Empfangsauswertung → Freigegebene Analysedaten** können Administratoren autorisierte Scope-Deklarationen, gemessene RF-/TX-Intervalle und verifizierte Observerstandorte zentral verwalten. Die Speicherung erfordert HTTPS, explizite Berechtigung, Passwort und erneuten E-Mail-Einmalcode; sie erfolgt verschlüsselt in MariaDB und zeitlich begrenzt. Die Fachansichten laden diese Kataloge auf ausdrücklichen Klick und behalten ihre lokalen Importwege. Ausschließlich konfigurierte Observer beziehungsweise signaturverifizierte Repeater sind zulässig; keine automatische Funkaktion, keine Übermittlung lokaler Node-Daten, keine automatische Standort- oder RF-Erhebung. Reale Daten sind durch den Betreiber freizugeben. [Prüfstand und verbleibende Grenzen](docs/RESTLUECKEN_R1.md).

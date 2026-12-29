@@ -2,6 +2,7 @@ import {compareDecimalReceiptIds} from "./decimalReceiptId";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
+import {ObserverEvidenceCatalogAdmin} from "./ObserverEvidenceCatalogAdmin";
 import { ProtectedCentralSearch } from "./ProtectedCentralSearch";
 import { ObserverReceiptPanel } from "./ObserverReceiptPanel";
 import { ObserverHealthChecks } from "./ObserverHealthChecks";
@@ -509,6 +510,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
         <h3>Interne Empfangsauswertung</h3>
         <ProtectedCentralSearch />
+        <ObserverEvidenceCatalogAdmin csrf={csrf} />
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
         <ObserverSummary onOpenObservation={setSelectedReceiptId} />
