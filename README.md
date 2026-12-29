@@ -76,7 +76,7 @@ Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zu
 
 | Referenz | Funktion und Entscheidung |
 | --- | --- |
-| [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Zuerst geprüfte Pilotbasis: Ingest, RF, Scope-Audit, Node-Reach, Nachbarn/Netzgraph und Flottenanalyse. GPL-3.0; keine ungeprüfte Übernahme in MIT. |
+| [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Zuerst geprüfte Pilotbasis: Ingest, RF, Scope-Audit, Node-Reach, Nachbarn/Netzgraph und Flottenanalyse. Aktuell GPL-3.0; historischer MIT-Stand 592061ec: öffentliche Header-/Pfadfunktionen in die geschützte MQTT-Verarbeitung integriert; kein Import aus späteren GPL-Ständen. |
 | [liteScope](https://github.com/RikoDEV/litescope) | Go-/React-Alternative: Paketstruktur, Hashmatrix, RF-Verteilungen, Such-/Filter-/Detailansichten und Exporte. Dokumentierte MIT-Adaptionen mit Lizenzhinweisen, einschließlich verzweigtem Hashpfadgraphen im geschützten Paketvergleich. |
 | [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) / [Web](https://github.com/MeshCore-Beacon/beacon-web) | Zentrale Mehrbroker-, Traffic-, Pfad-, Scope-, Signal-, Observer- und Clock-Auswertungen; AGPL-3.0, unabhängige fachliche Umsetzung. |
 | [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) | Empfangs-/Testsitzungen, Zielobserver, Korrelation, Historie und Berichte. Historischer MIT-Stand v1.4.2: Standortverfeinerung integriert; übrige Funktionsintegration eigenständig, kein Import aus späteren GPL-Ständen. |

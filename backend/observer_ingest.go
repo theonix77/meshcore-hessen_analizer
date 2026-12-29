@@ -193,8 +193,8 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	if len(raw) < 2 || len(raw) > 254 {
 		return packetMetadata{}, false
 	}
-	header := raw[0]
-	meta := packetMetadata{RouteType: header & 0x03, PacketType: (header >> 2) & 0x0f, Version: (header >> 6) & 0x03, ScopeState: "unscoped"}
+	header := corescopeDecodeHeader(raw[0])
+	meta := packetMetadata{RouteType: header.RouteType, PacketType: header.PayloadType, Version: header.PayloadVersion, ScopeState: "unscoped"}
 	pathHeader := 1
 	if meta.RouteType == 0 || meta.RouteType == 3 {
 		if len(raw) < 6 {
@@ -208,16 +208,14 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 	if pathHeader >= len(raw) {
 		return packetMetadata{}, false
 	}
-	pathLength := raw[pathHeader]
-	meta.HashSize = (pathLength >> 6) + 1
-	meta.HopCount = pathLength & 0x3f
-	pathBytes := int(meta.HashSize) * int(meta.HopCount)
-	payloadOffset := pathHeader + 1 + pathBytes
-	if meta.HashSize > 3 || pathBytes > 64 || payloadOffset >= len(raw) || len(raw)-payloadOffset > 184 {
+	path, pathBytes, validPath := corescopeDecodePath(raw[pathHeader],raw,pathHeader+1)
+	if !validPath {
 		return packetMetadata{}, false
 	}
-	for offset := pathHeader + 1; offset < payloadOffset; offset += int(meta.HashSize) {
-		meta.PathHashes = append(meta.PathHashes, hex.EncodeToString(raw[offset:offset+int(meta.HashSize)]))
+	meta.HashSize,meta.HopCount,meta.PathHashes=path.HashSize,path.HashCount,path.Hops
+	payloadOffset := pathHeader + 1 + pathBytes
+	if payloadOffset >= len(raw) || len(raw)-payloadOffset > 184 {
+		return packetMetadata{}, false
 	}
 	payload := raw[payloadOffset:]
 	// Only payload version 1 has a published TRACE body layout.
