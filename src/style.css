@@ -412,3 +412,11 @@ select[multiple] option { padding: 5px 8px; }
 .observer-nearby-map { height: 300px; min-height: 220px; }
 .mesh-observer-location { stroke: var(--accent-ink); fill: var(--accent-ink); }
 :root[data-theme="dark"] .mesh-observer-location { stroke: #50d926; fill: #50d926; }
+
+.trace-replay-controls { padding: 10px 0; border-top: 1px solid var(--outline); }
+.trace-replay-controls > label { margin-block: 4px; }
+.trace-replay-controls .actions { align-items: end; }
+.mesh-trace-active { stroke: var(--accent-ink); stroke-opacity: .8; }
+.mesh-trace-pulse { stroke: var(--accent-ink); fill: var(--accent-ink); }
+:root[data-theme="dark"] .mesh-trace-active { stroke: #50d926; filter: drop-shadow(0 0 7px #50d92699); }
+:root[data-theme="dark"] .mesh-trace-pulse { stroke: #e6ffcb; fill: #50D926; filter: drop-shadow(0 0 7px #50D926); }
