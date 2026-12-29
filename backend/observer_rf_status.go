@@ -55,18 +55,27 @@ type rfStatusView struct {
 // must be intentionally entered and saved using the existing step-up action.
 // Disallow overlapping packet/status subscriptions when opting in.
 func splitObserverFilters(raw string)(packet,status string,err error) {
+ packet,status,_,err=splitObserverFiltersAll(raw);return
+}
+func splitObserverFiltersAll(raw string)(packet,status,neighbors string,err error){
  parts:=strings.Split(raw,";")
- if len(parts)==1 {return strings.TrimSpace(parts[0]),"",nil}
- if len(parts)!=2 {return "","",errors.New("höchstens Paketfilter und Statusfilter getrennt durch Semikolon")}
- packet,status=strings.TrimSpace(parts[0]),strings.TrimSpace(parts[1])
+ if len(parts)==1{return strings.TrimSpace(parts[0]),"","",nil}
+ if len(parts)>3{return "","","",errors.New("höchstens Paket-, Status- und Nachbarschaftsfilter getrennt durch Semikolon")}
+ packet=strings.TrimSpace(parts[0])
  valid:=func(s,kind string)bool{
   p:=strings.Split(s,"/")
   if len(p)!=4||p[0]!="meshcore"||p[3]!=kind{return false}
   for _,v:=range p[1:3]{if v=="+"{continue};if v==""||strings.ContainsAny(v,"#+;\x00\r\n\t"){return false}}
   return true
  }
- if !valid(packet,"packets")||!valid(status,"status"){return "","",errors.New("Statusoption verlangt getrennte Filter meshcore/REGION/OBSERVER/packets;meshcore/REGION/OBSERVER/status")}
- return packet,status,nil
+ if !valid(packet,"packets"){return "","","",errors.New("Zusatzquellen verlangen einen getrennten Paketfilter meshcore/REGION/OBSERVER/packets")}
+ for _,raw:=range parts[1:]{
+  filter:=strings.TrimSpace(raw)
+  if status==""&&valid(filter,"status"){status=filter;continue}
+  if neighbors==""&&valid(filter,"neighbors"){neighbors=filter;continue}
+  return "","","",errors.New("Status- und Nachbarschaftsfilter müssen eindeutig und getrennt sein")
+ }
+ return packet,status,neighbors,nil
 }
 
 func parseRFStatusProfile(raw string)(rfStatusProfile,bool){

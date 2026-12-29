@@ -693,3 +693,45 @@ test("Signaturgeprüfte Standortangaben werden vor geographischer Übernahme get
  await geo.getByRole("button",{name:"Standorte für RF-Vergleich übernehmen"}).click();
  await expect(geo).toContainText("0 von 1 RF-Messungen");
 });
+
+test("Geschützte MQTT-Scope-Selbstdeklarationen sind separat filterbar und öffnen den Repeater",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const repeater="ab"+"10".repeat(31);
+ await page.route("**/api/admin/observer/scope-reports",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({enabled:true,source:"authorized_mqtt_self_scope_reports",rows:[{repeater_id:repeater,region:"HE",broker_source:"synthetic-source",reported_at:"2026-10-28T12:00:00Z",reported_scope_names:["he","gi"],reported_wildcard:true}]})}));
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await root.getByRole("button",{name:"Repeater-Scope-Soll-Ist-Audit öffnen"}).click();
+ const panel=root.getByRole("region",{name:"Gemeldete Repeater-Scope-Deklarationen"});
+ await panel.getByRole("button",{name:"MQTT-Scope-Deklarationen laden"}).click();
+ const table=panel.getByRole("table",{name:"Automatische Scope-Berichte"});
+ await expect(table).toContainText("he");await expect(table).toContainText("Ja");
+ await panel.screenshot({path:`test-results/scope-selbstberichte-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await panel.screenshot({path:`test-results/scope-selbstberichte-${info.project.name}-dark.png`,animations:"disabled"});
+ await table.getByRole("button",{name:repeater}).click();
+ await expect(root.getByRole("region",{name:"Knotendetail "+repeater})).toBeVisible();
+});
+test("Observer-Distanzvergleich nutzt vorhandene ADVERT-Punkte mit ausdrücklicher Standortübernahme",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const id="ab"+"21".repeat(31),at="2026-10-29T14:00:00Z";
+ await page.route("**/api/admin/observer/detail?*",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({
+  source:"admin_observer_metadata",observer_id:"HE-A",region:"HE",window_hours:24,first_seen:at,last_seen:at,count:2,unique_packets:2,clock_samples:0,
+  hourly:[],packet_profiles:[],recent_packets:[],recent_packets_truncated:false,broker_sources:[],verified_nodes:[],verified_nodes_truncated:false,
+  coverage_points:[{id,name:"Synthetischer Node",role:2,latitude:50.1,longitude:8,observations:2,first_seen:at,last_seen:at}],coverage_points_truncated:false,evidence:"Synthetischer Test."
+ })}));
+ await loginAsSyntheticAdmin(page);
+ const summary=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
+ await summary.getByRole("table",{name:"Observer-Statistik"}).getByRole("row",{name:/HE-A/}).getByRole("button",{name:"Öffnen"}).click();
+ const detail=summary.getByRole("region",{name:"Observer-Detail HE-A"});
+ await detail.getByText("Geografische Empfangsdistanzen vergleichen",{exact:true}).click();
+ const section=detail.locator('details[aria-label="Geografische Empfangsdistanzen"]');
+ await section.getByLabel("Autorisierte Standortdaten für Empfangsdistanzen (JSON)").fill(JSON.stringify([{observer_id:"HE-A",lat:50,lon:8,source:"Synthetische Quelle",verified_on:"2026-10-28"}]));
+ await expect(section.getByRole("button",{name:"Bezugsstandort übernehmen"})).toBeDisabled();
+ await section.getByRole("checkbox").check();await section.getByRole("button",{name:"Bezugsstandort übernehmen"}).click();
+ const table=section.getByRole("table",{name:"Beobachtete geografische Distanzen"});
+ await expect(table).toContainText("11,12 km");
+ await section.screenshot({path:`test-results/observer-empfangsdistanzen-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await section.screenshot({path:`test-results/observer-empfangsdistanzen-${info.project.name}-dark.png`,animations:"disabled"});
+ await section.getByLabel("Entfernungsradius").selectOption("5");await expect(table).toHaveCount(0);
+});

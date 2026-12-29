@@ -1,11 +1,14 @@
 import {useEffect,useRef,useState} from "react";
 import {adminApi} from "./adminApi";
+import {ObserverNodeDetail} from "./ObserverNodeDetail";
+import {ObserverScopeReports} from "./ObserverScopeReports";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import {evaluateScope,parseScopeDeclarations,type ScopeDeclaration,type ScopeAnchor} from "./observerScopeAudit";
 
 const limitation="Deklarationen stammen aus einer separat autorisierten Repeater-Konfiguration. Der Abgleich verwendet nur ausdrücklich zugeordnete MariaDB-Paketbelege mit eindeutiger signaturgeprüfter Präfixauflösung und passendem Zeitfenster. Eine Pfadzuordnung beweist weder Weiterleitung noch die tatsächlich angewandte Scope- oder Wildcard-Konfiguration. Nicht beobachtet bedeutet nicht blockiert.";
 
 export function ObserverScopeAudit({onOpenObservation}:{onOpenObservation?:(id:string)=>void}){
+ const [selectedScopeRepeater,setSelectedScopeRepeater]=useState<string|null>(null);
  const [raw,setRaw]=useState(""),[authorized,setAuthorized]=useState(false),[hours,setHours]=useState(24);
  const [decl,setDecl]=useState<ScopeDeclaration[]>([]),[anchors,setAnchors]=useState(new Map<string,ScopeAnchor>());
  const [end,setEnd]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -66,6 +69,8 @@ export function ObserverScopeAudit({onOpenObservation}:{onOpenObservation?:(id:s
  return <section className="panel" aria-label="Repeater-Scope-Soll-Ist-Audit">
   <h4>Repeater-Scope-Soll-Ist-Audit</h4>
   <p className="caption">{limitation}</p>
+  <ObserverScopeReports onOpenNode={setSelectedScopeRepeater}/>
+  {selectedScopeRepeater&&<ObserverNodeDetail id={selectedScopeRepeater} hours={hours} onClose={()=>setSelectedScopeRepeater(null)} onOpenObservation={onOpenObservation} onOpenNode={setSelectedScopeRepeater}/>}
   <EvidenceCatalogLoad kind="scope" disabled={busy} onLoad={text=>{clear();setRaw(text);setAuthorized(false);}}/>
   <label>Autorisierte Scope-Deklarationen mit gespeicherten Empfangs-IDs als JSON einfügen<textarea rows={6} maxLength={100000} autoComplete="off"
    value={raw} onChange={e=>{clear();setRaw(e.target.value);setAuthorized(false);}}/></label>

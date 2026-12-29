@@ -24,6 +24,8 @@ type integrationRuntimeStatus struct {
 	Received  uint64 `json:"received"`
  RFStatusReceived uint64 `json:"rf_status_received"`
  RFStatusError string `json:"rf_status_error,omitempty"`
+ ScopeReportsReceived uint64 `json:"scope_reports_received"`
+ ScopeReportsError string `json:"scope_reports_error,omitempty"`
 	UpdatedAt string `json:"updated_at"`
 }
 type integrationManager struct {
@@ -269,7 +271,7 @@ func (m *integrationManager) reload(ctx context.Context) error {
 				m.setIfCurrent(generation, "mqtt_verbunden_observer_aus", "", m.anyConnected())
 				return
 			}
-			packetFilter,statusFilter,filterErr:=splitObserverFilters(cfg.TopicFilter)
+			packetFilter,statusFilter,neighborsFilter,filterErr:=splitObserverFiltersAll(cfg.TopicFilter)
    if filterErr!=nil {m.setIfCurrent(generation,"fehler","Ungültige MQTT-Filterkonfiguration",false);return}
    token := client.Subscribe(packetFilter, 1, func(_ mqtt.Client, msg mqtt.Message) {
 				if !m.isCurrent(generation) {
@@ -343,6 +345,26 @@ func (m *integrationManager) reload(ctx context.Context) error {
     sub,ok:=statusToken.(*mqtt.SubscribeToken)
     if !complete||statusToken.Error()!=nil||!ok||sub.Result()[statusFilter]!=1{
      m.mu.Lock();if m.generation==generation{m.status.RFStatusError="RF-Statusabonnement nicht mit QoS 1 bestätigt"};m.mu.Unlock()
+    }
+   }
+   if neighborsFilter!="" {
+    reportToken:=client.Subscribe(neighborsFilter,1,func(_ mqtt.Client,msg mqtt.Message){
+     if !m.isCurrent(generation){return}
+     if len(msg.Payload())>32768||msg.Retained(){msg.Ack();return}
+     ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second)
+     err:=m.ingestScopeReport(ctx,msg.Topic(),msg.Payload(),brokerSourceID(broker),msg.Retained())
+     cancel()
+     m.mu.Lock()
+     if m.generation==generation {
+      if err==nil{m.status.ScopeReportsReceived++;m.status.ScopeReportsError=""}else if !permanentObserverPayloadError(err){m.status.ScopeReportsError="Scope-Bericht konnte nicht gespeichert werden"}
+     }
+     m.mu.Unlock()
+     if err==nil||permanentObserverPayloadError(err){msg.Ack()}
+    })
+    complete:=reportToken.WaitTimeout(10*time.Second)
+    sub,ok:=reportToken.(*mqtt.SubscribeToken)
+    if !complete||reportToken.Error()!=nil||!ok||sub.Result()[neighborsFilter]!=1{
+     m.mu.Lock();if m.generation==generation{m.status.ScopeReportsError="Scope-Berichtsabonnement nicht mit QoS 1 bestätigt"};m.mu.Unlock()
     }
    }
 		})
