@@ -23,3 +23,11 @@
 - `src/main.tsx` vollständig und byteidentisch aus `562961bda672b19a6b91ea944712d6b5ad6a9df2` wiederhergestellt; die von LM Studio entfernten Analyseansichten, Logos, Navigation, lokale Suche und geschützten Datenwege bleiben erhalten.
 - Nicht eingebundene, redundante Hop-/Trace- und simulierte Mesh-Health-Check-Komponenten entfernt; bestehende funktionsfähige Implementierungen bleiben erhalten.
 - Der zuvor im Paketlauf `52513989473` beobachtete Routenauswahlfehler ist weiterhin offen. Neue CI-Prüfung erforderlich; keine erneute Freigabe behauptet.
+
+
+## 30.12.2026 – Historische Paket- und Observer-Wiedergabe
+
+- Kontrollierter Repeater-Auswahlwert und ausdrücklich bestätigte Übernahme; R1-, Design- und Paketworkflow auf `3f0da6c8` erfolgreich.
+- Eigenständige chronologische Paketwiedergabe in Paketmonitor und geschützter Observer-Auswertung, aus den bereits geladenen Metadaten: eingefrorene Momentaufnahme, Zeitregler, Start/Pause, Schritte, Geschwindigkeit und gleichzeitig eingegangene Beobachtungen. Keine zusätzliche Datenerhebung oder Funkaktion.
+- Direkte Verknüpfung mit exakt vorhandenem lokalem Paketdetail beziehungsweise geschütztem zentralem Empfangsbeleg; keine falsche Identitätszuordnung.
+- Drei neue Unit-Regressionen, Browserprüfungen einschließlich beider Farbschemata sowie aktualisierte README und Restlückendokumentation. Aktueller Gesamttest und visuelle Endabnahme noch ausstehend.
