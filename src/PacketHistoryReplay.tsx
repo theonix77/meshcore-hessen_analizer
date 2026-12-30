@@ -9,6 +9,9 @@ export type ReplayEntry = {
 };
 export type ReplayGroup = {time:number; entries:ReplayEntry[]};
 const LIMIT = 1000;
+function displayTime(time:number):string {
+  return new Date(time).toLocaleString("de-DE",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",fractionalSecondDigits:3});
+}
 const routes = ["Transport-Flood","Flood","Direct","Transport-Direct"];
 function timestamp(value:unknown):number|undefined {
   if(typeof value!=="string") return undefined;
@@ -124,11 +127,11 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt}:{
         <label>Wiedergabetempo <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,2,4,8].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>
       </div>
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
-      <p>{new Date(groups[0].time+elapsed).toLocaleString("de-DE")} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
+      <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
       <div className="table-wrap"><table aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
         <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{onOpenReceipt&&<th>Beleg</th>}</tr></thead>
         <tbody>{group.entries.map((entry,i)=><tr key={i}>
-          <td>{new Date(entry.time).toLocaleString("de-DE")}<br/><small>{entry.timeBasis}</small></td>
+          <td>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></td>
           <td>{entry.origin}</td><td>{entry.kind}{entry.route?" · "+entry.route:""}</td>
           <td>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</td>
           <td>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</td>
