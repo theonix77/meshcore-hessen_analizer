@@ -107,6 +107,14 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   await expect(table).toContainText("aa");
   await expect(table).not.toContainText("PRIVATE_MARKER");
   await expect(table.locator("tbody tr")).toHaveCount(1);
+  await table.getByRole("button",{name:"Paketdetails öffnen"}).click();
+  await expect(page.locator("details.packet-entry[open]")).toHaveCount(1);
+  await expect(page.locator("details.packet-entry[open]")).toContainText("aa");
+  await page.getByLabel("Paketmonitor-Suche").fill("NICHT_IM_PUFFER");
+  await expect(table.getByText("Nicht im aktuellen Filter/Puffer")).toBeVisible();
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toHaveCount(0);
+  await page.getByLabel("Paketmonitor-Suche").fill("");
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toBeVisible();
   await replay.getByRole("button",{name:"Nächster Zeitpunkt"}).click();
   await expect(table.locator("tbody tr")).toHaveCount(2);
   await expect(table).toContainText("bb");
