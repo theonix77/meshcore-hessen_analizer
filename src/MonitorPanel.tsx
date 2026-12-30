@@ -1,6 +1,6 @@
-import { PacketHistoryReplay, localReplayEntries } from "./PacketHistoryReplay";
+import { PacketHistoryReplay, localReplayEntries, localReplayKey } from "./PacketHistoryReplay";
 import { safePacketSections } from "./litescopePacketSections";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { publicEventMetadata } from "./privacy";
 import { payloadTypeMeaning } from "./protocol";
 import type { LocalEvent } from "./node";
@@ -27,6 +27,15 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
  // potentially hours-old clock from the last filtered render.
  useEffect(()=>{setNow(Date.now());},[filters.period]);
  const visible=filterMonitorEvents(available,filters,now);
+ const detailRefs=useRef(new Map<string,HTMLDetailsElement>());
+ const detailCounts=new Map<string,number>();
+ for(const e of visible){const key=localReplayKey(e);detailCounts.set(key,(detailCounts.get(key)??0)+1);}
+ const canOpenLocal=(key:string)=>detailCounts.get(key)===1;
+ function openLocal(key:string){
+   if(!canOpenLocal(key))return;
+   const entry=detailRefs.current.get(key);if(!entry)return;
+   entry.open=true;entry.scrollIntoView({block:"start"});entry.querySelector("summary")?.focus({preventScroll:true});
+ }
  const change=<K extends keyof MonitorFilters>(key:K,value:MonitorFilters[K])=>
    setFilters(old=>({...old,[key]:value}));
  const types=[...new Set(available.map(e=>e.type))].sort();
@@ -108,7 +117,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
      <button type="button" onClick={()=>setFilters(defaultMonitorFilters)}>Alle Filter zurücksetzen</button>
    </div>
    <p role="status">{visible.length} sichtbar von {available.length} vorhandenen Ereignissen{paused?" (Anzeige eingefroren)":""}.</p>
-   <PacketHistoryReplay scope="lokal" count={visible.length} capture={()=>localReplayEntries(visible)}/>
+   <PacketHistoryReplay scope="lokal" count={visible.length} capture={()=>localReplayEntries(visible)} canOpenLocal={canOpenLocal} onOpenLocal={openLocal}/>
    {available.length===0 ? <p className="empty">Noch keine Empfangsereignisse vorhanden. Verbinde einen lokalen Companion oder importiere eine Aufzeichnung.</p> :
      visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
    {visible.map(e=>{
@@ -117,7 +126,8 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
      const sections=safe.packet?safePacketSections(e.packet?.sections):[];
      const time=Date.parse(safe.at);
      const valid=Number.isFinite(time)&&time<=Date.now()&&time>=0;
-     return <details className="packet-entry" key={e.id}>
+     const replayKey=localReplayKey(e);
+     return <details className="packet-entry" key={e.id} ref={element=>{if(element)detailRefs.current.set(replayKey,element);else detailRefs.current.delete(replayKey);}}>
        <summary className="packet-row"><span className="packet-time">{valid?new Date(time).toLocaleString("de-DE"):"Zeit unbekannt"}</span><span className="packet-kind">{safe.type}{meaning?" · "+meaning.label:""}{safe.type==="Trace"?" (beobachteter Rahmen)":""}<small>{monitorOriginName[eventOrigin(e)]}</small></span><span className="packet-signal">{safe.type==="Trace"?"Empfangs-SNR":"SNR"} {safe.snr===undefined?"—":safe.snr} dB <small>RSSI {safe.rssi===undefined?"—":safe.rssi} dBm</small></span></summary>
        <p>{e.detail}</p>
        <dl>{meaning&&<><dt>Pakettyp und Version</dt><dd>{meaning.label} · Payload-Version {safe.packet!.version}. {meaning.note}</dd></>}
