@@ -1,4 +1,4 @@
-import { PacketHistoryReplay, localReplayEntries, localReplayKey } from "./PacketHistoryReplay";
+import { PacketHistoryReplay, localReplayEntries, localReplayKey, type ReplayEntry } from "./PacketHistoryReplay";
 import { safePacketSections } from "./litescopePacketSections";
 import { useEffect, useRef, useState } from "react";
 import { publicEventMetadata } from "./privacy";
@@ -11,6 +11,7 @@ import { defaultMonitorFilters, eventOrigin, filterMonitorEvents, monitorOriginN
 export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImport:(file:File)=>Promise<void>;focus?:{id:string;at:string}}) {
  const [filters,setFilters]=useState<MonitorFilters>(defaultMonitorFilters);
  const [paused,setPaused]=useState<LocalEvent[]|null>(null);
+ const [lastPauseReplay,setLastPauseReplay]=useState<ReplayEntry[]|null>(null);
  const [failure,setFailure]=useState("");
  const [busy,setBusy]=useState(false);
  const source=paused ?? events;
@@ -27,6 +28,15 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
  // potentially hours-old clock from the last filtered render.
  useEffect(()=>{setNow(Date.now());},[filters.period]);
  const visible=filterMonitorEvents(available,filters,now);
+ // The local client already maintains its bounded buffer during a pause.
+ // Do not request or retain extra raw packets for catch-up playback.
+ const pauseKeys=paused===null?null:new Set(paused.map(localReplayKey));
+ const pauseReplay=pauseKeys?localReplayEntries(filterMonitorEvents(events.filter(e=>!pauseKeys.has(localReplayKey(e))&&(!focus||(e.id===focus.id&&e.at===focus.at))),filters,Date.now())):lastPauseReplay;
+ const catchup=pauseReplay===null?undefined:{entries:pauseReplay,notice:"Pausen-Ereignisse: nur neu im vorhandenen lokalen Puffer und zum Übernahme-/Fortsetzungszeitpunkt passend zum Filter. Bei Pufferüberlauf können ältere Einträge fehlen."};
+ function togglePause(){
+   if(paused===null){setLastPauseReplay(null);setPaused([...events]);}
+   else{setLastPauseReplay(pauseReplay);setPaused(null);}
+ }
  const detailRefs=useRef(new Map<string,HTMLDetailsElement>());
  const detailCounts=new Map<string,number>();
  for(const e of visible){const key=localReplayKey(e);detailCounts.set(key,(detailCounts.get(key)??0)+1);}
@@ -54,8 +64,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
    <h2>Lokale Empfangsereignisse</h2>
    <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung oder Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher. Bei Trace ist SNR ausschließlich der am eigenen Node beobachtete Empfangspegel – kein bestätigter Hop-SNR-Wert.</p>
    <div className="actions">
-     <button type="button" aria-pressed={paused!==null} onClick={()=>
-       setPaused(old=>old===null?[...events]:null)}>
+     <button type="button" aria-pressed={paused!==null} onClick={togglePause}>
        {paused===null?"Anzeige anhalten":"Anzeige fortsetzen"}
      </button>
      <button type="button" onClick={exportJson}>Sichtbare Ereignisse als JSON exportieren</button>
@@ -117,7 +126,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
      <button type="button" onClick={()=>setFilters(defaultMonitorFilters)}>Alle Filter zurücksetzen</button>
    </div>
    <p role="status">{visible.length} sichtbar von {available.length} vorhandenen Ereignissen{paused?" (Anzeige eingefroren)":""}.</p>
-   <PacketHistoryReplay scope="lokal" count={visible.length} capture={()=>localReplayEntries(visible)} canOpenLocal={canOpenLocal} onOpenLocal={openLocal}/>
+   <PacketHistoryReplay scope="lokal" count={visible.length} capture={()=>localReplayEntries(visible)} catchup={catchup} canOpenLocal={canOpenLocal} onOpenLocal={openLocal}/>
    {available.length===0 ? <p className="empty">Noch keine Empfangsereignisse vorhanden. Verbinde einen lokalen Companion oder importiere eine Aufzeichnung.</p> :
      visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
    {visible.map(e=>{
