@@ -1,5 +1,10 @@
+import {selectVerifiedLocalRepeater} from "./verifiedLocalRepeater";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import packageInfo from "../package.json";
+import darkLogo from "./assets/logo-dark.webp";
+import lightLogo from "./assets/logo-light.webp";
+import { SidebarStatus } from "./SidebarStatus";
 import { NodeClient, type Test } from "./node";
 import { capabilities } from "./transport";
 import { packet, unhex, type Station } from "./protocol";
@@ -20,8 +25,20 @@ import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
+import { LocalRxRadar } from "./LocalRxRadar";
+import { LocalSearch } from "./LocalSearch";
+import type { LocalSearchTarget } from "./localSearch";
+import { LocalChannelPanel } from "./LocalChannelPanel";
+import { LocalContactMessagePanel } from "./LocalContactMessagePanel";
+import { LocalContactStatusPanel } from "./LocalContactStatusPanel";
+import { LocalTelemetryPanel } from "./LocalTelemetryPanel";
+import { LocalNeighboursPanel } from "./LocalNeighboursPanel";
+import { LocalDeviceStatsPanel } from "./LocalDeviceStatsPanel";
+import { LiteScopeHashMatrix } from "./LiteScopeHashMatrixPanel";
+import { LiteScopeSignalAnalytics } from "./LiteScopeSignalAnalytics";
 import { importRecording } from "./recordings";
 import { analyzeHashes, packetTypeCounts, summarizePacketTypes, summarizeTransportScopes } from "./routeAnalysis";
+import { RoutingBaselinePanel } from "./RoutingBaselinePanel";
 import { payloadTypeMeaning } from "./protocol";
 import { publicPacketMetadata } from "./privacy";
 import { AdminPanel } from "./Admin";
@@ -35,9 +52,21 @@ import { diagnoseLocalTrace } from "./traceDiagnosis";
 import { loadFavoriteStations,saveFavoriteStations,toggleFavoriteStation } from "./stationFavorites";
 import { applyLocalSettings,exportLocalSettings,getLocalRoutesRaw,parseLocalSettings } from "./localSettings";
 import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValues, routingHashValues } from "./routingFilters";
-
 const node = new NodeClient();
 node.tests = loadHistory();
+const navigationIcons: Record<string, React.ReactNode> = {
+  "Dashboard": <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+  "Mein Node": <><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M12 7V3m-3 13h6m-3-4h.01"/></>,
+  "Hop-Test": <><circle cx="5" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h4a5 5 0 0 1 5 5v2m1 0h-4a5 5 0 0 0-5 5v2H7"/></>,
+  "Paketmonitor": <path d="M3 12h4l3-7 4 14 3-7h4"/>,
+  "Regionen & Routing": <><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m11 7-5 10m7-10 5 10M7 19h10"/></>,
+  "Testhistorie": <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  "Hilfe": <><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/></>,
+  "Administration": <><path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></>,
+};
+function NavIcon({page}: {page: string}) {
+  return <svg className="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{navigationIcons[page]}</svg>;
+}
 const pages = [
   "Dashboard",
   "Mein Node",
@@ -54,6 +83,8 @@ function pageFromHash(): string {
 }
 function App() {
   const navRef = useRef<HTMLElement>(null);
+  const routeChoiceRef = useRef<HTMLSelectElement>(null);
+  const [searchSelection,setSearchSelection]=useState<LocalSearchTarget>();
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
     catch { return "light"; }
@@ -105,6 +136,7 @@ function App() {
   useEffect(() => {
     const cb = () => {
       setPage(pageFromHash());
+      setSearchSelection(undefined);
       setFilter("");
       setSince("");
       setType("");
@@ -130,7 +162,20 @@ function App() {
       location.hash = "Hop-Test";
     }
   }, []);
+  const addRouteChoice = (key:string) => {
+    if (key && node.stations.some(s => s.type === 2 && s.key === key))
+      setRoute(r => r.includes(key) ? r : [...r, key]);
+  };
+  const chooseVerifiedObserverRepeater = useCallback((key:string)=>{
+    const station=selectVerifiedLocalRepeater(node.stations,key);
+    if(!station){
+      setError("Observer-Kennung ist nicht mit einem vollständigen, lokal bekannten Repeater-Public-Key identisch. Keine Hop-Route erstellt.");
+      return;
+    }
+    choose(station);
+  },[choose,node]);
   const stations = node.stations.filter((s) =>
+    (searchSelection?.kind!=="station"||s.key.toLowerCase()===searchSelection.id) &&
     `${s.name} ${s.key}`.toLowerCase().includes(filter.toLowerCase()),
   ).sort((a,b)=>Number(favoriteStations.includes(b.key.toLowerCase()))-Number(favoriteStations.includes(a.key.toLowerCase())));
   const events = node.events.filter(
@@ -150,15 +195,25 @@ function App() {
   // NodeClient mutates a Test when the radio reply arrives. A stable key
   // preserves Leaflet map instances through unrelated RX/UI updates, while
   // still refreshing the map after trace status/reply transitions.
-  const mapTraceKey = node.tests.map(t=>t.id+":"+t.status+":"+(t.replyAt?? "")).join("|");
+  const mapTraceKey = node.tests.map(t=>t.id+":"+t.status+":"+(t.replyAt??"")).join("|");
   const mapTests = useMemo(()=>node.tests.filter(t=>t.reply),[node.tests,mapTraceKey]);
   const tests = node.tests.filter(
     (t) =>
+      (searchSelection?.kind!=="test"||(t.id===searchSelection.id&&t.at===searchSelection.at)) &&
       (!type || t.status === type) &&
       (!since || t.at >= new Date(since).toISOString()) &&
       JSON.stringify(t).toLowerCase().includes(filter.toLowerCase()),
   );
   const selectedVisible = tests.filter(t=>selected.includes(t));
+  function openLocalSearchResult(target:LocalSearchTarget){
+    const next=target.kind==="station"?"Mein Node":target.kind==="event"?"Paketmonitor":"Testhistorie";
+    setSearchSelection(target);setFilter("");setSince("");setType("");setSelected([]);
+    // Do not put private local queries or identifiers into the URL. pushState
+    // changes only the existing page hash without firing the reset handler.
+    if(pageFromHash()!==next)history.pushState(null,"","#"+encodeURIComponent(next));
+    setPage(next);
+    requestAnimationFrame(()=>document.getElementById("main-content")?.focus());
+  }
   const tools = (
     <div className="filters">
       <label>
@@ -255,32 +310,34 @@ function App() {
   }
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content" onClick={event=>{event.preventDefault();document.getElementById("main-content")?.focus();}}>Zum Inhalt springen</a>
       <aside>
         <a className="brand" href="#Dashboard">
-          MESHCORE <strong>HESSEN</strong>
-          <small>NETZWERK ANALYZER</small>
+          <span className="brand-logo-frame"><img src={theme==="dark"?darkLogo:lightLogo} alt="MeshCore Hessen" className="brand-logo" width={theme==="dark"?465:2048} height={theme==="dark"?186:682}/></span>
+          <small>Netzwerk-Analyzer <span className="brand-version" aria-label={"Anwendungsversion "+packageInfo.version}>v{packageInfo.version}</span></small>
         </a>
         <nav ref={navRef} aria-label="Hauptnavigation">
-          {pages.map((p, i) => (
+          {pages.map(p => (
             <a
               key={p}
               href={"#" + p}
               aria-current={page === p ? "page" : undefined}
             >
-              <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-              {p}
+              <NavIcon page={p} />
+              <span className="nav-label">{p}</span>
+              {p==="Mein Node"&&node.stations.length>0&&<span className="nav-count" title="Bekannte lokale Kontakte" aria-hidden="true">{node.stations.length}</span>}
+              {p==="Paketmonitor"&&node.events.length>0&&<span className="nav-count" title="Lokal vorliegende Ereignisse" aria-hidden="true">{node.events.length}</span>}
+              {p==="Testhistorie"&&node.tests.length>0&&<span className="nav-count" title="Lokal vorliegende Tests" aria-hidden="true">{node.tests.length}</span>}
             </a>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <span className="dot" /> Lokale Node-Daten
-          <p>Dein Gerät. Deine Messungen.</p>
-        </div>
+        <SidebarStatus node={node}/>
       </aside>
-      <main>
-        <header>
-          <span>HESSEN / FUNKDIAGNOSE</span>
+      <main id="main-content" tabIndex={-1}>
+        <header className="app-toolbar">
+          <span className="toolbar-context">Netzwerkdiagnose</span>
           <div className="header-actions">
+            <LocalSearch stations={node.stations} events={node.events} tests={node.tests} onSelect={openLocalSearchResult}/>
             <button type="button" aria-pressed={demo}
               disabled={!demo&&(node.connected||node.busy)}
               onClick={()=>setDemo(current=>!current)}>
@@ -289,22 +346,21 @@ function App() {
             <button className="theme-toggle" type="button" aria-label="Farbschema umschalten" aria-pressed={theme === "dark"} onClick={() => setTheme(theme === "light" ? "dark" : "light")}>
               {theme === "light" ? "☾ Dunkel" : "☀ Hell"}
             </button>
-            <span className="badge">{node.connected
-   ? "● "+(node.connectionKind==="serial"?"USB":"Bluetooth")+" verbunden"
-   : node.busy?"◌ Verbindung wird aufgebaut":"○ Kein Node verbunden"}</span>
+            <span className={"badge connection-badge"+(node.connected?" is-connected":node.busy?" is-pending":"")}><span className="status-dot" aria-hidden="true"/>{node.connected
+   ? (node.connectionKind==="serial"?"USB":"Bluetooth")+" verbunden"
+   : node.busy?"Verbindung wird aufgebaut":"Kein Node verbunden"}</span>
           </div>
         </header>
         <section className="heading">
           <div>
-            <span className="eyebrow">MESHCORE HESSEN ANALYZER</span>
             <h1>{pages.includes(page) ? page : "Seite nicht gefunden"}</h1>
-            <p>Funkwege verstehen. Messungen nachvollziehen.</p>
           </div>
           {page !== "Administration" && <a className="button primary" href="#Mein Node">
             Node verbinden ↗
           </a>}
         </section>
-        {demo && <div className="panel" role="status">
+        {searchSelection&&<div className="local-selection" role="status"><span>Gezielte lokale Auswahl aus der Schnellsuche.</span><button type="button" onClick={()=>setSearchSelection(undefined)}>Auswahl aufheben</button></div>}
+        {demo && <div className="panel demo-banner" role="status">
           DEMOMODUS AKTIV – die folgenden Beispiele sind künstlich, kein Funkempfang und keine Node-Verbindung.
           <button type="button" onClick={()=>setDemo(false)}>Demo beenden</button>
         </div>}
@@ -320,10 +376,11 @@ function App() {
             </button>
           </div>
         )}
-        {page === "Administration" && <AdminPanel />}
+        {page === "Administration" && <AdminPanel node={node} demo={demo} onChooseObservedRepeater={chooseVerifiedObserverRepeater} localTraces={node.tests.filter(t=>t.source==="Lokaler Companion"&&/^\d+$/.test(t.id)).map(t=>({id:t.id,at:t.at,status:t.status}))} />}
         {page === "Dashboard" && (
           <>
             <ConnectionStatus node={node} />
+            <section className="panel metrics-panel" aria-label="Lokale Kennzahlen">
             <div className="metrics">
               {[
                 ["Bekannte Stationen", node.stations.length],
@@ -341,13 +398,20 @@ function App() {
                     : "—",
                 ],
               ].map(([label, value]) => (
-                <article className="panel metric" key={label}>
+                <div className="metric" key={label}>
                   <small>{label}</small>
                   <strong>{value}</strong>
-                  <span>Browserbestand · keine automatische Live-Bestätigung</span>
-                </article>
+                </div>
               ))}
             </div>
+            <p className="caption metrics-note">Browserbestand · keine automatische Live-Bestätigung</p>
+            </section>
+            <div className="dashboard-workspace">
+              <article className="panel dashboard-map">
+                <h2>Deine Netzansicht</h2>
+                <NetworkMap stations={node.stations} tests={mapTests} route={route} onSelect={choose} />
+              </article>
+              <div className="dashboard-side">
             <article className="panel">
               <h2>Mein Companion · aktueller Gerätestatus</h2>
               <dl>
@@ -360,19 +424,8 @@ function App() {
               <p className="caption">Die Angaben stammen ausschließlich aus der lokalen Verbindung und ausdrücklich gespeicherten Tests.</p>
             </article>
             <Activity events={node.events} connected={node.connected} />
-            <div className="columns">
-              <article className="panel">
-                <h2>Deine Netzansicht</h2>
-                <NetworkMap
-                  stations={node.stations}
-                  tests={mapTests}
-                  route={route}
-                  onSelect={choose}
-                />
-              </article>
-              <article className="panel">
-                <span className="eyebrow">ERSTE SCHRITTE</span>
-                <h2>Dein Blick ins Mesh.</h2>
+              {!node.connected && <article className="panel">
+                <h2>Erste Schritte</h2>
                 <p>
                   Verbinde deinen eigenen Companion, wähle eine Repeaterroute
                   und prüfe die tatsächlich empfangenen Antworten.
@@ -389,7 +442,8 @@ function App() {
                   Ohne Gerät bleiben Messansichten leer. Bekannte Kontakte sind
                   kein Nachweis aktueller Erreichbarkeit.
                 </p>
-              </article>
+              </article>}
+              </div>
             </div>
           </>
         )}
@@ -446,21 +500,31 @@ function App() {
                   <dt>Modell</dt><dd>{node.deviceInfo?.model || "Nicht geliefert"}</dd>
                   <dt>Firmware-Build</dt><dd>{node.deviceInfo?.build || "Nicht geliefert"}</dd>
                   <dt>Firmwareversion</dt><dd>{node.deviceInfo?.firmwareVersion || "Nicht geliefert"}</dd>
+                   <dt>Batteriespannung (nur lokal gelesen)</dt><dd>{node.batteryMilliVolts===undefined?"Noch nicht abgefragt":node.batteryMilliVolts+" mV (kein Ladezustand)"}</dd>
+                  <dt>Uhrzeit des Companions</dt><dd>{node.companionClock===undefined?"Noch nicht abgefragt":new Date(node.companionClock.epochSeconds*1000).toLocaleString("de-DE")+" · Abweichung zur Browser-Uhr: "+(node.companionClock.offsetMs>0?"+":"")+node.companionClock.offsetMs+" ms (Unsicherheit mindestens ±"+node.companionClock.uncertaintyMs+" ms)"}</dd>
                   <dt>Geräteinformations-Format</dt><dd>{node.deviceInfo?.formatVersion ?? "Unbekannt"}</dd>
                   <dt>Nachrichten-Pfadhashbreite</dt><dd>{node.deviceInfo?.pathHashMode === undefined
                     ? "Nicht geliefert"
                     : String(node.deviceInfo.pathHashMode + 1)+" Byte (nur Nachrichten, nicht Trace)"}</dd>
                   <dt>Unterstützte lokale Trace-Hashbreiten</dt><dd>{node.traceCapabilities().widths.length
-                    ? node.traceCapabilities().widths.join(", ")+ " Byte"
+                    ? node.traceCapabilities().widths.join(", ")+" Byte"
                     : "Nicht verifiziert – Senden gesperrt"}</dd>
                   <dt>Maximal gemeldete Kontakte</dt><dd>{node.deviceInfo?.maxContacts ?? "Nicht geliefert"}</dd>
                   <dt>Maximal gemeldete Kanäle</dt><dd>{node.deviceInfo?.maxChannels ?? "Nicht geliefert"}</dd>
                 </dl>
               )}
+              {node.connected && <div className="actions"><button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readBatteryVoltage())}>Batteriespannung lesen</button> <button type="button" disabled={demo || node.busy} onClick={()=>run(()=>node.readCompanionClock())}>Geräteuhr lesen</button></div>}
+              {node.connected&&<p className="caption">Uhrzeitabweichung ist eine Näherung zur Browseruhr, kein unabhängiger Zeit- oder Funknachweis. Die Geräteuhr wird nicht verändert.</p>}
               {node.connected && <p className="caption" role="status">
                 {node.traceCapabilities().status}
               </p>}
             </article>
+            <LocalDeviceStatsPanel node={node} demo={demo}/>
+            <LocalChannelPanel node={node} demo={demo}/>
+            <LocalContactMessagePanel node={node} demo={demo}/>
+            <LocalContactStatusPanel node={node} demo={demo}/>
+            <LocalTelemetryPanel node={node} demo={demo}/>
+            <LocalNeighboursPanel node={node} demo={demo} onChooseRepeater={key=>{const station=node.stations.find(item=>item.key===key&&item.type===2);if(station)choose(station)}}/>
             <article className="panel">
               <h2>Lokale Einstellungen sichern</h2>
               <p className="caption">Exportiert ausschließlich öffentliche Stationskennungen und gespeicherte Routen. Keine Nachrichten, Schlüssel, Empfangslogs oder Kontakteinträge mit persönlichen Namen.</p>
@@ -491,6 +555,7 @@ function App() {
             <article className="panel">
               <h2>Kontakte ({node.stations.length})</h2>
               <input
+                className="contact-search"
                 aria-label="Kontakte durchsuchen"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -529,7 +594,7 @@ function App() {
           </>
         )}
         {page === "Hop-Test" && (
-          <div className="columns">
+          <div className="columns hop-layout">
             <ConnectionStatus node={node} />
             <article className="panel">
               <h2>Route zusammenstellen</h2>
@@ -545,11 +610,8 @@ function App() {
                   maxLength={120} onChange={event=>setRouteSearch(event.target.value)}
                   placeholder="Name oder öffentliche Kennung"/>
               </label>
-              <select
-                aria-label="Repeater auswählen"
-                value=""
-                onChange={(e) => setRoute((r) => [...r, e.target.value])}
-              >
+              <div className="actions">
+              <select ref={routeChoiceRef} aria-label="Repeater auswählen" defaultValue="">
                 <option value="">Repeater hinzufügen …</option>
                 {node.stations
                   .filter((s) => s.type === 2 && !route.includes(s.key) && (s.name+" "+s.key).toLocaleLowerCase("de-DE").includes(routeSearch.trim().toLocaleLowerCase("de-DE"))).slice(0,200)
@@ -559,6 +621,13 @@ function App() {
                     </option>
                   ))}
               </select>
+              <button type="button" onClick={()=>{
+                const input=routeChoiceRef.current;
+                const key=input?.value??"";
+                if(!key||!node.stations.some(s=>s.type===2&&s.key===key)){setError("Bitte einen lokal bekannten Repeater auswählen.");return;}
+                setError("");addRouteChoice(key);if(input)input.value="";
+              }}>Repeater zur Route hinzufügen</button>
+              </div>
               <label>
                 Trace-Hashbreite
                 <select
@@ -624,7 +693,7 @@ function App() {
               </ol>
               <div className="route-preview" role="status" aria-label="Technische Route vor dem Sendetest">
                 <strong>Trace-Vorprüfung</strong>
-                <p>{route.length > 0 ? `${route.length} Ziel-Repeater` : "Wähle mindestens einen Ziel-Repeater"} · {tracePreview.hops} Hops einschließlich Rückweg · {tracePreview.bytes} Pfadbytes</p>
+                <p>{route.length} Ziel-Repeater · {tracePreview.hops} Hops einschließlich Rückweg · {tracePreview.bytes} Pfadbytes</p>
                 {tracePreview.valid
                   ? <p>Lokale Route formal gültig. Das beweist noch keine tatsächliche Funkverbindung.</p>
                   : <ul>{tracePreview.errors.map((message) => <li key={message}>{message}</li>)}</ul>}
@@ -632,7 +701,7 @@ function App() {
                   <strong>Nachweisstatus der Abschnitte</strong>
                   <ol aria-label="Nachweisstatus pro Hop">
                     {plannedHops.map(hop=><li key={hop.hop}>
-                      <strong>{hop.from} → {hop.to}:{" "}</strong>
+                      <strong>{hop.from} → {hop.to}:</strong>{" "}
                       {hop.status==="historisch-bestaetigt"?"Historisch durch lokale Trace-Antwort bestätigt":
                         hop.status==="mehrdeutig"?"Mehrdeutige oder unbekannte Hashzuordnung":"Nur geplant"}.
                       {" "}{hop.description}
@@ -687,12 +756,12 @@ function App() {
           </div>
         )}
         {page === "Paketmonitor" && (
-          <><ConnectionStatus node={node} /><MonitorPanel events={node.events} onImport={async (file) => {
+          <><ConnectionStatus node={node} /><MonitorPanel key={searchSelection?.kind==="event"?JSON.stringify(searchSelection):"monitor"} focus={searchSelection?.kind==="event"?searchSelection:undefined} events={node.events} onImport={async (file) => {
             if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
             render(n=>n+1);
-          }}/></>
+          }}/><LiteScopeSignalAnalytics events={node.events} /><LocalRxRadar events={node.events} stations={node.stations} /></>
         )}
         {page === "Regionen & Routing" && (
           <>
@@ -809,6 +878,11 @@ function App() {
               </div> : <p className="empty">Keine beobachteten Pfad-Hashes vorhanden.</p>}
               <p className="caption">Regionen/Scopes sind nur dann darstellbar, wenn das empfangene Paket sie tatsächlich enthält. Kennungen erlauben keine sichere Rückrechnung auf Regionsnamen.</p>
             </article>
+            <RoutingBaselinePanel records={filteredRoutingObservations} />
+            <LiteScopeHashMatrix stations={node.stations} onChooseRepeater={key => {
+              const station=node.stations.find(station => station.key.toLowerCase() === key);
+              if (station) choose(station);
+            }} />
             <article className="panel">
               <h2>Beobachtete Pfade</h2>
               <p className="caption">Es gelten dieselben Scope-, Hash- und Repeaterfilter wie für die oben angezeigten Statistiken.</p>
