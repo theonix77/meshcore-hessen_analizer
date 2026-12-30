@@ -152,6 +152,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
     expect(body.channel_secret).toBe(secret);
     expect(body.confirm_authorized).toBe(true);
     expect(body.expected_observers).toEqual(startCalls===0?["HE-A","HE-B"]:["HE-B"]);
+    expect(body.public_scope_names).toEqual(startCalls===0?["#Fictional-Cloud","#fictional-cloud"]:[]);
     expect(body.marker).toMatch(/^MHC-[0-9A-F]{10}$/);
     started=true;startCalls++;markers.push(body.marker);
     data={id:startCalls===1?activeID:replacementID,marker:body.marker,status:"listening",ends_at:endsAt};
@@ -239,6 +240,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await widget.getByRole("button",{name:"Diese 2 ausgewählten Observer als Zielgruppe übernehmen"}).click();
  await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);
  await expect(widget.getByLabel("Ziel-Observer (kommagetrennt)")).toHaveValue("HE-A,HE-B");
+ await widget.getByLabel("Öffentliche MeshCore-Regionsnamen (optional, kommagetrennt)").fill("#Fictional-Cloud, #fictional-cloud");
  expect(startCalls).toBe(0);
  await widget.getByRole("checkbox",{name:/Ich verwalte diesen Testkanal/}).check();
  await widget.getByRole("button",{name:"Autorisierte MHC-Testsitzung starten"}).click();

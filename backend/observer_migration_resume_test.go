@@ -11,7 +11,7 @@ import (
 func TestObserverDDLResumeRecognizesExactSchema(t *testing.T){
  db,_:=fixture(t)
  ctx:=context.Background()
- for _,version:=range []int{8,10,11,12,13,14,15,16,17,18,19,21,22,23}{
+ for _,version:=range []int{8,10,11,12,13,14,15,16,17,18,19,21,22,23,25}{
   got,err:=observerMigrationAlreadyApplied(ctx,db.db,version)
   if err!=nil||!got{t.Fatalf("schema migration %03d not recognized: applied=%t err=%v",version,got,err)}
  }

@@ -336,6 +336,7 @@ test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrech
     fixture("a".repeat(32),"Vollständiges Fenster","finished","not_observed"),
     fixture("b".repeat(32),"MQTT-Unterbrechung","interrupted","undetermined"),
     fixture("c".repeat(32),"Manueller Abbruch","stopped","undetermined"),
+    {...fixture("d".repeat(32),"Scope-Test","finished","observed"),receipts:1,observers:[{observer_id:"HE-A",receipts:1,status:"observed"}],scopes:[{observer_id:"HE-A",receipts:1,state:"ambiguous",names:["#HE","#he"]}],scopes_truncated:false},
    ],
    has_more:false,next_cursor:"0",
   }),
@@ -347,6 +348,7 @@ test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrech
  await expect(table).toContainText("MQTT-Unterbrechung");
  await expect(table).toContainText("Manueller Abbruch");
  await expect(table).toContainText("Manuell abgebrochen");
+ await expect(table.getByRole("row").filter({hasText:"Scope-Test"})).toContainText("Mehrdeutige Namenskandidaten · #HE, #he");
  const complete=table.getByRole("row").filter({hasText:"Vollständiges Fenster"});
  await expect(complete).toContainText("0 %");
  await expect(complete).toContainText("kein Empfang im abgeschlossenen Testfenster");

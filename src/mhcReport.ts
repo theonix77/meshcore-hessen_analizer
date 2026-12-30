@@ -7,10 +7,13 @@ export type MHCReportObserver={
  last_seen?:string;average_rssi?:number;average_snr?:number;
 };
 export type MHCReportPath={path:string[];receipts:number;observers:number};
+export type MHCScopeEvidence={observer_id:string;receipts:number;state:"candidate"|"ambiguous"|"unknown"|"unscoped"|"disabled"|"unavailable"|"not_present";names:string[]};
+export const mhcScopeLabels:Record<MHCScopeEvidence["state"],string>={candidate:"Namenskandidat",ambiguous:"Mehrdeutige Namenskandidaten",unknown:"Kein Kandidat im freigegebenen Katalog",unscoped:"Ohne Scope-Code",disabled:"Namensabgleich nicht aktiviert",unavailable:"Nicht auswertbar",not_present:"Historisch nicht erfasst"};
 export type MHCExportReport={
  id:string;label:string;starts_at:string;ends_at:string;status:string;
  receipts:number;expected_observers:string[];observers:MHCReportObserver[];
  paths:MHCReportPath[];paths_truncated?:boolean;
+ scopes?:MHCScopeEvidence[];scopes_truncated?:boolean;
 };
 
 export function mhcReportCSV(report:MHCExportReport):string{
@@ -31,5 +34,10 @@ export function mhcReportCSV(report:MHCExportReport):string{
    "Observer-Hopfingerprints; kein gesicherter Funkweg oder Zustellnachweis",
   ])),
  ];
+ if(report.scopes){
+  rows.push("",fields(["observer","scope_state","candidate_names","receipts","evidence"]),
+   ...(report.scopes_truncated?[fields(["Hinweis","Scope-Gruppen serverseitig auf 50 begrenzt","","","Keine Vollständigkeitsbehauptung"])]:[]),
+   ...report.scopes.map(item=>fields([item.observer_id,item.state,item.names.join(", "),item.receipts,"Paketabhängiger 16-Bit-Abgleich; kein Identitäts- oder Weiterleitungsnachweis"])));
+ }else rows.push("",fields(["Scope-Belege","Nicht im Bericht enthalten"]));
  return rows.join("\r\n");
 }

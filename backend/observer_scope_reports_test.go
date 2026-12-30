@@ -17,7 +17,7 @@ func TestScopeReportExplicitSelfAndAuthorization(t *testing.T){
  id:=strings.Repeat("ab",32);now:=time.Now().UTC().Truncate(time.Second);topic:="meshcore/HE/"+id+"/neighbors";filter:="meshcore/+/+/neighbors"
  p,s,n,e:=splitObserverFiltersAll("meshcore/+/+/packets;meshcore/+/+/neighbors;meshcore/+/+/status");if e!=nil||p!="meshcore/+/+/packets"||s!="meshcore/+/+/status"||n!=filter{t.Fatalf("filters %s %s %s %v",p,s,n,e)}
  row,e:=parseScopeReport(topic,scopeBody(now,id,"*, #HE, he, be-van"),id,filter,"broker",now,false)
- if e!=nil||!row.Wildcard||strings.Join(row.Names,",")!="be-van,he"||row.RepeaterID==id{t.Fatalf("row %#v %v",row,e)}
+ if e!=nil||!row.Wildcard||!row.NameCasePreserved||strings.Join(row.Names,",")!="HE,be-van,he"||row.RepeaterID==id{t.Fatalf("row %#v %v",row,e)}
  encoded,_:=json.Marshal(row);if strings.Contains(string(encoded),"secret-neighbor"){t.Fatal("third-party neighbor retained")}
  for _,bad:=range []struct{body []byte;allow string;retained bool}{
   {scopeBody(now,id,"*"),id,true},{scopeBody(now.Add(-3*time.Minute),id,"*"),id,false},

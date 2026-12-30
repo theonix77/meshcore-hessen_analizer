@@ -28,6 +28,7 @@ type mhcCreateInput struct{
  Marker string `json:"marker"`
  ChannelSecret string `json:"channel_secret"`
  ExpectedObservers []string `json:"expected_observers"`
+ PublicScopeNames []string `json:"public_scope_names"`
  ConfirmAuthorized bool `json:"confirm_authorized"`
 }
 type mhcObserverStatus struct{
@@ -44,6 +45,11 @@ type mhcPathEvidence struct{
  Receipts int64 `json:"receipts"`
  Observers int64 `json:"observers"`
 }
+type mhcReportedScope struct{
+ ObserverID string `json:"observer_id"`
+ Receipts int64 `json:"receipts"`
+ mhcScopeEvidence
+}
 type mhcReport struct{
  ID string `json:"id"`
  Label string `json:"label"`
@@ -55,6 +61,8 @@ type mhcReport struct{
  Observers []mhcObserverStatus `json:"observers"`
  Paths []mhcPathEvidence `json:"paths"`
  PathsTruncated bool `json:"paths_truncated"`
+ Scopes []mhcReportedScope `json:"scopes"`
+ ScopesTruncated bool `json:"scopes_truncated"`
 }
 func (s *server) registerMHCRoutes(mux *http.ServeMux){
  mux.HandleFunc("POST /api/admin/observer/mhc-sessions",s.protected(s.startMHCTest,true))
@@ -89,6 +97,7 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
  defer func(){for i:=range key{key[i]=0}}()
  targets,e:=normalizeExpectedObservers(in.ExpectedObservers)
  if e!=nil||len(targets)==0{http.Error(w,"Mindestens ein gültiger Ziel-Observer erforderlich",400);return}
+ if _,e=prepareMHCPublicScopes(in.PublicScopeNames);e!=nil{http.Error(w,"Ungültige öffentliche Regionsnamen (maximal 64, keine privaten Schlüssel)",400);return}
  if s.integrations.mhc.activeCount(time.Now().UTC())>=mhcMaxActive{http.Error(w,"Höchstens vier aktive Testsitzungen",429);return}
  now:=time.Now().UTC();expires:=now.Add(mhcSessionLifetime)
  publicID,e:=randomHex(16);if e!=nil{http.Error(w,"Sitzung kann nicht angelegt werden",503);return}
@@ -120,7 +129,7 @@ func (s *server) startMHCTest(w http.ResponseWriter,r *http.Request,sess adminSe
   http.Error(w,"MHC-Test konnte nicht revisionssicher aktiviert werden",503);return
  }
  if e=tx.Commit();e!=nil{http.Error(w,"MHC-Datenbank nicht verfügbar",503);return}
- if e=s.integrations.mhc.add(uint64(id),in.Marker,key,expires,now);e!=nil{
+ if e=s.integrations.mhc.add(uint64(id),in.Marker,key,expires,now,in.PublicScopeNames...);e!=nil{
   _,_=s.adminDB().ExecContext(r.Context(),"DELETE FROM observer_mhc_sessions WHERE id=?",id)
   http.Error(w,"Testkanal konnte nicht aktiviert werden",409);return
  }
@@ -242,7 +251,26 @@ func (s *server) listMHCTests(w http.ResponseWriter,r *http.Request,sess adminSe
   if pathErr==nil{pathErr=pathRows.Err()}
   pathCloseErr:=pathRows.Close()
   if pathErr!=nil||pathCloseErr!=nil{http.Error(w,"MHC-Pfadbelege unvollständig",503);return}
-
+  value.report.Scopes=[]mhcReportedScope{}
+  // JSON text is grouped byte-for-byte, never with case-insensitive
+  // collation: #HE and #he are different keys in MeshCore firmware.
+  scopeRows,scopeErr:=s.adminDB().QueryContext(ctx,`SELECT o.observer_id,CAST(r.scope_evidence AS BINARY),COUNT(*)
+ FROM observer_mhc_receipts r JOIN observer_observations o ON o.id=r.observation_id
+ WHERE r.session_id=? GROUP BY o.observer_id,CAST(r.scope_evidence AS BINARY)
+ ORDER BY COUNT(*) DESC,o.observer_id,CAST(r.scope_evidence AS BINARY) LIMIT 51`,value.internal)
+  if scopeErr!=nil{http.Error(w,"MHC-Scope-Belege nicht verfügbar",503);return}
+  for scopeRows.Next(){
+   var raw []byte
+   var evidence mhcReportedScope
+   if scopeErr=scopeRows.Scan(&evidence.ObserverID,&raw,&evidence.Receipts);scopeErr!=nil{break}
+   evidence.mhcScopeEvidence,scopeErr=decodeMHCScopeEvidence(raw)
+   if scopeErr!=nil{break}
+   if len(value.report.Scopes)>=50{value.report.ScopesTruncated=true;continue}
+   value.report.Scopes=append(value.report.Scopes,evidence)
+  }
+  if scopeErr==nil{scopeErr=scopeRows.Err()}
+  scopeCloseErr:=scopeRows.Close()
+  if scopeErr!=nil||scopeCloseErr!=nil{http.Error(w,"MHC-Scope-Belege unvollständig",503);return}
  }
  out:=make([]mhcReport,0,len(all));for _,v:=range all{out=append(out,v.report)}
  writeJSON(w,map[string]any{"retention_days":retention,"has_more":historyHasMore,"next_cursor":strconv.FormatUint(nextCursor,10),"sessions":out,"interpretation":"Nur authentifizierte eigene Testkanal-GroupText-Beobachtungen; kein Zustell- oder tatsächlicher Hop-Nachweis."})

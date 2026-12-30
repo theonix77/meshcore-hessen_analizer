@@ -28,6 +28,7 @@ type scopeReport struct{
  Broker string `json:"broker_source"`
  At time.Time `json:"reported_at"`
  Names []string `json:"reported_scope_names"`
+ NameCasePreserved bool `json:"name_case_preserved"`
  Wildcard bool `json:"reported_wildcard"`
 }
 func parseScopeReport(topic string,body []byte,allowlist,filter,source string,now time.Time,retained bool)(scopeReport,error){
@@ -52,12 +53,11 @@ func parseScopeReport(topic string,body []byte,allowlist,filter,source string,no
   name:=strings.TrimPrefix(raw,"#")
   if !reportedScopeName.MatchString(name){return scopeReport{},invalid}
   if len(name)>=16 {if _,err:=hex.DecodeString(name);err==nil{return scopeReport{},invalid}}
-  name=strings.ToLower(name)
   if !seen[name]{seen[name]=true;names=append(names,name)}
   if len(names)>64{return scopeReport{},invalid}
  }
  sort.Strings(names)
- return scopeReport{ObserverID:p[2],RepeaterID:hex.EncodeToString(hash),Region:p[1],Broker:source,At:at.UTC(),Names:names,Wildcard:wildcard},nil
+ return scopeReport{ObserverID:p[2],RepeaterID:hex.EncodeToString(hash),Region:p[1],Broker:source,At:at.UTC(),Names:names,NameCasePreserved:true,Wildcard:wildcard},nil
 }
 
 func decodeScopeReports(ctx context.Context,db evidenceQuerier,now time.Time)([]scopeReport,error){
@@ -115,7 +115,7 @@ func(s *server) observerScopeReports(w http.ResponseWriter,r *http.Request,sess 
  e=s.adminDB().QueryRowContext(ctx,"SELECT (mqtt_enabled AND observer_enabled),observer_id,topic_filter,broker_url FROM integration_settings WHERE id=1").Scan(&enabled,&allowRaw,&filters,&brokers)
  if e!=nil&&!errors.Is(e,sql.ErrNoRows){http.Error(w,"Scope-Berichte nicht verfügbar",503);return}
  _,_,filter,fe:=splitObserverFiltersAll(filters);enabled=enabled&&fe==nil&&filter!=""
- type resultRow struct{RepeaterID string `json:"repeater_id"`;Region string `json:"region"`;Broker string `json:"broker_source"`;At time.Time `json:"reported_at"`;Names []string `json:"reported_scope_names"`;Wildcard bool `json:"reported_wildcard"`}
+ type resultRow struct{RepeaterID string `json:"repeater_id"`;Region string `json:"region"`;Broker string `json:"broker_source"`;At time.Time `json:"reported_at"`;Names []string `json:"reported_scope_names"`;NameCasePreserved bool `json:"name_case_preserved"`;Wildcard bool `json:"reported_wildcard"`}
  out:=[]resultRow{}
  if enabled{
   now:=time.Now().UTC();rows,e:=decodeScopeReports(ctx,s.adminDB(),now);if e!=nil{http.Error(w,"Scope-Berichte nicht verfügbar",503);return}
@@ -123,7 +123,7 @@ func(s *server) observerScopeReports(w http.ResponseWriter,r *http.Request,sess 
   endpoints,e:=brokerEndpoints(brokers);if e!=nil{http.Error(w,"Scope-Berichte nicht verfügbar",503);return}
   sources:=map[string]bool{};for _,endpoint:=range endpoints{sources[brokerSourceID(endpoint)]=true}
   for _,x:=range rows{
-   if allow[x.ObserverID]&&sources[x.Broker]&&now.Sub(x.At)<=scopeReportTTL&&!x.At.After(now)&&mqttTopicMatches(filter,"meshcore/"+x.Region+"/"+x.ObserverID+"/neighbors"){out=append(out,resultRow{x.RepeaterID,x.Region,x.Broker,x.At,x.Names,x.Wildcard})}
+   if allow[x.ObserverID]&&sources[x.Broker]&&now.Sub(x.At)<=scopeReportTTL&&!x.At.After(now)&&mqttTopicMatches(filter,"meshcore/"+x.Region+"/"+x.ObserverID+"/neighbors"){out=append(out,resultRow{x.RepeaterID,x.Region,x.Broker,x.At,x.Names,x.NameCasePreserved,x.Wildcard})}
   }
  }
  if _,e=s.adminDB().ExecContext(ctx,"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))",sess.id,"observer_scope_reports_read");e!=nil{http.Error(w,"Scope-Berichte nicht verfügbar",503);return}

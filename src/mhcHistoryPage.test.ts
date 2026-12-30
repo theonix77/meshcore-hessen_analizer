@@ -26,6 +26,14 @@ describe("Geschützte MHC-Historie",()=>{
    {...make(),sessions:[{...make().sessions[0],receipts:NaN}]},
   ])expect(()=>validateMHCPage(bad)).toThrow(/unvollständig|widersprüchlich/);
  });
+ it("validiert öffentliche Scope-Belege, Mehrdeutigkeit und historische Unbekannte",()=>{
+  const base=make(), session=base.sessions[0];
+  const entry={observer_id:"HE-A",receipts:1,state:"ambiguous",names:["#HE","#he"]};
+  expect(validateMHCPage({...base,sessions:[{...session,scopes:[entry],scopes_truncated:false}]}).sessions[0].scopes).toEqual([entry]);
+  for(const scope of [{...entry,state:"candidate"},{...entry,names:["#HE","$secret"]},{...entry,names:["#HE","#HE"]},{...entry,state:"not_present"}, {...entry,receipts:0}]){
+   expect(()=>validateMHCPage({...base,sessions:[{...session,scopes:[scope],scopes_truncated:false}]})).toThrow();
+  }
+ });
  it("behält den BIGINT-Cursor verlustfrei als dezimale Zeichenfolge",()=>{
   const page={sessions:[],has_more:true,next_cursor:"18446744073709551615"};
   expect(validateMHCPage(page).next_cursor).toBe("18446744073709551615");

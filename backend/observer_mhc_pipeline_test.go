@@ -2,6 +2,7 @@ package main
 
 import (
  "encoding/hex"
+ "encoding/binary"
  "fmt"
  "bytes"
  "database/sql"
@@ -12,7 +13,7 @@ import (
 )
 
 func TestMHCObserverPipelineCorrelatesOnlyAuthenticatedOptInFrames(t *testing.T){
- db,_:=fixture(t)
+ db,s:=fixture(t)
  manager:=newIntegrationManager(db.db)
  var adminID uint64
  if e:=db.db.QueryRow("SELECT id FROM admin_accounts WHERE active=TRUE ORDER BY id LIMIT 1").Scan(&adminID);e!=nil{
@@ -27,7 +28,7 @@ func TestMHCObserverPipelineCorrelatesOnlyAuthenticatedOptInFrames(t *testing.T)
   publicID,"synthetic opt-in GroupText",targets,now.Add(-time.Second),now.Add(8*time.Minute),adminID)
  if e!=nil{t.Fatal(e)}
  id,e:=res.LastInsertId();if e!=nil{t.Fatal(e)}
- if e=manager.mhc.add(uint64(id),"MHC-A1B2C3",key,now.Add(8*time.Minute),now);e!=nil{t.Fatal(e)}
+ if e=manager.mhc.add(uint64(id),"MHC-A1B2C3",key,now.Add(8*time.Minute),now,"Fictional-Cloud");e!=nil{t.Fatal(e)}
  frame:=makeMHCFrame(t,key,"MHC-A1B2C3",now)
  send:=func(observer string,raw []byte){
   t.Helper()
@@ -35,7 +36,11 @@ func TestMHCObserverPipelineCorrelatesOnlyAuthenticatedOptInFrames(t *testing.T)
   topic:="meshcore/HE/"+observer+"/packets"
   if e:=manager.ingestObservation(t.Context(),topic,body,observer,"meshcore/+/+/packets");e!=nil{t.Fatal(e)}
  }
- send("mhc-a",frame)
+ scopes,e:=prepareMHCPublicScopes([]string{"Fictional-Cloud"});if e!=nil{t.Fatal(e)}
+ code:=mhcTransportCode(scopes[0].key,5,frame[2:])
+ scoped:=append([]byte{0x14,0,0,0,0,0},frame[2:]...)
+ binary.LittleEndian.PutUint16(scoped[1:3],code)
+ send("mhc-a",scoped)
  // Repeater-changed path: same authenticated ciphertext, different raw-frame
  // SHA-256. Test correlates marker, not raw frame prefix.
  through:=append([]byte{0x15,0x01,0xaa},frame[2:]...)
@@ -49,6 +54,14 @@ func TestMHCObserverPipelineCorrelatesOnlyAuthenticatedOptInFrames(t *testing.T)
  if e!=nil||count!=2||observers!=2||distinctFrames!=2{
   t.Fatalf("MHC must join two authentic path variants only: count=%d observers=%d frames=%d err=%v",count,observers,distinctFrames,e)
  }
+ response:=httptest.NewRecorder()
+ s.listMHCTests(response,httptest.NewRequest("GET","/api/admin/observer/mhc-sessions",nil),adminSession{id:adminID,role:"admin"})
+ if response.Code!=200{t.Fatalf("history failed: %d %s",response.Code,response.Body.String())}
+ var reports struct{Sessions []mhcReport `json:"sessions"`}
+ if e=json.Unmarshal(response.Body.Bytes(),&reports);e!=nil{t.Fatal(e)}
+ var evidence []mhcReportedScope
+ for _,report:=range reports.Sessions{if report.ID==publicID{evidence=report.Scopes}}
+ if len(evidence)!=2||evidence[0].ObserverID!="mhc-a"||evidence[0].State!="candidate"||len(evidence[0].Names)!=1||evidence[0].Names[0]!="#Fictional-Cloud"||evidence[1].ObserverID!="mhc-b"||evidence[1].State!="unscoped"{t.Fatalf("scope history lost %#v",evidence)}
  manager.mhc.remove(uint64(id))
  var remainingKeys int
  if manager.mhc.activeCount(now)!=0{remainingKeys++}

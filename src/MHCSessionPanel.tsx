@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {adminApi} from "./adminApi";
 import {createLocalTestMarker} from "./localTestMarker";
-import {mhcReportCSV,type MHCExportReport} from "./mhcReport";
+import {mhcReportCSV,mhcScopeLabels,type MHCExportReport} from "./mhcReport";
 import {mhcCoverage} from "./mhcCoverage";
 import {validateMHCPage} from "./mhcHistoryPage";
 import {ObserverHealthTargets} from "./ObserverHealthTargets";
@@ -16,6 +16,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  const[label,setLabel]=useState("MeshCore Hessen Test");
  const[secret,setSecret]=useState("");
  const[targets,setTargets]=useState("");
+ const[scopeNames,setScopeNames]=useState("");
  const[showTargetCatalog,setShowTargetCatalog]=useState(false);
  const[preparedReplacement,setPreparedReplacement]=useState(false);
  const targetControl=useRef<HTMLButtonElement>(null);
@@ -148,7 +149,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
  function prepareReplacement(item:MHCReport){
   if(busy||item.status!=="listening"||item.receipts!==0)return;
   setLabel(item.label);setTargets(item.expected_observers.join(","));
-  setSecret("");setAuthorized(false);setProofPassword("");setProofCode("");
+  setSecret("");setScopeNames("");setAuthorized(false);setProofPassword("");setProofCode("");
   setProofChallenge("");setProofPhase("password");setPreparedReplacement(true);
   setShowTargetCatalog(true);
   setNotice("Neuen, unabhängigen Ersatztest vorbereiten. Der bisherige Test bleibt unverändert und kann weiter Empfänge erhalten; bei Bedarf ausdrücklich stoppen. Erneute Sicherheitsbestätigung erforderlich.");
@@ -160,13 +161,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   setBusy(true);setNotice("");
   const marker=createLocalTestMarker(10);
   const key=secret;
-  setSecret("");setAuthorized(false);
+  const publicNames=scopeNames.split(",").map(x=>x.trim()).filter(Boolean);
+  setSecret("");setScopeNames("");setAuthorized(false);
   try{
    const result=await adminApi<MHCCreated>("observer/mhc-sessions",{
     method:"POST",headers:{"X-CSRF-Token":csrf},
     body:JSON.stringify({
      label,marker,channel_secret:key,confirm_authorized:true,
      expected_observers:targets.split(",").map(x=>x.trim()).filter(Boolean),
+     public_scope_names:publicNames,
     }),
    });
    if(result.marker!==marker||!result.id||result.status!=="listening")throw Error("Ungültige Bestätigung für MHC-Testsitzung.");
@@ -216,13 +219,15 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
   <form className="admin-form mhc-start-form" onSubmit={e=>void start(e)} autoComplete="off">
    <label>Testbezeichnung<input maxLength={120} required value={label} onChange={e=>setLabel(e.target.value)}/></label>
    <label>Ziel-Observer (kommagetrennt)<input required maxLength={2048} value={targets} onChange={e=>setTargets(e.target.value)} placeholder="HE-Observer-1, HE-Observer-2"/></label>
+   <label>Öffentliche MeshCore-Regionsnamen (optional, kommagetrennt)<input maxLength={2048} value={scopeNames} onChange={e=>setScopeNames(e.target.value)} placeholder="#HE, #DE"/></label>
+   <p className="caption">Nur ausdrücklich freigegebene öffentliche Namen, maximal 64. Groß-/Kleinschreibung ist relevant. Keine privaten Regionsschlüssel, kein automatisches Durchsuchen fremder Kanäle. Der paketabhängige 16-Bit-Abgleich erfolgt nur für authentifizierte Testempfänge; Treffer sind Namenskandidaten, kein Durchleitungsnachweis.</p>
    <label>Geheimnis des eigenen Testkanals (32 Hexzeichen bei üblichen Companion-Kanälen; 64 bei 256-Bit-Sonderkanälen)
     <input type="password" aria-label="Eigenes MHC-Testkanalgeheimnis" autoComplete="off"
      minLength={32} maxLength={64} pattern="(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})" required
      value={secret} onChange={e=>setSecret(e.target.value)}/>
    </label>
    <label className="mhc-confirm"><input type="checkbox" checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
-    Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten berechtigt und starte den Test ausdrücklich.
+    Ich verwalte diesen Testkanal, bin zur Prüfung seiner Nachrichten und gegebenenfalls der eingegebenen öffentlichen Regionsnamen berechtigt und starte den Test ausdrücklich.
    </label>
    <button type="submit" className="primary" disabled={busy||proofPhase!=="ready"||!authorized||(secret.length!==32&&secret.length!==64)||!targets.trim()}>Autorisierte MHC-Testsitzung starten</button>
   </form>
@@ -257,7 +262,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    {historyTruncated&&<p className="caption" role="status">Weitere ältere Testsitzungen vorhanden. Die aktuelle Seite enthält maximal 30 vollständig ausgewertete Testberichte.</p>}
    {historyTruncated&&<button type="button" disabled={busy} onClick={()=>void loadOlder()}>Ältere MHC-Tests laden</button>}
    {historyExpanded&&<button type="button" disabled={busy} onClick={()=>void refresh()}>Zur neuesten MHC-Testübersicht</button>}
-   <div className="table-wrap"><table className="mhc-history-table" aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppe</th><th>Observer-Nachweise</th><th>Pfadbelege</th><th>Aktion</th></tr></thead>
+   <div className="table-wrap"><table className="mhc-history-table" aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppe</th><th>Observer-Nachweise</th><th>Pfadbelege</th><th>Scope-Belege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td>{item.label}</td>
     <td>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</td>
     <td>{item.status==="listening"?"Testkanal wird geprüft":item.status==="stopped"?"Manuell abgebrochen":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</td>
@@ -270,6 +275,9 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</td>
     <td>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</td>
+    <td>{item.scopes?.length?<>
+     {item.scopes.map((scope,index)=><p key={index}>{scope.observer_id}: {mhcScopeLabels[scope.state]}{scope.names.length?" · "+scope.names.join(", "):""} · {scope.receipts} Empfang/Empfänge</p>)}
+     {item.scopes_truncated&&<p className="caption">Weitere Scope-Gruppen vorhanden; nur 50 angezeigt.</p>}</>:item.scopes===undefined?"Nicht im Bericht enthalten":"Keine Scope-Empfangsbelege"}</td>
     <td className="mhc-history-actions"><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>} {item.status==="listening"&&item.receipts===0&&<button type="button" disabled={busy} onClick={()=>prepareReplacement(item)} aria-label="Ersatztest mit neuer Zielgruppe vorbereiten">Ersatztest vorbereiten</button>}</td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>

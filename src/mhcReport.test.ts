@@ -12,9 +12,12 @@ describe("Autorisierter MHC-CSV-Export",()=>{
     {observer_id:"B",receipts:0,status:"not_observed"},
    ],
    paths:[{path:["aa","bb"],receipts:2,observers:2}],
+   scopes:[{observer_id:"A",receipts:2,state:"ambiguous",names:["#HE","#he"]}],scopes_truncated:false,
   });
   expect(text).toContain('"\'=HYPERLINK(""https://invalid"")"');
   expect(text).toContain("aa → bb");
+  expect(text).toContain("#HE, #he");
+  expect(text).toContain("16-Bit-Abgleich");
   expect(text).toContain("kein gesicherter Funkweg");
   expect(text).not.toContain("channel_secret");
   expect(text).not.toContain("decrypted_text");

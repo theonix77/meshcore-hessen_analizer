@@ -25,6 +25,7 @@ type mhcActiveSession struct{
  marker string
  secret []byte
  expires time.Time
+ publicScopes []mhcPublicScope
 }
 type mhcMatcher struct{
  mu sync.Mutex
@@ -58,11 +59,13 @@ func mhcChannelHashKey(secret []byte)[]byte{
  }
  return secret
 }
-func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,now time.Time)error{
+func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,now time.Time,publicNames ...string)error{
  if m==nil||id==0||!mhcMarkerPattern.MatchString(code)||!validMHCSecret(secret)||
   !expires.After(now)||expires.After(now.Add(mhcSessionLifetime+time.Second))||!expires.After(time.Now()){
   return errors.New("ungültige oder abgelaufene Testkanal-Sitzung")
  }
+ scopes,err:=prepareMHCPublicScopes(publicNames)
+ if err!=nil{return err}
  m.mu.Lock()
  defer m.mu.Unlock()
  m.clearExpiredLocked(now)
@@ -70,7 +73,7 @@ func (m *mhcMatcher) add(id uint64,code string,secret []byte,expires time.Time,n
  if len(m.active)>=mhcMaxActive{return errors.New("maximal vier aktive Testkanalsitzungen")}
  for _,s:=range m.active{if s.marker==code{return errors.New("Testkennung bereits aktiv")}}
  clone:=append([]byte(nil),secret...)
- m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires}
+ m.active[id]=&mhcActiveSession{id:id,marker:code,secret:clone,expires:expires,publicScopes:scopes}
  // The expiry timer wipes the key even if no MQTT packet, admin poll or
  // subsequent request ever touches the matcher again. No extra service.
  time.AfterFunc(time.Until(expires),func(){
@@ -194,14 +197,22 @@ func mhcGroupTextMatches(raw []byte,meta packetMetadata,secret []byte,marker str
  for i:=range plain{plain[i]=0}
  return ok
 }
-func (m *mhcMatcher) matchingSessions(raw []byte,meta packetMetadata,now time.Time)[]uint64{
+func (m *mhcMatcher) matchingSessionScopes(raw []byte,meta packetMetadata,now time.Time)[]mhcScopeMatch{
  if m==nil||meta.Version!=0||meta.PacketType!=5{return nil}
  m.mu.Lock()
  defer m.mu.Unlock()
  m.clearExpiredLocked(now)
- matches:=[]uint64{}
+ matches:=[]mhcScopeMatch{}
  for id,s:=range m.active{
-  if mhcGroupTextMatches(raw,meta,s.secret,s.marker,now){matches=append(matches,id)}
+  if mhcGroupTextMatches(raw,meta,s.secret,s.marker,now){
+   matches=append(matches,mhcScopeMatch{ID:id,Evidence:recognizeMHCPublicScope(raw,meta,s.publicScopes)})
+  }
  }
  return matches
+}
+func (m *mhcMatcher) matchingSessions(raw []byte,meta packetMetadata,now time.Time)[]uint64{
+ matches:=m.matchingSessionScopes(raw,meta,now)
+ ids:=make([]uint64,0,len(matches))
+ for _,match:=range matches{ids=append(ids,match.ID)}
+ return ids
 }
