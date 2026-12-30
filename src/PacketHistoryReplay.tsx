@@ -13,7 +13,7 @@ const routes = ["Transport-Flood","Flood","Direct","Transport-Direct"];
 function timestamp(value:unknown):number|undefined {
   if(typeof value!=="string") return undefined;
   const time=Date.parse(value);
-  return Number.isFinite(time)?time:undefined;
+  return Number.isFinite(time)&&time>=0&&time<=Date.now()?time:undefined;
 }
 const finite = (value:unknown,min:number,max:number) =>
   typeof value==="number" && Number.isFinite(value) && value>=min && value<=max ? value : undefined;
@@ -48,7 +48,9 @@ export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayE
     const route=Number.isInteger(row.route_type)?routes[row.route_type!]:undefined;
     const receiptId=typeof row.id==="string"&&/^[1-9][0-9]{0,19}$/.test(row.id)&&
       (row.id.length<20||row.id<="18446744073709551615")?row.id:undefined;
-    return [{time,kind,origin:row.observer_id.slice(0,128)+(row.region?" · "+row.region.slice(0,32):""),
+    const origin=typeof row.observer_id==="string"&&row.observer_id?row.observer_id.slice(0,128):"Observer unbekannt";
+    const region=typeof row.region==="string"&&row.region?" · "+row.region.slice(0,32):"";
+    return [{time,kind,origin:origin+region,
       timeBasis:"Server-Empfangszeit",route,receiptId,hashes:pathHashes(row.path_hashes,row.hash_size),
       snr:finite(row.snr,-32,31.75),rssi:finite(row.rssi,-128,127)}];
   });
@@ -111,7 +113,7 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt}:{
       <button type="button" disabled={!count} onClick={snapshot}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
       {attempted&&<button type="button" onClick={()=>{setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
     </div>
-    {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer Zeitangabe in der Momentaufnahme.</p>}
+    {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer historischer Zeitangabe in der Momentaufnahme.</p>}
     {group&&<>
       <p className="caption">{total} Ereignisse an {groups.length} Zeitpunkten · eingefrorener Datenstand. Zeitabstände folgen den gespeicherten Zeitangaben; kurze Abstände lassen sich einzeln anwählen.</p>
       <div className="actions">
