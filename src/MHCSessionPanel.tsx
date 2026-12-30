@@ -271,7 +271,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
       {score.percent===null?" · noch nicht abschließend bestimmbar":" · "+score.percent+" %"}
       {score.cancelled?" · manuell abgebrochen":score.interrupted?" · Test unterbrochen":score.provisional?" · laufende Messung":""}
     </span>})()}</div></td>
-    <td data-label="Empfangsbelege"><div>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
+    <td data-label="Belege"><div>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
      :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}<div className="mhc-scope-evidence"><strong>Scope-Belege</strong>{item.scopes?.length?<>
      {item.scopes.map((scope,index)=><p key={index}>{scope.observer_id}: {mhcScopeLabels[scope.state]}{scope.names.length?" · "+scope.names.join(", "):""} · {scope.receipts} Empfang/Empfänge</p>)}
