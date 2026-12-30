@@ -91,14 +91,14 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   const posts:string[]=[];
   page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
   await page.goto("/#Paketmonitor");
-  const base=Date.now()-20000;
+  const base=Date.now()-180000;
   const event=(ms:number,hash:string)=>({at:new Date(base+ms).toISOString(),type:"Empfang",source:"Lokaler Companion",
     detail:"PRIVATE_MARKER",snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:1,hashes:[hash],scopes:[],payloadBytes:0}});
   const replay=page.getByRole("region",{name:"Lokale historische Paketwiedergabe"});
   await expect(replay.getByRole("button",{name:/Momentaufnahme übernehmen/})).toBeDisabled();
   await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
     name:"packet-replay.json",mimeType:"application/json",
-    buffer:Buffer.from(JSON.stringify({version:1,events:[event(10000,"bb"),event(0,"aa"),event(10000,"cc")]}))
+    buffer:Buffer.from(JSON.stringify({version:1,events:[event(120000,"bb"),event(0,"aa"),event(120000,"cc")]}))
   });
   await expect(replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"})).toBeEnabled();
   await replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"}).click();
@@ -421,6 +421,7 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await expect(replayTable).toContainText("observer-hessen");
   await expect(replayTable).toContainText("Server-Empfangszeit");
   await expect(replayTable).not.toContainText("mqtt-secret");
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #1"})).toBeVisible();
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
