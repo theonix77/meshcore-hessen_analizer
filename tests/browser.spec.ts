@@ -130,6 +130,18 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   await replay.getByRole("button",{name:"Wiedergabe pausieren"}).click();
   await replay.getByRole("button",{name:"Wiedergabe leeren"}).click();
   await expect(table).toHaveCount(0);
+  await page.getByRole("button",{name:"Anzeige anhalten"}).click();
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({name:"pause-history.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,events:[event(130000,"dd")]}))});
+  await expect(replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"})).toBeEnabled();
+  await replay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"}).click();
+  await expect(table).toContainText("dd");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table.getByText("Nicht im aktuellen Filter/Puffer")).toBeVisible();
+  await page.getByRole("button",{name:"Anzeige fortsetzen"}).click();
+  await expect(replay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"})).toBeEnabled();
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toBeVisible();
+  await replay.getByLabel("Wiedergabetempo").selectOption("0.25");
+  await expect(replay.getByLabel("Wiedergabetempo")).toHaveValue("0.25");
   expect(posts).toEqual([]);
 });
 
@@ -387,6 +399,8 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
 });
 
 test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page},info)=>{
+  let pausedStream:{send(message:string):void}|undefined;
+  await page.routeWebSocket("**/api/admin/observer/stream*",ws=>{pausedStream=ws;});
   let saved: Record<string,unknown>|undefined;
   const integrationConfig={smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
     mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
@@ -438,6 +452,18 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
   await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await expect.poll(()=>Boolean(pausedStream)).toBe(true);
+  await page.getByRole("button",{name:"Liveanzeige pausieren"}).click();
+  await expect(page.getByRole("region",{name:"Observer-Echtzeitstatus"})).toContainText("Liveanzeige pausiert");
+  const pausedFrame=JSON.stringify({kind:"observation",id:"2",observer_id:"observer-pause",region:"HE",received_at:new Date(Date.now()-2000).toISOString(),packet_fingerprint:"aabbccddeeff0022",packet_type:9,route_type:1,hash_size:1,path_hashes:["dd"],snr:-4.25,rssi:-88,raw_bytes:24});
+  pausedStream!.send(pausedFrame);pausedStream!.send(pausedFrame);
+  await observerReplay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"}).click();
+  await expect(replayTable).toContainText("observer-pause");
+  await expect(replayTable.locator("tbody tr")).toHaveCount(1);
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #2"})).toBeVisible();
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("observer-pause");
+  await page.getByRole("button",{name:"Liveanzeige fortsetzen"}).click();
+  await expect(observerReplay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"})).toBeEnabled();
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
