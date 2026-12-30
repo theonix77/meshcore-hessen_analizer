@@ -87,6 +87,40 @@ test("Monitor lässt sich ohne Node pausieren und fortsetzen", async ({ page }) 
   await page.getByRole("button", { name: "Anzeige fortsetzen" }).click();
   await expect(page.getByRole("button", { name: "Anzeige anhalten" })).toBeVisible();
 });
+test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr", async ({page})=>{
+  const posts:string[]=[];
+  page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+  await page.goto("/#Paketmonitor");
+  const base=Date.now()-20000;
+  const event=(ms:number,hash:string)=>({at:new Date(base+ms).toISOString(),type:"Empfang",source:"Lokaler Companion",
+    detail:"PRIVATE_MARKER",snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:1,hashes:[hash],scopes:[],payloadBytes:0}});
+  const replay=page.getByRole("region",{name:"Lokale historische Paketwiedergabe"});
+  await expect(replay.getByRole("button",{name:/Momentaufnahme übernehmen/})).toBeDisabled();
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+    name:"packet-replay.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({version:1,events:[event(10000,"bb"),event(0,"aa"),event(10000,"cc")]}))
+  });
+  await expect(replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"})).toBeEnabled();
+  await replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"}).click();
+  const table=replay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+  await expect(table).toContainText("Import (nicht live verifiziert)");
+  await expect(table).toContainText("aa");
+  await expect(table).not.toContainText("PRIVATE_MARKER");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await replay.getByRole("button",{name:"Nächster Zeitpunkt"}).click();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(table).toContainText("bb");
+  await expect(table).toContainText("cc");
+  await replay.getByRole("button",{name:"Vorheriger Zeitpunkt"}).click();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await replay.getByLabel("Wiedergabetempo").selectOption("8");
+  await replay.getByRole("button",{name:"Wiedergabe starten"}).click();
+  await replay.getByRole("button",{name:"Wiedergabe pausieren"}).click();
+  await replay.getByRole("button",{name:"Wiedergabe leeren"}).click();
+  await expect(table).toHaveCount(0);
+  expect(posts).toEqual([]);
+});
+
 test("Hell ist Standard, Dunkel wird unabhängig vom Systemwunsch gespeichert", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
@@ -104,6 +138,7 @@ test("Administration ist ohne freigegebene Sitzung nur ein Anmeldeformular", asy
   await expect(page.getByRole("heading", { name: "Administrationszugang" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Code anfordern" })).toBeVisible();
   await expect(page.getByText("Administratorkonten (nur Ansicht)")).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Interne historische Observer-Wiedergabe"})).toHaveCount(0);
 });
 
 test("API-Pfade folgen dem Vite-Basispfad", async ({ page }) => {
@@ -380,6 +415,12 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByRole("button",{name:"MQTT & Observer"}).click();
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).toContainText("observer-hessen");
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("mqtt-secret");
+  const observerReplay=page.getByRole("region",{name:"Interne historische Observer-Wiedergabe"});
+  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (1)"}).click();
+  const replayTable=observerReplay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+  await expect(replayTable).toContainText("observer-hessen");
+  await expect(replayTable).toContainText("Server-Empfangszeit");
+  await expect(replayTable).not.toContainText("mqtt-secret");
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
