@@ -24,6 +24,8 @@ it("plays actual recorded times in order and includes simultaneous receipts",()=
 });
 it("preserves imported origin and drops invalid time without fabricating a timestamp",()=>{
  const entries=localReplayEntries([{...event("bad",0),at:"invalid"},
+ {...event("future",0),at:new Date(Date.now()+3600000).toISOString()},
+ {...event("negative",0),at:"1969-12-31T23:59:59Z"},
  {...event("import",100),source:"Lokale Aufzeichnung (nicht live verifiziert)",provenance:"local",timeBasis:"recorded"}]);
  expect(entries).toHaveLength(1);
  expect(entries[0]).toMatchObject({time:base+100,origin:"Import (nicht live verifiziert)",timeBasis:"Aufzeichnungszeit"});
