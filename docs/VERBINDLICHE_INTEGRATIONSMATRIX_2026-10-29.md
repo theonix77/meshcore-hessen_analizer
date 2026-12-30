@@ -301,3 +301,10 @@ MariaDB-Migration 024 (`observer_evidence_catalog`) ergänzt die drei ausdrückl
 | MHC – öffentlicher Scope-Kandidatenabgleich | `observer_mhc_scopes.go`, Migration 025, Authentifizierungs-/Empfangspipeline, geschützte Historie, CSV, case-sensitive Selbstberichte | Nur ausdrücklich freigegebene öffentliche Kandidaten beim authentifizierten eigenen Testpaket; 16-Bit-Kollisionen und historische Lücken getrennt, kein Nachweis globaler Repeaterkonfiguration |
 
 Die vier Abläufe sind im [Gesamttest 52857068046](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52857068046) auf `48adecc2` technisch geprüft; die mobilen MHC-Belegkarten werden anschließend gesondert gerendert. [Restlücken](RESTLUECKEN_R1.md), [Prüfprotokoll](TESTS.md). Die nicht freigegebenen Funktionen und tatsächlichen externen Abnahmen bleiben davon getrennt.
+
+
+### 30.12.2026 – aktueller gemeinsamer technischer Prüfstand
+
+Die vier vorangegangenen Ergänzungen wurden gemeinsam im Quellcommit `d8adf13009b4c22315d2a3464755fb69c06d7a6b` über den [R1-Gesamttest](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52860274719) geprüft: 431/431 Unit-Tests, 190/190 Playwright-Tests, 4/4 Compose-TLS-Browsertests, Go-Race/Vet/govulncheck, Build, npm-Audit und Backup/Restore von 19 Tabellen (Schema 25) erfolgreich. [Designlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52860274619) mit 139 gerenderten Bildern, darunter [16 gezielt visuell geprüfte Bilder](images/design-20261230-final/README.md) nach Layoutkorrekturen. [Aktuelle Restgrenzen](RESTLUECKEN_R1.md) und [Testprotokoll](TESTS.md) gelten ergänzend; keine vollständige Originalablaufparität, reale Hardwareabnahme oder Betreiberfreigabe behauptet.
+
+[Paketworkflow](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52860274615) und [fünf geprüfte Installationsarchive](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52860274615/artifacts/18286912282) für denselben Quellstand erfolgreich, keine Produktivinstallation.
