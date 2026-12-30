@@ -61,6 +61,12 @@ export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayE
       snr:finite(row.snr,-32,31.75),rssi:finite(row.rssi,-128,127)}];
   });
 }
+export type PausedObserverReplay={entries:ReplayEntry[];truncated:boolean};
+export function appendPausedObserverEntry(buffer:PausedObserverReplay,entry:ReplayEntry):PausedObserverReplay {
+  if(!entry.receiptId||buffer.entries.some(old=>old.receiptId===entry.receiptId))return buffer;
+  const entries=[...buffer.entries,entry];
+  return {entries:entries.slice(-LIMIT),truncated:buffer.truncated||entries.length>LIMIT};
+}
 export function groupReplayEntries(entries:readonly ReplayEntry[]):ReplayGroup[] {
   const groups:ReplayGroup[]=[];
   for(const entry of entries.slice(0,LIMIT).filter(e=>Number.isFinite(e.time)).sort((a,b)=>a.time-b.time)){
