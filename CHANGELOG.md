@@ -33,3 +33,5 @@
 - Vier neue Unit-Regressionen, Browserprüfungen einschließlich beider Farbschemata sowie aktualisierte README und Restlückendokumentation. Der anschließende R1-Lauf auf `af711a72` und der Designworkflow waren erfolgreich; siehe TESTS.md.
 - Explizite Pause-Nachholung für lokale und zentrale Metadaten, zwei zusätzliche Zeitlupentempi. Getrennter zentraler Pausenpuffer mit exakter Empfangs-ID-Deduplizierung, sichtbarem Überlaufhinweis und Löschung bei Filter-/Ansichts-/Sitzungswechsel; keine zusätzliche Netzdatenerfassung.
 - Mobile Sichtprüfung: unleserliche Tabellenspalten durch responsive Belegkarten ersetzt, Zeitregler im vorhandenen Farbschema und Singularbeschriftungen korrigiert. Neun neue Aufnahmen anschließend einzeln geprüft und im README verlinkt. Keine vollständige Hardware-/Produktionsabnahme behauptet.
+
+- Der separate Paketlauf `52821841335` auf `af711a72` ist erfolgreich; alle fünf Installationsvarianten sind erstellt und die SHA-256-Prüfsummen bestätigt. Aktueller Download in der README; PR bleibt Draft.
