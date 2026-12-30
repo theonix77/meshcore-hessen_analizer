@@ -289,3 +289,15 @@ MariaDB-Migration 024 (`observer_evidence_catalog`) ergänzt die drei ausdrückl
 | Chronologische Paketwiedergabe, Pause-Nachholung, Zeitregler, Geschwindigkeiten | `PacketHistoryReplay.tsx` in `MonitorPanel.tsx` und dem geschützten `Admin.tsx`; bereits geladene lokale bzw. zentrale Empfangsmetadaten, `ObserverLiveStream.tsx` für begrenzte Pause-Nachholung, exakte Beleg-Detailwege; responsive mobile Karten und Desktop-Tabelle | Keine zusätzliche Erfassung, keine Rohpayload-Speicherung, keine unbelegte geografische Animation oder ungekürzte Historie. Kein Fremdcode aus GPL-/AGPL-Originalen. |
 
 [Quellvergleich und Restgrenzen](RESTLUECKEN_R1.md), [Tests](TESTS.md), [Aufnahmen](images/design-20261230-replay/README.md). Die übrigen ursprünglichen Integrations- und Abnahmegrenzen bleiben erhalten.
+
+
+## 30.12.2026 – weitere Originalabläufe
+
+| Referenz | Tatsächliche Integration | Grenzen |
+| --- | --- | --- |
+| CoreScope und liteScope – manueller Decoder | `ManualPacketDecoder.tsx` direkt im Paketmonitor; vorhandener MIT-Paketparser und Byteabschnittsadapter; Metadatenexport | Keine Rohdatenübertragung, private Dekodierung oder erfundener Empfang |
+| liteScope – Mindestzahl verschiedener Observer | `observer_ingest.go` und `Admin.tsx`: serverseitige vollständige Fingerabdruckzählung vor Cursor, synchroner Serienfilter | ±30 Sekunden, kein ungeprüfter WebSocket-Gesamtwert |
+| MHC – Aktivitäts-/geografische Ziele | `ObserverHealthTargets.tsx`, `ObserverGeoTargets.tsx`: ausdrücklich markierte aktive Zielgruppe und Kartenmitte ohne Standortfreigabe | Maximal zehn geladene Ziele, keine automatische Sendung, nur autorisierte Standorte |
+| MHC – öffentlicher Scope-Kandidatenabgleich | `observer_mhc_scopes.go`, Migration 025, Authentifizierungs-/Empfangspipeline, geschützte Historie, CSV, case-sensitive Selbstberichte | Nur ausdrücklich freigegebene öffentliche Kandidaten beim authentifizierten eigenen Testpaket; 16-Bit-Kollisionen und historische Lücken getrennt, kein Nachweis globaler Repeaterkonfiguration |
+
+Die vier Abläufe sind im [Gesamttest 52857068046](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52857068046) auf `48adecc2` technisch geprüft; die mobilen MHC-Belegkarten werden anschließend gesondert gerendert. [Restlücken](RESTLUECKEN_R1.md), [Prüfprotokoll](TESTS.md). Die nicht freigegebenen Funktionen und tatsächlichen externen Abnahmen bleiben davon getrennt.

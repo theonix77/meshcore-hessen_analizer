@@ -486,3 +486,19 @@ select[multiple] option { padding: 5px 8px; }
   .packet-history-replay tbody tr > td:last-child { border-bottom: 0; }
   .packet-history-replay tbody td button { width: 100%; white-space: normal; overflow-wrap: normal; }
 }
+
+/* MHC evidence: retain desktop table, use labelled readable cards on phones. */
+.mhc-history-table td > div { min-width: 0; overflow-wrap: anywhere; }
+.mhc-history-table td > div > p { margin: 0 0 5px; }
+.mhc-history-table td > div > p:last-child { margin-bottom: 0; }
+@media (max-width: 720px) {
+  .mhc-session-panel .table-wrap:has(.mhc-history-table) { overflow: visible; border: 0; }
+  .mhc-session-panel .mhc-history-table { display: block; min-width: 0; width: 100%; }
+  .mhc-session-panel .mhc-history-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .mhc-session-panel .mhc-history-table tbody { display: grid; gap: 10px; }
+  .mhc-session-panel .mhc-history-table tbody tr { display: grid; min-width: 0; padding: 4px 8px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--surface); }
+  .mhc-session-panel .mhc-history-table tbody tr td { display: grid; grid-template-columns: minmax(88px, 35%) minmax(0, 1fr); align-items: start; gap: 8px; min-width: 0; padding: 7px 0; border-bottom: 1px solid var(--outline); }
+  .mhc-session-panel .mhc-history-table tbody td::before { content: attr(data-label); color: var(--muted); font-weight: 650; overflow-wrap: anywhere; }
+  .mhc-session-panel .mhc-history-table tbody tr td:last-child { border-bottom: 0; }
+  .mhc-session-panel .mhc-history-actions button { width: 100%; white-space: normal; margin: 0 0 4px; }
+}

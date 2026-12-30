@@ -321,7 +321,7 @@ test("Fehlerhafte Netzwerk-API leert die zentrale Hashmatrix ohne Admin-Absturz"
  await expect(page.getByRole("article",{name:"Hashmatrix signaturgeprüfter öffentlicher ADVERT-Präfixe"})).toHaveCount(0);
 });
 
-test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrechung und Abbruch",async({page})=>{
+test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrechung und Abbruch",async({page},info)=>{
  await mockObserverAdmin(page);
  const fixture=(id:string,label:string,status:string,targetStatus:string)=>({
   id,label,starts_at:"2026-10-29T15:00:00Z",ends_at:"2026-10-29T15:10:00Z",
@@ -348,7 +348,14 @@ test("MHC-Integration unterscheidet vollständiges Negativfenster von Unterbrech
  await expect(table).toContainText("MQTT-Unterbrechung");
  await expect(table).toContainText("Manueller Abbruch");
  await expect(table).toContainText("Manuell abgebrochen");
- await expect(table.getByRole("row").filter({hasText:"Scope-Test"})).toContainText("Mehrdeutige Namenskandidaten · #HE, #he");
+ const scopeRow=table.getByRole("row").filter({hasText:"Scope-Test"});
+ await expect(scopeRow).toContainText("Mehrdeutige Namenskandidaten · #HE, #he");
+ expect(await scopeRow.evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await scopeRow.screenshot({path:`test-results/mhc-scope-history-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await scopeRow.screenshot({path:`test-results/mhc-scope-history-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  const complete=table.getByRole("row").filter({hasText:"Vollständiges Fenster"});
  await expect(complete).toContainText("0 %");
  await expect(complete).toContainText("kein Empfang im abgeschlossenen Testfenster");
@@ -743,7 +750,7 @@ test("Observer-Distanzvergleich nutzt vorhandene ADVERT-Punkte mit ausdrücklich
  await section.getByLabel("Entfernungsradius").selectOption("5");await expect(table).toHaveCount(0);
 });
 
-test("Geschützte Empfangsliste filtert verschiedene Observer serverseitig",async({page})=>{
+test("Geschützte Empfangsliste filtert verschiedene Observer serverseitig",async({page},info)=>{
  await mockObserverAdmin(page);
  await loginAsSyntheticAdmin(page);
  const table=page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"});
@@ -752,6 +759,11 @@ test("Geschützte Empfangsliste filtert verschiedene Observer serverseitig",asyn
  const req2=page.waitForRequest(r=>r.url().includes("/observer/observations?")&&new URL(r.url()).searchParams.get("min_observers")==="2");
  await filter.selectOption("2");await req2;
  await expect(table).toContainText("2 Observer");
+ const filterPanel=page.locator('[aria-label="Observer-Auswertung filtern"]');
+ await filterPanel.screenshot({path:`test-results/min-observers-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await filterPanel.screenshot({path:`test-results/min-observers-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  const req3=page.waitForRequest(r=>r.url().includes("/observer/observations?")&&new URL(r.url()).searchParams.get("min_observers")==="3");
  await filter.selectOption("3");await req3;
  await expect(table).toHaveCount(0);

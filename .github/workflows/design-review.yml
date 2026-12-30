@@ -59,6 +59,12 @@ jobs:
         run: |
           npx playwright test tests/observer-health-flow.spec.ts -g 'Geschützte zentrale Schnellsuche'
           cp test-results/zentrale-schnellsuche-*.png review-images/
+      - name: Manueller Decoder, Mehrfachbeobachtungsfilter und MHC-Scope-Historie
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'Manueller Paketdecoder arbeitet'
+          cp test-results/manual-decoder-*.png review-images/
+          npx playwright test tests/observer-summary.spec.ts -g 'MHC-Integration unterscheidet|Geschützte Empfangsliste filtert'
+          cp test-results/mhc-scope-history-*.png test-results/min-observers-*.png review-images/
       - name: Screenshot-Dateien
         run: find review-images -type f -name '*.png' -print
       - uses: actions/upload-artifact@v4

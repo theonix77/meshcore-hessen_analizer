@@ -1205,7 +1205,7 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  expect(posts).toEqual([]);
 });
 
-test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnung", async({page})=>{
+test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnung", async({page},info)=>{
   await page.goto("/#Paketmonitor");
   await page.getByText("Manuellen Paketdecoder öffnen",{exact:true}).click();
   const panel=page.getByRole("region",{name:"Manueller Paketdecoder"});
@@ -1218,6 +1218,11 @@ test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnun
   await expect(panel.getByLabel("Funkpaket als Hex-Bytes")).toHaveValue("");
   await expect(panel).not.toContainText("DE AD BE EF");
   await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.",{exact:false})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await panel.screenshot({path:`test-results/manual-decoder-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await panel.screenshot({path:`test-results/manual-decoder-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   const file=page.waitForEvent("download");
   await panel.getByRole("button",{name:"Manuelle Paketmetadaten als JSON exportieren"}).click();
   expect((await file).suggestedFilename()).toBe("meshcore-manuelle-paketmetadaten.json");
