@@ -1204,3 +1204,26 @@ test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten U
  await expect(page.locator(".mesh-trace-compare-1")).toHaveCount(0);
  expect(posts).toEqual([]);
 });
+
+test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnung", async({page})=>{
+  await page.goto("/#Paketmonitor");
+  await page.getByText("Manuellen Paketdecoder öffnen",{exact:true}).click();
+  const panel=page.getByRole("region",{name:"Manueller Paketdecoder"});
+  const sent:string[]=[];
+  page.on("request",r=>{if(/deadbeef/i.test((r.postData()??"").replace(/\s/g,""))||/deadbeef/i.test(r.url()))sent.push(r.url());});
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("14 34 12 00 00 42 AB CD EF 12 DE AD BE EF");
+  await panel.getByRole("button",{name:"Paket lokal dekodieren"}).click();
+  await expect(panel.getByRole("table",{name:"Byteabschnitte der manuellen Eingabe"})).toBeVisible();
+  await expect(panel.getByText("abcd → ef12",{exact:false})).toBeVisible();
+  await expect(panel.getByLabel("Funkpaket als Hex-Bytes")).toHaveValue("");
+  await expect(panel).not.toContainText("DE AD BE EF");
+  await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.",{exact:false})).toBeVisible();
+  const file=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Manuelle Paketmetadaten als JSON exportieren"}).click();
+  expect((await file).suggestedFilename()).toBe("meshcore-manuelle-paketmetadaten.json");
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("15 02 AA");
+  await panel.getByLabel("Funkpaket als Hex-Bytes").press("Control+Enter");
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(panel.getByRole("table")).toHaveCount(0);
+  expect(sent).toEqual([]);
+});

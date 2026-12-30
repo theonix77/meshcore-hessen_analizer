@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { decodeManualPacket } from "./manualPacketDecoder";
+
+describe("manueller Paketdecoder",()=>{
+  it("verwendet den bestehenden Parser und gibt nur öffentliche Angaben aus",()=>{
+    const result=decodeManualPacket("14 34 12 00 00 42 AB CD EF 12 DE AD BE EF");
+    expect(result).toMatchObject({source:"manual_unverified",frameBytes:14,packet:{
+      type:5,version:1,route:"Transport-Flood",scopes:[0x1234,0],width:2,hashes:["abcd","ef12"],payloadBytes:4
+    }});
+    expect(result.sections).toContainEqual({section:"payload",offset:10,length:4});
+    expect(JSON.stringify(result)).not.toMatch(/deadbeef|tracePathSnrs|advert|raw/i);
+  });
+  it("bezeichnet unbekannte Versionen nicht als dokumentierte Typen",()=>{
+    const result=decodeManualPacket("55 00 01");
+    expect(result.packet.version).toBe(2);
+    expect(result.documentedType).toBe(false);
+  });
+  it.each(["","0","0x150001","15 00","15 C0 01","15 02 AA","15 00 GG","15 00 "+"01".repeat(185)," ".repeat(2049)])("verwirft fehlerhafte Eingaben ohne Teilergebnis",input=>{
+    expect(()=>decodeManualPacket(input)).toThrow();
+  });
+});

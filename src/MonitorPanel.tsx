@@ -1,3 +1,4 @@
+import { ManualPacketDecoder } from "./ManualPacketDecoder";
 import { PacketHistoryReplay, localReplayEntries, localReplayKey, type ReplayEntry } from "./PacketHistoryReplay";
 import { safePacketSections } from "./litescopePacketSections";
 import { useEffect, useRef, useState } from "react";
@@ -63,6 +64,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
  return <article className="panel packet-monitor">
    <h2>Lokale Empfangsereignisse</h2>
    <p className="caption">Nur browserlokale Daten. Keine automatische Übertragung oder Nachrichtenauslese. Höchstens 1.000 Ereignisse im Arbeitsspeicher. Bei Trace ist SNR ausschließlich der am eigenen Node beobachtete Empfangspegel – kein bestätigter Hop-SNR-Wert.</p>
+   <ManualPacketDecoder/>
    <div className="actions">
      <button type="button" aria-pressed={paused!==null} onClick={togglePause}>
        {paused===null?"Anzeige anhalten":"Anzeige fortsetzen"}
