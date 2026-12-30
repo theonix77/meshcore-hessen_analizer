@@ -43,6 +43,10 @@ jobs:
         run: |
           npx playwright test tests/browser.spec.ts -g 'HopRadar-Wiedergabe folgt'
           cp test-results/trace-replay-*.png review-images/
+      - name: Historische lokale und geschützte Paketwiedergabe
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'Historische Paketwiedergabe übernimmt|MQTT und Observer werden nur nach Admin-Step-up'
+          cp test-results/packet-history-replay-*.png test-results/observer-history-replay-*.png review-images/
       - name: Routingdiagnose mit synthetischen Zielbelegen
         run: |
           npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Routingdiagnose führt'
