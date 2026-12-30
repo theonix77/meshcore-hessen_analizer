@@ -1,6 +1,6 @@
 import { expect,it } from "vitest";
 import type {LocalEvent} from "./node";
-import {groupReplayEntries,localReplayEntries,observerReplayEntries,replayGroupIndex} from "./PacketHistoryReplay";
+import {appendPausedObserverEntry,groupReplayEntries,localReplayEntries,observerReplayEntries,replayGroupIndex,type PausedObserverReplay} from "./PacketHistoryReplay";
 const base=Date.UTC(2026,0,1);
 const event=(id:string,offset:number):LocalEvent=>({
   id,at:new Date(base+offset).toISOString(),type:"Empfang",source:"Lokaler Companion",
@@ -45,4 +45,18 @@ it("uses central server receipt time and rejects malformed metadata without infe
  expect(entries[1].snr).toBeUndefined();
  expect(entries[1].rssi).toBeUndefined();
  expect(groupReplayEntries(entries)[0].entries).toHaveLength(2);
+});
+
+it("deduplicates paused central deliveries by receipt ID and explicitly marks buffer truncation",()=>{
+ let buffer:PausedObserverReplay={entries:[],truncated:false};
+ for(let i=1;i<=1001;i++){
+   const [entry]=observerReplayEntries([{id:String(i),received_at:new Date(base+i).toISOString(),
+     observer_id:"observer-test",region:"HE"}]);
+   buffer=appendPausedObserverEntry(buffer,entry);
+ }
+ expect(buffer.entries).toHaveLength(1000);
+ expect(buffer.truncated).toBe(true);
+ expect(buffer.entries[0].receiptId).toBe("2");
+ expect(appendPausedObserverEntry(buffer,buffer.entries[0])).toBe(buffer);
+ expect(appendPausedObserverEntry(buffer,{...buffer.entries[0],receiptId:undefined})).toBe(buffer);
 });
