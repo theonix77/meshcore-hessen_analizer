@@ -1,0 +1,134 @@
+import { useEffect, useState } from "react";
+import type { LocalEvent } from "./node";
+import { publicEventMetadata } from "./privacy";
+
+export type ReplayEntry = {
+  time: number; kind: string; origin: string; timeBasis: string;
+  route?: string; hashes?: string[]; snr?: number; rssi?: number;
+};
+export type ReplayGroup = {time:number; entries:ReplayEntry[]};
+const LIMIT = 1000;
+const routes = ["Transport-Flood","Flood","Direct","Transport-Direct"];
+function timestamp(value:unknown):number|undefined {
+  if(typeof value!=="string") return undefined;
+  const time=Date.parse(value);
+  return Number.isFinite(time)?time:undefined;
+}
+const finite = (value:unknown,min:number,max:number) =>
+  typeof value==="number" && Number.isFinite(value) && value>=min && value<=max ? value : undefined;
+function pathHashes(value:unknown,width:unknown):string[]|undefined {
+  if(typeof width!=="number"||!Number.isInteger(width)||width<1||width>3||
+    !Array.isArray(value)||value.length>63||value.length*width>64||
+    value.some(h=>typeof h!=="string"||h.length!==width*2||!/^[a-f0-9]+$/i.test(h)))return undefined;
+  return value.map(h=>h.toLowerCase());
+}
+export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
+  return events.slice(0,LIMIT).flatMap(e=>{
+    const time=timestamp(e.at);
+    if(time===undefined)return [];
+    const m=publicEventMetadata(e);
+    const origin=m.provenance==="imported"?"Import (nicht live verifiziert)":
+      m.provenance==="local"?"Lokaler Empfang":m.provenance==="derived"?"Abgeleitet":"Herkunft nicht verifiziert";
+    const timeBasis=m.timeBasis==="browser-receipt"?"Browser-Empfang":m.timeBasis==="recorded"?"Aufzeichnungszeit":"Zeitbasis unbekannt";
+    return [{time,kind:m.type,origin,timeBasis,route:m.packet?.route,
+      hashes:m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
+  });
+}
+type ObserverReplayRow = {
+  received_at:string; observer_id:string; region:string; packet_type?:number;
+  route_type?:number; hash_size?:number; path_hashes?:string[]; snr?:number; rssi?:number;
+};
+export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayEntry[] {
+  return rows.slice(0,LIMIT).flatMap(row=>{
+    const time=timestamp(row.received_at);
+    if(time===undefined)return [];
+    const kind=Number.isInteger(row.packet_type)&&row.packet_type!>=0&&row.packet_type!<=15?
+      "Pakettyp "+row.packet_type:"Pakettyp unbekannt";
+    const route=Number.isInteger(row.route_type)?routes[row.route_type!]:undefined;
+    return [{time,kind,origin:row.observer_id.slice(0,128)+(row.region?" · "+row.region.slice(0,32):""),
+      timeBasis:"Server-Empfangszeit",route,hashes:pathHashes(row.path_hashes,row.hash_size),
+      snr:finite(row.snr,-32,31.75),rssi:finite(row.rssi,-128,127)}];
+  });
+}
+export function groupReplayEntries(entries:readonly ReplayEntry[]):ReplayGroup[] {
+  const groups:ReplayGroup[]=[];
+  for(const entry of entries.slice(0,LIMIT).filter(e=>Number.isFinite(e.time)).sort((a,b)=>a.time-b.time)){
+    const last=groups[groups.length-1];
+    if(last?.time===entry.time)last.entries.push(entry);
+    else groups.push({time:entry.time,entries:[entry]});
+  }
+  return groups;
+}
+export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):number {
+  if(!groups.length)return -1;
+  const time=groups[0].time+Math.max(0,Number.isFinite(elapsed)?elapsed:0);
+  let low=0,high=groups.length-1;
+  while(low<high){
+    const mid=Math.ceil((low+high)/2);
+    if(groups[mid].time<=time)low=mid;
+    else high=mid-1;
+  }
+  return low;
+}
+export function PacketHistoryReplay({scope,count,capture}:{
+  scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];
+}) {
+  const [groups,setGroups]=useState<ReplayGroup[]>([]);
+  const [elapsed,setElapsed]=useState(0);
+  const [speed,setSpeed]=useState(1);
+  const [playing,setPlaying]=useState(false);
+  const [attempted,setAttempted]=useState(false);
+  const duration=groups.length?groups[groups.length-1].time-groups[0].time:0;
+  const index=replayGroupIndex(groups,elapsed);
+  const group=groups[index];
+  const total=groups.reduce((n,g)=>n+g.entries.length,0);
+  const reached=groups.slice(0,index+1).reduce((n,g)=>n+g.entries.length,0);
+  useEffect(()=>{
+    if(!playing||duration===0)return;
+    let last=performance.now();
+    const timer=window.setInterval(()=>{
+      const now=performance.now(),delta=now-last;last=now;
+      setElapsed(value=>Math.min(duration,value+delta*speed));
+    },100);
+    return ()=>window.clearInterval(timer);
+  },[playing,speed,duration]);
+  useEffect(()=>{if(playing&&elapsed>=duration)setPlaying(false);},[elapsed,duration,playing]);
+  function snapshot(){
+    setPlaying(false);setElapsed(0);setAttempted(true);
+    setGroups(groupReplayEntries(capture()));
+  }
+  function seek(target:number){
+    setPlaying(false);setElapsed(Math.min(duration,Math.max(0,target)));
+  }
+  const title=scope==="lokal"?"Lokale historische Paketwiedergabe":"Interne historische Observer-Wiedergabe";
+  return <section aria-label={title}>
+    <h3>{title}</h3>
+    <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal 1.000). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
+    <div className="actions">
+      <button type="button" disabled={!count} onClick={snapshot}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
+      {attempted&&<button type="button" onClick={()=>{setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
+    </div>
+    {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer Zeitangabe in der Momentaufnahme.</p>}
+    {group&&<>
+      <p className="caption">{total} Ereignisse an {groups.length} Zeitpunkten · eingefrorener Datenstand. Zeitabstände folgen den gespeicherten Zeitangaben; kurze Abstände lassen sich einzeln anwählen.</p>
+      <div className="actions">
+        <button type="button" disabled={!duration} onClick={()=>{if(playing)setPlaying(false);else{if(elapsed>=duration)setElapsed(0);setPlaying(true);}}}>{playing?"Wiedergabe pausieren":"Wiedergabe starten"}</button>
+        <button type="button" disabled={elapsed===0&&!playing} onClick={()=>seek(0)}>Zum Anfang</button>
+        <button type="button" disabled={index<=0} onClick={()=>seek(groups[index-1].time-groups[0].time)}>Vorheriger Zeitpunkt</button>
+        <button type="button" disabled={index>=groups.length-1} onClick={()=>seek(groups[index+1].time-groups[0].time)}>Nächster Zeitpunkt</button>
+        <label>Wiedergabetempo <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,2,4,8].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>
+      </div>
+      <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
+      <p>{new Date(groups[0].time+elapsed).toLocaleString("de-DE")} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
+      <div className="table-wrap"><table aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
+        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th></tr></thead>
+        <tbody>{group.entries.map((entry,i)=><tr key={i}>
+          <td>{new Date(entry.time).toLocaleString("de-DE")}<br/><small>{entry.timeBasis}</small></td>
+          <td>{entry.origin}</td><td>{entry.kind}{entry.route?" · "+entry.route:""}</td>
+          <td>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</td>
+          <td>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+  </section>;
+}
