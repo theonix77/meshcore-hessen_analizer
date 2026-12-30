@@ -1,3 +1,4 @@
+import { PacketHistoryReplay, localReplayEntries } from "./PacketHistoryReplay";
 import { safePacketSections } from "./litescopePacketSections";
 import { useEffect, useState } from "react";
 import { publicEventMetadata } from "./privacy";
@@ -107,6 +108,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
      <button type="button" onClick={()=>setFilters(defaultMonitorFilters)}>Alle Filter zurücksetzen</button>
    </div>
    <p role="status">{visible.length} sichtbar von {available.length} vorhandenen Ereignissen{paused?" (Anzeige eingefroren)":""}.</p>
+   <PacketHistoryReplay scope="lokal" count={visible.length} capture={()=>localReplayEntries(visible)}/>
    {available.length===0 ? <p className="empty">Noch keine Empfangsereignisse vorhanden. Verbinde einen lokalen Companion oder importiere eine Aufzeichnung.</p> :
      visible.length===0 ? <p className="empty">Keine Ereignisse entsprechen den ausgewählten Filtern. Du kannst alle Filter zurücksetzen.</p> : null}
    {visible.map(e=>{
