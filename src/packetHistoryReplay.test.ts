@@ -30,12 +30,14 @@ it("preserves imported origin and drops invalid time without fabricating a times
  expect(localReplayEntries(Array.from({length:1001},(_,i)=>event(String(i),i)))).toHaveLength(1000);
 });
 it("uses central server receipt time and rejects malformed metadata without inferring paths",()=>{
- const row={received_at:new Date(base).toISOString(),observer_id:"observer-test",region:"Hessen",
+ const row={id:"18446744073709551615",received_at:new Date(base).toISOString(),observer_id:"observer-test",region:"Hessen",
   packet_type:9,route_type:1,hash_size:2,path_hashes:["aabb"],snr:-5,rssi:-90};
  const entries=observerReplayEntries([row,{...row,received_at:"invalid"},
-  {...row,hash_size:2,path_hashes:["aa"],snr:999,rssi:NaN,route_type:40}]);
+  {...row,id:"18446744073709551616",hash_size:2,path_hashes:["aa"],snr:999,rssi:NaN,route_type:40}]);
  expect(entries).toHaveLength(2);
  expect(entries[0]).toMatchObject({time:base,timeBasis:"Server-Empfangszeit",kind:"Pakettyp 9",route:"Flood",hashes:["aabb"],snr:-5,rssi:-90});
+ expect(entries[0].receiptId).toBe("18446744073709551615");
+ expect(entries[1].receiptId).toBeUndefined();
  expect(entries[1].hashes).toBeUndefined();
  expect(entries[1].route).toBeUndefined();
  expect(entries[1].snr).toBeUndefined();
