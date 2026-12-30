@@ -30,4 +30,5 @@
 - Kontrollierter Repeater-Auswahlwert und ausdrücklich bestätigte Übernahme; R1-, Design- und Paketworkflow auf `3f0da6c8` erfolgreich.
 - Eigenständige chronologische Paketwiedergabe in Paketmonitor und geschützter Observer-Auswertung, aus den bereits geladenen Metadaten: eingefrorene Momentaufnahme, Zeitregler, Start/Pause, Schritte, Geschwindigkeit und gleichzeitig eingegangene Beobachtungen. Keine zusätzliche Datenerhebung oder Funkaktion.
 - Direkte Verknüpfung mit exakt vorhandenem lokalem Paketdetail beziehungsweise geschütztem zentralem Empfangsbeleg; keine falsche Identitätszuordnung.
-- Drei neue Unit-Regressionen, Browserprüfungen einschließlich beider Farbschemata sowie aktualisierte README und Restlückendokumentation. Aktueller Gesamttest und visuelle Endabnahme noch ausstehend.
+- Vier neue Unit-Regressionen, Browserprüfungen einschließlich beider Farbschemata sowie aktualisierte README und Restlückendokumentation. Aktueller Gesamttest und visuelle Endabnahme noch ausstehend.
+- Explizite Pause-Nachholung für lokale und zentrale Metadaten, zwei zusätzliche Zeitlupentempi. Getrennter zentraler Pausenpuffer mit exakter Empfangs-ID-Deduplizierung, sichtbarem Überlaufhinweis und Löschung bei Filter-/Ansichts-/Sitzungswechsel; keine zusätzliche Netzdatenerfassung.
