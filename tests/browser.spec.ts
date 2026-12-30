@@ -87,7 +87,7 @@ test("Monitor lässt sich ohne Node pausieren und fortsetzen", async ({ page }) 
   await page.getByRole("button", { name: "Anzeige fortsetzen" }).click();
   await expect(page.getByRole("button", { name: "Anzeige anhalten" })).toBeVisible();
 });
-test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr", async ({page})=>{
+test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr", async ({page},info)=>{
   const posts:string[]=[];
   page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
   await page.goto("/#Paketmonitor");
@@ -111,6 +111,10 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   await expect(table.locator("tbody tr")).toHaveCount(2);
   await expect(table).toContainText("bb");
   await expect(table).toContainText("cc");
+  await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await replay.getByRole("button",{name:"Vorheriger Zeitpunkt"}).click();
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await replay.getByLabel("Wiedergabetempo").selectOption("8");
@@ -374,7 +378,7 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
   await page.screenshot({path:`test-results/backup-manifest-${info.project.name}.png`,fullPage:true});
 });
 
-test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page})=>{
+test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page},info)=>{
   let saved: Record<string,unknown>|undefined;
   const integrationConfig={smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
     mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
@@ -422,6 +426,10 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await expect(replayTable).toContainText("Server-Empfangszeit");
   await expect(replayTable).not.toContainText("mqtt-secret");
   await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #1"})).toBeVisible();
+  await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
