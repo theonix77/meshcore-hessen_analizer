@@ -81,9 +81,10 @@ export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):n
   }
   return low;
 }
-export function PacketHistoryReplay({scope,count,capture,onOpenReceipt,onOpenLocal,canOpenLocal}:{
+export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,onOpenLocal,canOpenLocal}:{
   scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
   onOpenLocal?:(key:string)=>void;canOpenLocal?:(key:string)=>boolean;
+  catchup?:{entries:readonly ReplayEntry[];notice:string};
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
@@ -105,9 +106,9 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt,onOpenLoc
     return ()=>window.clearInterval(timer);
   },[playing,speed,duration]);
   useEffect(()=>{if(playing&&elapsed>=duration)setPlaying(false);},[elapsed,duration,playing]);
-  function snapshot(){
+  function snapshot(entries:readonly ReplayEntry[]){
     setPlaying(false);setElapsed(0);setAttempted(true);
-    setGroups(groupReplayEntries(capture()));
+    setGroups(groupReplayEntries(entries));
   }
   function seek(target:number){
     setPlaying(false);setElapsed(Math.min(duration,Math.max(0,target)));
@@ -117,9 +118,11 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt,onOpenLoc
     <h3>{title}</h3>
     <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal 1.000). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
     <div className="actions">
-      <button type="button" disabled={!count} onClick={snapshot}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
+      <button type="button" disabled={!count} onClick={()=>snapshot(capture())}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
+      {catchup&&<button type="button" disabled={!catchup.entries.length} onClick={()=>snapshot(catchup.entries)}>Pausen-Ereignisse übernehmen ({catchup.entries.length})</button>}
       {attempted&&<button type="button" onClick={()=>{setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
     </div>
+    {catchup&&<p className="caption">{catchup.notice}</p>}
     {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer historischer Zeitangabe in der Momentaufnahme.</p>}
     {group&&<>
       <p className="caption">{total} Ereignisse an {groups.length} Zeitpunkten · eingefrorener Datenstand. Zeitabstände folgen den gespeicherten Zeitangaben; kurze Abstände lassen sich einzeln anwählen.</p>
@@ -128,7 +131,7 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt,onOpenLoc
         <button type="button" disabled={elapsed===0&&!playing} onClick={()=>seek(0)}>Zum Anfang</button>
         <button type="button" disabled={index<=0} onClick={()=>seek(groups[index-1].time-groups[0].time)}>Vorheriger Zeitpunkt</button>
         <button type="button" disabled={index>=groups.length-1} onClick={()=>seek(groups[index+1].time-groups[0].time)}>Nächster Zeitpunkt</button>
-        <label>Wiedergabetempo <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[1,2,4,8].map(n=><option key={n} value={n}>{n}×</option>)}</select></label>
+        <label>Wiedergabetempo <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[0.25,0.5,1,2,4,8].map(n=><option key={n} value={n}>{n.toLocaleString("de-DE")}×</option>)}</select></label>
       </div>
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
       <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
