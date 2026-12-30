@@ -262,7 +262,7 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
    {historyTruncated&&<p className="caption" role="status">Weitere ältere Testsitzungen vorhanden. Die aktuelle Seite enthält maximal 30 vollständig ausgewertete Testberichte.</p>}
    {historyTruncated&&<button type="button" disabled={busy} onClick={()=>void loadOlder()}>Ältere MHC-Tests laden</button>}
    {historyExpanded&&<button type="button" disabled={busy} onClick={()=>void refresh()}>Zur neuesten MHC-Testübersicht</button>}
-   <div className="table-wrap"><table className="mhc-history-table" aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppe</th><th>Observer-Nachweise</th><th>Pfadbelege</th><th>Scope-Belege</th><th>Aktion</th></tr></thead>
+   <div className="table-wrap"><table className="mhc-history-table" aria-label="MHC-Testsitzungen"><thead><tr><th>Test</th><th>Zeitraum</th><th>Status</th><th>MQTT-Empfänge</th><th>Zielgruppe</th><th>Observer- und Scope-Belege</th><th>Pfadbelege</th><th>Aktion</th></tr></thead>
    <tbody>{items.map(item=><tr key={item.id}><td data-label="Test"><div>{item.label}</div></td>
     <td data-label="Zeitraum"><div>{new Date(item.starts_at).toLocaleString("de-DE")} – {new Date(item.ends_at).toLocaleString("de-DE")}</div></td>
     <td data-label="Status"><div>{item.status==="listening"?"Testkanal wird geprüft":item.status==="stopped"?"Manuell abgebrochen":item.status==="interrupted"?"Unterbrochen (z. B. Serverneustart)":"Abgeschlossen"}</div></td>
@@ -271,13 +271,13 @@ export function MHCSessionPanel({csrf,node,demo=false}:{csrf:string;node?:NodeCl
       {score.percent===null?" · noch nicht abschließend bestimmbar":" · "+score.percent+" %"}
       {score.cancelled?" · manuell abgebrochen":score.interrupted?" · Test unterbrochen":score.provisional?" · laufende Messung":""}
     </span>})()}</div></td>
-    <td data-label="Observer-Nachweise"><div>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
+    <td data-label="Empfangsbelege"><div>{item.observers.map(o=><p key={o.observer_id}>{o.observer_id}: {o.status==="observed"
      ?o.receipts+" tatsächliche(r) Empfang/Empfänge"+(o.average_rssi!==undefined?" · RSSI "+o.average_rssi.toFixed(1)+" dBm":"")+(o.average_snr!==undefined?" · SNR "+o.average_snr.toFixed(1)+" dB":"")
-     :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}</div></td>
-    <td data-label="Pfadbelege"><div>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</div></td>
-    <td data-label="Scope-Belege"><div>{item.scopes?.length?<>
+     :o.status==="pending"?"Test läuft; noch kein Empfang":o.status==="undetermined"?"Nicht bestimmbar (abgebrochener oder unterbrochener Test)":"kein Empfang im abgeschlossenen Testfenster"}</p>)}<div className="mhc-scope-evidence"><strong>Scope-Belege</strong>{item.scopes?.length?<>
      {item.scopes.map((scope,index)=><p key={index}>{scope.observer_id}: {mhcScopeLabels[scope.state]}{scope.names.length?" · "+scope.names.join(", "):""} · {scope.receipts} Empfang/Empfänge</p>)}
-     {item.scopes_truncated&&<p className="caption">Weitere Scope-Gruppen vorhanden; nur 50 angezeigt.</p>}</>:item.scopes===undefined?"Nicht im Bericht enthalten":"Keine Scope-Empfangsbelege"}</div></td>
+     {item.scopes_truncated&&<p className="caption">Weitere Scope-Gruppen vorhanden; nur 50 angezeigt.</p>}</>:<p>{item.scopes===undefined?"Nicht im Bericht enthalten":"Keine Scope-Empfangsbelege"}</p>}</div></div></td>
+    <td data-label="Pfadbelege"><div>{item.paths.length?<>{item.paths.map((e,i)=><p key={i}>{e.path.join(" → ")}: {e.receipts} Empfang/Empfänge von {e.observers} Observern</p>)}{item.paths_truncated&&<p className="caption">Weitere Pfadgruppen vorhanden; nur 50 angezeigt.</p>}</>:"Kein öffentlicher Pfadbeleg"}</div></td>
+
     <td data-label="Aktion" className="mhc-history-actions"><div><button type="button" onClick={()=>downloadReport(item)}>CSV</button> {item.status==="listening"&&<button type="button" disabled={busy} onClick={()=>void stop(item.id)}>Stoppen</button>} {item.status==="listening"&&item.receipts===0&&<button type="button" disabled={busy} onClick={()=>prepareReplacement(item)} aria-label="Ersatztest mit neuer Zielgruppe vorbereiten">Ersatztest vorbereiten</button>}</div></td>
    </tr>)}</tbody></table></div>
    <p className="caption">Nur der Empfang am jeweiligen Observer ist nachgewiesen. Keine automatische Bestätigung einer konkreten Funkstrecke, eines Absenders oder einer erfolgreichen Zustellung.</p>

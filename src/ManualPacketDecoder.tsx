@@ -18,7 +18,7 @@ export function ManualPacketDecoder() {
   const meaning = result && payloadTypeMeaning(result.packet.type, result.packet.version);
   return <details className="panel" onToggle={e=>{if(!e.currentTarget.open) clear();}}>
     <summary>Manuellen Paketdecoder öffnen</summary>
-    <section aria-label="Manueller Paketdecoder">
+    <section className="manual-packet-decoder" aria-label="Manueller Paketdecoder">
       <h3>Manueller Paketdecoder</h3>
       <p className="caption">Ein berechtigt vorliegendes MeshCore-Funkpaket (kein Companion-USB-Rahmen) als Hex-Bytes eingeben. Nur Header, Routingpfad und Byteabschnitte werden lokal ausgewertet. Das Paket wird weder an den Server gesendet noch als Empfang aufgezeichnet. Private Nutzdaten, Schlüssel und Koordinaten werden nicht ausgegeben.</p>
       <label>Funkpaket als Hex-Bytes<textarea rows={4} value={input} spellCheck={false} autoComplete="off"
@@ -42,10 +42,10 @@ export function ManualPacketDecoder() {
           <dt>Routing</dt><dd>{result.packet.route}</dd>
           <dt>Transportcodes (numerisch)</dt><dd>{result.packet.scopes.length?result.packet.scopes.map(code=>"0x"+code.toString(16).padStart(4,"0")).join(" / "):"Keine Transportcodes"}</dd>
           <dt>Pfad</dt><dd>{result.packet.hashes.length} Hashpositionen mit {result.packet.width} Byte · {result.packet.hashes.join(" → ")||"Kein kodierter Pfad"}</dd>
-          <dt>Rahmen-/Nutzdatenlänge</dt><dd>{result.frameBytes} / {result.packet.payloadBytes} Byte</dd>
+          <dt>Rahmen / Nutzdaten</dt><dd>{result.frameBytes} / {result.packet.payloadBytes} Byte</dd>
         </dl>
         <div className="table-wrap"><table aria-label="Byteabschnitte der manuellen Eingabe">
-          <thead><tr><th>Abschnitt</th><th>Startbyte (ab 0)</th><th>Endbyte</th><th>Länge</th></tr></thead>
+          <thead><tr><th>Abschnitt</th><th>Start (ab 0)</th><th>Ende</th><th>Bytes</th></tr></thead>
           <tbody>{result.sections.map((part,index)=><tr key={index}><th scope="row">{part.section}</th><td>{part.offset}</td><td>{part.offset+part.length-1}</td><td>{part.length}</td></tr>)}</tbody>
         </table></div>
         <p className="caption">Abschnittsgrenzen sind Strukturinformationen, keine Signaturprüfung oder Bestätigung einer Absenderidentität.</p>

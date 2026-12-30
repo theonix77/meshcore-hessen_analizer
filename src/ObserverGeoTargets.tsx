@@ -132,8 +132,8 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
    {(origin||mapRows.length>0)&&<NearbyMap origin={origin} rows={mapRows} onUseCenter={point=>{cancelLocation();setLat(point.lat.toFixed(6));setLon(point.lon.toFixed(6));setLocationNotice("Kartenmitte lokal übernommen. Ziele anschließend ausdrücklich markieren.");}}/>}
    {!origin?<p className="caption">Gültigen Bezugsort eingeben, um Luftlinienentfernungen zu berechnen.</p>:<>
     <p role="status">{rows.length} passende Observer im gewählten Umkreis. Keine Aussage über Funkreichweite, Hindernisse oder Erreichbarkeit.</p>
-    {rows.length>0&&<div className="table-wrap"><table aria-label="Observer nach Luftlinienentfernung"><thead><tr><th>Observer</th><th>Luftlinie</th><th>Bestätigte Quelle</th><th>Prüfdatum</th></tr></thead>
-    <tbody>{rows.map(row=><tr key={row.observer_id}><td>{row.observer_id}</td><td>{row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})} km</td><td>{row.source}</td><td>{row.verified_on}</td></tr>)}</tbody></table></div>}
+    {rows.length>0&&<div className="table-wrap"><table className="observer-geo-results" aria-label="Observer nach Luftlinienentfernung"><thead><tr><th>Observer</th><th>Luftlinie</th><th>Bestätigte Quelle</th><th>Prüfdatum</th></tr></thead>
+    <tbody>{rows.map(row=><tr key={row.observer_id}><td data-label="Observer"><div>{row.observer_id}</div></td><td data-label="Luftlinie"><div>{row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})} km</div></td><td data-label="Bestätigte Quelle"><div>{row.source}</div></td><td data-label="Prüfdatum"><div>{row.verified_on}</div></td></tr>)}</tbody></table></div>}
     <button type="button" disabled={!rows.length} onClick={()=>onSelect(rows.slice(0,10).map(row=>row.observer_id))}>Bis zu zehn nächste Observer als Zielgruppe markieren</button>
     <p className="caption">Die Markierung ersetzt die bisherige Auswahl im Katalog. Sie startet keine Sitzung und sendet nichts; du kannst die Zielgruppe anschließend prüfen und ändern.</p>
    </>}
