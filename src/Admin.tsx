@@ -1,3 +1,4 @@
+import { PacketHistoryReplay, observerReplayEntries } from "./PacketHistoryReplay";
 import {compareDecimalReceiptIds} from "./decimalReceiptId";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
@@ -532,6 +533,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <label>Transportcode 1<input pattern="[0-9a-fA-F]{4}" maxLength={4} value={observerFilters.transport_code1} onChange={e=>setObserverFilters(v=>({...v,transport_code1:e.target.value.toLowerCase()}))}/></label>
         </div>
         {observerSeries.length?<div className="table-wrap"><table aria-label="Observer-Aktivität nach Stunde"><thead><tr><th>Stunde</th><th>Pakete</th><th>Observer</th><th>Ø RSSI</th><th>Ø SNR</th></tr></thead><tbody>{observerSeries.map(point=><tr key={point.bucket}><td>{new Date(point.bucket).toLocaleString("de-DE")}</td><td>{point.packets}</td><td>{point.observers}</td><td>{point.average_rssi?.toFixed(1)??"—"} dBm</td><td>{point.average_snr?.toFixed(1)??"—"} dB</td></tr>)}</tbody></table></div>:null}
+        <PacketHistoryReplay scope="observer" count={observerObservations.length} capture={()=>observerReplayEntries(observerObservations)}/>
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
           <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
