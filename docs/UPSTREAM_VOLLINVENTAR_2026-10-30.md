@@ -166,3 +166,12 @@ Die pauschale Funktionsgruppen-Zusammenfassung vom 31.10.2026 ist kein Nachweis 
 ## Fortgeschriebener Referenzabgleich – 29.12.2026
 
 REST-01 (CoreScope) besitzt einen deklarationsbezogenen, begrenzten zentralen Scope-Audit mit belegbasierter Kandidatensuche. REST-04 (CoreScope/Beacon) besitzt den RF-/TX-Airtime-Flottenvergleich mit tatsächlichen, ausdrücklich autorisierten Intervallen. REST-05 (MHC und Kartenreferenzen) besitzt geografischen Zielkatalog, Entfernung, Radius und Karte mit verifizierten Observerstandorten sowie ausdrücklich ausgelöste browserlokale Standortwahl. Alle drei Fachmodule teilen jetzt einen geschützten zentralen verschlüsselten Betreiberkatalog. HopRadar-Referenz: gerichtete Wiedergabe einer tatsächlich korrelierten lokalen Trace-Antwort, keine erfundene Funklaufzeit oder Strecke. Die genannten Codepfade wurden im [Gesamttest](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055175) an `5617b3f5` technisch geprüft; die Originalprogramme sind nicht als ungeprüfter Fremdcode eingebunden. Automatische verifizierte Datenerhebung, nicht belegte Polyline-Kodierung, optionale automatische Sendewiederholung und vollständiger Originalablauf-/Hardware-/Produktionsnachweis bleiben getrennt offen. [Restlücken](RESTLUECKEN_R1.md).
+
+
+## 30.12.2026 – CoreScope / liteScope VCR-Unterfunktion
+
+| Anforderung | Tatsächliche Integration | Abnahmegrenze |
+| --- | --- | --- |
+| Chronologische Paketwiedergabe, Pause-Nachholung, Zeitregler, Geschwindigkeiten | `PacketHistoryReplay.tsx` in `MonitorPanel.tsx` und dem geschützten `Admin.tsx`; bereits geladene lokale bzw. zentrale Empfangsmetadaten, `ObserverLiveStream.tsx` für begrenzte Pause-Nachholung, exakte Beleg-Detailwege; responsive mobile Karten und Desktop-Tabelle | Keine zusätzliche Erfassung, keine Rohpayload-Speicherung, keine unbelegte geografische Animation oder ungekürzte Historie. Kein Fremdcode aus GPL-/AGPL-Originalen. |
+
+[Quellvergleich und Restgrenzen](RESTLUECKEN_R1.md), [Tests](TESTS.md), [Aufnahmen](images/design-20261230-replay/README.md). Die übrigen ursprünglichen Integrations- und Abnahmegrenzen bleiben erhalten.

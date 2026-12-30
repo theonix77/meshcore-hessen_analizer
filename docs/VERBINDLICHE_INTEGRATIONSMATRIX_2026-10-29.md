@@ -280,3 +280,12 @@ Die Codeänderungen sind durch gezielte neue Unit-/Go-/Browser-Regressionen erg�
 ### 29.12.2026 – gemeinsamer zentraler Analysedatenkatalog
 
 MariaDB-Migration 024 (`observer_evidence_catalog`) ergänzt die drei ausdrücklich vom Betreiber freigegebenen Referenzdatensätze Scope-Deklarationen, RF-/TX-Messintervalle und Observerstandorte. Geschützte HTTPS-API und React-Adminverwaltung mit aktueller Rolle, CSRF, einmaliger Passwort-/E-Mail-Code-Step-up, Rate-Limits, Revisionskontrolle, AES-GCM mit separatem Kontext, atomarem Audit und expliziter zeitlicher Freigabe; Ablauf und Entfernung von Daten berücksichtigt. Die Fachmodule nutzen denselben optionalen Katalog, lokale Eingaben bleiben möglich. Keine automatische Funkaktion, automatische MQTT-Statussammlung, unbestätigte Standorte oder Fremdcodekopie. Der Originalfunktionsvergleich und die tatsächlich noch fehlenden Datenquellen stehen in [RESTLUECKEN_R1.md](RESTLUECKEN_R1.md). Tests im Quellcode ergänzt; die Ergebnisse des neuen Quellstands sind gesondert nachzuweisen. Die zuvor vollständige technische Prüfung auf `56a7bdd8` ([52463078665](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52463078665)) war erfolgreich: 400/400 Units, 174/174 Browser und 4/4 Compose-TLS; Sicherheitsprüfungen erfolgreich.
+
+
+## 30.12.2026 – CoreScope / liteScope VCR-Unterfunktion
+
+| Anforderung | Tatsächliche Integration | Abnahmegrenze |
+| --- | --- | --- |
+| Chronologische Paketwiedergabe, Pause-Nachholung, Zeitregler, Geschwindigkeiten | `PacketHistoryReplay.tsx` in `MonitorPanel.tsx` und dem geschützten `Admin.tsx`; bereits geladene lokale bzw. zentrale Empfangsmetadaten, `ObserverLiveStream.tsx` für begrenzte Pause-Nachholung, exakte Beleg-Detailwege; responsive mobile Karten und Desktop-Tabelle | Keine zusätzliche Erfassung, keine Rohpayload-Speicherung, keine unbelegte geografische Animation oder ungekürzte Historie. Kein Fremdcode aus GPL-/AGPL-Originalen. |
+
+[Quellvergleich und Restgrenzen](RESTLUECKEN_R1.md), [Tests](TESTS.md), [Aufnahmen](images/design-20261230-replay/README.md). Die übrigen ursprünglichen Integrations- und Abnahmegrenzen bleiben erhalten.

@@ -16,7 +16,7 @@ Helles Design als Standard, optionaler persistenter Dunkelmodus, Original-Logo j
 
 | Paketmonitor (Testdaten) | Trace-Vergleich (Testdaten) |
 | --- | --- |
-| [![Paketmonitor](docs/images/design-20261229/monitor-filter-desktop.png)](docs/images/design-20261229/monitor-filter-desktop.png) | [![Trace-Vergleich](docs/images/design-20261229/trace-vergleich-desktop.png)](docs/images/design-20261229/trace-vergleich-desktop.png) |
+| [![Paketmonitor](docs/images/design-20261230-replay/monitor-filter-desktop.png)](docs/images/design-20261230-replay/monitor-filter-desktop.png) | [![Trace-Vergleich](docs/images/design-20261229/trace-vergleich-desktop.png)](docs/images/design-20261229/trace-vergleich-desktop.png) |
 
 | Geschützter Netz-Explorer (Testdaten) | Geschützte Empfangsanalyse (Testdaten) |
 | --- | --- |
@@ -156,7 +156,17 @@ Die vorhandene Stationskarte kann eine bestätigte lokale Trace-Antwort mit eine
 
 Im **Paketmonitor** können die bereits gefilterten und geladenen Empfangs- und Importmetadaten als eingefrorene Momentaufnahme übernommen werden. Start/Pause, Zeitregler, Anfang, Schrittwechsel und sechs Wiedergabetempi (0,25×, 0,5×, 1×, 2×, 4×, 8×) verwenden die tatsächlich aufgezeichneten Zeitabstände bis zur Millisekunde. Gleichzeitige Empfänge werden zusammen angezeigt. Die Herkunft und Zeitbasis bleiben kenntlich; Paketdetails werden nur geöffnet, wenn der exakte lokale Eintrag weiterhin im aktuellen Filter/Puffer vorhanden ist.
 
-Administratoren finden dieselbe Wiedergabe in **MQTT & Observer → Interne Empfangsauswertung**; sie können aus der Wiedergabe direkt den exakten geschützten Empfangsbeleg öffnen. Während einer ausdrücklich aktivierten Anzeigepause können neu im lokalen Puffer beziehungsweise passende, bereits im geschützten WebSocket gelieferte Empfangsmetadaten getrennt übernommen und nach der Fortsetzung wiedergegeben werden. Der zentrale Pausenpuffer ist browserlokal, dedupliziert über exakte Empfangs-IDs, auf 1.000 begrenzt und wird bei Filter-/Ansichts-/Sitzungswechsel geleert. Bei Pufferüberlauf oder Verbindungslücken besteht kein Vollständigkeitsnachweis. Beide Momentaufnahmen sind auf maximal 1.000 bereits geladene Ereignisse begrenzt und bleiben bei späteren Liveereignissen oder Filteränderungen unverändert, bis sie ausdrücklich erneuert oder geleert werden. Keine zusätzliche Datenerhebung, keine Funkübertragung, kein Rohpayload, keine simulierte Funklaufzeit. Die vorhandenen JSON-/CSV-Filterexporte und der Aufzeichnungsimport bleiben erhalten; die historischen Wiedergabeaufnahmen sind noch nicht Bestandteil der oben gezeigten Galerie.
+Administratoren finden dieselbe Wiedergabe in **MQTT & Observer → Interne Empfangsauswertung**; sie können aus der Wiedergabe direkt den exakten geschützten Empfangsbeleg öffnen. Während einer ausdrücklich aktivierten Anzeigepause können neu im lokalen Puffer beziehungsweise passende, bereits im geschützten WebSocket gelieferte Empfangsmetadaten getrennt übernommen und nach der Fortsetzung wiedergegeben werden. Der zentrale Pausenpuffer ist browserlokal, dedupliziert über exakte Empfangs-IDs, auf 1.000 begrenzt und wird bei Filter-/Ansichts-/Sitzungswechsel geleert. Bei Pufferüberlauf oder Verbindungslücken besteht kein Vollständigkeitsnachweis. Beide Momentaufnahmen sind auf maximal 1.000 bereits geladene Ereignisse begrenzt und bleiben bei späteren Liveereignissen oder Filteränderungen unverändert, bis sie ausdrücklich erneuert oder geleert werden. Keine zusätzliche Datenerhebung, keine Funkübertragung, kein Rohpayload, keine simulierte Funklaufzeit. Die vorhandenen JSON-/CSV-Filterexporte und der Aufzeichnungsimport bleiben erhalten; auf Mobilgeräten werden Empfangsbelege als lesbare Karten statt zusammengedrückter Tabellenspalten dargestellt.
+
+| Lokale Wiedergabe – hell | Geschützte Observer-Wiedergabe – dunkel |
+| --- | --- |
+| [![Lokale Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png)](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png) | [![Observer-Wiedergabe](docs/images/design-20261230-replay/observer-history-replay-desktop-dark.png)](docs/images/design-20261230-replay/observer-history-replay-desktop-dark.png) |
+
+| Mobile Paketwiedergabe – dunkel | Mobile Observer-Wiedergabe – hell |
+| --- | --- |
+| [![Mobile Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png)](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png) | [![Mobile Observer-Wiedergabe](docs/images/design-20261230-replay/observer-history-replay-mobile-light.png)](docs/images/design-20261230-replay/observer-history-replay-mobile-light.png) |
+
+[Alle neun neu gerenderten und visuell geprüften Aufnahmen](docs/images/design-20261230-replay/README.md) (synthetische Testdaten, keine tatsächlichen Funkmessungen). Der [Designworkflow](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52821841629) hat insgesamt 127 Chromium-Aufnahmen erzeugt.
 
 ### Zentraler freigegebener Analysedatenkatalog
 
