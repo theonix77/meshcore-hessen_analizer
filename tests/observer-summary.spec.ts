@@ -17,7 +17,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"not_configured",backups:[]};
-    else if(path.endsWith("/observer/observations"))data={observations:[{
+    else if(path.endsWith("/observer/observations"))data={observations:Number(url.searchParams.get("min_observers")||"0")>2?[]:[{
       id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",
       packet_fingerprint:"cafebabe11223344",raw_bytes:24,seen_by:2,rssi:-101,snr:4,
     }],series:[],retention_days:30,has_more:false,next_cursor:""};
@@ -739,4 +739,21 @@ test("Observer-Distanzvergleich nutzt vorhandene ADVERT-Punkte mit ausdrücklich
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await section.screenshot({path:`test-results/observer-empfangsdistanzen-${info.project.name}-dark.png`,animations:"disabled"});
  await section.getByLabel("Entfernungsradius").selectOption("5");await expect(table).toHaveCount(0);
+});
+
+test("Geschützte Empfangsliste filtert verschiedene Observer serverseitig",async({page})=>{
+ await mockObserverAdmin(page);
+ await loginAsSyntheticAdmin(page);
+ const table=page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"});
+ await expect(table).toContainText("cafebabe11223344");
+ const filter=page.getByLabel("Mindestzahl verschiedener Observer");
+ const req2=page.waitForRequest(r=>r.url().includes("/observer/observations?")&&new URL(r.url()).searchParams.get("min_observers")==="2");
+ await filter.selectOption("2");await req2;
+ await expect(table).toContainText("2 Observer");
+ const req3=page.waitForRequest(r=>r.url().includes("/observer/observations?")&&new URL(r.url()).searchParams.get("min_observers")==="3");
+ await filter.selectOption("3");await req3;
+ await expect(table).toHaveCount(0);
+ await expect(page.getByText("Mehrfachbeobachtungen werden serverseitig",{exact:false})).toBeVisible();
+ await filter.selectOption("");
+ await expect(table).toContainText("cafebabe11223344");
 });

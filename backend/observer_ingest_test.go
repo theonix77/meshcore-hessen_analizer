@@ -365,3 +365,47 @@ func TestCentralSearchRequiresAdminAndExplicitTerm(t *testing.T){
   if w.Code!=x.code{t.Fatalf("role %s got %d want %d",x.role,w.Code,x.code)}
  }
 }
+
+func TestObserverAnalyticsMinimumDistinctObservers(t *testing.T) {
+ db,s:=fixture(t)
+ suffix,_:=randomHex(8)
+ prefix:="min-rx-"+suffix
+ paired:=sha256.Sum256([]byte(prefix+"pair"))
+ single:=sha256.Sum256([]byte(prefix+"single"))
+ now:=time.Now().UTC()
+ t.Cleanup(func(){_,_=db.db.Exec("DELETE FROM observer_observations WHERE observer_id LIKE ?",prefix+"%")})
+ // 26 repeated rows from A, one from B and an old third observer.
+ // A different fingerprint seen twice only by A must not qualify.
+ for i:=0;i<30;i++{
+  id,fp,at:=prefix+"-A",paired,now
+  if i==26 {id=prefix+"-B"}
+  if i==27 {id=prefix+"-C";at=now.Add(-time.Minute)}
+  if i>=28 {fp=single}
+  if _,err:=db.db.Exec("INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes) VALUES(?,'HE','internal',?,?,24)",id,at,fp[:]);err!=nil{t.Fatal(err)}
+ }
+ read:=func(query string)map[string]any{
+  w:=httptest.NewRecorder()
+  s.observerAnalytics(w,httptest.NewRequest("GET","/api/admin/observer/observations?hours=1&limit=25&search="+prefix+query,nil),adminSession{role:"admin"})
+  if w.Code!=200 {t.Fatalf("HTTP %d: %s",w.Code,w.Body.String())}
+  var body map[string]any
+  if err:=json.Unmarshal(w.Body.Bytes(),&body);err!=nil{t.Fatal(err)}
+  return body
+ }
+ first:=read("&min_observers=2")
+ if first["has_more"]!=true||len(first["observations"].([]any))!=25 {t.Fatalf("first: %#v",first)}
+ for _,item:=range first["observations"].([]any){
+  if item.(map[string]any)["seen_by"]!=float64(2){t.Fatalf("non-distinct or wrong time-window count: %#v",item)}
+ }
+ var total float64
+ for _,item:=range first["series"].([]any){total+=item.(map[string]any)["packets"].(float64)}
+ if total!=27 {t.Fatalf("aggregate must use same filter: %v",total)}
+ second:=read("&min_observers=2&before="+first["next_cursor"].(string))
+ if second["has_more"]!=false||len(second["observations"].([]any))!=2 {t.Fatalf("second: %#v",second)}
+ third:=read("&min_observers=3")
+ if len(third["observations"].([]any))!=0||len(third["series"].([]any))!=0 {t.Fatalf("third: %#v",third)}
+ for _,raw:=range []string{"1","51","-1","2.5","02","bad"}{
+  w:=httptest.NewRecorder()
+  (&server{}).observerAnalytics(w,httptest.NewRequest("GET","/api/admin/observer/observations?min_observers="+raw,nil),adminSession{role:"admin"})
+  if w.Code!=400 {t.Fatalf("invalid threshold %s: %d",raw,w.Code)}
+ }
+}

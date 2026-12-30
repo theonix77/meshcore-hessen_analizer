@@ -415,6 +415,10 @@ func nilIfEmpty(value string) any {
 	return value
 }
 
+// Shared expression for the displayed count and minimum-observer filter.
+// A match is exact full frame fingerprint within ±30 seconds, not a unique RF event.
+const observerSeenBySQL = `(SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))`
+
 func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess adminSession) {
 	if sess.role != "admin" {
 		http.Error(w, "Nicht berechtigt", http.StatusForbidden)
@@ -447,6 +451,15 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 	}
 	conditions := []string{"o.received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? HOUR)"}
 	args := []any{hours}
+	if raw := q.Get("min_observers"); raw != "" {
+		minimum, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || minimum < 2 || minimum > 50 || strconv.Itoa(minimum) != raw {
+			http.Error(w, "Mindestzahl Observer muss zwischen 2 und 50 liegen", 400)
+			return
+		}
+		conditions = append(conditions, observerSeenBySQL+">=?")
+		args = append(args, minimum)
+	}
 	addText := func(column, value string, limit int) bool {
 		value = strings.TrimSpace(value)
 		if value == "" {
@@ -522,7 +535,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 	listArgs = append(listArgs, limit+1)
 	rows, err := s.adminDB().QueryContext(ctx, `SELECT o.id,o.observer_id,o.source_id,o.region_code,o.received_at,o.reported_at,
 	 HEX(o.packet_fingerprint),o.packet_version,o.packet_type,o.route_type,HEX(o.transport_code1),HEX(o.transport_code2),o.scope_state,o.hash_size,o.hop_count,o.trace_tag,o.path_hashes,HEX(o.advert_node_hash),o.advert_role,o.advert_verified,o.advert_name,o.rssi,o.snr,o.raw_bytes,
- (SELECT COUNT(DISTINCT x.observer_id) FROM observer_observations x WHERE x.packet_fingerprint=o.packet_fingerprint AND x.received_at BETWEEN DATE_SUB(o.received_at,INTERVAL 30 SECOND) AND DATE_ADD(o.received_at,INTERVAL 30 SECOND))
+ `+observerSeenBySQL+`
 	 FROM observer_observations o`+listWhere+` ORDER BY o.id DESC LIMIT ?`, listArgs...)
 	if err != nil {
 		http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
@@ -627,5 +640,5 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 	}
 	retention := 30
 	_ = s.adminDB().QueryRowContext(ctx, "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
-	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "min_observers": q.Get("min_observers"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

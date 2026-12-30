@@ -1,6 +1,6 @@
 import { PacketHistoryReplay, observerReplayEntries, appendPausedObserverEntry, type PausedObserverReplay } from "./PacketHistoryReplay";
 import {compareDecimalReceiptIds} from "./decimalReceiptId";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
 import { ObserverSummary } from "./ObserverSummary";
 import {ObserverEvidenceCatalogAdmin} from "./ObserverEvidenceCatalogAdmin";
@@ -60,7 +60,10 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
-  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",source:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
+  const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",source:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:"",min_observers:""});
+  const observerQueryKey=JSON.stringify(observerFilters);
+  const latestObserverQuery=useRef(observerQueryKey);
+  latestObserverQuery.current=observerQueryKey;
   const [observerNotice,setObserverNotice] = useState("");
   const [observerLivePaused,setObserverLivePaused] = useState(false);
   const [observerPauseReplay,setObserverPauseReplay]=useState<PausedObserverReplay>({entries:[],truncated:false});
@@ -80,7 +83,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     if(observerFilters.scope_state&&(event.scope_state||"unscoped")!==observerFilters.scope_state)return;
     if(observerFilters.transport_code1&&(event.transport_code1||"")!==observerFilters.transport_code1.toLowerCase())return;
     // A live event omits signed names and full node/paket fingerprints. Do not mix approximate hits into the server-filtered history.
-    if(filterSearch)return;
+    if(filterSearch||observerFilters.min_observers)return;
     const record:ObserverObservation = {
       id:event.id, observer_id:event.observer_id, source_id:event.source_id||"", region:event.region||"",
       received_at:event.received_at, packet_fingerprint:event.packet_fingerprint,
@@ -213,9 +216,11 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   },[phase,active,profileRole,observerFilters,observerLivePaused]);
   async function loadOlderObserverRows(){
     if(!observerHasMore||!observerNextCursor)return;
+    const requestKey=observerQueryKey;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");query.set("before",String(observerNextCursor));
     try{const x=await api<{observations:ObserverObservation[];has_more:boolean;next_cursor:string}>("observer/observations?"+query);
+      if(latestObserverQuery.current!==requestKey)return;
       if(!Array.isArray(x?.observations)||typeof x.has_more!=="boolean"||(x.has_more&&!/^[1-9][0-9]*$/.test(x.next_cursor))||!x.observations.every(row=>row&&typeof row.id==="string"&&/^[1-9][0-9]*$/.test(row.id)))throw Error("Unvollständige Observer-Historienseite vom Backend.");
       setObserverObservations(current=>[...current,...x.observations.filter(row=>!current.some(old=>old.id===row.id))]);setObserverHasMore(x.has_more);setObserverNextCursor(x.next_cursor||"");
     }catch(e){reportError(e)}
@@ -540,8 +545,10 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <label>Pakettyp<input type="number" min="0" max="15" value={observerFilters.packet_type} onChange={e=>setObserverFilters(v=>({...v,packet_type:e.target.value}))}/></label>
           <label>Routingtyp<select value={observerFilters.route_type} onChange={e=>setObserverFilters(v=>({...v,route_type:e.target.value}))}><option value="">Alle</option><option value="0">Transport Flood</option><option value="1">Flood</option><option value="2">Direct</option><option value="3">Transport Direct</option></select></label>
           <label>Scope-Zustand<select value={observerFilters.scope_state} onChange={e=>setObserverFilters(v=>({...v,scope_state:e.target.value}))}><option value="">Alle</option><option value="unscoped">Nicht transportiert</option><option value="unresolved">Transportiert, nicht aufgelöst</option><option value="resolved">Eindeutig aufgelöst</option></select></label>
+          <label>Mindestzahl verschiedener Observer<select disabled={observerLivePaused} value={observerFilters.min_observers} onChange={e=>{const value=e.target.value;setObserverObservations([]);setObserverSeries([]);setObserverHasMore(false);setObserverNextCursor("");setObserverNotice("Gefilterte Empfangsdaten werden geladen.");setObserverFilters(v=>({...v,min_observers:value}));}}><option value="">Alle</option>{[2,3,4,5,10,20,50].map(n=><option key={n} value={n}>{n} oder mehr</option>)}</select></label>
           <label>Transportcode 1<input pattern="[0-9a-fA-F]{4}" maxLength={4} value={observerFilters.transport_code1} onChange={e=>setObserverFilters(v=>({...v,transport_code1:e.target.value.toLowerCase()}))}/></label>
         </div>
+        {observerFilters.min_observers&&<p className="caption">Mehrfachbeobachtungen werden serverseitig anhand desselben vollständigen Paketfingerabdrucks und ±30 Sekunden gezählt, über alle gespeicherten Observer. Bei diesem Filter gilt die alle zehn Sekunden aktualisierte REST-Historie; Einzelmeldungen des Livekanals und Pausennachholung werden nicht ungeprüft eingefügt.</p>}
         {observerSeries.length?<div className="table-wrap"><table aria-label="Observer-Aktivität nach Stunde"><thead><tr><th>Stunde</th><th>Pakete</th><th>Observer</th><th>Ø RSSI</th><th>Ø SNR</th></tr></thead><tbody>{observerSeries.map(point=><tr key={point.bucket}><td>{new Date(point.bucket).toLocaleString("de-DE")}</td><td>{point.packets}</td><td>{point.observers}</td><td>{point.average_rssi?.toFixed(1)??"—"} dBm</td><td>{point.average_snr?.toFixed(1)??"—"} dB</td></tr>)}</tbody></table></div>:null}
         <PacketHistoryReplay scope="observer" count={observerObservations.length} capture={()=>observerReplayEntries(observerObservations)} onOpenReceipt={setSelectedReceiptId}
           catchup={observerLivePaused||observerPauseReplay.entries.length?{entries:observerPauseReplay.entries,notice:"Pausen-Ereignisse: nur während der Pause im geschützten Livekanal gelieferte, zum Filter passende Metadaten. Bei Filter- oder Ansichtswechsel wird der Puffer geleert. "+(observerPauseReplay.truncated?"Grenze von 1.000 erreicht; ältere Pausen-Ereignisse wurden verworfen. ":"")+"Verbindungslücken über die gespeicherte Historie prüfen."}:undefined}/>
