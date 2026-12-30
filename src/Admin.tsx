@@ -1,4 +1,4 @@
-import { PacketHistoryReplay, observerReplayEntries } from "./PacketHistoryReplay";
+import { PacketHistoryReplay, observerReplayEntries, appendPausedObserverEntry, type PausedObserverReplay } from "./PacketHistoryReplay";
 import {compareDecimalReceiptIds} from "./decimalReceiptId";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ObserverLiveStream, type ObserverLiveMessage } from "./ObserverLiveStream";
@@ -63,11 +63,12 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [observerFilters,setObserverFilters] = useState({hours:"24",observer:"",source:"",region:"",packet_type:"",route_type:"",scope_state:"",transport_code1:"",search:""});
   const [observerNotice,setObserverNotice] = useState("");
   const [observerLivePaused,setObserverLivePaused] = useState(false);
+  const [observerPauseReplay,setObserverPauseReplay]=useState<PausedObserverReplay>({entries:[],truncated:false});
   const [observerHasMore,setObserverHasMore] = useState(false);
   const [observerNextCursor,setObserverNextCursor] = useState("");
   const [selectedReceiptId,setSelectedReceiptId] = useState<string|null>(null);
   const [selectedHealthObservation,setSelectedHealthObservation]=useState<SelectedHealthObservation|null>(null);
-  const onStreamObservation = useCallback((event:ObserverLiveMessage) => {
+  const onStreamObservation = useCallback((event:ObserverLiveMessage,whilePaused=false) => {
     if (event.kind!=="observation" || typeof event.id!=="string" || !/^[1-9][0-9]*$/.test(event.id) ||
         !event.observer_id || !event.received_at || !event.packet_fingerprint) return;
     const filterSearch=observerFilters.search.trim().toLowerCase();
@@ -88,6 +89,11 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
       packet_version:event.packet_version,hash_size:event.hash_size,hop_count:event.hop_count,trace_tag:event.trace_tag,path_hashes:event.path_hashes,
       rssi:event.rssi, snr:event.snr, raw_bytes:event.raw_bytes??0, seen_by:1,
     };
+    if(whilePaused){
+      const [entry]=observerReplayEntries([record]);
+      if(entry)setObserverPauseReplay(buffer=>appendPausedObserverEntry(buffer,entry));
+      return;
+    }
     setObserverObservations(items => {
       if(items.some(existing => existing.id===record.id)) return items;
       return [record,...items].sort((a,b)=>compareDecimalReceiptIds(b.id,a.id)).slice(0,200);
@@ -120,6 +126,9 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
   const [active, setActive] = useState<"status" | "integrations" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  // Paused metadata are browser-memory only; never carry them into another filter, view or session.
+  useEffect(()=>{setObserverPauseReplay({entries:[],truncated:false});},[observerFilters,active,phase,profileRole]);
+  useEffect(()=>{if(active!=="integrations"||phase!=="session"||profileRole!=="admin")setObserverLivePaused(false);},[active,phase,profileRole]);
   useEffect(() => {
     const expired = (event:Event) => {
       setPhase("login");
@@ -139,6 +148,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
       setSystem(undefined); setMetrics(undefined); setAudit([]);
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
       setObserverObservations([]); setObserverSeries([]); setObserverNotice("");
+      setObserverPauseReplay({entries:[],truncated:false});setObserverLivePaused(false);
       setSelectedReceiptId(null);
       setSessions([]); setBackupCatalog(undefined);
       setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
@@ -514,8 +524,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         <h3>Interne Empfangsauswertung</h3>
         <ProtectedCentralSearch />
         <ObserverEvidenceCatalogAdmin csrf={csrf} />
-        <button type="button" aria-pressed={observerLivePaused} onClick={()=>setObserverLivePaused(value=>!value)}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
-        <ObserverLiveStream onObservation={onStreamObservation} paused={observerLivePaused} />
+        <button type="button" aria-pressed={observerLivePaused} onClick={()=>{if(!observerLivePaused)setObserverPauseReplay({entries:[],truncated:false});setObserverLivePaused(!observerLivePaused);}}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
+        <ObserverLiveStream onObservation={onStreamObservation} onPausedObservation={event=>onStreamObservation(event,true)} paused={observerLivePaused} />
         <ObserverSummary onOpenObservation={setSelectedReceiptId} />
         <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} onOpenObservation={setSelectedReceiptId} />
         <ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />
@@ -533,7 +543,8 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <label>Transportcode 1<input pattern="[0-9a-fA-F]{4}" maxLength={4} value={observerFilters.transport_code1} onChange={e=>setObserverFilters(v=>({...v,transport_code1:e.target.value.toLowerCase()}))}/></label>
         </div>
         {observerSeries.length?<div className="table-wrap"><table aria-label="Observer-Aktivität nach Stunde"><thead><tr><th>Stunde</th><th>Pakete</th><th>Observer</th><th>Ø RSSI</th><th>Ø SNR</th></tr></thead><tbody>{observerSeries.map(point=><tr key={point.bucket}><td>{new Date(point.bucket).toLocaleString("de-DE")}</td><td>{point.packets}</td><td>{point.observers}</td><td>{point.average_rssi?.toFixed(1)??"—"} dBm</td><td>{point.average_snr?.toFixed(1)??"—"} dB</td></tr>)}</tbody></table></div>:null}
-        <PacketHistoryReplay scope="observer" count={observerObservations.length} capture={()=>observerReplayEntries(observerObservations)} onOpenReceipt={setSelectedReceiptId}/>
+        <PacketHistoryReplay scope="observer" count={observerObservations.length} capture={()=>observerReplayEntries(observerObservations)} onOpenReceipt={setSelectedReceiptId}
+          catchup={observerLivePaused||observerPauseReplay.entries.length?{entries:observerPauseReplay.entries,notice:"Pausen-Ereignisse: nur während der Pause im geschützten Livekanal gelieferte, zum Filter passende Metadaten. Bei Filter- oder Ansichtswechsel wird der Puffer geleert. "+(observerPauseReplay.truncated?"Grenze von 1.000 erreicht; ältere Pausen-Ereignisse wurden verworfen. ":"")+"Verbindungslücken über die gespeicherte Historie prüfen."}:undefined}/>
         {observerObservations.length ? <div className="table-wrap"><table aria-label="Interne Observer-Empfangsauswertung">
           <thead><tr><th>Zeit</th><th>Observer / Region</th><th>Paket / Pfad</th><th>Fingerabdruck</th><th>Signal</th><th>Mehrfach gesehen</th><th>Vergleich</th></tr></thead>
           <tbody>{observerObservations.map(item=><tr key={item.id}>
