@@ -31,17 +31,20 @@ function streamUrl(after?: string): string {
  */
 export function ObserverLiveStream({
   onObservation,
+  onPausedObservation,
   paused=false,
 }: {
   onObservation: (item: ObserverLiveMessage) => void;
+  onPausedObservation?: (item: ObserverLiveMessage) => void;
   paused?:boolean;
 }) {
   const [status, setStatus] = useState("Echtzeitkanal wird verbunden.");
   const [received, setReceived] = useState(0);
   const [historyLimited,setHistoryLimited]=useState(false);
-  const pausedRef=useRef(paused),observationRef=useRef(onObservation);
+  const pausedRef=useRef(paused),observationRef=useRef(onObservation),pausedObservationRef=useRef(onPausedObservation);
   useEffect(()=>{pausedRef.current=paused},[paused]);
   useEffect(()=>{observationRef.current=onObservation},[onObservation]);
+  useEffect(()=>{pausedObservationRef.current=onPausedObservation},[onPausedObservation]);
   useEffect(() => {
     let stopped = false;
     let socket: WebSocket | null = null;
@@ -74,7 +77,7 @@ export function ObserverLiveStream({
               typeof item.received_at !== "string" ||
               typeof item.packet_fingerprint !== "string") return;
           lastID = item.id;
-          if(pausedRef.current)return;
+          if(pausedRef.current){pausedObservationRef.current?.(item);return;}
           observationRef.current(item);
           setReceived(n => n + 1);
         } catch {
