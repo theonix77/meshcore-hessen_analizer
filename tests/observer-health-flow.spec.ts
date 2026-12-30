@@ -189,6 +189,11 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(widget).toContainText("Zusätzliche Sicherheitsbestätigung erteilt");
  await widget.getByRole("button",{name:"MHC-Ziel-Observer aus Katalog auswählen"}).click();
  await widget.getByLabel("Region aus MQTT (optional)").fill("HE");
+ await widget.getByRole("button",{name:"Bis zu zehn aktivste sichtbare Observer markieren"}).click();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).toBeChecked();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"})).toBeChecked();
+ expect(startCalls).toBe(0);
+ await widget.getByRole("button",{name:"Zielauswahl zurücksetzen"}).click();
  await widget.getByRole("button",{name:"Geografische Zielauswahl öffnen"}).click();
  const geo=widget.getByRole("region",{name:"Geografische Observer-Zielauswahl"});
  const verified=startedAt.slice(0,10);
@@ -200,6 +205,14 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"})).toBeDisabled();
  await geo.getByRole("checkbox").check();
  await geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"}).click();
+ // Map center is an explicit fallback without device geolocation or target mutation.
+ await geo.getByRole("button",{name:"Kartenmitte als Bezugsort verwenden"}).click();
+ await expect(geo.getByText("Kartenmitte lokal übernommen.",{exact:false})).toBeVisible();
+ await expect(geo.getByLabel("Breitengrad des Bezugsorts")).not.toHaveValue("");
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).not.toBeChecked();
+ expect(startCalls).toBe(0);
+ await geo.getByLabel("Breitengrad des Bezugsorts").fill("");
+ await geo.getByLabel("Längengrad des Bezugsorts").fill("");
  // Only synthetic browser-provided location; no real location access.
  await page.context().grantPermissions(["geolocation"]);
  await page.context().setGeolocation({latitude:50,longitude:8,accuracy:25});

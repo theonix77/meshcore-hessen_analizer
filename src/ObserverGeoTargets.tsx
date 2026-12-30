@@ -4,36 +4,40 @@ import {refineLocation} from "./mhcLocationRefinement";
 import {ObserverSignedGeoLoad} from "./ObserverSignedGeoLoad";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import "leaflet/dist/leaflet.css";
-import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
+import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,validGeoPoint,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
 
-function NearbyMap({origin,rows}:{origin:GeoPoint;rows:NearbyObserver[]}){
- const host=useRef<HTMLDivElement>(null);
+function NearbyMap({origin,rows,onUseCenter}:{origin:GeoPoint|null;rows:ObserverLocation[]|NearbyObserver[];onUseCenter:(point:GeoPoint)=>void}){
+ const host=useRef<HTMLDivElement>(null),mapRef=useRef<LeafletMap|null>(null);
+ const [ready,setReady]=useState(false);
  useEffect(()=>{
   const element=host.current;
   if(!element)return;
+  setReady(false);
   let disposed=false,map:LeafletMap|undefined,resize:ResizeObserver|undefined;
   // Leaflet accesses window at import time; defer it to the mounted browser.
   void import("leaflet").then(({default:L})=>{
    if(disposed)return;
-   const instance=L.map(element,{scrollWheelZoom:false}).setView([origin.lat,origin.lon],9);
-   map=instance;
-   const points:LatLngTuple[]=[[origin.lat,origin.lon]];
-   L.circleMarker(points[0],{radius:7,color:"#87959a",fillOpacity:1}).bindTooltip("Bezugsort").addTo(instance);
+   const initial=origin??rows[0];
+   if(!initial)return;
+   const instance=L.map(element,{scrollWheelZoom:false}).setView([initial.lat,initial.lon],9);
+   map=instance;mapRef.current=instance;
+   const points:LatLngTuple[]=[];
+   if(origin){points.push([origin.lat,origin.lon]);L.circleMarker(points[0],{radius:7,color:"#87959a",fillOpacity:1}).bindTooltip("Bezugsort").addTo(instance); }
    for(const row of rows){
     const point:LatLngTuple=[row.lat,row.lon];
     points.push(point);
     const label=document.createElement("span");
-    label.textContent=row.observer_id+" · "+row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})+" km Luftlinie";
+    label.textContent=row.observer_id+("distanceKm" in row&&typeof row.distanceKm==="number"?" · "+row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})+" km Luftlinie":"");
     L.circleMarker(point,{radius:7,color:"#087a2b",className:"mesh-observer-location",fillOpacity:.8})
      .bindTooltip(label).addTo(instance);
    }
    instance.fitBounds(L.latLngBounds(points),{padding:[24,24],maxZoom:12});
    resize=typeof ResizeObserver==="undefined"?undefined:new ResizeObserver(()=>instance.invalidateSize({pan:false}));
-   resize?.observe(element);
-  }).catch(()=>{if(!disposed){map?.remove();map=undefined;element.textContent="Karte nicht verfügbar. Entfernungen stehen in der Tabelle."; }});
-  return()=>{disposed=true;resize?.disconnect();map?.remove();element.textContent="";};
+   resize?.observe(element);setReady(true);
+  }).catch(()=>{if(!disposed){map?.remove();map=undefined;mapRef.current=null;element.textContent="Karte nicht verfügbar. Entfernungen stehen in der Tabelle."; }});
+  return()=>{disposed=true;resize?.disconnect();map?.remove();mapRef.current=null;element.textContent="";};
  },[origin,rows]);
- return <div ref={host} className="network-map observer-nearby-map" aria-label="Bestätigte Observer-Standorte und Bezugsort"/>;
+ return <><div ref={host} className="network-map observer-nearby-map" aria-label="Bestätigte Observer-Standorte und Bezugsort"/><button type="button" disabled={!ready} onClick={()=>{const center=mapRef.current?.getCenter().wrap();if(!center)return;const point={lat:center.lat,lon:center.lng};if(validGeoPoint(point))onUseCenter(point);}}>Kartenmitte als Bezugsort verwenden</button><p className="caption">Karte verschieben und die Mitte bewusst übernehmen, auch ohne Browserstandort. Nur lokale Berechnung, keine automatische Zielübernahme.</p></>;
 }
 
 /** Mounted only within the authenticated target catalog. Explicitly entered
@@ -84,7 +88,9 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
  const a=parseGeoCoordinate(lat,90),b=parseGeoCoordinate(lon,180);
  const origin=useMemo(()=>a===null||b===null?null:{lat:a,lon:b},[a,b]);
  const rows=useMemo(()=>origin?nearbyObservers(locations,candidateIds,origin,radius):[],[locations,candidateIds,origin,radius]);
- const matched=locations.filter(x=>candidateIds.includes(x.observer_id)).length;
+ const matchingLocations=useMemo(()=>locations.filter(x=>candidateIds.includes(x.observer_id)),[locations,candidateIds]);
+ const matched=matchingLocations.length;
+ const mapRows=origin?rows:matchingLocations;
  function reset(){cancelLocation();setLocations([]);setRaw("");setAuthorized(false);setError("");setLat("");setLon("");}
  function load(){
   if(!authorized)return;
@@ -123,9 +129,9 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
    <div className="actions"><button type="button" disabled={locating} onClick={useBrowserLocation}>Browserstandort einmalig als Bezugsort verwenden</button><button type="button" disabled={locating} onClick={useRefinedLocation}>Browserstandort verfeinern (max. 12 s)</button>{locating&&<button type="button" onClick={cancelLocation}>Standortabfrage verwerfen</button>}</div>
    <p className="caption">Nur nach Klick und Browserfreigabe. Der eigene Bezugsort bleibt im Browser und wird weder gespeichert noch gesendet. Die Auswahl der Observer bleibt separat.</p>
    {locationNotice&&<p role="status">{locationNotice}</p>}
+   {(origin||mapRows.length>0)&&<NearbyMap origin={origin} rows={mapRows} onUseCenter={point=>{cancelLocation();setLat(point.lat.toFixed(6));setLon(point.lon.toFixed(6));setLocationNotice("Kartenmitte lokal übernommen. Ziele anschließend ausdrücklich markieren.");}}/>}
    {!origin?<p className="caption">Gültigen Bezugsort eingeben, um Luftlinienentfernungen zu berechnen.</p>:<>
     <p role="status">{rows.length} passende Observer im gewählten Umkreis. Keine Aussage über Funkreichweite, Hindernisse oder Erreichbarkeit.</p>
-    <NearbyMap origin={origin} rows={rows}/>
     {rows.length>0&&<div className="table-wrap"><table aria-label="Observer nach Luftlinienentfernung"><thead><tr><th>Observer</th><th>Luftlinie</th><th>Bestätigte Quelle</th><th>Prüfdatum</th></tr></thead>
     <tbody>{rows.map(row=><tr key={row.observer_id}><td>{row.observer_id}</td><td>{row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})} km</td><td>{row.source}</td><td>{row.verified_on}</td></tr>)}</tbody></table></div>}
     <button type="button" disabled={!rows.length} onClick={()=>onSelect(rows.slice(0,10).map(row=>row.observer_id))}>Bis zu zehn nächste Observer als Zielgruppe markieren</button>
