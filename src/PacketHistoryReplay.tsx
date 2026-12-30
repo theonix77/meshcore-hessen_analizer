@@ -5,6 +5,7 @@ import { publicEventMetadata } from "./privacy";
 export type ReplayEntry = {
   time: number; kind: string; origin: string; timeBasis: string;
   route?: string; hashes?: string[]; snr?: number; rssi?: number;
+  receiptId?: string;
 };
 export type ReplayGroup = {time:number; entries:ReplayEntry[]};
 const LIMIT = 1000;
@@ -28,14 +29,14 @@ export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
     if(time===undefined)return [];
     const m=publicEventMetadata(e);
     const origin=m.provenance==="imported"?"Import (nicht live verifiziert)":
-      m.provenance==="local"?"Lokaler Empfang":m.provenance==="derived"?"Abgeleitet":"Herkunft nicht verifiziert";
+      m.provenance==="local"?"Lokales Companion-Ereignis":m.provenance==="derived"?"Abgeleitet":"Herkunft nicht verifiziert";
     const timeBasis=m.timeBasis==="browser-receipt"?"Browser-Empfang":m.timeBasis==="recorded"?"Aufzeichnungszeit":"Zeitbasis unbekannt";
     return [{time,kind:m.type,origin,timeBasis,route:m.packet?.route,
       hashes:m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
   });
 }
 type ObserverReplayRow = {
-  received_at:string; observer_id:string; region:string; packet_type?:number;
+  id?:string; received_at:string; observer_id:string; region:string; packet_type?:number;
   route_type?:number; hash_size?:number; path_hashes?:string[]; snr?:number; rssi?:number;
 };
 export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayEntry[] {
@@ -45,8 +46,10 @@ export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayE
     const kind=Number.isInteger(row.packet_type)&&row.packet_type!>=0&&row.packet_type!<=15?
       "Pakettyp "+row.packet_type:"Pakettyp unbekannt";
     const route=Number.isInteger(row.route_type)?routes[row.route_type!]:undefined;
+    const receiptId=typeof row.id==="string"&&/^[1-9][0-9]{0,19}$/.test(row.id)&&
+      (row.id.length<20||row.id<="18446744073709551615")?row.id:undefined;
     return [{time,kind,origin:row.observer_id.slice(0,128)+(row.region?" · "+row.region.slice(0,32):""),
-      timeBasis:"Server-Empfangszeit",route,hashes:pathHashes(row.path_hashes,row.hash_size),
+      timeBasis:"Server-Empfangszeit",route,receiptId,hashes:pathHashes(row.path_hashes,row.hash_size),
       snr:finite(row.snr,-32,31.75),rssi:finite(row.rssi,-128,127)}];
   });
 }
@@ -70,8 +73,8 @@ export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):n
   }
   return low;
 }
-export function PacketHistoryReplay({scope,count,capture}:{
-  scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];
+export function PacketHistoryReplay({scope,count,capture,onOpenReceipt}:{
+  scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
@@ -121,12 +124,13 @@ export function PacketHistoryReplay({scope,count,capture}:{
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
       <p>{new Date(groups[0].time+elapsed).toLocaleString("de-DE")} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
       <div className="table-wrap"><table aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
-        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th></tr></thead>
+        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{onOpenReceipt&&<th>Beleg</th>}</tr></thead>
         <tbody>{group.entries.map((entry,i)=><tr key={i}>
           <td>{new Date(entry.time).toLocaleString("de-DE")}<br/><small>{entry.timeBasis}</small></td>
           <td>{entry.origin}</td><td>{entry.kind}{entry.route?" · "+entry.route:""}</td>
           <td>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</td>
           <td>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</td>
+          {onOpenReceipt&&<td>{entry.receiptId?<button type="button" onClick={()=>{setPlaying(false);onOpenReceipt(entry.receiptId!);}}>Empfangsbeleg öffnen #{entry.receiptId}</button>:"—"}</td>}
         </tr>)}</tbody>
       </table></div>
     </>}
