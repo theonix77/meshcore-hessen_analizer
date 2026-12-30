@@ -83,7 +83,7 @@ function pageFromHash(): string {
 }
 function App() {
   const navRef = useRef<HTMLElement>(null);
-  const routeChoiceRef = useRef<HTMLSelectElement>(null);
+  const [routeChoice,setRouteChoice] = useState("");
   const [searchSelection,setSearchSelection]=useState<LocalSearchTarget>();
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try { return localStorage.getItem("meshcore-theme") === "dark" ? "dark" : "light"; }
@@ -162,6 +162,10 @@ function App() {
       location.hash = "Hop-Test";
     }
   }, []);
+  // Keep the explicit selection in React state across asynchronous node/status refreshes.
+  const routeOptions = node.stations.filter(s => s.type === 2 && !route.includes(s.key) &&
+    (s.name+" "+s.key).toLocaleLowerCase("de-DE").includes(routeSearch.trim().toLocaleLowerCase("de-DE"))).slice(0,200);
+  const selectedRouteChoice = routeOptions.some(s => s.key === routeChoice) ? routeChoice : "";
   const addRouteChoice = (key:string) => {
     if (key && node.stations.some(s => s.type === 2 && s.key === key))
       setRoute(r => r.includes(key) ? r : [...r, key]);
@@ -607,25 +611,22 @@ function App() {
               </p>
               <label>Repeater nach Name oder Kennung suchen
                 <input aria-label="Hop-Test Repeater suchen" value={routeSearch}
-                  maxLength={120} onChange={event=>setRouteSearch(event.target.value)}
+                  maxLength={120} onChange={event=>{setRouteSearch(event.target.value);setRouteChoice("");}}
                   placeholder="Name oder öffentliche Kennung"/>
               </label>
               <div className="actions">
-              <select ref={routeChoiceRef} aria-label="Repeater auswählen" defaultValue="">
+              <select aria-label="Repeater auswählen" value={selectedRouteChoice} onChange={event=>setRouteChoice(event.currentTarget.value)}>
                 <option value="">Repeater hinzufügen …</option>
-                {node.stations
-                  .filter((s) => s.type === 2 && !route.includes(s.key) && (s.name+" "+s.key).toLocaleLowerCase("de-DE").includes(routeSearch.trim().toLocaleLowerCase("de-DE"))).slice(0,200)
-                  .map((s) => (
+                {routeOptions.map((s) => (
                     <option key={s.key} value={s.key}>
                       {s.name} · {s.key.slice(0, 6)}
                     </option>
                   ))}
               </select>
-              <button type="button" onClick={()=>{
-                const input=routeChoiceRef.current;
-                const key=input?.value??"";
+              <button type="button" disabled={!selectedRouteChoice} onClick={()=>{
+                const key=selectedRouteChoice;
                 if(!key||!node.stations.some(s=>s.type===2&&s.key===key)){setError("Bitte einen lokal bekannten Repeater auswählen.");return;}
-                setError("");addRouteChoice(key);if(input)input.value="";
+                setError("");addRouteChoice(key);setRouteChoice("");
               }}>Repeater zur Route hinzufügen</button>
               </div>
               <label>
