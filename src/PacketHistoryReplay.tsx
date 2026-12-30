@@ -120,7 +120,7 @@ export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,o
     setPlaying(false);setElapsed(Math.min(duration,Math.max(0,target)));
   }
   const title=scope==="lokal"?"Lokale historische Paketwiedergabe":"Interne historische Observer-Wiedergabe";
-  return <section aria-label={title}>
+  return <section className="packet-history-replay" aria-label={title}>
     <h3>{title}</h3>
     <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal 1.000). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
     <div className="actions">
@@ -131,7 +131,7 @@ export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,o
     {catchup&&<p className="caption">{catchup.notice}</p>}
     {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer historischer Zeitangabe in der Momentaufnahme.</p>}
     {group&&<>
-      <p className="caption">{total} Ereignisse an {groups.length} Zeitpunkten · eingefrorener Datenstand. Zeitabstände folgen den gespeicherten Zeitangaben; kurze Abstände lassen sich einzeln anwählen.</p>
+      <p className="caption">{total} {total===1?"Ereignis":"Ereignisse"} an {groups.length} {groups.length===1?"Zeitpunkt":"Zeitpunkten"} · eingefrorener Datenstand. Zeitabstände folgen den gespeicherten Zeitangaben; kurze Abstände lassen sich einzeln anwählen.</p>
       <div className="actions">
         <button type="button" disabled={!duration} onClick={()=>{if(playing)setPlaying(false);else{if(elapsed>=duration)setElapsed(0);setPlaying(true);}}}>{playing?"Wiedergabe pausieren":"Wiedergabe starten"}</button>
         <button type="button" disabled={elapsed===0&&!playing} onClick={()=>seek(0)}>Zum Anfang</button>
@@ -140,16 +140,16 @@ export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,o
         <label>Wiedergabetempo <select value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[0.25,0.5,1,2,4,8].map(n=><option key={n} value={n}>{n.toLocaleString("de-DE")}×</option>)}</select></label>
       </div>
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
-      <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
-      <div className="table-wrap"><table aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
+      <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} {total===1?"Ereignis":"Ereignissen"} erreicht · Zeitpunkt {index+1} von {groups.length}</p>
+      <div className="table-wrap"><table role="table" aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
         <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{(onOpenReceipt||onOpenLocal)&&<th>Beleg</th>}</tr></thead>
         <tbody>{group.entries.map((entry,i)=><tr key={i}>
-          <td>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></td>
-          <td>{entry.origin}</td><td>{entry.kind}{entry.route?" · "+entry.route:""}</td>
-          <td>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</td>
-          <td>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</td>
-          {onOpenReceipt&&<td>{entry.receiptId?<button type="button" onClick={()=>{setPlaying(false);onOpenReceipt(entry.receiptId!);}}>Empfangsbeleg öffnen #{entry.receiptId}</button>:"—"}</td>}
-          {onOpenLocal&&<td>{entry.localKey&&canOpenLocal?.(entry.localKey)?<button type="button" onClick={()=>{setPlaying(false);onOpenLocal(entry.localKey!);}}>Paketdetails öffnen</button>:<small>Nicht im aktuellen Filter/Puffer</small>}</td>}
+          <td data-label="Zeit / Zeitbasis"><div>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></div></td>
+          <td data-label="Herkunft"><div>{entry.origin}</div></td><td data-label="Ereignis"><div>{entry.kind}{entry.route?" · "+entry.route:""}</div></td>
+          <td data-label="Pfad-Hashes"><div>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</div></td>
+          <td data-label="Signal"><div>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</div></td>
+          {onOpenReceipt&&<td data-label="Beleg"><div>{entry.receiptId?<button type="button" onClick={()=>{setPlaying(false);onOpenReceipt(entry.receiptId!);}}>Empfangsbeleg öffnen #{entry.receiptId}</button>:"—"}</div></td>}
+          {onOpenLocal&&<td data-label="Beleg"><div>{entry.localKey&&canOpenLocal?.(entry.localKey)?<button type="button" onClick={()=>{setPlaying(false);onOpenLocal(entry.localKey!);}}>Paketdetails öffnen</button>:<small>Nicht im aktuellen Filter/Puffer</small>}</div></td>}
         </tr>)}</tbody>
       </table></div>
     </>}

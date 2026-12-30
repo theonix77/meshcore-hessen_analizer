@@ -119,6 +119,8 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   await expect(table.locator("tbody tr")).toHaveCount(2);
   await expect(table).toContainText("bb");
   await expect(table).toContainText("cc");
+  expect(await table.locator("tbody tr").first().evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-light.png`,animations:"disabled"});
   await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
@@ -423,7 +425,7 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
-    else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],series:[],retention_days:30,has_more:false,next_cursor:""};
+    else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",packet_type:9,route_type:1,hash_size:1,path_hashes:["aa","bb"],rssi:-108,snr:4.5,raw_bytes:24,seen_by:2},{id:"4",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:01:00Z",packet_fingerprint:"aabbccddeeff0044",packet_type:9,route_type:1,hash_size:1,path_hashes:["cc"],rssi:-94,snr:-2,raw_bytes:24,seen_by:1}],series:[],retention_days:30,has_more:false,next_cursor:""};
     else if(path.endsWith("/config/integrations")){
       if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
         mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
@@ -442,12 +444,15 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).toContainText("observer-hessen");
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("mqtt-secret");
   const observerReplay=page.getByRole("region",{name:"Interne historische Observer-Wiedergabe"});
-  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (1)"}).click();
+  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (2)"}).click();
   const replayTable=observerReplay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
   await expect(replayTable).toContainText("observer-hessen");
   await expect(replayTable).toContainText("Server-Empfangszeit");
   await expect(replayTable).not.toContainText("mqtt-secret");
   await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #1"})).toBeVisible();
+  await expect(replayTable).toContainText("aa → bb");
+  expect(await replayTable.locator("tbody tr").first().evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-light.png`,animations:"disabled"});
   await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
