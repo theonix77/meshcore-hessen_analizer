@@ -5,7 +5,7 @@ import { publicEventMetadata } from "./privacy";
 export type ReplayEntry = {
   time: number; kind: string; origin: string; timeBasis: string;
   route?: string; hashes?: string[]; snr?: number; rssi?: number;
-  receiptId?: string;
+  receiptId?: string; localKey?: string;
 };
 export type ReplayGroup = {time:number; entries:ReplayEntry[]};
 const LIMIT = 1000;
@@ -26,6 +26,9 @@ function pathHashes(value:unknown,width:unknown):string[]|undefined {
     value.some(h=>typeof h!=="string"||h.length!==width*2||!/^[a-f0-9]+$/i.test(h)))return undefined;
   return value.map(h=>h.toLowerCase());
 }
+export function localReplayKey(event:Pick<LocalEvent,"id"|"at">):string {
+  return JSON.stringify([event.id,event.at]);
+}
 export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
   return events.slice(0,LIMIT).flatMap(e=>{
     const time=timestamp(e.at);
@@ -34,7 +37,7 @@ export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
     const origin=m.provenance==="imported"?"Import (nicht live verifiziert)":
       m.provenance==="local"?"Lokales Companion-Ereignis":m.provenance==="derived"?"Abgeleitet":"Herkunft nicht verifiziert";
     const timeBasis=m.timeBasis==="browser-receipt"?"Browser-Empfang":m.timeBasis==="recorded"?"Aufzeichnungszeit":"Zeitbasis unbekannt";
-    return [{time,kind:m.type,origin,timeBasis,route:m.packet?.route,
+    return [{time,kind:m.type,origin,timeBasis,localKey:localReplayKey(e),route:m.packet?.route,
       hashes:m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
   });
 }
@@ -78,8 +81,9 @@ export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):n
   }
   return low;
 }
-export function PacketHistoryReplay({scope,count,capture,onOpenReceipt}:{
+export function PacketHistoryReplay({scope,count,capture,onOpenReceipt,onOpenLocal,canOpenLocal}:{
   scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
+  onOpenLocal?:(key:string)=>void;canOpenLocal?:(key:string)=>boolean;
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
@@ -129,13 +133,14 @@ export function PacketHistoryReplay({scope,count,capture,onOpenReceipt}:{
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
       <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} Ereignissen erreicht · Zeitpunkt {index+1} von {groups.length}</p>
       <div className="table-wrap"><table aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
-        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{onOpenReceipt&&<th>Beleg</th>}</tr></thead>
+        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{(onOpenReceipt||onOpenLocal)&&<th>Beleg</th>}</tr></thead>
         <tbody>{group.entries.map((entry,i)=><tr key={i}>
           <td>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></td>
           <td>{entry.origin}</td><td>{entry.kind}{entry.route?" · "+entry.route:""}</td>
           <td>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</td>
           <td>RSSI {entry.rssi??"—"} dBm · SNR {entry.snr??"—"} dB</td>
           {onOpenReceipt&&<td>{entry.receiptId?<button type="button" onClick={()=>{setPlaying(false);onOpenReceipt(entry.receiptId!);}}>Empfangsbeleg öffnen #{entry.receiptId}</button>:"—"}</td>}
+          {onOpenLocal&&<td>{entry.localKey&&canOpenLocal?.(entry.localKey)?<button type="button" onClick={()=>{setPlaying(false);onOpenLocal(entry.localKey!);}}>Paketdetails öffnen</button>:<small>Nicht im aktuellen Filter/Puffer</small>}</td>}
         </tr>)}</tbody>
       </table></div>
     </>}
