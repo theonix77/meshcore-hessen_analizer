@@ -661,6 +661,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
     mux.HandleFunc("GET /api/admin/observer/signed-geo",s.protected(s.observerSignedGeo,false))
     mux.HandleFunc("GET /api/admin/observer/scope-reports",s.protected(s.observerScopeReports,false))
 	mux.HandleFunc("GET /api/admin/observer/network", s.protected(s.observerNetwork, false))
+ mux.HandleFunc("GET /api/admin/observer/route-search",s.protected(s.observerRouteSearch,false))
 	mux.HandleFunc("GET /api/admin/observer/node", s.protected(s.observerNodeDetail, false))
 	mux.HandleFunc("GET /api/admin/observer/detail", s.protected(s.observerDetail, false))
 	mux.HandleFunc("GET /api/admin/observer/compare", s.protected(s.observerCompare, false))

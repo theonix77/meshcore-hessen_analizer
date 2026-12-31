@@ -801,3 +801,36 @@ test("Geschützte Analysearbeitsplätze sind separat erreichbar",async({page})=>
   await expect(page.getByRole("heading",{name:"MQTT und Observer",exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Node-, Repeater- und Pfadanalyse"})).toHaveCount(0);
 });
+
+
+test("Beacon gerichtete Pfadsuche zeigt tatsächliche Empfangsregionen und öffnet den neuesten Beleg",async({page},info)=>{
+ await mockObserverAdmin(page);
+ await page.route("**/api/admin/observer/route-search?*",route=>{
+  const q=new URL(route.request().url()).searchParams;
+  expect(q.get("from")).toBe("a1");expect(q.get("to")).toBe("b2");expect(q.get("regions")).toBe("HE,RP");expect(q.get("shared_only")).toBe("1");
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({spans:[{path:["a1","c3","b2"],receipts:3,regions:[{region:"HE",receipts:2},{region:"RP",receipts:1}],latest_receipt:"17",last_seen:"2026-10-28T11:30:00Z"}],examined_receipts:4,invalid_candidates:0,receipt_limit_reached:false,result_limit_reached:false})});
+ });
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Gerichtete beobachtete Pfadsuche"});
+ await root.getByLabel("Start-Pfadhash").fill("a1");
+ await root.getByLabel("Ziel-Pfadhash").fill("b2");
+ await root.getByLabel("Empfangsregionen (optional, kommagetrennt)").fill("HE,RP");
+ await root.getByLabel("Nur in mindestens zwei Empfangsregionen belegte Abschnitte").check();
+ await root.getByRole("button",{name:"Pfadabschnitte suchen"}).click();
+ const table=root.getByRole("table",{name:"Beobachtete gerichtete Pfadabschnitte"});
+ await expect(table).toContainText("a1 → c3 → b2");
+ await expect(table).toContainText("HE: 2 · RP: 1");
+ await expect(root).toContainText("nicht die tatsächliche geografische Route");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await root.screenshot({path:`test-results/beacon-gerichtete-pfadsuche-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/beacon-gerichtete-pfadsuche-${info.project.name}-dark.png`,animations:"disabled"});
+ const download=page.waitForEvent("download");
+ await root.getByRole("button",{name:"Pfadabschnitte als CSV exportieren"}).click();
+ const file=await download,stream=await file.createReadStream();
+ let csv="";for await(const part of stream)csv+=part.toString();
+ expect(csv).toContain("a1>c3>b2");expect(csv).toContain("HE");
+ const receipt=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/receipts")&&new URL(r.url()).searchParams.get("id")==="17");
+ await root.getByRole("button",{name:"Pfadbeleg #17 öffnen"}).click();await receipt;
+ await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toBeVisible();
+});
