@@ -206,8 +206,10 @@ func (m *integrationManager) reload(ctx context.Context) error {
 		m.set("fehler", safeIntegrationError(e), false)
 		return e
 	}
-	if !cfg.MQTTEnabled && !cfg.ObserverEnabled {
-		m.set("deaktiviert", "", false)
+	if !cfg.MQTTEnabled {
+		// The separate HTTPS gateway is authorized transactionally by
+		// gatewayDevice. Never open a broker connection in this mode.
+		if cfg.ObserverEnabled {m.set("observer_https_bereit", "", false)} else {m.set("deaktiviert", "", false)}
 		return nil
 	}
 	if e = validateServiceConfig(cfg.serviceConfigInput); e != nil {

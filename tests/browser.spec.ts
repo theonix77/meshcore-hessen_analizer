@@ -539,6 +539,16 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await gateway.getByRole("button",{name:"Gateway widerrufen"}).click();
   await expect(gateway).toContainText("Freigabe: Deaktiviert");
   expect(gatewaySaved).toMatchObject({enabled:false,token:""});
+  await confirmGateway();
+  await page.getByLabel("MQTT aktivieren").uncheck();
+  await page.getByLabel("Observer ausschließlich über HTTPS-Gateway freigeben").check();
+  await page.getByLabel("Broker (bis zu vier, je Zeile nur mqtts://)").fill("");
+  await page.getByLabel("Client-ID").fill("");
+  await page.getByRole("button",{name:"Sicher speichern"}).click();
+  await expect(page.getByText("Konfiguration wurde verschlüsselt gespeichert",{exact:false})).toBeVisible();
+  expect(saved).toMatchObject({mqtt_enabled:false,observer_enabled:true,observer_gateway_only:true,broker_url:"",client_id:""});
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+
 });
 
 test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrücklich aus",async ({page})=>{

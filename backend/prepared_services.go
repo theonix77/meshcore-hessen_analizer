@@ -33,6 +33,7 @@ type preparedServiceConfig struct {
 }
 
 type serviceConfigInput struct {
+	ObserverGatewayOnly bool   `json:"observer_gateway_only"` // explicit acknowledgement of the non-MQTT path
 	MQTTEnabled           bool   `json:"mqtt_enabled"`
 	ObserverEnabled       bool   `json:"observer_enabled"`
 	BrokerURL             string `json:"broker_url"`
@@ -80,10 +81,18 @@ func validateServiceConfig(v serviceConfigInput) error {
 		firstObserver = id
 		break
 	}
-	if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, firstBroker, firstObserver); err != nil {
+	if v.ObserverGatewayOnly {
+		if v.MQTTEnabled || !v.ObserverEnabled || firstObserver=="" {
+			return errors.New("Nur-Gateway-Betrieb erfordert Observer ohne MQTT und eine freigegebene Kennung")
+		}
+		packet,status,neighbors,err:=splitObserverFiltersAll(v.TopicFilter)
+		if err!=nil||packet==""||status!=""||neighbors!="" {
+			return errors.New("Nur-Gateway-Betrieb benötigt genau einen freigegebenen Paketfilter; MQTT-Statusfilter sind nicht verfügbar")
+		}
+	} else if err := servicepolicy.Activation(v.MQTTEnabled, v.ObserverEnabled, firstBroker, firstObserver); err != nil {
 		return err
 	}
-	if v.MQTTEnabled || v.ObserverEnabled {
+	if v.MQTTEnabled {
 		if strings.TrimSpace(v.ClientID) == "" || strings.TrimSpace(v.TopicFilter) == "" {
 			return errors.New("Aktivierung erfordert Client-ID und Topic-Filter")
 		}
@@ -168,7 +177,8 @@ func readRuntimeServiceConfig(ctx context.Context, db *sql.DB, key string) (runt
 	if e != nil {
 		return v, e
 	}
-	if !v.MQTTEnabled && !v.ObserverEnabled {
+	if !v.MQTTEnabled {
+		// No broker connection or secret decoding in gateway-only mode.
 		return v, nil
 	}
 	aead, e := configAEAD(key)

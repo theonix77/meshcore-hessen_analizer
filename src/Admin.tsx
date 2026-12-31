@@ -58,7 +58,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [config, setConfig] = useState<Config>();
   const [smtpStatus, setSmtpStatus] = useState("");
-  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",observer_retention_days:30,tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
+  const [integrationDraft,setIntegrationDraft] = useState({mqtt_enabled:false,observer_enabled:false,observer_gateway_only:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"",observer_retention_days:30,tls_ca_pem:"",keep_tls_ca:false,username:"",password:"",clear_credentials:false});
   const [integrationNotice,setIntegrationNotice] = useState("");
   const [observerObservations,setObserverObservations] = useState<ObserverObservation[]>([]);
   const [observerSeries,setObserverSeries] = useState<ObserverSeriesPoint[]>([]);
@@ -191,7 +191,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     void api<{ alerts: SecurityAlert[] }>("security-alerts").then((x) => setSecurityAlerts(x.alerts)).catch(reportError);
     // The backend validates roles for every request; this is only a UI filter.
 
-    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||"",observer_retention_days:x.observer_retention_days||30,keep_tls_ca:x.mqtt_tls_configured}));}).catch(reportError);
+    void api<Config>("config").then(x=>{setConfig(x);setIntegrationDraft(v=>({...v,mqtt_enabled:x.mqtt_enabled,observer_enabled:x.observer_enabled,observer_gateway_only:x.observer_enabled&&!x.mqtt_enabled,broker_url:x.broker_url||"",client_id:x.client_id||"",observer_id:x.observer_id||"",topic_filter:x.topic_filter||"",observer_retention_days:x.observer_retention_days||30,keep_tls_ca:x.mqtt_tls_configured}));}).catch(reportError);
   }, [phase]);
   useEffect(() => {
     if (phase!=="session" || profileRole!=="admin") return;
@@ -297,7 +297,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   }
   async function saveIntegrations(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError("");setIntegrationNotice("");
-    try{const next=await api<Config>("config/integrations",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(integrationDraft)});setConfig(next);setIntegrationDraft(v=>({...v,username:"",password:"",tls_ca_pem:"",keep_tls_ca:next.mqtt_tls_configured,clear_credentials:false}));setStepUpPhase("password");setIntegrationNotice("Konfiguration wurde verschlüsselt gespeichert und protokolliert. Aktivierte Dienste starten nur mit gültiger TLS-Konfiguration.");}
+    try{const next=await api<Config>("config/integrations",{method:"PUT",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(integrationDraft)});setConfig(next);setIntegrationDraft(v=>({...v,username:"",password:"",tls_ca_pem:"",keep_tls_ca:next.mqtt_tls_configured,clear_credentials:false}));setStepUpPhase("password");setIntegrationNotice("Konfiguration wurde verschlüsselt gespeichert und protokolliert. MQTT benötigt gültiges TLS-Vertrauen; die separate HTTPS-Gateway-Freigabe bleibt ausdrücklich erforderlich.");}
     catch(e){reportError(e);}finally{setBusy(false);}
   }
   async function refreshSessions() {
@@ -507,7 +507,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
             <dt>MQTT-TLS-Vertrauen</dt><dd>{config.mqtt_tls_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
             <dt>Observer</dt><dd>{config.observer_enabled ? "Aktiv" : "Deaktiviert"}</dd>
             <dt>Observer-Kennung</dt><dd>{config.observer_identity_configured ? "Serverseitig hinterlegt" : "Nicht hinterlegt"}</dd>
-            <dt>Laufzeitstatus</dt><dd>{config.runtime?.state === "mqtt_verbunden_observer_aus" ? "MQTT verbunden, Observer deaktiviert" : (config.runtime?.state || "Deaktiviert")}{config.runtime?.connected && config.runtime?.state !== "mqtt_verbunden_observer_aus" ? " · verbunden" : ""}</dd>
+            <dt>Laufzeitstatus</dt><dd>{config.runtime?.state === "mqtt_verbunden_observer_aus" ? "MQTT verbunden, Observer deaktiviert" : config.runtime?.state==="observer_https_bereit"?"HTTPS-Observer freigegeben, MQTT aus; Gateway-Verbindung separat prüfen":(config.runtime?.state || "Deaktiviert")}{config.runtime?.connected && config.runtime?.state !== "mqtt_verbunden_observer_aus" ? " · verbunden" : ""}</dd>
             <dt>Empfangene MQTT-Nachrichten</dt><dd>{config.runtime?.received ?? 0}</dd>
             <dt>Gespeicherte RF-Statusmeldungen</dt><dd>{config.runtime?.rf_status_received ?? 0}{config.runtime?.rf_status_error && <span role="alert"> · {config.runtime.rf_status_error}</span>}</dd>
             <dt>Gespeicherte Scope-Selbstberichte</dt><dd>{config.runtime?.scope_reports_received ?? 0}{config.runtime?.scope_reports_error && <span role="alert"> · {config.runtime.scope_reports_error}</span>}</dd>
@@ -522,10 +522,11 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           {stepUpPhase==="password"&&<form className="admin-form" onSubmit={(e)=>void requestStepUp(e)}><label>Mein Passwort<input type="password" autoComplete="current-password" required value={stepUpPassword} onChange={e=>setStepUpPassword(e.target.value)}/></label><button className="primary" disabled={busy}>E-Mail-Code anfordern</button></form>}
           {stepUpPhase==="code"&&<form className="admin-form" onSubmit={(e)=>void verifyStepUp(e)}><label>E-Mail-Einmalcode<input inputMode="numeric" autoComplete="one-time-code" required value={stepUpCode} onChange={e=>setStepUpCode(e.target.value)}/></label><button className="primary" disabled={busy}>Bestätigen</button></form>}
         </>:<form className="admin-form" onSubmit={(e)=>void saveIntegrations(e)}>
-          <label><input type="checkbox" checked={integrationDraft.mqtt_enabled} onChange={e=>setIntegrationDraft(v=>({...v,mqtt_enabled:e.target.checked}))}/> MQTT aktivieren</label>
-          <label><input type="checkbox" checked={integrationDraft.observer_enabled} onChange={e=>setIntegrationDraft(v=>({...v,observer_enabled:e.target.checked}))}/> Observer aktivieren</label>
-          <label>Broker (bis zu vier, je Zeile nur mqtts://)<textarea required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} maxLength={4096} value={integrationDraft.broker_url} onChange={e=>setIntegrationDraft(v=>({...v,broker_url:e.target.value}))}/></label>
-          <label>Client-ID<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.client_id} onChange={e=>setIntegrationDraft(v=>({...v,client_id:e.target.value}))}/></label>
+          <label><input type="checkbox" checked={integrationDraft.mqtt_enabled} onChange={e=>setIntegrationDraft(v=>({...v,mqtt_enabled:e.target.checked,observer_gateway_only:false}))}/> MQTT aktivieren</label>
+          <label><input type="checkbox" checked={integrationDraft.observer_enabled} onChange={e=>setIntegrationDraft(v=>({...v,observer_enabled:e.target.checked,observer_gateway_only:false}))}/> Observer aktivieren</label>
+          {integrationDraft.observer_enabled&&!integrationDraft.mqtt_enabled&&<><label><input type="checkbox" checked={integrationDraft.observer_gateway_only} onChange={e=>setIntegrationDraft(v=>({...v,observer_gateway_only:e.target.checked}))}/> Observer ausschließlich über HTTPS-Gateway freigeben</label><p className="caption">Kein Broker und kein MQTT-Abonnement werden gestartet. Die eigentliche Gateway-Freigabe benötigt anschließend eine separate Sicherheitsbestätigung. MHC-MQTT-Tests und MQTT-Statusberichte sind in diesem Modus nicht verfügbar.</p></>}
+          <label>Broker (bis zu vier, je Zeile nur mqtts://)<textarea required={integrationDraft.mqtt_enabled} maxLength={4096} value={integrationDraft.broker_url} onChange={e=>setIntegrationDraft(v=>({...v,broker_url:e.target.value}))}/></label>
+          <label>Client-ID<input required={integrationDraft.mqtt_enabled} value={integrationDraft.client_id} onChange={e=>setIntegrationDraft(v=>({...v,client_id:e.target.value}))}/></label>
           <label>Freigegebene Observer-Kennungen (kommagetrennt)<input required={integrationDraft.observer_enabled} maxLength={1024} value={integrationDraft.observer_id} onChange={e=>setIntegrationDraft(v=>({...v,observer_id:e.target.value}))}/></label>
           <label>Topic-Filter<input required={integrationDraft.mqtt_enabled||integrationDraft.observer_enabled} value={integrationDraft.topic_filter} onChange={e=>setIntegrationDraft(v=>({...v,topic_filter:e.target.value}))}/></label><p className="caption">Optional getrennte RF-Status- und Scope-Berichtsfilter mit Semikolon ergänzen: <code>meshcore/REGION/OBSERVER/packets;meshcore/REGION/OBSERVER/status;meshcore/REGION/OBSERVER/neighbors</code>. Nur ausdrücklich erlaubte Observer, zusätzliche Daten jeweils nur mit dem zugehörigen Filter. Speicherung über die bestehende erneute Sicherheitsbestätigung.</p>
           <label>Aufbewahrung der Empfangsmetadaten (Tage)<input type="number" min="1" max="365" required value={integrationDraft.observer_retention_days} onChange={e=>setIntegrationDraft(v=>({...v,observer_retention_days:Number(e.target.value)}))}/></label>

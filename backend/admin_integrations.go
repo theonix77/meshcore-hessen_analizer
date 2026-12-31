@@ -64,7 +64,7 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	if input.KeepTLSCA && strings.TrimSpace(caPEM) == "" {
 		caPEM = oldCA
 	}
-	if (input.MQTTEnabled || input.ObserverEnabled) && strings.TrimSpace(caPEM) == "" {
+	if input.MQTTEnabled && strings.TrimSpace(caPEM) == "" {
 		http.Error(w, "Aktivierung erfordert ein TLS-CA-Zertifikat", 400)
 		return
 	}
