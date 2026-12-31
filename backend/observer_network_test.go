@@ -42,10 +42,11 @@ func TestObserverNetworkReturnsPseudonymousNodesCollisionsAndPathEvidence(t *tes
 	path, _ := json.Marshal([]string{"bb", "aa", "cc"})
 	if _, err := db.db.Exec(`INSERT INTO observer_observations
 		(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
-		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,9,12,?)`, now, fingerprint, path); err != nil {
+		VALUES('observer-a','HE','meshcore/HE/observer-a/packets',?,?,5,12,?)`, now, fingerprint, path); err != nil {
 		t.Fatal(err)
 	}
 
+ if _,err:=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,trace_tag) VALUES('observer-a','HE','internal',?,?,9,64,'["aa","ff","ee"]',77)`,now,fingerprint);err!=nil{t.Fatal(err)}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("GET", "/api/admin/observer/network?hours=1", nil)
 	s.observerNetwork(w, r, adminSession{role: "admin"})
@@ -240,7 +241,7 @@ func TestObserverNetworkDoesNotAssignUniqueEdgeWithShortSignedPrefixCandidate(t 
  packet:=sha256.Sum256([]byte(t.Name()+"-route"))
  _,err:=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
-  VALUES('partial-prefix-route','HE','internal',?,?,9,24,JSON_ARRAY('f2d3a7','0f'),3)`,
+  VALUES('partial-prefix-route','HE','internal',?,?,5,24,JSON_ARRAY('f2d3a7','0f'),3)`,
   at,packet[:])
  if err!=nil{t.Fatal(err)}
  w:=httptest.NewRecorder()
@@ -307,7 +308,7 @@ func TestObserverNetworkShortOnlyCandidateDoesNotBecomeUniqueRoute(t *testing.T)
  frame:=sha256.Sum256([]byte("short-only-route-"+t.Name()))
  _,err=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
-  VALUES('short-only-path','HE','internal',?,?,9,24,JSON_ARRAY('e4f2','bbee'),2)`,at,frame[:])
+  VALUES('short-only-path','HE','internal',?,?,5,24,JSON_ARRAY('e4f2','bbee'),2)`,at,frame[:])
  if err!=nil{t.Fatal(err)}
  w:=httptest.NewRecorder()
  s.observerNetwork(w,httptest.NewRequest("GET","/api/admin/observer/network?hours=1",nil),adminSession{role:"admin"})

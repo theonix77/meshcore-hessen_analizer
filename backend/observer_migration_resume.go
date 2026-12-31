@@ -109,6 +109,8 @@ func observerMigrationExpected(version int)(observerMigrationShape,bool){
    {"observer_observations","advert_timestamp","bigint(20) unsigned","YES"},
    {"observer_observations","advert_clock_drift_seconds","bigint(20)","YES"},
   }},true
+ case 27:
+  return observerMigrationShape{columns:[]migrationColumn{{"observer_observations","trace_forwarded_snrs","json","YES"}}},true
  case 26:
   return observerMigrationShape{columns:[]migrationColumn{
    {"integration_settings","gateway_enabled","tinyint(1)","NO"},

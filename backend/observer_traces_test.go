@@ -41,3 +41,19 @@ func TestObserverTraceDetailPaginatesStoredEvidence(t *testing.T){
  for _,row:=range first.Receipts{if row.ObserverID==""||row.Fingerprint==""||len(row.PathHashes)!=2{t.Fatalf("incomplete receipt: %+v",row)}}
 }
 
+
+func TestObserverTraceForwardedSNRsThroughIngest(t *testing.T){
+ db,_:=fixture(t)
+ manager:=newIntegrationManager(db.db)
+ // Direct TRACE: two bytes of SNR (-2 and 3.75 dB), full requested
+ // route aa,bb; receiver SNR is independently supplied by the observer.
+ input:=[]byte(`{"raw":"2602f80f785634120000000000aabb","rssi":-91,"snr":7}`)
+ if err:=manager.ingestObservation(t.Context(),"meshcore/HE/trace-fixture/packets",input,"trace-fixture","meshcore/+/trace-fixture/packets");err!=nil{t.Fatal(err)}
+ detail,err:=loadObserverTraceDetail(t.Context(),db.db,0x12345678,1,0)
+ if err!=nil||len(detail.Receipts)!=1{t.Fatalf("trace result %+v %v",detail,err)}
+ row:=detail.Receipts[0]
+ if row.ForwardedSNRs==nil||len(*row.ForwardedSNRs)!=2||(*row.ForwardedSNRs)[0]!=-2||(*row.ForwardedSNRs)[1]!=3.75||row.SNR==nil||*row.SNR!=7||len(row.PathHashes)!=2{t.Fatalf("wrong SNR separation %+v",row)}
+ // Direct descriptors with more forwarded SNRs than requested hashes
+ // are malformed and may not turn into a reported route.
+ if _,ok:=packetHeaderMetadata([]byte{0x26,0x02,0xf8,0x0f,1,0,0,0,0,0,0,0,0,0xaa});ok{t.Fatal("excess trace forwarding entries accepted")}
+}

@@ -37,6 +37,8 @@ func TestObserverRouteSearchAcrossActualReceptionRegions(t *testing.T){
  insert("HE",`["cc","bb","aa"]`,now)
  insert("HE",`["aa","dd","cc"]`,now)
  insert("NW",`["aa","bb","cc"]`,now.Add(-48*time.Hour))
+ // A TRACE payload contains an intended route, not a received routing header.
+ if _,err:=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,hash_size,path_hashes,trace_tag) VALUES('route-fixture','HE','internal',?,?,9,64,1,'["aa","bb","cc"]',77)`,now,fp[:]);err!=nil{t.Fatal(err)}
  call:=func(from,to,regions,shared,role string)(routeSearchResponse,int){
   q:=url.Values{"hours":{"24"},"from":{from},"to":{to},"regions":{regions},"shared_only":{shared}}
   w:=httptest.NewRecorder()

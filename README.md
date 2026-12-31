@@ -210,3 +210,9 @@ Der [Vorabpaket-Lauf 52465055167](https://github.com/theonix77/meshcore-hessen_a
 ### Paketabhängige Regionsnamen im autorisierten MHC-Test
 
 Optional können vor dem geschützten MHC-Test bis zu 64 ausdrücklich freigegebene öffentliche MeshCore-Regionsnamen angegeben werden. Erst nach gültiger Testkanal-Authentifizierung und exaktem Testmarker wird der erste Transportcode anhand des vollständigen unveränderten Funkpayloads verglichen. Groß-/Kleinschreibung bleibt erhalten. Eindeutige Namenskandidaten im angegebenen Katalog, Kollisionen, unbekannte, nicht aktivierte und nicht erfasste Zustände werden getrennt angezeigt. Die nach Observer gruppierten Empfangsbelege und der CSV-Export enthalten keine Rohpakete, Regions-/Kanalschlüssel oder privaten Nachrichtentexte. Eine 16-Bit-Übereinstimmung ist keine Identitäts- oder Weiterleitungsbestätigung. Keine Änderung der einmaligen Funkfreigabe. Datenbank-Migration 025 ist im Backend enthalten.
+
+### Interne TRACE-Belege
+
+Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Zielpfad, die tatsächlich im Paket übertragenen vorzeichenbehafteten Viertel-dB-Hop-SNR-Werte und das separat gemessene RSSI/SNR des empfangenden Observers. Ältere Belege ohne gespeicherte Hop-SNR werden ausdrücklich gekennzeichnet. Die allgemeine Routensuche und Netzgraphen verwenden keine TRACE-Zielpfade als Beleg bereits durchlaufener Strecken.
+
+[Aktuelle Chromium-Aufnahmen der erweiterten Verzeichnissuche, MHC-Gebietsauswahl, gerichteten Pfadsuche, Historienzeitfenster und Gateway-Verwaltung](docs/images/design-20261231-integration/README.md) – verifizierter Vorläuferstand `092d04a9` (synthetische Daten).

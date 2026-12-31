@@ -67,7 +67,7 @@ export function ObserverRouteSearch({hours,onOpenObservation}:{hours:number;onOp
  function save(){if(!result||!submitted)return;const url=URL.createObjectURL(new Blob([observedRouteSearchCsv(result,submitted)],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="observer-pfadabschnitte.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  return <section className="panel" aria-label="Gerichtete beobachtete Pfadsuche">
   <h4>Gerichtete Pfadsuche</h4>
-  <p className="caption">Suche nach geordneten Hashpositionen in tatsächlich empfangenen Pfadfolgen, nicht nach eindeutigen Repeatern. Pro Empfangsbeleg zählt der kürzeste passende zusammenhängende Abschnitt; bei Gleichstand der erste. Keine zusammengesetzten oder erfundenen Routen.</p>
+  <p className="caption">Suche nach geordneten Hashpositionen in tatsächlich empfangenen Pfadfolgen, nicht nach eindeutigen Repeatern. Pro Empfangsbeleg zählt der kürzeste passende zusammenhängende Abschnitt; bei Gleichstand der erste. TRACE-Zielpfade sind ausgeschlossen, da sie nicht den tatsächlich durchlaufenen Pfad belegen. Keine zusammengesetzten oder erfundenen Routen.</p>
   <form className="admin-form" onSubmit={search}>
    <label>Start-Pfadhash<input required maxLength={6} value={from} onChange={e=>setFrom(e.target.value)}/></label>
    <label>Ziel-Pfadhash<input required maxLength={6} value={to} onChange={e=>setTo(e.target.value)}/></label>

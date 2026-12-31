@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=false, limited=false) {
+async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=false, limited=false, trace=false) {
   await page.route("**/api/admin/**",async route=>{
     const url=new URL(route.request().url());
     const path=url.pathname;
@@ -55,6 +55,10 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
         {id:"18",observer_id:"RP-B",region:"RP",received_at:"2026-10-28T11:30:08Z",offset_ms:8000,rssi:-91,snr:8,raw_bytes:24},
       ],
     };
+    else if(path.endsWith("/observer/traces"))data={source:"admin_observer_metadata",trace_tag:77,window_hours:Number(url.searchParams.get("hours")||24),truncated:false,receipts:[
+      {id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",packet_fingerprint:"cafebabe11223344",hash_size:1,hop_count:2,path_hashes:["aa","bb"],forwarded_snr_db:[-2,3.75],rssi:-91,snr:7},
+      {id:"18",observer_id:"RP-B",region:"RP",received_at:"2026-10-28T11:31:00Z",packet_fingerprint:"cafebabe11223344",hash_size:1,hop_count:2,path_hashes:["aa","bb"],rssi:-95,snr:4}
+    ]};
     else if(path.endsWith("/observer/summary"))data=invalid?{}:{
       source:"admin_observer_metadata",window_hours:Number(url.searchParams.get("hours")||24),
       measured_until:"2026-10-28T12:00:00Z",
@@ -74,7 +78,7 @@ async function mockObserverAdmin(page: import("@playwright/test").Page, invalid=
       repeat_candidates:[{
         observer_id:"HE-A",packet_fingerprint:"cafebabe11223344",first_seen:"2026-10-28T11:30:00Z",
         last_seen:"2026-10-28T11:30:09Z",receipts:2,latest_observation_id:"17"
-      }],trace_profiles:[],
+      }],trace_profiles:trace?[{trace_tag:77,first_seen:"2026-10-28T11:30:00Z",last_seen:"2026-10-28T11:31:00Z",observations:2,observers:2,path_variants:1,max_hops:2,average_rssi:-93,average_snr:5.5,latest_observation_id:"17"}]:[],
     };
     else if(path.endsWith("/observer/network"))data={
       source:"authorized_observer_public_metadata",window_hours:24,
@@ -833,4 +837,26 @@ test("Beacon gerichtete Pfadsuche zeigt tatsächliche Empfangsregionen und öffn
  const receipt=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/receipts")&&new URL(r.url()).searchParams.get("id")==="17");
  await root.getByRole("button",{name:"Pfadbeleg #17 öffnen"}).click();await receipt;
  await expect(page.getByRole("region",{name:"Paket-Empfangsvergleich"})).toBeVisible();
+});
+
+test("Geschützte TRACE-SNR trennt Zielroute und Observer-Signal",async({page},info)=>{
+ await mockObserverAdmin(page,false,false,true);
+ await loginAsSyntheticAdmin(page);
+ await page.getByRole("table",{name:"TRACE-Tag-Katalog"}).getByRole("button",{name:"Tag-Details"}).click();
+ const detail=page.getByRole("region",{name:"TRACE-Details 77"});
+ await expect(detail).toContainText("TRACE-Zielpfad");
+ await expect(detail).toContainText("aa · -2 dB");
+ await expect(detail).toContainText("bb · 3,75 dB");
+ await expect(detail).toContainText("Nicht gespeichert");
+ await expect(detail).toContainText("7.0 dB");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const download=page.waitForEvent("download");
+ await detail.getByRole("button",{name:"Geladene Belege als CSV"}).click();
+ const file=await download;
+ const stream=await file.createReadStream();
+ let csv="";for await(const chunk of stream)csv+=chunk.toString();
+ expect(csv).toContain("forwarded_snr_db");expect(csv).toContain("[-2,3.75]");
+ await detail.screenshot({path:`test-results/observer-trace-snr-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await detail.screenshot({path:`test-results/observer-trace-snr-${info.project.name}-dark.png`,animations:"disabled"});
 });

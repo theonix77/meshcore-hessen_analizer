@@ -15,6 +15,10 @@ export function ObserverTraceDetail({tag,hours,onClose,onOpenObservation}:{tag:n
    const suffix=before?"&before="+before:"";
    const result=await adminApi<TraceDetail>("observer/traces?tag="+tag+"&hours="+hours+suffix);
    if(result.source!=="admin_observer_metadata"||result.trace_tag!==tag||!Array.isArray(result.receipts)||typeof result.truncated!=="boolean")throw Error("Unvollständige TRACE-Antwort.");
+   for(const row of result.receipts){
+    const snrs=row.forwarded_snr_db;
+    if(snrs!==undefined&&(!Array.isArray(snrs)||!Array.isArray(row.path_hashes)||snrs.length>row.path_hashes.length||snrs.length>63||snrs.some(v=>!Number.isFinite(v)||v< -32||v>31.75||!Number.isInteger(v*4))))throw Error("Ungültige TRACE-SNR-Antwort.");
+   }
    setRows(previous=>append?[...previous,...result.receipts]:result.receipts);
    setNext(result.truncated?result.next_before:undefined);
    setState(result.receipts.length?result.receipts.length+" Empfangsbelege geladen.":"Keine Empfangsbelege in diesem Zeitraum.");
@@ -26,9 +30,9 @@ export function ObserverTraceDetail({tag,hours,onClose,onOpenObservation}:{tag:n
  return <section className="panel" aria-label={"TRACE-Details "+tag}>
   <div className="actions"><button type="button" onClick={onClose}>TRACE-Details schließen</button><button type="button" disabled={!rows.length} onClick={exportCsv}>Geladene Belege als CSV</button></div>
   <h4>TRACE-Tag <code>{tag}</code></h4>
-  <p className="caption">Nur gespeicherte öffentliche Empfangs- und Routingmetadaten der letzten {hours} Stunden. Ein gleicher Tag kann unabhängig wiederverwendet werden und ist kein Sender-, Zustell- oder Weiterleitungsnachweis.</p>
+  <p className="caption">Nur gespeicherte öffentliche Empfangs- und Routingmetadaten der letzten {hours} Stunden. Der Zielpfad steht im TRACE-Payload, während die SNR-Werte aus dem fortgeschriebenen Paketpfad stammen. Sie sind den ersten Zielpositionen zugeordnet, nicht unabhängig authentifiziert und nicht mit dem RSSI/SNR dieses Observer-Empfangs gleichzusetzen. Ein gleicher Tag kann unabhängig wiederverwendet werden und ist kein Sender-, Zustell- oder Weiterleitungsnachweis.</p>
   <p role="status">{state}</p>
-  {rows.length>0&&<div className="table-wrap"><table><thead><tr><th>Zeit</th><th>Observer/Region</th><th>Fingerabdruck</th><th>Hash/Hops</th><th>Pfad</th><th>RSSI/SNR</th><th>Detail</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{safeTime(row.received_at)}</td><td>{row.observer_id}<br/>{row.region||"—"}</td><td><code>{row.packet_fingerprint}</code></td><td>{row.hash_size??"—"} Byte / {row.hop_count??"—"}</td><td>{row.path_hashes.length?row.path_hashes.join(" → "):"—"}</td><td>{signal(row.rssi,"dBm")} / {signal(row.snr,"dB")}</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(row.id)}>Paketbeleg öffnen</button>:"—"}</td></tr>)}</tbody></table></div>}
+  {rows.length>0&&<div className="table-wrap"><table><thead><tr><th>Zeit</th><th>Observer/Region</th><th>Fingerabdruck</th><th>Hash/Zielanzahl</th><th>TRACE-Zielpfad</th><th>Übertragene Hop-SNR</th><th>Observer-RSSI/SNR</th><th>Detail</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{safeTime(row.received_at)}</td><td>{row.observer_id}<br/>{row.region||"—"}</td><td><code>{row.packet_fingerprint}</code></td><td>{row.hash_size??"—"} Byte / {row.hop_count??"—"}</td><td>{row.path_hashes.length?row.path_hashes.join(" → "):"—"}</td><td>{row.forwarded_snr_db===undefined?"Nicht gespeichert":row.forwarded_snr_db.length?row.forwarded_snr_db.map((value,i)=><div key={i}><code>{row.path_hashes[i]}</code> · {value.toLocaleString("de-DE",{maximumFractionDigits:2})} dB</div>):"Noch keine Hop-SNR enthalten"}</td><td>{signal(row.rssi,"dBm")} / {signal(row.snr,"dB")}</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(row.id)}>Paketbeleg öffnen</button>:"—"}</td></tr>)}</tbody></table></div>}
   {next&&<button type="button" disabled={loading} onClick={()=>void load(next,true)}>Ältere TRACE-Belege laden</button>}
   {rows.length>=50&&<p className="caption">Geladener, begrenzter Ausschnitt. Der CSV-Export enthält exakt die aktuell sichtbaren Belege.</p>}
  </section>

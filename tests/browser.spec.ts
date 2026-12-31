@@ -544,6 +544,12 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByLabel("Observer ausschließlich über HTTPS-Gateway freigeben").check();
   await page.getByLabel("Broker (bis zu vier, je Zeile nur mqtts://)").fill("");
   await page.getByLabel("Client-ID").fill("");
+  await page.getByLabel("Topic-Filter").fill("meshcore/+/observer-hessen/packets");
+  const gatewayOnlyForm=page.locator("form.admin-form").filter({has:page.getByRole("button",{name:"Sicher speichern"})});
+  await gatewayOnlyForm.screenshot({path:`test-results/gateway-admin-only-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await gatewayOnlyForm.screenshot({path:`test-results/gateway-admin-only-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await page.getByRole("button",{name:"Sicher speichern"}).click();
   await expect(page.getByText("Konfiguration wurde verschlüsselt gespeichert",{exact:false})).toBeVisible();
   expect(saved).toMatchObject({mqtt_enabled:false,observer_enabled:true,observer_gateway_only:true,broker_url:"",client_id:""});

@@ -37,7 +37,7 @@ it("uses central server receipt time and rejects malformed metadata without infe
  const entries=observerReplayEntries([row,{...row,received_at:"invalid"},
   {...row,id:"18446744073709551616",hash_size:2,path_hashes:["aa"],snr:999,rssi:NaN,route_type:40}]);
  expect(entries).toHaveLength(2);
- expect(entries[0]).toMatchObject({time:base,timeBasis:"Server-Empfangszeit",kind:"Pakettyp 9",route:"Flood",hashes:["aabb"],snr:-5,rssi:-90});
+ expect(entries[0]).toMatchObject({time:base,timeBasis:"Server-Empfangszeit",kind:"TRACE · Zielpfad",route:"Flood",hashes:["aabb"],snr:-5,rssi:-90});
  expect(entries[0].receiptId).toBe("18446744073709551615");
  expect(entries[1].receiptId).toBeUndefined();
  expect(entries[1].hashes).toBeUndefined();

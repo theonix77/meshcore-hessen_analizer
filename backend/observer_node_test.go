@@ -126,7 +126,7 @@ func TestObserverNodeDetailCountsAllAdvertWidthsAndMatchedPathLengths(t *testing
  for _,route:=range []string{`["aa","ee"]`,`["aabb","dd"]`} {
   _,err:=db.db.Exec(`INSERT INTO observer_observations
    (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes)
-   VALUES('width-path','HE','internal',?,?,9,24,?)`,now,fp[:],route)
+   VALUES('width-path','HE','internal',?,?,5,24,?)`,now,fp[:],route)
   if err!=nil{t.Fatal(err)}
  }
  w:=httptest.NewRecorder()
@@ -174,7 +174,7 @@ func TestObserverNodeDetailDoesNotAssignHopWhenVerifiedOtherNodeHasNoPublicPrefi
  frame:=sha256.Sum256([]byte(t.Name()+"-route"))
  _,err:=db.db.Exec(`INSERT INTO observer_observations
   (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,path_hashes,hash_size)
-  VALUES('missing-prefix-path','HE','internal',?,?,9,24,JSON_ARRAY('eda279','ff0011'),3)`,at,frame[:])
+  VALUES('missing-prefix-path','HE','internal',?,?,5,24,JSON_ARRAY('eda279','ff0011'),3)`,at,frame[:])
  if err!=nil{t.Fatal(err)}
  w:=httptest.NewRecorder()
  s.observerNodeDetail(w,httptest.NewRequest("GET","/api/admin/observer/node?id="+hex.EncodeToString(known[:])+"&hours=1",nil),adminSession{role:"admin"})

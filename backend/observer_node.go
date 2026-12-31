@@ -320,7 +320,7 @@ func (s *server) observerNodeDetail(w http.ResponseWriter, r *http.Request, _ ad
 		pathPredicates=append(pathPredicates,"JSON_SEARCH(path_hashes,'one',?) IS NOT NULL")
 		pathArgs=append(pathArgs,prefix[:width])
 	}
-	pathQuery := `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND (`+
+	pathQuery := `SELECT path_hashes,received_at FROM observer_observations WHERE received_at>=? AND packet_type<>9 AND trace_tag IS NULL AND path_hashes IS NOT NULL AND (`+
 		strings.Join(pathPredicates," OR ")+`) ORDER BY received_at DESC LIMIT 5001`
 	rows, e = s.adminDB().QueryContext(ctx,pathQuery,pathArgs...)
 	if e != nil {

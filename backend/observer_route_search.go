@@ -84,7 +84,7 @@ func loadObserverRouteSearch(ctx context.Context,db *sql.DB,from,to string,hours
  // scan. An exact array order is checked in Go; JSON_SEARCH is not order proof.
  query:=`SELECT id,region_code,received_at,path_hashes FROM observer_observations
  WHERE received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? HOUR) AND hash_size=?
- AND JSON_LENGTH(path_hashes)>1 AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL`
+ AND packet_type<>9 AND trace_tag IS NULL AND JSON_LENGTH(path_hashes)>1 AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL AND JSON_SEARCH(path_hashes,'one',?) IS NOT NULL`
  args:=[]any{hours,len(from)/2,from,to}
  if len(regions)>0{
   query+=" AND region_code IN ("+strings.TrimSuffix(strings.Repeat("?,",len(regions)),",")+")"

@@ -50,7 +50,7 @@ export function observerReplayEntries(rows:readonly ObserverReplayRow[]):ReplayE
     const time=timestamp(row.received_at);
     if(time===undefined)return [];
     const kind=Number.isInteger(row.packet_type)&&row.packet_type!>=0&&row.packet_type!<=15?
-      "Pakettyp "+row.packet_type:"Pakettyp unbekannt";
+      (row.packet_type===9?"TRACE · Zielpfad":"Pakettyp "+row.packet_type):"Pakettyp unbekannt";
     const route=Number.isInteger(row.route_type)?routes[row.route_type!]:undefined;
     const receiptId=typeof row.id==="string"&&/^[1-9][0-9]{0,19}$/.test(row.id)&&
       (row.id.length<20||row.id<="18446744073709551615")?row.id:undefined;

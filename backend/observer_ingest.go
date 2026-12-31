@@ -69,6 +69,7 @@ type observerSeriesPoint struct {
 type packetMetadata struct {
 	PacketType, RouteType, Version, HashSize, HopCount uint8
 	TraceTag                                           *uint32
+	TraceForwardedSNRs                                []float64
 	PathHashes                                         []string
 	AdvertNodeHash                                     []byte
 	AdvertPrefix                                       []byte
@@ -230,6 +231,16 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 			return packetMetadata{}, false
 		}
 		meta.TraceTag = &tag
+		// Official direct TRACE uses the wire path bytes as signed quarter-
+		// dB SNR measurements. Its payload contains the entire requested
+		// route; that is NOT a list of already traversed nodes.
+		if meta.RouteType==2 {
+			if path.HashSize!=1 || pathBytes>len(tracePath)/width {return packetMetadata{},false}
+			meta.TraceForwardedSNRs=make([]float64,0,pathBytes)
+			for _,value:=range raw[pathHeader+1:payloadOffset] {
+				meta.TraceForwardedSNRs=append(meta.TraceForwardedSNRs,float64(int8(value))/4)
+			}
+		}
 		meta.HashSize = uint8(width)
 		meta.HopCount = uint8(len(tracePath) / width)
 		meta.PathHashes = meta.PathHashes[:0]
@@ -362,6 +373,8 @@ func (m *integrationManager) ingestObservationTx(ctx context.Context, topic stri
 		reported = nil
 	}
 	pathJSON, _ := json.Marshal(meta.PathHashes)
+ var traceSNRJSON any
+ if meta.TraceForwardedSNRs!=nil {traceSNRJSON,_=json.Marshal(meta.TraceForwardedSNRs)}
  sourceID, _ := ctx.Value(observerSourceContextKey{}).(string)
  var matchedScopes []mhcScopeMatch
  if m.mhc!=nil && len(contentIdentity)==32{
@@ -371,8 +384,8 @@ func (m *integrationManager) ingestObservationTx(ctx context.Context, topic stri
  }
  insertDB:=func(exec func(string,...any)(sql.Result,error))(sql.Result,error){
   return exec(`INSERT INTO observer_observations
- (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,advert_timestamp,advert_clock_drift_seconds,rssi,snr,raw_bytes)
- VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, meta.AdvertTimestamp, advertDrift, rssi, snr, len(decoded))
+ (observer_id,source_id,region_code,topic,received_at,reported_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,transport_code1,transport_code2,scope_state,hash_size,hop_count,trace_tag,path_hashes,trace_forwarded_snrs,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_name,advert_lat,advert_lon,advert_timestamp,advert_clock_drift_seconds,rssi,snr,raw_bytes)
+ VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, traceSNRJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, meta.AdvertTimestamp, advertDrift, rssi, snr, len(decoded))
  }
  if len(matchedScopes)==0{
   if externalTx!=nil {

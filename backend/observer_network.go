@@ -226,7 +226,7 @@ func (s *server) observerNetwork(w http.ResponseWriter, r *http.Request, _ admin
 	nodeCatalogTruncated := nodeRowsRead > 500
 	if nodeCatalogTruncated { result.Truncated = true }
 	result.Collisions = observedPrefixCollisionGroups(prefixNodes)
-	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at,hash_size,packet_type,route_type,observer_id FROM observer_observations WHERE received_at>=? AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC,id DESC LIMIT 5001`, since)
+	rows, e = s.adminDB().QueryContext(ctx, `SELECT path_hashes,received_at,hash_size,packet_type,route_type,observer_id FROM observer_observations WHERE received_at>=? AND packet_type<>9 AND trace_tag IS NULL AND path_hashes IS NOT NULL AND JSON_LENGTH(path_hashes)>1 ORDER BY received_at DESC,id DESC LIMIT 5001`, since)
 	if e != nil {
 		http.Error(w, "Netzanalyse nicht verfügbar", 503)
 		return
