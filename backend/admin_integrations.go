@@ -99,7 +99,11 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return
 	}
-	if _, e = tx.ExecContext(r.Context(), "DELETE FROM admin_stepup_grants WHERE session_hash=?", sessionHash); e != nil {
+	// Changing the central observer policy revokes all gateway credentials.
+ if _,e=tx.ExecContext(r.Context(),"UPDATE integration_settings SET gateway_enabled=0,gateway_token_hash=NULL,gateway_lease_hash=NULL,gateway_seen_at=NULL WHERE id=1");e!=nil{
+  http.Error(w,"Gateway-Freigabe konnte nicht widerrufen werden",503);return
+ }
+ if _, e = tx.ExecContext(r.Context(), "DELETE FROM admin_stepup_grants WHERE session_hash=?", sessionHash); e != nil {
 		http.Error(w, "Dienst nicht verfügbar", 503)
 		return
 	}

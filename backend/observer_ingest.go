@@ -326,7 +326,10 @@ func packetContentIdentity(raw []byte, meta packetMetadata) ([]byte, bool) {
 }
 
 func (m *integrationManager) ingestObservation(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string) error {
-	region, observer, ok := topicIdentity(topic, expectedObserver, allowedFilter)
+ return m.ingestObservationTx(ctx,topic,payload,expectedObserver,allowedFilter,nil)
+}
+func (m *integrationManager) ingestObservationTx(ctx context.Context, topic string, payload []byte, expectedObserver, allowedFilter string, externalTx *sql.Tx) error {
+ region, observer, ok := topicIdentity(topic, expectedObserver, allowedFilter)
 	if !ok {
 		return invalidObservationError{"nicht autorisiertes MQTT-Topic oder Observer-Kennung"}
 	}
@@ -372,12 +375,20 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
  VALUES(?,?,?,?,UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, observer, sourceID, region, topic, reported, fingerprint[:], contentIdentity, meta.Version, meta.PacketType, meta.RouteType, meta.TransportCode1, meta.TransportCode2, meta.ScopeState, meta.HashSize, meta.HopCount, meta.TraceTag, pathJSON, meta.AdvertNodeHash, meta.AdvertPrefix, meta.AdvertRole, meta.AdvertVerified, nilIfEmpty(meta.AdvertName), meta.AdvertLat, meta.AdvertLon, meta.AdvertTimestamp, advertDrift, rssi, snr, len(decoded))
  }
  if len(matchedScopes)==0{
+  if externalTx!=nil {
+   _,err=insertDB(func(query string,args ...any)(sql.Result,error){return externalTx.ExecContext(ctx,query,args...)})
+   return err
+  }
   _,err=insertDB(func(query string,args ...any)(sql.Result,error){return m.db.ExecContext(ctx,query,args...)})
   return err
  }
- tx,err:=m.db.BeginTx(ctx,nil)
- if err!=nil{return err}
- defer tx.Rollback()
+ tx:=externalTx
+ ownsTx:=tx==nil
+ if ownsTx {
+  tx,err=m.db.BeginTx(ctx,nil)
+  if err!=nil{return err}
+  defer tx.Rollback()
+ }
  result,err:=insertDB(func(query string,args ...any)(sql.Result,error){return tx.ExecContext(ctx,query,args...)})
  if err!=nil{return err}
  observationID,err:=result.LastInsertId()
@@ -394,7 +405,8 @@ func (m *integrationManager) ingestObservation(ctx context.Context, topic string
    observationID,contentIdentity,scopeJSON,match.ID)
   if err!=nil{return err}
  }
- return tx.Commit()
+ if ownsTx{return tx.Commit()}
+ return nil
 }
 
 // MQTT 3.1.1 DUP is only a transport retry hint, NOT a stable reception ID.

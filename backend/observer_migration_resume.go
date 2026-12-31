@@ -109,6 +109,15 @@ func observerMigrationExpected(version int)(observerMigrationShape,bool){
    {"observer_observations","advert_timestamp","bigint(20) unsigned","YES"},
    {"observer_observations","advert_clock_drift_seconds","bigint(20)","YES"},
   }},true
+ case 26:
+  return observerMigrationShape{columns:[]migrationColumn{
+   {"integration_settings","gateway_enabled","tinyint(1)","NO"},
+   {"integration_settings","gateway_region","varchar(32)","NO"},
+   {"integration_settings","gateway_observer_id","varchar(128)","NO"},
+   {"integration_settings","gateway_token_hash","char(64)","YES"},
+   {"integration_settings","gateway_lease_hash","char(64)","YES"},
+   {"integration_settings","gateway_seen_at","datetime(6)","YES"},
+  }},true
  case 25:
   return observerMigrationShape{columns:[]migrationColumn{{"observer_mhc_receipts","scope_evidence","json","YES"}}},true
  default:
@@ -132,6 +141,8 @@ func migrationColumnDefault(version int,table,name string)(string,bool){
  case "16:observer_observations.source_id":return "",true
  case "17:integration_settings.broker_url":return "",true
  case "19:observer_health_checks.match_mode":return "frame",true
+ case "26:integration_settings.gateway_enabled":return "0",true
+ case "26:integration_settings.gateway_region","26:integration_settings.gateway_observer_id":return "",true
  default:return "",false
  }
 }
