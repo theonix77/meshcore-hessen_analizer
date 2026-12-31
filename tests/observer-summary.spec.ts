@@ -671,7 +671,7 @@ test("Zentraler Operator-Messkatalog verbindet sichere Verwaltung und RF-Auswert
 test("Explizit freigegebene MQTT-RF-Statusberichte erscheinen mit Quellzeit und Zählerdelta",async({page},info)=>{
  await mockObserverAdmin(page);
  await page.route("**/api/admin/observer/rf-status",async route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({enabled:true,source:"authorized_mqtt_reported_status",rows:[{
-  observer_id:"HE-A",region:"HE",broker_source:"synthetic-broker",reported_at:"2026-10-28T12:00:00Z",profile:{frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8},uptime_secs:1060,tx_air_secs:36,interval_seconds:60,tx_delta_seconds:6,tx_percent:10,interval_start:"2026-10-28T11:59:00Z"
+  observer_id:"HE-A",region:"HE",broker_source:"synthetic-broker",reported_at:"2026-10-28T12:00:00Z",profile:{frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8},uptime_secs:1060,tx_air_secs:36,interval_seconds:60,tx_delta_seconds:6,tx_percent:10,interval_start:"2026-10-28T11:59:00Z",rolling_start:"2026-10-28T11:00:00Z",rolling_seconds:3600,rolling_tx_seconds:180,rolling_tx_percent:5
  }]})}));
  await loginAsSyntheticAdmin(page);
  const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
@@ -679,7 +679,10 @@ test("Explizit freigegebene MQTT-RF-Statusberichte erscheinen mit Quellzeit und 
  const panel=root.getByRole("region",{name:"Gemeldete MQTT-Funkparameter"});
  await panel.getByRole("button",{name:"MQTT-Statusberichte laden"}).click();
  const table=panel.getByRole("table",{name:"Automatische RF-Statusberichte"});
- await expect(table).toContainText("HE-A");await expect(table).toContainText("10 %");await expect(table).toContainText("869.618/62.5/8/8");
+ await expect(table).toContainText("HE-A");await expect(table).toContainText("10 %");await expect(table).toContainText("869.618/62.5/8/8");await expect(table).toContainText("5 %");await expect(table).toContainText("60 min");
+ await panel.getByRole("button",{name:"Gemeldete MQTT-Profile geografisch vergleichen"}).click();
+ await expect(panel.getByText("RF-Profile geografisch vergleichen",{exact:true})).toBeVisible();
+ await panel.getByRole("button",{name:"MQTT-Profilvergleich schließen"}).click();
  await panel.screenshot({path:`test-results/rf-status-${info.project.name}.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await panel.screenshot({path:`test-results/rf-status-${info.project.name}-dark.png`,animations:"disabled"});

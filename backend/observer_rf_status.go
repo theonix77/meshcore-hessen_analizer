@@ -42,6 +42,14 @@ type rfStatusSample struct {
 type rfStatusRecord struct {
  Latest rfStatusSample `json:"latest"`
  Previous *rfStatusSample `json:"previous,omitempty"`
+ // Compact, down-sampled counter anchors for the current uninterrupted profile.
+ // Old encrypted records have no anchors; no retrospective values are invented.
+ Rolling []rfCounterAnchor `json:"rolling,omitempty"`
+}
+type rfCounterAnchor struct {
+ At int64 `json:"a"` // Unix milliseconds
+ Uptime uint64 `json:"u"`
+ TX uint64 `json:"t"`
 }
 type rfStatusView struct {
  rfStatusSample
@@ -49,6 +57,10 @@ type rfStatusView struct {
  TXDeltaSeconds *uint64 `json:"tx_delta_seconds,omitempty"`
  TXPercent *float64 `json:"tx_percent,omitempty"`
  IntervalStart *time.Time `json:"interval_start,omitempty"`
+ RollingStart *time.Time `json:"rolling_start,omitempty"`
+ RollingSeconds *uint64 `json:"rolling_seconds,omitempty"`
+ RollingTXSeconds *uint64 `json:"rolling_tx_seconds,omitempty"`
+ RollingTXPercent *float64 `json:"rolling_tx_percent,omitempty"`
 }
 
 // Backwards compatible one-filter configuration. The optional second filter
@@ -114,6 +126,7 @@ func parseRFStatus(topic string,body []byte,allowlist,filter,source string,now t
  return rfStatusSample{ObserverID:p[2],Region:p[1],Broker:source,At:at.UTC(),Profile:profile,Uptime:up,TX:tx},nil
 }
 
+// statusView preserves the previous two-report interval semantics.
 func statusView(r rfStatusRecord)rfStatusView{
  x:=rfStatusView{rfStatusSample:r.Latest}
  a,b:=r.Previous,r.Latest
@@ -137,7 +150,12 @@ func updateRFStatus(records []rfStatusRecord,sample rfStatusSample,now time.Time
   if !allow[old.ObserverID]||now.Sub(old.At)>rfStatusTTL{continue}
   if old.ObserverID==sample.ObserverID&&old.Broker==sample.Broker&&old.Region==sample.Region{
    found=true
-   if sample.At.Sub(old.At)>=5*time.Second{copy:=old;r=rfStatusRecord{Latest:sample,Previous:&copy}}
+   if sample.At.Sub(old.At)>=5*time.Second{
+    previous:=old
+    next:=rfStatusRecord{Latest:sample,Previous:&previous}
+    next.Rolling=nextRFCounterAnchors(r,next)
+    r=next
+   }
   }
   out=append(out,r)
  }
@@ -179,6 +197,12 @@ func (m *integrationManager) ingestRFStatus(ctx context.Context,topic string,bod
  raw,e:=json.Marshal(records);if e!=nil{return e}
  // Keep the encrypted shared store within the existing envelope limit,
  // trimming only the oldest records and never silently modifying a sample.
+ // Prefer retaining each source's latest report over optional older anchors.
+ for i:=len(records)-1;i>=0&&len(raw)>evidenceCatalogMax;i--{
+  if len(records[i].Rolling)==0{continue}
+  records[i].Rolling=nil
+  raw,e=json.Marshal(records);if e!=nil{return e}
+ }
  for len(raw)>evidenceCatalogMax&&len(records)>1{records=records[:len(records)-1];raw,e=json.Marshal(records);if e!=nil{return e}}
  if len(raw)>evidenceCatalogMax{return errors.New("RF-Statuskatalog zu groß")}
  key,e:=configAEAD(os.Getenv("ANALYZER_CONFIG_KEY"));if e!=nil{return e}
@@ -207,7 +231,7 @@ func(s *server) observerRFStatus(w http.ResponseWriter,r *http.Request,sess admi
   sources:=map[string]bool{};for _,endpoint:=range endpoints{sources[brokerSourceID(endpoint)]=true}
   for _,row:=range rows{
    x:=row.Latest
-   if sources[x.Broker]&&allow[x.ObserverID]&&now.Sub(x.At)<=rfStatusTTL&&!x.At.After(now)&&mqttTopicMatches(filter,"meshcore/"+x.Region+"/"+x.ObserverID+"/status"){views=append(views,statusView(row))}
+   if sources[x.Broker]&&allow[x.ObserverID]&&now.Sub(x.At)<=rfStatusTTL&&!x.At.After(now)&&mqttTopicMatches(filter,"meshcore/"+x.Region+"/"+x.ObserverID+"/status"){views=append(views,rollingRFStatusView(row,now))}
   }
  }
  if _,e=s.adminDB().ExecContext(ctx,"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))",sess.id,"observer_rf_status_read");e!=nil{http.Error(w,"RF-Status nicht verfügbar",503);return}
