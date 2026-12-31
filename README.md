@@ -110,7 +110,7 @@ Vor eigener Entwicklung sind vorhandene Analyzer-Module, Originalquelle, Quellco
 
 ## Installation und Downloads
 
-**Aktuelle geprüfte Vorabpakete (31.12.2026):** Quellcommit `03373a72f3fab774b479a6b576cddd3080ff8683`. [Paketworkflow 52950846196](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846196) erfolgreich: Linux- und Windows-Backend, KeyHelp-Frontend sowie beide XAMPP-Varianten; alle fünf ZIP-Dateien einschließlich SHA-256-Prüfung. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846196/artifacts/18322724537) (befristetes GitHub-Artefakt, verfügbar bis 14.01.2027, 11:55 Uhr MEZ). Kein produktiv freigegebenes Gateway und keine externe Abnahme.
+**Aktuelle geprüfte Vorabpakete (31.12.2026):** Quellcommit `e47812994045b03327467ec4b7445e09e168a85c`. [Paketworkflow 52957620298](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620298) erfolgreich: Linux- und Windows-Backend, KeyHelp-Frontend sowie beide XAMPP-Varianten; fünf ZIP-Dateien einschließlich SHA-256-Prüfung. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620298/artifacts/18327286593) (befristet bis 14.01.2027, 12:43 Uhr MEZ). Kein produktiv freigegebenes Gateway und keine externe Abnahme.
 
 Der zuletzt vollständig durch das Release-Gate geprüfte [dauerhafte R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261228-routingvergleich-sicherheitsupdate) basiert auf `2354bec355bf74df09fd7c7d4244c70d37339428`. Er enthält fünf ZIP-Installationsvarianten, SHA256SUMS.txt und BITTE-LESEN.txt. Er ist **nicht** das Installationspaket der späteren Design-Commits.
 
