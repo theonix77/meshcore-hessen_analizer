@@ -334,7 +334,13 @@ test("Geschützte zentrale Schnellsuche verbindet paginierte Empfangsbelege mit 
   if(req.method()!=="GET")requests.push(req.method()+" "+path);
   let status=200;
   let body:unknown;
-  if(path.endsWith("/observer/observations")&&u.searchParams.get("search_only")==="1"){
+  if(path.endsWith("/observer/directory")){
+   expect(u.searchParams.get("search")).toBe("Testnode");
+   expect(u.searchParams.get("hours")).toBe("720");
+   const kind=u.searchParams.get("kind");
+   expect(["node","observer"]).toContain(kind);
+   body={kind,hits:[{id:kind==="node"?node:"HE-Search",...(kind==="node"?{name:"Verifizierter Testnode"}:{}),region:"HE",last_seen:at,matching_receipts:7}],truncated:false};
+  }else if(path.endsWith("/observer/observations")&&u.searchParams.get("search_only")==="1"){
    expect(u.searchParams.get("search")).toBe("Testnode");
    expect(u.searchParams.get("limit")).toBe("25");
    expect(u.searchParams.get("hours")).toBe("24");
@@ -382,6 +388,25 @@ test("Geschützte zentrale Schnellsuche verbindet paginierte Empfangsbelege mit 
  await panel.getByRole("button",{name:"Weitere Suchbelege laden"}).click();
  await expect(panel.getByRole("table",{name:"Zentrale Suchbelege"}).getByRole("row")).toHaveCount(27);
  await expect(panel.getByRole("button",{name:"Weitere Suchbelege laden"})).toHaveCount(0);
+ await panel.getByLabel("Suchkategorie").selectOption("node");
+ await panel.getByLabel("Suchzeitraum").selectOption("720");
+ await panel.getByRole("button",{name:"Nodes suchen"}).click();
+ const nodes=panel.getByRole("table",{name:"Gefundene Nodes"});
+ await expect(nodes.getByRole("row")).toHaveCount(2);
+ await expect(nodes).toContainText("Verifizierter Testnode");
+ await expect(nodes).toContainText("7");
+ await expect(panel.getByRole("table",{name:"Zentrale Suchbelege"})).toHaveCount(0);
+ await captureAnalystPanel(page,panel,info,"zentrale-schnellsuche-verzeichnis");
+ const nodeResult=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/node")&&new URL(r.url()).searchParams.get("id")===node&&new URL(r.url()).searchParams.get("hours")==="720");
+ await nodes.getByRole("button",{name:"Node "+node+" öffnen"}).click();await nodeResult;
+ await panel.getByRole("region",{name:"Knotendetail "+node}).getByRole("button",{name:"Schließen",exact:true}).click();
+ await panel.getByLabel("Suchkategorie").selectOption("observer");
+ await panel.getByRole("button",{name:"Observer suchen"}).click();
+ const observers=panel.getByRole("table",{name:"Gefundene Observer"});
+ await expect(observers.getByRole("row")).toHaveCount(2);
+ const observerResult=page.waitForRequest(r=>new URL(r.url()).pathname.endsWith("/observer/detail")&&new URL(r.url()).searchParams.get("id")==="HE-Search"&&new URL(r.url()).searchParams.get("region")===""&&new URL(r.url()).searchParams.get("hours")==="720");
+ await observers.getByRole("button",{name:"Observer HE-Search aus Verzeichnis öffnen"}).click();await observerResult;
+ await panel.getByRole("region",{name:"Observer-Detail HE-Search"}).getByRole("button",{name:"Schließen",exact:true}).click();
  expect(requests).toEqual([]);
  await page.getByRole("button",{name:"Zentrale Schnellsuche schließen"}).click();
  await expect(panel).toHaveCount(0);

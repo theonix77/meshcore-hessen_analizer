@@ -89,6 +89,7 @@ func (s *server) observerDetail(w http.ResponseWriter, r *http.Request, sess adm
 		return
 	}
 	hours, err := observerSummaryHours(r.URL.Query().Get("hours"))
+ if r.URL.Query().Get("hours")=="720"{hours=720;err=nil}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -129,7 +130,7 @@ func loadObserverDetail(ctx context.Context, db *sql.DB, id, region string, hour
 	}
 	out.FirstSeen, out.LastSeen = first.Time.UTC().Format(time.RFC3339Nano), last.Time.UTC().Format(time.RFC3339Nano)
 	out.AverageRSSI, out.AverageSNR, out.ClockOffsetMS = sqlFloatOrNil(rssi), sqlFloatOrNil(snr), sqlFloatOrNil(clock)
-	rows, err := db.QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1 LIMIT 169`, args...)
+	rows, err := db.QueryContext(ctx, `SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),AVG(rssi),AVG(snr) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1 LIMIT 721`, args...)
 	if err != nil {
 		return out, err
 	}

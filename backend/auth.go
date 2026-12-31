@@ -654,6 +654,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/admin/config/integrations", s.protected(s.updateIntegrationSettings, true))
  s.registerGatewayRoutes(mux)
 	mux.HandleFunc("GET /api/admin/observer/observations", s.protected(s.observerAnalytics, false))
+ mux.HandleFunc("GET /api/admin/observer/directory",s.protected(s.observerDirectorySearch,false))
 	s.registerObserverHealthRoutes(mux)
     s.registerEvidenceCatalog(mux)
     mux.HandleFunc("GET /api/admin/observer/rf-status",s.protected(s.observerRFStatus,false))
