@@ -714,7 +714,7 @@ test("Signaturgeprüfte Standortangaben werden vor geographischer Übernahme get
 test("Geschützte MQTT-Scope-Selbstdeklarationen sind separat filterbar und öffnen den Repeater",async({page},info)=>{
  await mockObserverAdmin(page);
  const repeater="ab"+"10".repeat(31);
- await page.route("**/api/admin/observer/scope-reports",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({enabled:true,source:"authorized_mqtt_self_scope_reports",rows:[{repeater_id:repeater,region:"HE",broker_source:"synthetic-source",reported_at:"2026-10-28T12:00:00Z",reported_scope_names:["he","gi"],reported_wildcard:true}]})}));
+ await page.route("**/api/admin/observer/scope-reports",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({enabled:true,source:"authorized_mqtt_self_scope_reports",rows:[{repeater_id:repeater,region:"HE",broker_source:"synthetic-source",reported_at:new Date(Date.now()-60000).toISOString(),reported_scope_names:["he","gi"],name_case_preserved:true,reported_wildcard:true}]})}));
  await loginAsSyntheticAdmin(page);
  const root=page.getByRole("region",{name:"Observer-Netzwerkanalyse"});
  await root.getByRole("button",{name:"Repeater-Scope-Soll-Ist-Audit öffnen"}).click();
@@ -722,6 +722,13 @@ test("Geschützte MQTT-Scope-Selbstdeklarationen sind separat filterbar und öff
  await panel.getByRole("button",{name:"MQTT-Scope-Deklarationen laden"}).click();
  const table=panel.getByRole("table",{name:"Automatische Scope-Berichte"});
  await expect(table).toContainText("he");await expect(table).toContainText("Ja");
+ await panel.getByRole("button",{name:"Benannte Regionsdeklarationen vergleichen"}).click();
+ const group=panel.getByRole("region",{name:"Regionsdeklarationen je Repeater"});
+ await group.getByLabel("Exakter öffentlicher Scope-Name").fill("he");
+ await expect(group.getByRole("table")).toContainText("Gemeldet");
+ await group.getByLabel("Exakter öffentlicher Scope-Name").fill("HE");
+ await expect(group.getByRole("table")).toContainText("Nicht aufgelistet");
+ await panel.getByRole("button",{name:"Regionsdeklarationen schließen"}).click();
  await panel.screenshot({path:`test-results/scope-selbstberichte-${info.project.name}.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await panel.screenshot({path:`test-results/scope-selbstberichte-${info.project.name}-dark.png`,animations:"disabled"});

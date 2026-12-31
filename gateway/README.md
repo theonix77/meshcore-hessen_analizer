@@ -1,0 +1,7 @@
+# Vorbereiteter Raspberry-Pi-Gateway-Datenweg (R1)
+
+Der Gateway-Adapter ist bewusst getrennt, standardmäßig deaktiviert und kein installierbarer oder automatisch gestarteter Dienst. Er öffnet keinen USB-/BLE-Port, startet keinen MQTT-Client und greift nicht auf den Raspberry Pi oder Testbot zu.
+
+Der Adapter übernimmt ausschließlich `RX_LOG_DATA` des offiziellen MIT-lizenzierten [MeshCore-Python-SDK, Commit 105f407b](https://github.com/meshcore-dev/meshcore_py/tree/105f407b85b19709ffff8616d3bf1e83b79c0b9a). Das offizielle `MessageReader.handle_rx` bildet die synthetischen Companion-Bytes auf das SDK-Ereignis ab. Der Adapter übermittelt bei ausdrücklicher Freigabe und durch einen vom späteren Besitzer bereitgestellten Transport nur die ephemeren Pakethexdaten, RSSI, SNR und die gemeldete Empfangszeit an die konfigurierte Topic-Identität. Keine privaten dekodierten Felder, Schlüssel oder Rohdatenablage. Der Go-Empfangspfad überprüft Topic, Allowlist und Paketstruktur und persistiert nur die vorhandenen zulässigen Metadaten.
+
+Die gemeinsame Fixture `fixtures/gateway/rx_observation.json` wird sowohl mit dem tatsächlichen offiziellen SDK als auch mit dem bestehenden MariaDB-Ingest geprüft. Die isolierten Tests öffnen weder Hardware noch Broker. Es gibt keine stabile authentifizierte Ereignis-ID; identische Funkframes werden nicht dedupliziert. Eine reale Gateway-Inbetriebnahme setzt eine getrennte Betreiberfreigabe, eigens zugewiesene Hardware und geprüften TLS-Transport voraus. Keine Änderung des produktiven Raspberry Pi oder Hessen-Testbots.

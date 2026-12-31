@@ -9,6 +9,17 @@ on:
 permissions:
   contents: read
 jobs:
+  gateway-sdk-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pinned official MeshCore Python SDK (isolated test only)
+        run: python -m pip install "meshcore @ git+https://github.com/meshcore-dev/meshcore_py.git@105f407b85b19709ffff8616d3bf1e83b79c0b9a"
+      - name: Offline RX event to analyzer ingest contract
+        run: python -m unittest discover -s gateway/tests -v
   frontend:
     runs-on: ubuntu-24.04
     steps:

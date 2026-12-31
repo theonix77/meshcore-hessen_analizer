@@ -1,0 +1,9 @@
+{
+  "topic": "meshcore/HE/gateway-fixture/packets",
+  "envelope": {
+    "raw": "0201aabb",
+    "timestamp": 1767268800,
+    "rssi": -110,
+    "snr": 3.25
+  }
+}
