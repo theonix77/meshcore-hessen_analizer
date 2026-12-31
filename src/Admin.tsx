@@ -534,7 +534,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <label>MQTT-Passwort (leer = vorhandenes behalten)<input type="password" autoComplete="new-password" value={integrationDraft.password} onChange={e=>setIntegrationDraft(v=>({...v,password:e.target.value}))}/></label>
           <label><input type="checkbox" checked={integrationDraft.clear_credentials} onChange={e=>setIntegrationDraft(v=>({...v,clear_credentials:e.target.checked}))}/> Gespeicherte Zugangsdaten löschen</label>
           <button className="primary" disabled={busy}>Sicher speichern</button>
-        </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}<GatewayAdmin csrf={csrf} confirmed={stepUpPhase==="confirmed"} busy={busy} onConsumed={()=>setStepUpPhase("password")}/></>}
+        </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}<GatewayAdmin policyRevision={integrationNotice} csrf={csrf} confirmed={stepUpPhase==="confirmed"} busy={busy} onConsumed={()=>setStepUpPhase("password")}/></>}
         {observerView==="all"&&<h3>Interne Empfangsauswertung</h3>}
         {showObserver("search")&&<ProtectedCentralSearch />}
         {showObserver("catalog")&&<ObserverEvidenceCatalogAdmin csrf={csrf} />}

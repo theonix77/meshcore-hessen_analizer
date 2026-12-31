@@ -2,7 +2,7 @@ import {useEffect,useState,type FormEvent} from "react";
 import {adminApi,isStaleAdminRequest} from "./adminApi";
 
 type Status={enabled:boolean;observer_ready:boolean;region:string;observer_id:string;source_id:string;lease_active:boolean;last_seen:string|null};
-export function GatewayAdmin({csrf,confirmed,busy,onConsumed}:{csrf:string;confirmed:boolean;busy:boolean;onConsumed:()=>void}){
+export function GatewayAdmin({csrf,confirmed,busy,onConsumed,policyRevision}:{csrf:string;confirmed:boolean;busy:boolean;onConsumed:()=>void;policyRevision:string}){
  const [status,setStatus]=useState<Status|null>(null);
  const [region,setRegion]=useState("");
  const [observer,setObserver]=useState("");
@@ -16,7 +16,7 @@ export function GatewayAdmin({csrf,confirmed,busy,onConsumed}:{csrf:string;confi
    setStatus(data);setRegion(data.region);setObserver(data.observer_id);
   }catch(e){if(!signal?.aborted&&!isStaleAdminRequest(e))setNotice("Gateway-Status nicht verfügbar.");}
  }
- useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort();},[]);
+ useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort();},[policyRevision]);
  async function save(e:FormEvent,enabled:boolean){
   e.preventDefault();setPending(true);setNotice("");
   try{
@@ -25,7 +25,7 @@ export function GatewayAdmin({csrf,confirmed,busy,onConsumed}:{csrf:string;confi
   }catch(e){if(!isStaleAdminRequest(e))setNotice(e instanceof Error?e.message:"Gateway-Änderung fehlgeschlagen.");}
   finally{setToken("");onConsumed();setPending(false);}
  }
- return <section className="admin-section"><h3>Raspberry-Pi-Gateway</h3>
+ return <section className="admin-section" aria-label="Raspberry-Pi-Gateway"><h3>Raspberry-Pi-Gateway</h3>
   <p>Separater, empfangender HTTPS-Datenweg. Keine Fernsteuerung und keine automatische Hardware-Aktivierung.</p>
   {status&&<p>Freigabe: {status.enabled?"Aktiv":"Deaktiviert"} · Sitzung: {status.lease_active?"Verbunden":"Nicht verbunden"}{status.last_seen&&<> · Letzter Kontakt: {new Date(status.last_seen).toLocaleString("de-DE")}</>}{status.source_id&&<> · Quelle: {status.source_id}</>}</p>}
   <button type="button" disabled={pending||busy} onClick={()=>void refresh()}>Gateway-Status aktualisieren</button>

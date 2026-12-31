@@ -408,6 +408,8 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   let pausedStream:{send(message:string):void}|undefined;
   await page.routeWebSocket("**/api/admin/observer/stream*",ws=>{pausedStream=ws;});
   let saved: Record<string,unknown>|undefined;
+  let gatewayEnabled=false;
+  let gatewaySaved:Record<string,unknown>|undefined;
   const integrationConfig={smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
     mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
     observer_enabled:false,observer_identity_configured:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"meshcore/+/packets",
@@ -439,6 +441,9 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
         mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
         username_configured:true,password_configured:true,runtime:{...integrationConfig.runtime,state:"verbinde"}};}
       else data=integrationConfig;
+    } else if(path.endsWith("/config/gateway")){
+      if(request.method()==="PUT"){gatewaySaved=request.postDataJSON();gatewayEnabled=gatewaySaved?.enabled===true;}
+      data={enabled:gatewayEnabled,observer_ready:saved?.observer_enabled===true,region:gatewayEnabled?"HE":"",observer_id:gatewayEnabled?"gateway-test":"",source_id:"",lease_active:false,last_seen:null};
     } else if(path.endsWith("/config"))data=integrationConfig;
     await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
   });
@@ -502,6 +507,28 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     username:"mqtt-user",password:"mqtt-secret"});
   await expect(page.getByLabel("MQTT-Passwort")).toHaveCount(0);
   await expect(page.getByText("Bestätige zuerst deine Identität.")).toBeVisible();
+  const gateway=page.getByRole("region",{name:"Raspberry-Pi-Gateway"});
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+  await expect(gateway.getByRole("button",{name:"Gateway freigeben"})).toHaveCount(0);
+  const confirmGateway=async()=>{
+    await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
+    await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
+    await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
+    await page.getByRole("button",{name:"Bestätigen"}).click();
+  };
+  await confirmGateway();
+  await gateway.getByLabel("Gateway-Region").fill("HE");
+  await gateway.getByLabel("Gateway-Observer-Kennung").fill("gateway-test");
+  await gateway.getByLabel("Neues Gateway-Token").fill("a".repeat(64));
+  await gateway.getByRole("button",{name:"Gateway freigeben"}).click();
+  await expect(gateway).toContainText("Freigabe: Aktiv");
+  expect(gatewaySaved).toMatchObject({enabled:true,region:"HE",observer_id:"gateway-test",token:"a".repeat(64)});
+  await expect(gateway.getByLabel("Neues Gateway-Token")).toHaveCount(0);
+  await gateway.screenshot({path:`test-results/gateway-admin-${info.project.name}.png`,animations:"disabled"});
+  await confirmGateway();
+  await gateway.getByRole("button",{name:"Gateway widerrufen"}).click();
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+  expect(gatewaySaved).toMatchObject({enabled:false,token:""});
 });
 
 test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrücklich aus",async ({page})=>{
