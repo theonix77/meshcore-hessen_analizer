@@ -465,6 +465,21 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 	}
 	conditions := []string{"o.received_at>=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL ? HOUR)"}
 	args := []any{hours}
+	// Absolute, bounded receive-time window for protected history replay. It
+	// replaces the moving hours filter; the ID cursor and other filters remain.
+	historyFrom, historyTo := q.Get("history_from"), q.Get("history_to")
+	absoluteHistory := q.Has("history_from") || q.Has("history_to")
+	if absoluteHistory {
+		from, fromErr := time.Parse(time.RFC3339Nano, historyFrom)
+		to, toErr := time.Parse(time.RFC3339Nano, historyTo)
+		now := time.Now().UTC()
+		if len(q["history_from"]) != 1 || len(q["history_to"]) != 1 || fromErr != nil || toErr != nil || !from.Before(to) || from.Before(now.Add(-720*time.Hour)) || to.After(now) || searchOnly {
+			http.Error(w, "Historienzeitraum muss vollständig und innerhalb der letzten 30 Tage liegen", 400)
+			return
+		}
+		conditions = []string{"o.received_at>=?", "o.received_at<=?"}
+		args = []any{from.UTC(), to.UTC()}
+	}
 	if raw := q.Get("min_observers"); raw != "" {
 		minimum, parseErr := strconv.Atoi(raw)
 		if parseErr != nil || minimum < 2 || minimum > 50 || strconv.Itoa(minimum) != raw {
@@ -625,7 +640,7 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 		nextCursor = items[len(items)-1].ID
 	}
 	series := make([]observerSeriesPoint, 0)
-	if !searchOnly {
+	if !searchOnly && !absoluteHistory {
 		seriesRows, err := s.adminDB().QueryContext(ctx, `SELECT DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT o.observer_id),AVG(o.rssi),AVG(o.snr) FROM observer_observations o`+where+` GROUP BY 1 ORDER BY 1`, args...)
 		if err != nil {
 			http.Error(w, "Observer-Auswertung nicht verfügbar", 503)
@@ -654,5 +669,5 @@ func (s *server) observerAnalytics(w http.ResponseWriter, r *http.Request, sess 
 	}
 	retention := 30
 	_ = s.adminDB().QueryRowContext(ctx, "SELECT observer_retention_days FROM integration_settings WHERE id=1").Scan(&retention)
-	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "min_observers": q.Get("min_observers"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
+	writeJSON(w, map[string]any{"observations": items, "series": series, "filters": map[string]any{"hours": hours, "history_from": historyFrom, "history_to": historyTo, "observer": q.Get("observer"), "source": q.Get("source"), "region": q.Get("region"), "packet_type": q.Get("packet_type"), "route_type": q.Get("route_type"), "scope_state": q.Get("scope_state"), "transport_code1": q.Get("transport_code1"), "min_observers": q.Get("min_observers"), "search": q.Get("search")}, "retention_days": retention, "limit": limit, "has_more": hasMore, "next_cursor": nextCursor})
 }

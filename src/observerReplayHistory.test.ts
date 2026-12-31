@@ -25,3 +25,16 @@ it("rejects repeated or malformed receipt cursors and cancels in-flight calls",a
  await expect(fetchObserverReplayHistory(cancel,{},controller.signal)).rejects.toThrow();
  expect(cancel).toHaveBeenCalledTimes(1);
 });
+
+import {absoluteReplayWindow} from "./PacketHistoryReplay";
+it("validates an exact UTC interval, rejecting rollover, future and long intervals",()=>{
+ const now=Date.parse("2026-12-31T12:00:00Z");
+ expect(absoluteReplayWindow("2026-12-30T10:00","2026-12-30T11:00",now)).toEqual({history_from:"2026-12-30T10:00:00.000Z",history_to:"2026-12-30T11:00:00.000Z"});
+ for(const [a,b] of [["2026-11-30T10:00","2026-12-30T11:00"],["2026-12-31T11:00","2026-12-31T13:00"],["2026-12-30T12:00","2026-12-30T11:00"],["2026-12-32T01:00","2026-12-31T11:00"],["","2026-12-31T11:00"]]) expect(absoluteReplayWindow(a,b,now)).toBeUndefined();
+});
+it("keeps the fixed interval on every historical page",async()=>{
+ const load=vi.fn().mockResolvedValueOnce({observations:[row("2")],has_more:true,next_cursor:"2"}).mockResolvedValueOnce({observations:[row("1")],has_more:false,next_cursor:""});
+ const range={history_from:"2026-01-01T00:00:00.000Z",history_to:"2026-01-01T01:00:00.000Z"};
+ await fetchObserverReplayHistory(load,{region:"HE",...range},new AbortController().signal);
+ for(const [query] of load.mock.calls){expect(query.get("history_from")).toBe(range.history_from);expect(query.get("history_to")).toBe(range.history_to);expect(query.get("region")).toBe("HE");}
+});

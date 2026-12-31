@@ -87,11 +87,23 @@ export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):n
   }
   return low;
 }
+export type ReplayTimeWindow={history_from:string;history_to:string};
+export function absoluteReplayWindow(from:string,to:string,now=Date.now()):ReplayTimeWindow|undefined {
+  const utc=(value:string)=>{
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return NaN;
+    const time=Date.parse(value+"Z");
+    return Number.isFinite(time)&&new Date(time).toISOString().slice(0,16)===value?time:NaN;
+  };
+  const start=utc(from),end=utc(to);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end||start<now-720*3600000||end>now)return;
+  return {history_from:new Date(start).toISOString(),history_to:new Date(end).toISOString()};
+}
+
 export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onOpenReceipt,onOpenLocal,canOpenLocal}:{
   scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
   onOpenLocal?:(key:string)=>void;canOpenLocal?:(key:string)=>boolean;
   catchup?:{entries:readonly ReplayEntry[];notice:string};
-  loadHistory?:(signal:AbortSignal)=>Promise<{entries:ReplayEntry[];limited:boolean;skipped:number}>;
+  loadHistory?:(signal:AbortSignal,window?:ReplayTimeWindow)=>Promise<{entries:ReplayEntry[];limited:boolean;skipped:number}>;
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
@@ -100,18 +112,20 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
   const [attempted,setAttempted]=useState(false);
   const [loadingHistory,setLoadingHistory]=useState(false);
   const [historyMessage,setHistoryMessage]=useState("");
+  const [historyFrom,setHistoryFrom]=useState("");
+  const [historyTo,setHistoryTo]=useState("");
   const historyRequest=useRef<AbortController|null>(null);
   useEffect(()=>()=>{historyRequest.current?.abort();historyRequest.current=null;},[]);
   function cancelHistory(){historyRequest.current?.abort();historyRequest.current=null;setLoadingHistory(false);}
-  async function retrieveHistory(){
+  async function retrieveHistory(window?:ReplayTimeWindow){
     if(!loadHistory||historyRequest.current)return;
     const request=new AbortController();historyRequest.current=request;
     setLoadingHistory(true);setHistoryMessage("");
     try{
-      const result=await loadHistory(request.signal);
+      const result=await loadHistory(request.signal,window);
       if(request.signal.aborted||historyRequest.current!==request)return;
       snapshot(result.entries);
-      setHistoryMessage(`${result.entries.length} gespeicherte Empfangsbelege geladen. ${result.limited?"Abrufgrenze erreicht; weitere ältere Belege vorhanden. ":""}${result.skipped?result.skipped+" Belege ohne gültige Zeitangabe ausgelassen. ":""}Keine Garantie lückenloser Funkerfassung.`);
+      setHistoryMessage(`${result.entries.length} gespeicherte Empfangsbelege geladen. ${result.limited?"Abrufgrenze erreicht; weitere Belege im gewählten Filter vorhanden. ":""}${result.skipped?result.skipped+" Belege ohne gültige Zeitangabe ausgelassen. ":""}Keine Garantie lückenloser Funkerfassung.`);
     }catch{
       if(!request.signal.aborted&&historyRequest.current===request)setHistoryMessage("Historienabruf fehlgeschlagen. Die bisherige Wiedergabe bleibt unverändert.");
     }finally{
@@ -151,7 +165,19 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
       {loadingHistory&&<button type="button" onClick={()=>{cancelHistory();setHistoryMessage("Historienabruf abgebrochen.");}}>Historienabruf abbrechen</button>}
       {attempted&&<button type="button" onClick={()=>{cancelHistory();setHistoryMessage("");setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
     </div>
-    {loadHistory&&<p className="caption">Der Serverabruf nutzt den gewählten Zeitraum und die aktuellen Filter. Er lädt bis zu fünf Seiten gespeicherter Belege in den Arbeitsspeicher, ohne die Liveanzeige zu verändern.</p>}
+    {loadHistory&&<>
+      <p className="caption">Der Serverabruf nutzt den gewählten Zeitraum und die aktuellen Filter. Er lädt bis zu fünf Seiten gespeicherter Belege in den Arbeitsspeicher, ohne die Liveanzeige zu verändern.</p>
+      <div className="filters">
+        <label>Historie von (UTC)<input type="datetime-local" value={historyFrom} disabled={loadingHistory} onChange={e=>setHistoryFrom(e.target.value)}/></label>
+        <label>Historie bis (UTC)<input type="datetime-local" value={historyTo} disabled={loadingHistory} onChange={e=>setHistoryTo(e.target.value)}/></label>
+        <button type="button" disabled={loadingHistory||!historyFrom||!historyTo} onClick={()=>{
+          const window=absoluteReplayWindow(historyFrom,historyTo);
+          if(!window){setHistoryMessage("Bitte ein gültiges UTC-Zeitfenster innerhalb der letzten 30 Tage wählen.");return;}
+          void retrieveHistory(window);
+        }}>Zeitfenster laden</button>
+      </div>
+      <p className="caption">Das genaue UTC-Zeitfenster ersetzt nur den relativen Zeitraum; alle übrigen Filter bleiben erhalten. Bei mehr als 1.000 Belegen das Fenster verkleinern.</p>
+    </>}
     {historyMessage&&<p role="status">{historyMessage}</p>}
     {catchup&&<p className="caption">{catchup.notice}</p>}
     {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer historischer Zeitangabe in der Momentaufnahme.</p>}

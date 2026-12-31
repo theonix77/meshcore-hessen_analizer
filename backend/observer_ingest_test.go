@@ -409,3 +409,26 @@ func TestObserverAnalyticsMinimumDistinctObservers(t *testing.T) {
   if w.Code!=400 {t.Fatalf("invalid threshold %s: %d",raw,w.Code)}
  }
 }
+
+func TestObserverAbsoluteReplayWindow(t *testing.T) {
+ db,s:=fixture(t)
+ suffix,_:=randomHex(4)
+ observer:="replay-window-"+suffix
+ now:=time.Now().UTC().Truncate(time.Second)
+ for _,offset:=range []time.Duration{-4*time.Hour,-3*time.Hour,-2*time.Hour,-time.Hour}{
+  if _,err:=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,raw_bytes)
+   VALUES(?, 'HE', ?, ?, ?, 2)`,observer,"meshcore/HE/"+observer+"/packets",now.Add(offset),make([]byte,32));err!=nil{t.Fatal(err)}
+ }
+ from,to:=now.Add(-3*time.Hour).Format(time.RFC3339),now.Add(-2*time.Hour).Format(time.RFC3339)
+ w:=httptest.NewRecorder()
+ s.observerAnalytics(w,httptest.NewRequest("GET","/api/admin/observer/observations?hours=1&observer="+observer+"&region=HE&history_from="+from+"&history_to="+to,nil),adminSession{role:"admin"})
+ if w.Code!=200{t.Fatalf("%d %s",w.Code,w.Body.String())}
+ var body struct{Observations []observerObservation `json:"observations"`; Series []observerSeriesPoint `json:"series"`}
+ if err:=json.Unmarshal(w.Body.Bytes(),&body);err!=nil{t.Fatal(err)}
+ if len(body.Observations)!=2||len(body.Series)!=0||body.Observations[0].ReceivedAt!=to||body.Observations[1].ReceivedAt!=from{t.Fatalf("%+v",body)}
+ for _,query:=range []string{"history_from="+from,"history_from="+to+"&history_to="+from,"history_from=2020-01-01T00:00:00Z&history_to="+to,"history_from="+from+"&history_to="+now.Add(time.Hour).Format(time.RFC3339),"history_from="+from+"&history_from="+from+"&history_to="+to}{
+  w=httptest.NewRecorder()
+  (&server{}).observerAnalytics(w,httptest.NewRequest("GET","/api/admin/observer/observations?"+query,nil),adminSession{role:"admin"})
+  if w.Code!=400{t.Fatalf("invalid range %s: %d",query,w.Code)}
+ }
+}
