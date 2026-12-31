@@ -50,6 +50,8 @@ Die Navigation ist in zwölf kompakte Arbeitsbereiche gegliedert (Übersicht, Fu
 
 **Aktuelle technische Prüfung:** [R1-Verifikation 52957620267](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620267), Quellcommit `e47812994045b03327467ec4b7445e09e168a85c`: 450/450 Unit-Tests (102 Dateien), 211/211 ausgeführte Playwright-Tests (3 begründete Viewport-Doppelungen ausgelassen), 4/4 Compose-TLS- und 4/4 isolierte offizielle SDK-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit (0 Schwachstellen) und MariaDB-Backup/Restore (19 Tabellen, Schema 25) erfolgreich.
 
+**Aktualisierte Observer-VCR-Ansichten:** [Vier Desktop-/Mobilaufnahmen in Hell/Dunkel](docs/images/design-20261231-vcr/README.md), einzeln visuell geprüft. [Vollständiger neuer Designlauf mit 163 gerenderten Bildern](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620223/artifacts/18326547071); übrige Bilder dieses Laufs nicht einzeln visuell geprüft.
+
 ## Funktionsumfang des integrierten Entwicklungsstands
 
 Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhandene lokale Zähler und bereits gelesene Companion-Werte mit Zeitstand. Die integrierte Stationskarte bietet explizite Parallelvergleiche bestätigter Trace-Antworten, visuelle Hop-Wiedergabe, anklickbare bzw. tastaturzugängliche Abschnittsdetails und den vorhandenen numerischen SNR-Vergleich. Die obige Galerie dokumentiert den neuen Programmstand mit den beiden Original-Logos und den integrierten Analyseansichten.
@@ -183,11 +185,11 @@ Administratoren finden dieselbe Wiedergabe in **MQTT & Observer → Interne Empf
 
 | Lokale Wiedergabe – hell | Geschützte Observer-Wiedergabe – dunkel |
 | --- | --- |
-| [![Lokale Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png)](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png) | [![Observer-Wiedergabe](docs/images/design-20261230-replay/observer-history-replay-desktop-dark.png)](docs/images/design-20261230-replay/observer-history-replay-desktop-dark.png) |
+| [![Lokale Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png)](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png) | [![Observer-Wiedergabe](docs/images/design-20261231-vcr/observer-history-replay-desktop-dark.png)](docs/images/design-20261231-vcr/observer-history-replay-desktop-dark.png) |
 
 | Mobile Paketwiedergabe – dunkel | Mobile Observer-Wiedergabe – hell |
 | --- | --- |
-| [![Mobile Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png)](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png) | [![Mobile Observer-Wiedergabe](docs/images/design-20261230-replay/observer-history-replay-mobile-light.png)](docs/images/design-20261230-replay/observer-history-replay-mobile-light.png) |
+| [![Mobile Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png)](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png) | [![Mobile Observer-Wiedergabe](docs/images/design-20261231-vcr/observer-history-replay-mobile-light.png)](docs/images/design-20261231-vcr/observer-history-replay-mobile-light.png) |
 
 [Alle neun neu gerenderten und visuell geprüften Aufnahmen](docs/images/design-20261230-replay/README.md) (synthetische Testdaten, keine tatsächlichen Funkmessungen). Der [Designworkflow](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52821841629) hat insgesamt 127 Chromium-Aufnahmen erzeugt.
 
