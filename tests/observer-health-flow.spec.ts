@@ -209,6 +209,27 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await expect(geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"})).toBeDisabled();
  await geo.getByRole("checkbox").check();
  await geo.getByRole("button",{name:"Standortkatalog lokal übernehmen"}).click();
+ await geo.getByLabel("Geografische Gruppe (Deutschland)").selectOption("West");
+ await geo.getByLabel("Bundesland").selectOption("Hessen");
+ await geo.getByRole("button",{name:"Bis zu zehn aktivste Observer im gewählten Gebiet markieren"}).click();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).toBeChecked();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"})).toBeChecked();
+ expect(startCalls).toBe(0);
+ await captureAnalystPanel(page,geo,info,"mhc-geo-zielauswahl-gebiete");
+ await widget.getByRole("button",{name:"Zielauswahl zurücksetzen"}).click();
+ await geo.getByLabel("Geografische Gruppe (Deutschland)").selectOption("");
+ await geo.getByText("Eigene GeoJSON-Gebietsgrenzen (optional)",{exact:true}).click();
+ await geo.getByLabel("GeoJSON-Gebietsgrenzen",{exact:true}).fill(JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",properties:{name:"Testgebiet",group:"Testgruppe"},geometry:{type:"Polygon",coordinates:[[[7.9,49.9],[8.2,49.9],[8.2,50.2],[7.9,50.2],[7.9,49.9]]]}}]}));
+ await geo.getByRole("button",{name:"Eigene Gebietsgrenzen lokal verwenden"}).click();
+ await geo.getByLabel("Geografische Gruppe (eigene Gebiete)").selectOption("Testgruppe");
+ await geo.getByLabel("Gebiet",{exact:true}).selectOption("Testgebiet");
+ await geo.getByRole("button",{name:"Bis zu zehn aktivste Observer im gewählten Gebiet markieren"}).click();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-A als Testziel"})).toBeChecked();
+ await expect(widget.getByRole("checkbox",{name:"Observer HE-B als Testziel"})).toBeChecked();
+ expect(startCalls).toBe(0);
+ await geo.getByRole("button",{name:"Deutschland-Gebietsgrenzen verwenden"}).click();
+ await widget.getByRole("button",{name:"Zielauswahl zurücksetzen"}).click();
+ await geo.getByText("Eigene GeoJSON-Gebietsgrenzen (optional)",{exact:true}).click();
  // Map center is an explicit fallback without device geolocation or target mutation.
  await geo.getByRole("button",{name:"Kartenmitte als Bezugsort verwenden"}).click();
  await expect(geo.getByText("Kartenmitte lokal übernommen.",{exact:false})).toBeVisible();

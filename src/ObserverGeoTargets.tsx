@@ -2,6 +2,8 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {Map as LeafletMap,LatLngTuple} from "leaflet";
 import {refineLocation} from "./mhcLocationRefinement";
 import {ObserverSignedGeoLoad} from "./ObserverSignedGeoLoad";
+import {classifyMhcRegions,geographicRegionChoices,freshMhcActivity,parseMhcBoundaries,type MhcBoundaryFeature} from "./mhcGeographicRegions";
+import {rankActivityTargets,type ActivityTarget} from "./observerTargetRanking";
 import {EvidenceCatalogLoad} from "./EvidenceCatalogLoad";
 import "leaflet/dist/leaflet.css";
 import {nearbyObservers,parseGeoCoordinate,parseObserverLocations,validGeoPoint,type GeoPoint,type ObserverLocation,type NearbyObserver} from "./observerGeoTargets";
@@ -42,11 +44,13 @@ function NearbyMap({origin,rows,onUseCenter}:{origin:GeoPoint|null;rows:Observer
 
 /** Mounted only within the authenticated target catalog. Explicitly entered
  * coordinates are temporary; only chosen IDs enter the existing test form. */
-export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[];onSelect:(ids:string[])=>void}){
+export function ObserverGeoTargets({candidateIds,candidateActivity,windowHours,onSelect}:{candidateIds:string[];candidateActivity:ActivityTarget[];windowHours:number;onSelect:(ids:string[])=>void}){
  const [raw,setRaw]=useState(""),[authorized,setAuthorized]=useState(false);
  const [locations,setLocations]=useState<ObserverLocation[]>([]);
  const [lat,setLat]=useState(""),[lon,setLon]=useState(""),[radius,setRadius]=useState(50);
  const [error,setError]=useState("");
+ const [regionGroup,setRegionGroup]=useState(""),[federalState,setFederalState]=useState(""),[selectionNotice,setSelectionNotice]=useState("");
+ const [boundaries,setBoundaries]=useState<MhcBoundaryFeature[]|undefined>(),[boundaryText,setBoundaryText]=useState(""),[boundaryError,setBoundaryError]=useState("");
  const [locating,setLocating]=useState(false),[locationNotice,setLocationNotice]=useState("");
  const locationRequest=useRef(0);
  const cancelRefinement=useRef<(()=>void)|null>(null);
@@ -87,14 +91,27 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
  }
  const a=parseGeoCoordinate(lat,90),b=parseGeoCoordinate(lon,180);
  const origin=useMemo(()=>a===null||b===null?null:{lat:a,lon:b},[a,b]);
- const rows=useMemo(()=>origin?nearbyObservers(locations,candidateIds,origin,radius):[],[locations,candidateIds,origin,radius]);
- const matchingLocations=useMemo(()=>locations.filter(x=>candidateIds.includes(x.observer_id)),[locations,candidateIds]);
+ const regionByID=useMemo(()=>classifyMhcRegions(locations,candidateIds,boundaries),[locations,candidateIds,boundaries]);
+ const regionChoices=useMemo(()=>geographicRegionChoices(regionByID),[regionByID]);
+ const group=regionChoices.groups.find(x=>x.group===regionGroup);
+ const state=group?.regions.find(x=>x.name===federalState);
+ const filteredIDs=candidateIds.filter(id=>!group||regionByID.get(id)?.group===group.group&&(!state||regionByID.get(id)?.name===state.name));
+ const rows=useMemo(()=>origin?nearbyObservers(locations,filteredIDs,origin,radius):[],[locations,filteredIDs,origin,radius]);
+ const matchingLocations=useMemo(()=>locations.filter(x=>filteredIDs.includes(x.observer_id)),[locations,filteredIDs]);
+ function selectFresh(ids:string[],rankByActivity=false){
+  const fresh=freshMhcActivity(candidateActivity,windowHours).filter(x=>ids.includes(x.observer_id));
+  const active=new Set(fresh.map(x=>x.observer_id));
+  const selected=rankByActivity?rankActivityTargets(fresh):ids.filter(id=>active.has(id)).slice(0,10);
+  if(!selected.length){setSelectionNotice("Keine aktuell passenden Empfangsbelege. Beobachtungskatalog neu laden.");return;}
+  setSelectionNotice(selected.length+" passende Observer markiert. Keine Sitzung gestartet.");
+  onSelect(selected);
+ }
  const matched=matchingLocations.length;
  const mapRows=origin?rows:matchingLocations;
- function reset(){cancelLocation();setLocations([]);setRaw("");setAuthorized(false);setError("");setLat("");setLon("");}
+ function reset(){cancelLocation();setBoundaries(undefined);setBoundaryText("");setBoundaryError("");setRegionGroup("");setFederalState("");setSelectionNotice("");setLocations([]);setRaw("");setAuthorized(false);setError("");setLat("");setLon("");}
  function load(){
   if(!authorized)return;
-  setLocations([]);setError("");
+  setLocations([]);setError("");setRegionGroup("");setFederalState("");setSelectionNotice("");
   try{setLocations(parseObserverLocations(raw));setRaw("");}
   catch(e){setError(e instanceof Error?e.message:"Standortkatalog konnte nicht gelesen werden.");}
  }
@@ -118,7 +135,21 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
   </div>
   {error&&<p role="alert">{error}</p>}
   {locations.length>0&&<>
-   <p role="status">{locations.length} deklarierte Standorte · {matched} mit exakter Kennung im aktuell geladenen Beobachtungskatalog.</p>
+   <p role="status">{locations.length} deklarierte Standorte · {matched} mit exakter Kennung im gewählten Gebiet und Beobachtungskatalog.</p>
+   <details><summary>Eigene GeoJSON-Gebietsgrenzen (optional)</summary>
+    <p className="caption">Nur von dir autorisierte WGS84-Polygongebiete verwenden. Die Datei bzw. ihre Daten bleiben lokal; Eigenschaften name und optional group bestimmen die Filter.</p>
+    <label>GeoJSON-Gebietsgrenzen<textarea rows={3} maxLength={512000} value={boundaryText} onChange={e=>setBoundaryText(e.target.value)}/></label>
+    <div className="actions"><button type="button" disabled={!boundaryText.trim()} onClick={()=>{try{setBoundaries(parseMhcBoundaries(boundaryText));setBoundaryError("");setBoundaryText("");setRegionGroup("");setFederalState("");setSelectionNotice("");}catch(e){setBoundaryError(e instanceof Error?e.message:"Gebietsdaten ungültig.");}}}>Eigene Gebietsgrenzen lokal verwenden</button>
+    <button type="button" onClick={()=>{setBoundaries(undefined);setBoundaryText("");setBoundaryError("");setRegionGroup("");setFederalState("");setSelectionNotice("");}}>Deutschland-Gebietsgrenzen verwenden</button></div>
+    {boundaryError&&<p role="alert">{boundaryError}</p>}
+   </details>
+   <div className="filters">
+    <label>{boundaries?"Geografische Gruppe (eigene Gebiete)":"Geografische Gruppe (Deutschland)"}<select value={group?.group??""} onChange={e=>{setRegionGroup(e.target.value);setFederalState("");setSelectionNotice("");}}><option value="">Alle Standorte</option>{regionChoices.groups.map(x=><option key={x.group} value={x.group}>{x.group} ({x.count})</option>)}</select></label>
+    {group&&<label>{boundaries?"Gebiet":"Bundesland"}<select value={state?.name??""} onChange={e=>{setFederalState(e.target.value);setSelectionNotice("");}}><option value="">Alle in {group.group}</option>{group.regions.map(x=><option key={x.name} value={x.name}>{x.name} ({x.count})</option>)}</select></label>}
+   </div>
+   <p className="caption">Vorläufige Gebietszuordnung anhand {boundaries?"der eigenen lokal ausgewerteten GeoJSON-Grenzen":"vereinfachter Natural-Earth-Bundeslandgrenzen"}. {regionChoices.unknown} Standort(e) ohne eindeutige Zuordnung; keine Aussage über gesetzliche Grenzen, Funkabdeckung oder MQTT-Regionen.</p>
+   {group&&<button type="button" disabled={!matchingLocations.length} onClick={()=>selectFresh(matchingLocations.map(x=>x.observer_id),true)}>Bis zu zehn aktivste Observer im gewählten Gebiet markieren</button>}
+   {selectionNotice&&<p role="status">{selectionNotice}</p>}
    <div className="filters">
     <label>Breitengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lat} onChange={e=>{cancelLocation();setLat(e.target.value);}}/></label>
     <label>Längengrad des Bezugsorts<input inputMode="decimal" maxLength={20} value={lon} onChange={e=>{cancelLocation();setLon(e.target.value);}}/></label>
@@ -134,7 +165,7 @@ export function ObserverGeoTargets({candidateIds,onSelect}:{candidateIds:string[
     <p role="status">{rows.length} passende Observer im gewählten Umkreis. Keine Aussage über Funkreichweite, Hindernisse oder Erreichbarkeit.</p>
     {rows.length>0&&<div className="table-wrap"><table className="observer-geo-results" aria-label="Observer nach Luftlinienentfernung"><thead><tr><th>Observer</th><th>Luftlinie</th><th>Bestätigte Quelle</th><th>Prüfdatum</th></tr></thead>
     <tbody>{rows.map(row=><tr key={row.observer_id}><td data-label="Observer"><div>{row.observer_id}</div></td><td data-label="Luftlinie"><div>{row.distanceKm.toLocaleString("de-DE",{maximumFractionDigits:1})} km</div></td><td data-label="Bestätigte Quelle"><div>{row.source}</div></td><td data-label="Prüfdatum"><div>{row.verified_on}</div></td></tr>)}</tbody></table></div>}
-    <button type="button" disabled={!rows.length} onClick={()=>onSelect(rows.slice(0,10).map(row=>row.observer_id))}>Bis zu zehn nächste Observer als Zielgruppe markieren</button>
+    <button type="button" disabled={!rows.length} onClick={()=>selectFresh(rows.map(row=>row.observer_id))}>Bis zu zehn nächste Observer als Zielgruppe markieren</button>
     <p className="caption">Die Markierung ersetzt die bisherige Auswahl im Katalog. Sie startet keine Sitzung und sendet nichts; du kannst die Zielgruppe anschließend prüfen und ändern.</p>
    </>}
   </>}
