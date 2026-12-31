@@ -18,6 +18,8 @@ import {
   saveHistory,
 } from "./storage";
 import { NetworkMap } from "./Map";
+import { LocalGeoAnalysis } from "./LocalGeoAnalysis";
+import { ManualPacketDecoder } from "./ManualPacketDecoder";
 import { RouteBookmarks } from "./RouteBookmarks";
 import "./style.css";
 import { BackendStatus } from "./BackendStatus";
@@ -55,6 +57,10 @@ import { filterRoutingRecords, filterRoutingRepeaterCandidates, routingScopeValu
 const node = new NodeClient();
 node.tests = loadHistory();
 const navigationIcons: Record<string, React.ReactNode> = {
+  "Netzkarte": <><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></>,
+  "Paketdecoder": <><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></>,
+  "RF-Analyse": <><path d="M4 20v-4m5 4v-8m5 8V8m5 12V4"/></>,
+  "Hashmatrix": <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></>,
   "Dashboard": <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
   "Mein Node": <><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M12 7V3m-3 13h6m-3-4h.01"/></>,
   "Hop-Test": <><circle cx="5" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><path d="M7 5h4a5 5 0 0 1 5 5v2m1 0h-4a5 5 0 0 0-5 5v2H7"/></>,
@@ -67,16 +73,13 @@ const navigationIcons: Record<string, React.ReactNode> = {
 function NavIcon({page}: {page: string}) {
   return <svg className="nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{navigationIcons[page]}</svg>;
 }
-const pages = [
-  "Dashboard",
-  "Mein Node",
-  "Hop-Test",
-  "Paketmonitor",
-  "Regionen & Routing",
-  "Testhistorie",
-  "Hilfe",
-  "Administration",
+const navigationGroups = [
+  {label:"Übersicht", pages:["Dashboard", "Netzkarte", "Mein Node"]},
+  {label:"Funk & Pakete", pages:["Paketmonitor", "Paketdecoder", "RF-Analyse"]},
+  {label:"Routen & Diagnose", pages:["Regionen & Routing", "Hashmatrix", "Hop-Test", "Testhistorie"]},
+  {label:"System", pages:["Administration", "Hilfe"]},
 ];
+const pages = navigationGroups.flatMap(group => group.pages);
 function pageFromHash(): string {
   try { return decodeURIComponent(location.hash.slice(1)) || "Dashboard"; }
   catch { return "Dashboard"; }
@@ -321,7 +324,7 @@ function App() {
           <small>Netzwerk-Analyzer <span className="brand-version" aria-label={"Anwendungsversion "+packageInfo.version}>v{packageInfo.version}</span></small>
         </a>
         <nav ref={navRef} aria-label="Hauptnavigation">
-          {pages.map(p => (
+          {navigationGroups.map(group => <div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.pages.map(p => (
             <a
               key={p}
               href={"#" + p}
@@ -333,7 +336,7 @@ function App() {
               {p==="Paketmonitor"&&node.events.length>0&&<span className="nav-count" title="Lokal vorliegende Ereignisse" aria-hidden="true">{node.events.length}</span>}
               {p==="Testhistorie"&&node.tests.length>0&&<span className="nav-count" title="Lokal vorliegende Tests" aria-hidden="true">{node.tests.length}</span>}
             </a>
-          ))}
+          ))}</div>)}
         </nav>
         <SidebarStatus node={node}/>
       </aside>
@@ -756,6 +759,23 @@ function App() {
             {node.tests[0] && result(node.tests[0])}
           </div>
         )}
+        {page === "Netzkarte" && <>
+          <article className="panel map-workbench" aria-label="Netzkarte">
+            <NetworkMap stations={node.stations} tests={mapTests} route={route} onSelect={choose} />
+          </article>
+          <LocalGeoAnalysis stations={node.stations}/>
+        </>}
+        {page === "Paketdecoder" && <ManualPacketDecoder initialOpen />}
+        {page === "RF-Analyse" && <>
+          <ConnectionStatus node={node}/>
+          <LiteScopeSignalAnalytics events={node.events}/>
+          <LocalRxRadar events={node.events} stations={node.stations}/>
+          <LocalDeviceStatsPanel node={node} demo={demo}/>
+        </>}
+        {page === "Hashmatrix" && <LiteScopeHashMatrix stations={node.stations} onChooseRepeater={key => {
+          const station=node.stations.find(s=>s.key.toLowerCase()===key);
+          if(station) choose(station);
+        }}/>}
         {page === "Paketmonitor" && (
           <><ConnectionStatus node={node} /><MonitorPanel key={searchSelection?.kind==="event"?JSON.stringify(searchSelection):"monitor"} focus={searchSelection?.kind==="event"?searchSelection:undefined} events={node.events} onImport={async (file) => {
             if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");

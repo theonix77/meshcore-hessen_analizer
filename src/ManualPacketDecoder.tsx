@@ -3,7 +3,7 @@ import { decodeManualPacket, MAX_MANUAL_HEX_CHARS, type ManualPacketResult } fro
 import { payloadTypeMeaning } from "./protocol";
 import { download } from "./storage";
 
-export function ManualPacketDecoder() {
+export function ManualPacketDecoder({initialOpen=false}: {initialOpen?:boolean}={}) {
   const [input, setInput] = useState("");
   const [result, setResult] = useState<ManualPacketResult>();
   const [error, setError] = useState("");
@@ -16,7 +16,7 @@ export function ManualPacketDecoder() {
     finally { setInput(""); }
   }
   const meaning = result && payloadTypeMeaning(result.packet.type, result.packet.version);
-  return <details className="panel" onToggle={e=>{if(!e.currentTarget.open) clear();}}>
+  return <details className="panel" open={initialOpen||undefined} onToggle={e=>{if(!e.currentTarget.open) clear();}}>
     <summary>Manuellen Paketdecoder öffnen</summary>
     <section className="manual-packet-decoder" aria-label="Manueller Paketdecoder">
       <h3>Manueller Paketdecoder</h3>

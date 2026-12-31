@@ -22,6 +22,10 @@ test("Navigation, ehrliche Leerzustände, keine Datenuploads", async ({
   ).toBeVisible();
   for (const name of [
     "Mein Node",
+    "Netzkarte",
+    "Paketdecoder",
+    "RF-Analyse",
+    "Hashmatrix",
     "Hop-Test",
     "Paketmonitor",
     "Regionen & Routing",

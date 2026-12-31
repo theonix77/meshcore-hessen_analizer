@@ -530,3 +530,13 @@ select[multiple] option { padding: 5px 8px; }
   .manual-packet-decoder dt { font-weight: 650; }
   .manual-packet-decoder dd { margin-bottom: 8px; overflow-wrap: break-word; }
 }
+
+.nav-group { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.nav-group + .nav-group { margin-top:9px; }
+.nav-group-label { padding:8px 9px 3px; color:var(--subtle); font-size:.72rem; font-weight:600; }
+.map-workbench .network-map { height:clamp(340px,59vh,660px); margin-bottom:12px; }
+@media (max-width:720px) {
+  .nav-group { display:contents; }
+  .nav-group-label { display:none; }
+  .map-workbench .network-map { height: min(52vh,380px); min-height:270px; }
+}

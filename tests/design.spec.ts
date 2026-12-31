@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const views = [
-  ["Dashboard", "dashboard"], ["Mein Node", "node"], ["Hop-Test", "hop-test"],
+  ["Dashboard", "dashboard"], ["Netzkarte", "netzkarte"], ["Paketdecoder", "decoder"], ["RF-Analyse", "rf-analyse"], ["Hashmatrix", "hashmatrix"], ["Mein Node", "node"], ["Hop-Test", "hop-test"],
   ["Paketmonitor", "paketmonitor"], ["Regionen & Routing", "routing"],
   ["Testhistorie", "historie"], ["Hilfe", "hilfe"], ["Administration", "admin-login"],
 ] as const;
@@ -14,7 +14,7 @@ for (const [view, filename] of views) {
       if (theme === "dark") await page.getByRole("button", { name: "Farbschema umschalten" }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByRole("navigation").getByRole("link", { name: view, exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("navigation").locator("svg")).toHaveCount(8);
+      await expect(page.getByRole("navigation").locator("svg")).toHaveCount(views.length);
       await expect(page.locator(".brand-version")).toHaveText(/^v\d+\.\d+\.\d+/);
       const logo=page.getByRole("img",{name:"MeshCore Hessen",exact:true});
       await expect(logo).toBeVisible();

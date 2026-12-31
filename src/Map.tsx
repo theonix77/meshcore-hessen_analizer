@@ -188,6 +188,7 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
  };
 
  return <>
+  <div ref={ref} className="network-map" aria-label="Interaktive Stationskarte"/>
   <div className="filters">
    <label>Stationstyp
     <select aria-label="Karten-Stationstyp" value={kind} onChange={e=>setKind(e.target.value as MapKind)}>
@@ -262,7 +263,6 @@ export function NetworkMap({stations,route,onSelect,tests=[]}:{
    </div>}
    {comparison.length===2&&<TraceComparisonPanel selected={comparison}/>}
   </details>
-  <div ref={ref} className="network-map" aria-label="Interaktive Stationskarte"/>
   {chosen&&replaySegments.length>0&&<div className="trace-segment-list" aria-label="Abschnitte der ausgewählten Trace-Route">
    {replaySegments.map((segment,i)=><button type="button" key={segment.index} aria-pressed={step===i} onClick={()=>{setRunning(false);setStep(i);setSegmentDetail({key:chosenKey,index:segment.index});}}>Hop {segment.index}: {segment.fromName} → {segment.toName}</button>)}
   </div>}
