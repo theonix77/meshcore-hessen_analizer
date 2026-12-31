@@ -429,6 +429,10 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
+    else if(path.endsWith("/observer/observations")&&new URL(request.url()).searchParams.get("limit")==="200"){
+      const before=new URL(request.url()).searchParams.get("before");
+      data={observations:[{id:before?"9007199254740992":"9007199254740993",observer_id:before?"observer-older":"observer-newer",region:"HE",received_at:before?"2026-10-28T11:00:00Z":"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",packet_type:9,route_type:1,hash_size:1,path_hashes:["aa"]}],has_more:!before,next_cursor:before?"":"9007199254740993"};
+    }
     else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",packet_type:9,route_type:1,hash_size:1,path_hashes:["aa","bb"],rssi:-108,snr:4.5,raw_bytes:24,seen_by:2},{id:"4",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:01:00Z",packet_fingerprint:"aabbccddeeff0044",packet_type:9,route_type:1,hash_size:1,path_hashes:["cc"],rssi:-94,snr:-2,raw_bytes:24,seen_by:1}],series:[],retention_days:30,has_more:false,next_cursor:""};
     else if(path.endsWith("/config/integrations")){
       if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
@@ -454,6 +458,12 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await expect(replayTable).toContainText("Server-Empfangszeit");
   await expect(replayTable).not.toContainText("mqtt-secret");
   await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #1"})).toBeVisible();
+  await expect(replayTable).toContainText("aa → bb");
+  await observerReplay.getByRole("button",{name:"Gefilterte Serverhistorie laden (bis 1.000)"}).click();
+  await expect(observerReplay.getByRole("status")).toContainText("2 gespeicherte Empfangsbelege geladen");
+  await expect(replayTable).toContainText("observer-older");
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #9007199254740992"})).toBeVisible();
+  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (2)"}).click();
   await expect(replayTable).toContainText("aa → bb");
   expect(await replayTable.locator("tbody tr").first().evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LocalEvent } from "./node";
 import { publicEventMetadata } from "./privacy";
 
@@ -41,7 +41,7 @@ export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
       hashes:m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
   });
 }
-type ObserverReplayRow = {
+export type ObserverReplayRow = {
   id?:string; received_at:string; observer_id:string; region:string; packet_type?:number;
   route_type?:number; hash_size?:number; path_hashes?:string[]; snr?:number; rssi?:number;
 };
@@ -87,16 +87,37 @@ export function replayGroupIndex(groups:readonly ReplayGroup[],elapsed:number):n
   }
   return low;
 }
-export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,onOpenLocal,canOpenLocal}:{
+export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onOpenReceipt,onOpenLocal,canOpenLocal}:{
   scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
   onOpenLocal?:(key:string)=>void;canOpenLocal?:(key:string)=>boolean;
   catchup?:{entries:readonly ReplayEntry[];notice:string};
+  loadHistory?:(signal:AbortSignal)=>Promise<{entries:ReplayEntry[];limited:boolean;skipped:number}>;
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
   const [speed,setSpeed]=useState(1);
   const [playing,setPlaying]=useState(false);
   const [attempted,setAttempted]=useState(false);
+  const [loadingHistory,setLoadingHistory]=useState(false);
+  const [historyMessage,setHistoryMessage]=useState("");
+  const historyRequest=useRef<AbortController|null>(null);
+  useEffect(()=>()=>{historyRequest.current?.abort();historyRequest.current=null;},[]);
+  function cancelHistory(){historyRequest.current?.abort();historyRequest.current=null;setLoadingHistory(false);}
+  async function retrieveHistory(){
+    if(!loadHistory||historyRequest.current)return;
+    const request=new AbortController();historyRequest.current=request;
+    setLoadingHistory(true);setHistoryMessage("");
+    try{
+      const result=await loadHistory(request.signal);
+      if(request.signal.aborted||historyRequest.current!==request)return;
+      snapshot(result.entries);
+      setHistoryMessage(`${result.entries.length} gespeicherte Empfangsbelege geladen. ${result.limited?"Abrufgrenze erreicht; weitere ältere Belege vorhanden. ":""}${result.skipped?result.skipped+" Belege ohne gültige Zeitangabe ausgelassen. ":""}Keine Garantie lückenloser Funkerfassung.`);
+    }catch{
+      if(!request.signal.aborted&&historyRequest.current===request)setHistoryMessage("Historienabruf fehlgeschlagen. Die bisherige Wiedergabe bleibt unverändert.");
+    }finally{
+      if(historyRequest.current===request){historyRequest.current=null;setLoadingHistory(false);}
+    }
+  }
   const duration=groups.length?groups[groups.length-1].time-groups[0].time:0;
   const index=replayGroupIndex(groups,elapsed);
   const group=groups[index];
@@ -124,10 +145,14 @@ export function PacketHistoryReplay({scope,count,capture,catchup,onOpenReceipt,o
     <h3>{title}</h3>
     <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal 1.000). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
     <div className="actions">
-      <button type="button" disabled={!count} onClick={()=>snapshot(capture())}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
-      {catchup&&<button type="button" disabled={!catchup.entries.length} onClick={()=>snapshot(catchup.entries)}>Pausen-Ereignisse übernehmen ({catchup.entries.length})</button>}
-      {attempted&&<button type="button" onClick={()=>{setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
+      <button type="button" disabled={!count} onClick={()=>{cancelHistory();setHistoryMessage("");snapshot(capture());}}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
+      {catchup&&<button type="button" disabled={!catchup.entries.length} onClick={()=>{cancelHistory();setHistoryMessage("");snapshot(catchup.entries);}}>Pausen-Ereignisse übernehmen ({catchup.entries.length})</button>}
+      {loadHistory&&<button type="button" disabled={loadingHistory} onClick={()=>void retrieveHistory()}>Gefilterte Serverhistorie laden (bis 1.000)</button>}
+      {loadingHistory&&<button type="button" onClick={()=>{cancelHistory();setHistoryMessage("Historienabruf abgebrochen.");}}>Historienabruf abbrechen</button>}
+      {attempted&&<button type="button" onClick={()=>{cancelHistory();setHistoryMessage("");setPlaying(false);setElapsed(0);setGroups([]);setAttempted(false);}}>Wiedergabe leeren</button>}
     </div>
+    {loadHistory&&<p className="caption">Der Serverabruf nutzt den gewählten Zeitraum und die aktuellen Filter. Er lädt bis zu fünf Seiten gespeicherter Belege in den Arbeitsspeicher, ohne die Liveanzeige zu verändern.</p>}
+    {historyMessage&&<p role="status">{historyMessage}</p>}
     {catchup&&<p className="caption">{catchup.notice}</p>}
     {attempted&&!groups.length&&<p className="empty">Keine Ereignisse mit auswertbarer historischer Zeitangabe in der Momentaufnahme.</p>}
     {group&&<>
