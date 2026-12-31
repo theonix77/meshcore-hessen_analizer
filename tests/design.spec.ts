@@ -79,3 +79,21 @@ test("Tastatur-Sprunglink bleibt ohne Fokus verborgen und mit Fokus erreichbar",
  await expect(page.locator("#main-content")).toBeFocused();
  await expect(skip).toHaveCSS("opacity","0");
 });
+
+for(const width of [320,390,700]) {
+ test("Alle Navigationseinträge ohne horizontales Scrollen bei "+width+" px",async({page},info)=>{
+  test.skip(info.project.name!=="desktop","Viewport wird gezielt gesetzt");
+  await page.setViewportSize({width,height:900});
+  await page.goto("/#Dashboard");
+  const nav=page.getByRole("navigation");
+  await expect(nav.getByRole("link")).toHaveCount(views.length);
+  expect(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  for(const [name] of views) {
+   const box=await nav.getByRole("link",{name,exact:true}).boundingBox();
+   expect(box).not.toBeNull();
+   expect(box!.x).toBeGreaterThanOrEqual(0);
+   expect(box!.x+box!.width).toBeLessThanOrEqual(width);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ });
+}

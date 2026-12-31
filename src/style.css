@@ -543,3 +543,31 @@ select[multiple] option { padding: 5px 8px; }
 
 .admin-workspaces { display:flex; flex-wrap:wrap; gap:5px; padding:9px 0; margin-bottom:12px; border-bottom:1px solid var(--outline); }
 .admin-workspaces > button { font-size:.84rem; padding:7px 10px; white-space:normal; text-align:left; }
+
+/* Consistent workspaces: pinned desktop status, all mobile destinations
+   reachable without a horizontally scrolling navigation strip. */
+@media (min-width: 721px) {
+  .shell > aside { gap: 12px; padding: 14px 10px 12px; }
+  .shell > aside > nav { flex: 1 1 auto; min-height: 100px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .shell > aside .sidebar-foot { flex: 0 0 auto; margin-top: 0; padding: 8px; }
+  .shell > aside nav a { min-height: 34px; padding: 6px 8px; }
+  .nav-group + .nav-group { margin-top: 5px; }
+  .nav-group-label { padding-top: 5px; }
+}
+@media (max-width: 720px) {
+  .shell > aside > nav { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; overflow: visible; padding: 0; }
+  .shell > aside nav a { position: relative; display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-content: center; min-height: 50px; padding: 5px 2px; gap: 3px; text-align: center; white-space: normal; font-size: .73rem; line-height: 1.15; }
+  .shell > aside nav a .nav-label { overflow-wrap: normal; }
+  .shell > aside nav a .nav-icon { width: 18px; height: 18px; }
+  .shell > aside nav a .nav-count { position: absolute; top: 2px; right: 2px; font-size: .64rem; padding: 1px 3px; }
+}
+@media (max-width: 360px) {
+  .shell > aside > nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+.observer-rf-report-table :is(td,th), .observer-scope-report-table :is(td,th) { vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+.observer-rf-report-table td:nth-child(n+4) { font-variant-numeric: tabular-nums; }
+.observer-scope-report-table td code { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .observer-rf-report-table { min-width: 890px; }
+  .observer-scope-report-table { min-width: 540px; }
+}
