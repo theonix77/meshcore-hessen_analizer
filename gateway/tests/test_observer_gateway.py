@@ -3,10 +3,10 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from meshcore.events import Event, EventType
+from meshcore.events import Event, EventDispatcher, EventType
 from meshcore.packets import PacketType
 from meshcore.reader import MessageReader
-from gateway.observer_gateway import GatewayConfig, ObserverGateway, observation_payload
+from gateway.observer_gateway import GatewayConfig, GatewaySession, ObserverGateway, observation_payload
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "gateway" / "rx_observation.json"
 
@@ -53,6 +53,49 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(observation_payload(Event(EventType.RX_LOG_DATA, {**envelope, **updates})))
         with self.assertRaises(ValueError):
             GatewayConfig("HE", "observer/+")
+
+
+class GatewayLifecycleTest(unittest.IsolatedAsyncioTestCase):
+    async def test_real_dispatcher_start_stop_and_failure(self):
+        dispatcher = EventDispatcher()
+        sent = []
+        disabled = GatewaySession(GatewayConfig("HE", "gateway-fixture"),
+                                  lambda *args: sent.append(args))
+        session = GatewaySession(GatewayConfig("HE", "gateway-fixture", True),
+                                 lambda *args: sent.append(args))
+        self.assertFalse(session.start(dispatcher))
+        await dispatcher.start()
+        try:
+            self.assertFalse(disabled.start(dispatcher))
+            self.assertEqual(len(dispatcher.subscriptions), 0)
+            self.assertTrue(session.start(dispatcher))
+            self.assertFalse(session.start(dispatcher))
+            self.assertEqual(len(dispatcher.subscriptions), 1)
+            reader = MessageReader(dispatcher)
+            reader.decrypt_channels = False
+            await reader.handle_rx(bytearray([PacketType.LOG_DATA.value, 13, 146, 2, 1, 170, 187]))
+            await dispatcher.queue.join()
+            self.assertEqual(session.status, {"state": "active", "delivered": 1})
+            self.assertEqual(len(sent), 1)
+            session.stop()
+            self.assertEqual(len(dispatcher.subscriptions), 0)
+            await reader.handle_rx(bytearray([PacketType.LOG_DATA.value, 13, 146, 2, 1, 170, 187]))
+            await dispatcher.queue.join()
+            self.assertEqual(len(sent), 1)
+            self.assertTrue(session.start(dispatcher))
+            session.stop()
+
+            def fail(*args):
+                raise RuntimeError("sensitive transport error")
+            failing = GatewaySession(GatewayConfig("HE", "gateway-fixture", True), fail)
+            self.assertTrue(failing.start(dispatcher))
+            await reader.handle_rx(bytearray([PacketType.LOG_DATA.value, 13, 146, 2, 1, 170, 187]))
+            await dispatcher.queue.join()
+            self.assertEqual(failing.status, {"state": "delivery_error", "delivered": 0})
+            self.assertEqual(len(dispatcher.subscriptions), 0)
+            self.assertFalse(failing.start(dispatcher))
+        finally:
+            await dispatcher.stop()
 
 
 class LppParityTest(unittest.TestCase):
