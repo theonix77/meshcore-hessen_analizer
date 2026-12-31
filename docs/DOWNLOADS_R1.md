@@ -2,7 +2,11 @@
 
 **Technischer Releasekandidat – externe Zielsystemabnahme weiterhin erforderlich.** Die GitHub-Funktion Code → Download ZIP liefert den **Quellcode**, nicht die fertigen XAMPP-Dateien. Die gebauten Dateien im dist-Ordner sind bewusst nicht im Quellcode eingecheckt.
 
-## Neuer Integrations-Pre-Release (24.11.2026)
+## Aktuelle geprüfte Vorabpakete – 31.12.2026
+
+**Aktuelle geprüfte Vorabpakete (31.12.2026):** Quellcommit `03373a72f3fab774b479a6b576cddd3080ff8683`. [Paketworkflow 52950846196](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846196) erfolgreich: Linux- und Windows-Backend, KeyHelp-Frontend sowie beide XAMPP-Varianten; alle fünf ZIP-Dateien einschließlich SHA-256-Prüfung. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846196/artifacts/18322724537) (befristetes GitHub-Artefakt, verfügbar bis 14.01.2027, 11:55 Uhr MEZ). Kein produktiv freigegebenes Gateway und keine externe Abnahme.
+
+## Historischer Integrations-Pre-Release (24.11.2026)
 
 Der neueste vollständig integrierte Quellstand wird auf dem Entwicklungsbranch
 über einen eigenen Release-Gate gebaut. **Nur wenn der vollständige GitHub-Lauf
