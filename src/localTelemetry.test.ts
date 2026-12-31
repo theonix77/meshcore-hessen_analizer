@@ -1,6 +1,7 @@
 import {describe,expect,it} from "vitest";
 import {decodeLocalTelemetryResponse,encodeLocalTelemetryRequest} from "./localTelemetry";
 import {officialMeshCoreConstants as Official} from "./officialMeshCoreConstants";
+import parity from "../fixtures/gateway/lpp_parity.json";
 const key="001122334455"+"66".repeat(26);
 describe("lokale Telemetrie",()=>{
  it("kodiert Ziel und reservierte Bytes",()=>{const f=encodeLocalTelemetryRequest(key);expect(f).toHaveLength(36);expect([...f.slice(0,10)]).toEqual([Official.CommandCodes.SendTelemetryReq,0,0,0,0,0x11,0x22,0x33,0x44,0x55])});
@@ -39,5 +40,16 @@ describe("lokale Telemetrie",()=>{
   const f=new Uint8Array([Official.PushCodes.TelemetryResponse,0,0,0x11,0x22,0x33,0x44,0x55,1,250,9]);
   expect(decodeLocalTelemetryResponse(f,key)).toEqual({values:[],unsupportedType:250});
   f[2]=9;expect(()=>decodeLocalTelemetryResponse(f,key)).toThrow(/ausgewählten Kontakt/);
+ });
+});
+
+describe("offizielle Python-SDK-LPP-Parität",()=>{
+ it.each(parity)("dekodiert $sdkType $value ohne Vorzeichenfehler",f=>{
+  const bytes=Uint8Array.from(f.hex.match(/../g)!,x=>parseInt(x,16));
+  const frame=new Uint8Array([Official.PushCodes.TelemetryResponse,0,0,0x11,0x22,0x33,0x44,0x55,...bytes]);
+  expect(decodeLocalTelemetryResponse(frame,key).values).toEqual([{channel:1,type:f.type,name:f.name,unit:f.unit,value:f.value}]);
+ });
+ it("weist unvollständige Lastwerte zurück",()=>{
+  expect(()=>decodeLocalTelemetryResponse(new Uint8Array([Official.PushCodes.TelemetryResponse,0,0,0x11,0x22,0x33,0x44,0x55,1,122,0,1]),key)).toThrow(/unvollständig/);
  });
 });

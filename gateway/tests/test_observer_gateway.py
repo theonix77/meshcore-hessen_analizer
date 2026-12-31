@@ -55,5 +55,19 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
             GatewayConfig("HE", "observer/+")
 
 
+class LppParityTest(unittest.TestCase):
+    def test_official_sdk_load_and_unsigned_illumination(self):
+        from cayennelpp import LppFrame, LppData
+        from meshcore.lpp_json_encoder import lpp_json_encoder
+        cases = json.loads(FIXTURE.with_name("lpp_parity.json").read_text())
+        for case in cases:
+            with self.subTest(case=case):
+                data = LppData.from_bytes(bytes.fromhex(case["hex"]))
+                result = json.loads(json.dumps(LppFrame([data]), default=lpp_json_encoder))
+                self.assertEqual(result[0]["channel"], 1)
+                self.assertEqual(result[0]["type"], case["sdkType"])
+                self.assertAlmostEqual(result[0]["value"], case["value"], places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -661,3 +661,9 @@ Copyright (c) 2026 riko.dev.
 ## CoreScope – öffentlicher Paketheader und Pfad (historischer MIT-Stand)
 
 `Kpa-clawbot/CoreScope@592061ec7e1ccb33d660ef0cadfd691ec5a304cf`, `cmd/ingestor/decoder.go` (`decodeHeader`, `decodePath`), Copyright (c) 2026 CoreScope Contributors, MIT. Adaptiert in `backend/corescope_public_decoder.go` und tatsächlich in `packetHeaderMetadata` für die geschützte MQTT-Empfangsverarbeitung verwendet. Strengere Typ-/Längen-/Firmwaregrenzen, offizielle Trace-Dekodierung und signaturgeprüfte ADVERT-Verarbeitung bleiben erhalten; keine Original-Payload-, Schlüssel- oder Entschlüsselungslogik übernommen. Original-Lizenztext unter `third_party/corescope/LICENSE.md`.
+
+### Referenzvektoren: CoreScope und Python-SDK-LPP
+
+Die öffentlichen Testvektoren in `fixtures/corescope-public-original.json` stammen aus dem historischen MIT-Stand `Kpa-clawbot/CoreScope@592061ec7e1ccb33d660ef0cadfd691ec5a304cf`, `cmd/ingestor/decoder_test.go`. Sie werden sowohl beim tatsächlichen Go-Ingest- als auch beim lokalen TypeScript-Decoder geprüft. Unvollständige Pfade werden bewusst vollständig abgewiesen, nicht teilweise akzeptiert.
+
+Die Typbeschreibung und zwei Last-Testwerte (Typ 122) aus `smlng/pycayennelpp@28f2ba4fba602527d3369c9cfbce16b783916933` (Copyright 2018–2021 Sebastian Meiling, MIT; `third_party/pycayennelpp/LICENSE.md`) fließen in die lokale Telemetrie und `fixtures/gateway/lpp_parity.json` ein. Der Helligkeitswert wird als vorzeichenloser 16-Bit-Wert behandelt. Dieselben Vektoren werden mit dem fest gepinnten offiziellen Python-SDK `meshcore-dev/meshcore_py@105f407b85b19709ffff8616d3bf1e83b79c0b9a` geprüft. Es wird keine unbekannte Einheit für Typ 122 angenommen.

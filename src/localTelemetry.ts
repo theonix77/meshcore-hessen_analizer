@@ -30,7 +30,7 @@ export function decodeLocalTelemetryResponse(frame:Uint8Array,key:string):LocalT
    case 2:need(2);name="Analoger Eingang";unit="";value=v.getInt16(o,false)/100;o+=2;break;
    case 3:need(2);name="Analoger Ausgang";unit="";value=v.getInt16(o,false)/100;o+=2;break;
    case 100:need(4);name="Generischer Sensor";unit="";value=v.getUint32(o,false);o+=4;break;
-   case 101:need(2);name="Helligkeit";unit="lx";value=v.getInt16(o,false);o+=2;break;
+   case 101:need(2);name="Helligkeit";unit="lx";value=v.getUint16(o,false);o+=2;break;
    case 102:need(1);name="Präsenz";unit="";value=v.getUint8(o++);break;
    case 103:need(2);name="Temperatur";unit="°C";value=v.getInt16(o,false)/10;o+=2;break;
    case 104:need(1);name="Relative Luftfeuchte";unit="%";value=v.getUint8(o++)/2;break;
@@ -41,6 +41,8 @@ export function decodeLocalTelemetryResponse(frame:Uint8Array,key:string):LocalT
    case 118:need(4);name="Frequenz";unit="Hz";value=v.getUint32(o,false);o+=4;break;
    case 120:need(1);name="Prozent";unit="%";value=v.getUint8(o++);break;
    case 121:need(2);name="Höhe";unit="m";value=v.getInt16(o,false);o+=2;break;
+   // Type 122: meshcore_py LPP encoder and MIT pycayennelpp type table.
+   case 122:need(3);name="Last (LPP)";unit="";value=i24(v,o)/1000;o+=3;break;
    case 125:need(2);name="Konzentration";unit="ppm";value=v.getUint16(o,false);o+=2;break;
    case 128:need(2);name="Leistung";unit="W";value=v.getUint16(o,false);o+=2;break;
    case 130:need(4);name="Entfernung";unit="m";value=v.getUint32(o,false)/1000;o+=4;break;

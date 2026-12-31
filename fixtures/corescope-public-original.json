@@ -1,0 +1,97 @@
+[
+  {
+    "name": "TestDecodePathZeroHops",
+    "hex": "050000000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath1ByteHashes",
+    "hex": "0505AABBCCDDEE00000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 1,
+    "hashes": [
+      "aa",
+      "bb",
+      "cc",
+      "dd",
+      "ee"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath2ByteHashes",
+    "hex": "0545AA11BB22CC33DD44EE5500000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 2,
+    "hashes": [
+      "aa11",
+      "bb22",
+      "cc33",
+      "dd44",
+      "ee55"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath3ByteHashes",
+    "hex": "058AAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FF00000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 3,
+    "hashes": [
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestTransportCodes",
+    "hex": "14AABBCCDD0000000000000000000000",
+    "route": 0,
+    "type": 5,
+    "width": 1,
+    "hashes": [],
+    "codes": [
+      "aabb",
+      "ccdd"
+    ],
+    "scopes": [
+      48042,
+      56780
+    ],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePathTruncatedBuffer (strict analyzer)",
+    "hex": "0545AA11BB22",
+    "route": 1,
+    "type": 1,
+    "width": 2,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": false
+  }
+]

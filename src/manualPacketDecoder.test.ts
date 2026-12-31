@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decodeManualPacket } from "./manualPacketDecoder";
 
+import coreFixtures from "../fixtures/corescope-public-original.json";
+
 describe("manueller Paketdecoder",()=>{
   it("verwendet den bestehenden Parser und gibt nur öffentliche Angaben aus",()=>{
     const result=decodeManualPacket("14 34 12 00 00 42 AB CD EF 12 DE AD BE EF");
@@ -18,4 +20,12 @@ describe("manueller Paketdecoder",()=>{
   it.each(["","0","0x150001","15 00","15 C0 01","15 02 AA","15 00 GG","15 00 "+"01".repeat(185)," ".repeat(2049)])("verwirft fehlerhafte Eingaben ohne Teilergebnis",input=>{
     expect(()=>decodeManualPacket(input)).toThrow();
   });
+});
+
+describe("historische MIT-CoreScope-Originalvektoren",()=>{
+ it.each(coreFixtures)("$name",f=>{
+  if(!f.valid){expect(()=>decodeManualPacket(f.hex)).toThrow();return;}
+  const routes=["Transport-Flood","Flood","Direct","Transport-Direct"];
+  expect(decodeManualPacket(f.hex).packet).toMatchObject({route:routes[f.route],type:f.type,version:1,width:f.width,hashes:f.hashes,scopes:f.scopes});
+ });
 });

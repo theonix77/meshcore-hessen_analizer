@@ -2,6 +2,10 @@ package main
 
 import (
  "reflect"
+ "encoding/hex"
+ "encoding/json"
+ "os"
+ "slices"
  "testing"
 )
 
@@ -34,4 +38,23 @@ func TestCoreScopeAdapterUsedInIngestMetadata(t *testing.T) {
  // FLOOD, group text, two one-byte hops, nonempty payload.
  got,ok:=packetHeaderMetadata([]byte{0x15,2,0xab,0xcd,0x01})
  if !ok||got.RouteType!=1||got.PacketType!=5||got.HashSize!=1||!reflect.DeepEqual(got.PathHashes,[]string{"ab","cd"}) {t.Fatalf("metadata %#v, ok %t",got,ok)}
+}
+
+// Original public header/path vectors from the historical MIT CoreScope tests.
+// See fixtures/corescope-public-original.json and third_party/corescope/LICENSE.md.
+// TestDecodePathTruncatedBuffer intentionally requires stricter rejection here.
+func TestCoreScopeOriginalPublicFixtures(t *testing.T) {
+ raw,err:=os.ReadFile("../fixtures/corescope-public-original.json");if err!=nil{t.Fatal(err)}
+ var cases []struct{Name,Hex string; Route,Type,Width uint8; Hashes,Codes []string; Valid bool}
+ if err=json.Unmarshal(raw,&cases);err!=nil{t.Fatal(err)}
+ for _,c:=range cases {t.Run(c.Name,func(t *testing.T){
+  b,err:=hex.DecodeString(c.Hex);if err!=nil{t.Fatal(err)}
+  meta,ok:=packetHeaderMetadata(b)
+  if ok!=c.Valid{t.Fatalf("accepted=%t want=%t",ok,c.Valid)}
+  if !ok{return}
+  if meta.RouteType!=c.Route||meta.PacketType!=c.Type||meta.Version!=0||meta.HashSize!=c.Width||int(meta.HopCount)!=len(c.Hashes)||!slices.Equal(meta.PathHashes,c.Hashes){t.Fatalf("metadata %#v",meta)}
+  codes:=[]string{}
+  if len(meta.TransportCode1)>0{codes=append(codes,hex.EncodeToString(meta.TransportCode1),hex.EncodeToString(meta.TransportCode2))}
+  if !slices.Equal(codes,c.Codes){t.Fatalf("codes %v want %v",codes,c.Codes)}
+ })}
 }
