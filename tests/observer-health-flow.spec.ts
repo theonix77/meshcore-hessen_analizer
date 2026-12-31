@@ -67,8 +67,11 @@ test("Admin: ein real gespeicherter Observer-Empfang kann ausdrücklich als Heal
  await page.getByRole("button",{name:"Code anfordern"}).click();
  await page.getByLabel("Einmalcode",{exact:true}).fill("12345678");
  await page.getByRole("button",{name:"Anmeldung abschließen"}).click();
- await page.getByRole("button",{name:"MQTT & Observer"}).click();
+ await page.getByRole("button",{name:"MeshCore Beacon · Empfang",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"MQTT und Observer",exact:true})).toHaveCount(0);
+ await expect(page.getByRole("heading",{name:"Observer Health-Checks"})).toHaveCount(0);
  await page.getByRole("button",{name:"Beobachtetes Paket #717 als Health-Check-Ausgangspunkt auswählen"}).click();
+ await expect(page.getByRole("button",{name:"Mesh Health Check",exact:true})).toHaveAttribute("aria-pressed","true");
  const panel=page.getByRole("region",{name:"Observer Health-Checks"});
  await expect(panel.getByLabel("Oder vollständiger Paketfingerabdruck")).toHaveValue(hash);
  await expect(panel.getByLabel("Bezeichnung",{exact:true})).toHaveValue("Observer-Empfang #717");

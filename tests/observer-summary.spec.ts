@@ -771,3 +771,23 @@ test("Geschützte Empfangsliste filtert verschiedene Observer serverseitig",asyn
  await filter.selectOption("");
  await expect(table).toContainText("cafebabe11223344");
 });
+
+test("Geschützte Analysearbeitsplätze sind separat erreichbar",async({page})=>{
+  await mockObserverAdmin(page);
+  await page.goto("/#Administration");
+  const workspaces=page.getByRole("group",{name:"Geschützte Analysebereiche"});
+  await expect(workspaces).toHaveCount(0);
+  await loginAsSyntheticAdmin(page);
+  await expect(workspaces).toBeVisible();
+  await workspaces.getByRole("button",{name:"CoreScope · RF & Scope",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Observer-Netzwerkanalyse"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Scope-Soll-Ist-Audit schließen"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"RF-Auswertung schließen"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"MQTT und Observer",exact:true})).toHaveCount(0);
+  await workspaces.getByRole("button",{name:"liteScope · Nodes & Routing",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Node-, Repeater- und Pfadanalyse"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Observer-Netzwerkanalyse"})).toHaveCount(0);
+  await workspaces.getByRole("button",{name:"MQTT-Konfiguration",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"MQTT und Observer",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Node-, Repeater- und Pfadanalyse"})).toHaveCount(0);
+});

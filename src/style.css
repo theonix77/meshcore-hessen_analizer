@@ -540,3 +540,6 @@ select[multiple] option { padding: 5px 8px; }
   .nav-group-label { display:none; }
   .map-workbench .network-map { height: min(52vh,380px); min-height:270px; }
 }
+
+.admin-workspaces { display:flex; flex-wrap:wrap; gap:5px; padding:9px 0; margin-bottom:12px; border-bottom:1px solid var(--outline); }
+.admin-workspaces > button { font-size:.84rem; padding:7px 10px; white-space:normal; text-align:left; }

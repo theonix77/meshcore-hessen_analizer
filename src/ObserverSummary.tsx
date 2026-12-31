@@ -44,7 +44,7 @@ function signal(value?:number,unit=""):string {
 }
 
 /** Authorized MariaDB-only aggregate UI; no observer/public data upload. */
-export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:string)=>void}={}) {
+export function ObserverSummary({onOpenObservation,initialRfAndScope=false}:{onOpenObservation?:(id:string)=>void;initialRfAndScope?:boolean}={}) {
   const [hours,setHours]=useState<number>(24);
   const [summary,setSummary]=useState<Summary>();
   const [state,setState]=useState("Auswertung wird geladen.");
@@ -56,8 +56,8 @@ export function ObserverSummary({onOpenObservation}:{onOpenObservation?:(id:stri
   const [scopeStateFilter,setScopeStateFilter]=useState("");
   const [scopeSearch,setScopeSearch]=useState("");
   const [pathWidthFilter,setPathWidthFilter]=useState("");
-  const [rfOpen,setRfOpen]=useState(false);
-  const [scopeAuditOpen,setScopeAuditOpen]=useState(false);
+  const [rfOpen,setRfOpen]=useState(initialRfAndScope);
+  const [scopeAuditOpen,setScopeAuditOpen]=useState(initialRfAndScope);
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{

@@ -129,9 +129,13 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
   const [active, setActive] = useState<"status" | "integrations" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  const [observerView,setObserverView]=useState<"all"|"config"|"packets"|"statistics"|"network"|"health"|"catalog"|"search">("all");
+  const showObserver=(view:typeof observerView)=>observerView==="all"||observerView===view;
+  const observerWorkspaces=[["config","MQTT-Konfiguration"],["packets","MeshCore Beacon · Empfang"],["statistics","CoreScope · RF & Scope"],["network","liteScope · Nodes & Routing"],["health","Mesh Health Check"],["catalog","Standort- und Messkatalog"],["search","Zentrale Suche"]] as const;
+  function chooseObserverView(view:typeof observerView){setSelectedReceiptId(null);setObserverView(view);setActive("integrations");}
   // Paused metadata are browser-memory only; never carry them into another filter, view or session.
-  useEffect(()=>{setObserverPauseReplay({entries:[],truncated:false});},[observerFilters,active,phase,profileRole]);
-  useEffect(()=>{if(active!=="integrations"||phase!=="session"||profileRole!=="admin")setObserverLivePaused(false);},[active,phase,profileRole]);
+  useEffect(()=>{setObserverPauseReplay({entries:[],truncated:false});},[observerFilters,active,phase,profileRole,observerView]);
+  useEffect(()=>{if(active!=="integrations"||phase!=="session"||profileRole!=="admin"||(observerView!=="all"&&observerView!=="packets"))setObserverLivePaused(false);},[active,phase,profileRole,observerView]);
   useEffect(() => {
     const expired = (event:Event) => {
       setPhase("login");
@@ -152,7 +156,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
       setSecurityAlerts([]); setAccounts([]); setInvitations([]);
       setObserverObservations([]); setObserverSeries([]); setObserverNotice("");
       setObserverPauseReplay({entries:[],truncated:false});setObserverLivePaused(false);
-      setSelectedReceiptId(null);
+      setSelectedReceiptId(null);setSelectedHealthObservation(null);setObserverView("all");
       setSessions([]); setBackupCatalog(undefined);
       setError((event as CustomEvent<"expired"|"logout">).detail==="expired"
         ? "Administratorsitzung abgelaufen oder widerrufen. Bitte erneut anmelden." : "");
@@ -193,7 +197,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     void api<{invitations:Invitation[]}>("invitations").then(x=>setInvitations(x.invitations)).catch(reportError);
   },[phase,profileRole]);
   useEffect(()=>{
-    if(phase!=="session" || active!=="integrations" || profileRole!=="admin" || observerLivePaused) return;
+    if(phase!=="session" || active!=="integrations" || profileRole!=="admin" || observerLivePaused || (observerView!=="all"&&observerView!=="packets")) return;
     let cancelled=false;
     const query=new URLSearchParams(Object.entries(observerFilters).filter(([,value])=>value));
     query.set("limit","100");
@@ -213,7 +217,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
     load();
     const interval=window.setInterval(load,10_000);
     return()=>{cancelled=true;window.clearInterval(interval);};
-  },[phase,active,profileRole,observerFilters,observerLivePaused]);
+  },[phase,active,profileRole,observerFilters,observerLivePaused,observerView]);
   async function loadOlderObserverRows(){
     if(!observerHasMore||!observerNextCursor)return;
     const requestKey=observerQueryKey;
@@ -473,11 +477,14 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         <button aria-pressed={active === "status"} onClick={() => setActive("status")}>Systemstatus</button>
         <button aria-pressed={active === "security"} onClick={() => setActive("security")}>Sicherheitsereignisse</button>
         {profileRole==="admin" && <button aria-pressed={active === "accounts"} onClick={() => setActive("accounts")}>Administratoren</button>}
-        {profileRole==="admin" && <button aria-pressed={active === "integrations"} onClick={() => setActive("integrations")}>MQTT &amp; Observer</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "integrations"&&observerView==="all"} onClick={() => chooseObserverView("all")}>MQTT &amp; Observer</button>}
         {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
         {profileRole==="admin" && <button aria-pressed={active === "backups"} onClick={() => {setActive("backups");void refreshBackupCatalog();}}>Datensicherungen</button>}
         {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
       </div>
+      {profileRole==="admin"&&<div className="admin-workspaces" role="group" aria-label="Geschützte Analysebereiche">
+        {observerWorkspaces.map(([view,label])=><button type="button" key={view} aria-pressed={active==="integrations"&&observerView===view} onClick={()=>chooseObserverView(view)}>{label}</button>)}
+      </div>}
       {active === "status" && <div>
         <h3>Backend und Datenbank</h3>
         {system ? <dl>
@@ -508,7 +515,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         </>}
       </div>}
       {profileRole==="admin" && active==="integrations" && <div>
-        <h3>MQTT und Observer</h3><p>Diese Einstellungen sind nur für Administratoren nach vollständiger Anmeldung sichtbar. Jede Änderung benötigt zusätzlich eine frische Passwort- und E-Mail-Code-Bestätigung.</p>
+        {showObserver("config")&&<><h3>MQTT und Observer</h3><p>Diese Einstellungen sind nur für Administratoren nach vollständiger Anmeldung sichtbar. Jede Änderung benötigt zusätzlich eine frische Passwort- und E-Mail-Code-Bestätigung.</p>
         {stepUpPhase!=="confirmed" ? <><p className="caption">Bestätige zuerst deine Identität. Die Bestätigung gilt fünf Minuten und wird beim Speichern verbraucht.</p>
           {stepUpPhase==="password"&&<form className="admin-form" onSubmit={(e)=>void requestStepUp(e)}><label>Mein Passwort<input type="password" autoComplete="current-password" required value={stepUpPassword} onChange={e=>setStepUpPassword(e.target.value)}/></label><button className="primary" disabled={busy}>E-Mail-Code anfordern</button></form>}
           {stepUpPhase==="code"&&<form className="admin-form" onSubmit={(e)=>void verifyStepUp(e)}><label>E-Mail-Einmalcode<input inputMode="numeric" autoComplete="one-time-code" required value={stepUpCode} onChange={e=>setStepUpCode(e.target.value)}/></label><button className="primary" disabled={busy}>Bestätigen</button></form>}
@@ -525,15 +532,18 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <label>MQTT-Passwort (leer = vorhandenes behalten)<input type="password" autoComplete="new-password" value={integrationDraft.password} onChange={e=>setIntegrationDraft(v=>({...v,password:e.target.value}))}/></label>
           <label><input type="checkbox" checked={integrationDraft.clear_credentials} onChange={e=>setIntegrationDraft(v=>({...v,clear_credentials:e.target.checked}))}/> Gespeicherte Zugangsdaten löschen</label>
           <button className="primary" disabled={busy}>Sicher speichern</button>
-        </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}
-        <h3>Interne Empfangsauswertung</h3>
-        <ProtectedCentralSearch />
-        <ObserverEvidenceCatalogAdmin csrf={csrf} />
+        </form>}{integrationNotice&&<p role="status">{integrationNotice}</p>}</>}
+        {observerView==="all"&&<h3>Interne Empfangsauswertung</h3>}
+        {showObserver("search")&&<ProtectedCentralSearch />}
+        {showObserver("catalog")&&<ObserverEvidenceCatalogAdmin csrf={csrf} />}
+        {showObserver("packets")&&<>
         <button type="button" aria-pressed={observerLivePaused} onClick={()=>{if(!observerLivePaused)setObserverPauseReplay({entries:[],truncated:false});setObserverLivePaused(!observerLivePaused);}}>{observerLivePaused?"Liveanzeige fortsetzen":"Liveanzeige pausieren"}</button>
         <ObserverLiveStream onObservation={onStreamObservation} onPausedObservation={event=>onStreamObservation(event,true)} paused={observerLivePaused} />
-        <ObserverSummary onOpenObservation={setSelectedReceiptId} />
-        <ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} onOpenObservation={setSelectedReceiptId} />
-        <ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />
+        </>}
+        {showObserver("statistics")&&<ObserverSummary key={observerView} initialRfAndScope={observerView==="statistics"} onOpenObservation={setSelectedReceiptId} />}
+        {showObserver("network")&&<ObserverNetworkExplorer localRepeaterKeys={node?.stations.filter(st=>st.type===2).map(st=>st.key)??[]} onChooseRepeater={onChooseObservedRepeater} onOpenObservation={setSelectedReceiptId} />}
+        {showObserver("health")&&<ObserverHealthChecks csrf={csrf} node={node} demo={demo} localTraces={localTraces} selectedObservation={selectedHealthObservation} />}
+        {showObserver("packets")&&<>
         <p className="caption">Nur datensparsame Empfangsmetadaten: Observer, Region, Empfangszeit, Paket-Fingerabdruck, Größe und vorhandene RSSI-/SNR-Werte. Öffentliche Namen und Koordinaten werden ausschließlich aus kryptografisch verifizierten ADVERTs übernommen. Rohpakete, Nachrichteninhalte und Schlüssel werden nicht gespeichert. „Mehrfach gesehen“ ist eine zeitliche Fingerabdruck-Zuordnung, keine Zustellbestätigung.</p>
         <p role="status">{observerNotice||"Observer-Daten werden geladen."}</p>
         <div className="admin-form" aria-label="Observer-Auswertung filtern">
@@ -570,10 +580,12 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
                     throw Error("Vollständiger Paketfingerabdruck vom geschützten Backend fehlt oder widerspricht der Empfangsliste.");
                 }
                 setSelectedHealthObservation({id:item.id,observer_id:item.observer_id,packet_fingerprint:detail.full_packet_fingerprint,received_at:detail.anchor_received_at});
-                document.getElementById("observer-health-heading")?.scrollIntoView({behavior:"smooth"});
+                if(observerView!=="all")setObserverView("health");
+                requestAnimationFrame(()=>document.getElementById("observer-health-heading")?.scrollIntoView({behavior:"smooth"}));
               }catch(e){reportError(e)}
             })()} aria-label={`Beobachtetes Paket #${item.id} als Health-Check-Ausgangspunkt auswählen`}>Für Health-Check wählen</button></td>
           </tr>)}</tbody></table>{observerHasMore&&<button type="button" onClick={()=>void loadOlderObserverRows()}>Ältere gefilterte Beobachtungen laden</button>}</div>:<p className="empty">Noch keine gültigen Observer-Empfangsmetadaten gespeichert.</p>}
+        </>}
         {selectedReceiptId!==null && <ObserverReceiptPanel observationId={selectedReceiptId} hours={Math.max(1,Number(observerFilters.hours)||24)} onClose={()=>setSelectedReceiptId(null)} onOpenObservation={setSelectedReceiptId} />}
       </div>}
       {profileRole==="admin" && active === "accounts" && <div>
