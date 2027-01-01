@@ -10,3 +10,7 @@
  .region-directory-results tbody td:first-child,.region-directory-results tbody td:last-child{grid-column:1/-1}
  .region-directory-results tbody td button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
+.region-signal-bars{display:grid;gap:.45rem;margin:.75rem 0 1rem;max-height:22rem;overflow:auto}
+.region-signal-bars>div{display:grid;grid-template-columns:minmax(5.5rem,auto) minmax(2rem,1fr) minmax(2rem,auto);align-items:center;gap:.5rem;font-size:.8rem}
+.region-signal-bars>div>div{background:var(--button);height:.65rem;border-radius:4px;overflow:hidden}
+.region-signal-bars i{display:block;height:100%;background:var(--accent-ink);border-radius:4px}

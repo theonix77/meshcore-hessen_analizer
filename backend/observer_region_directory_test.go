@@ -18,6 +18,7 @@ func TestObserverRegionDirectoryUsesExactRegionAndVerifiedNodes(t *testing.T){
  out,err:=loadObserverRegionDirectory(t.Context(),db.db,1,&a)
  if err!=nil{t.Fatal(err)}
  if len(out.Regions)!=1||out.Regions[0].Key!=a||out.Regions[0].Receipts!=2||out.Regions[0].Observers!=2||out.Regions[0].VerifiedNodes!=1||len(out.Observers)!=2||len(out.Nodes)!=1||out.Nodes[0].Receipts!=1||out.Nodes[0].ReceiptID==""{t.Fatalf("incorrect region aggregation: %+v",out)}
+ if out.RSSI==nil||out.SNR==nil||out.RSSI.Samples!=2||out.SNR.Samples!=2||len(out.SNR.Buckets)!=1||out.SNR.Buckets[0].Lower!=0||out.SNR.Buckets[0].Upper!=5||len(out.Hourly)==0{t.Fatalf("missing regional distribution: %+v",out)}
  directory,err:=loadObserverRegionDirectory(t.Context(),db.db,1,nil)
  if err!=nil{t.Fatal(err)}
  found:=0;for _,r:=range directory.Regions{if r.Key==a||r.Key==b{found++}}

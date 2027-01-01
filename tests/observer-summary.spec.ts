@@ -869,7 +869,7 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await page.route("**/api/admin/observer/region-directory?*",route=>{
   const q=new URL(route.request().url()).searchParams;
   const region=q.get("region");expect(q.get("hours")).toBe("24");
-  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],...(region===null?{}:{rssi_distribution:{samples:2,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:2}]},snr_distribution:{samples:2,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:2}]},hourly:[{hour:"2026-10-28T11:00:00Z",receipts:2,unique_frames:1,observers:2}]}),regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
  });
  await loginAsSyntheticAdmin(page);
  await page.getByRole("button",{name:"Empfangsregionsverzeichnis öffnen"}).click();
@@ -878,6 +878,8 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await root.getByRole("button",{name:"Region HE öffnen"}).click();
  await expect(root.getByRole("table",{name:"Observer dieser Empfangsregion"})).toContainText("HE-A");
  await expect(root.getByRole("table",{name:"Signaturgeprüfte Nodes dieser Empfangsregion"})).toContainText(node);
+ await expect(root.getByRole("region",{name:"Regionale Empfangssignal- und Zeitstatistik"})).toContainText("2 Messwerte");
+ await expect(root.getByRole("img",{name:/SNR-Verteilung/})).toBeVisible();
  if(info.project.name==="mobile")await expect(root.getByRole("table",{name:"Ausgewählte Empfangsregion"}).locator("tbody tr").first()).toHaveCSS("display","grid");
  await root.screenshot({path:`test-results/beacon-region-directory-${info.project.name}-light.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
