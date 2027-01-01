@@ -1,6 +1,6 @@
 import{lazy,Suspense,useState}from"react";
 import{type PacketPathResolution,type PacketPathLocation}from"./packetPathResolutionCsv";
-const Map=lazy(async()=>({default:(await import("./ObserverNetworkMap")).ObserverNetworkMap}));
+const EvidenceMap=lazy(async()=>({default:(await import("./ObserverNetworkMap")).ObserverNetworkMap}));
 export function historicalPacketLocations(rows:readonly PacketPathResolution[],limited:boolean,anchor:string){
  const grouped=new Map<string,{id:string;name?:string;location:PacketPathLocation;positions:number[]}>();
  const at=Date.parse(anchor);
@@ -25,7 +25,7 @@ export function ObserverPacketGeoEvidence({rows,limited,anchor,onOpenNode,onOpen
   <button type="button" aria-expanded={open} onClick={()=>setOpen(x=>!x)}>{open?"Historische Kandidatenkarte schließen":"Historische Kandidatenkarte öffnen"}</button>
   {open&&<>
    <p className="caption">Nur gespeicherte, signierte ADVERT-Standorte eindeutiger Präfixkandidaten vor dem Paketempfang. Die Hashpositionen beziehen sich auf die dokumentierte Reihenfolge. Es werden weder Funkstrecken gezeichnet noch aktuelle Standorte, Sendereigenschaften oder Weiterleitungen abgeleitet.</p>
-   <Suspense fallback={<p role="status">Karte wird geladen.</p>}><Map nodes={points.map(p=>({id:p.id,name:p.name,role:p.location.role??0,prefix:p.location.prefix,latitude:p.location.latitude,longitude:p.location.longitude,last_seen:p.location.received_at,observations:1}))} onSelect={onOpenNode}/></Suspense>
+   <Suspense fallback={<p role="status">Karte wird geladen.</p>}><EvidenceMap nodes={points.map(p=>({id:p.id,name:p.name,role:p.location.role??0,prefix:p.location.prefix,latitude:p.location.latitude,longitude:p.location.longitude,last_seen:p.location.received_at,observations:1}))} onSelect={onOpenNode}/></Suspense>
    <div className="table-wrap"><table aria-label="Historische ADVERT-Standortbelege"><thead><tr><th>Hashposition(en)</th><th>Kandidat</th><th>Signierte Koordinate</th><th>ADVERT-Empfang (UTC)</th><th>Beleg</th></tr></thead><tbody>{points.map(p=><tr key={p.id}><td>{p.positions.join(", ")}</td><td><button type="button" onClick={()=>onOpenNode(p.id)}>{p.name||p.id.slice(0,12)}</button></td><td>{p.location.latitude.toFixed(6)}, {p.location.longitude.toFixed(6)}</td><td>{new Date(p.location.received_at).toISOString()}</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(p.location.receipt_id)}>ADVERT-Beleg #{p.location.receipt_id}</button>:p.location.receipt_id}</td></tr>)}</tbody></table></div>
   </>}
  </section>;
