@@ -13,7 +13,9 @@ type PathCount={value:number;receipts:number};
 type PathCategories={hashed:number;empty:number;trace:number;unclassified:number};
 type PathHour=PathCategories&{hour:string;multi_byte:number};
 type PathDistribution=PathCategories&{widths:PathCount[];lengths:PathCount[];hourly:PathHour[]};
-type Directory={source:"admin_observer_metadata";hours:number;since:string;until:string;region?:string;regions:Stat[];observers:Stat[];nodes:Stat[];regions_truncated:boolean;observers_truncated:boolean;nodes_truncated:boolean;rssi_distribution?:Distribution;snr_distribution?:Distribution;hourly?:Hourly[];path_distribution?:PathDistribution};
+type TrafficPoint={region:string;hour:string;receipts:number};
+type TrafficOverview={total:number;hourly:Hourly[];regions:TrafficPoint[]};
+type Directory={source:"admin_observer_metadata";hours:number;since:string;until:string;region?:string;regions:Stat[];observers:Stat[];nodes:Stat[];regions_truncated:boolean;observers_truncated:boolean;nodes_truncated:boolean;rssi_distribution?:Distribution;snr_distribution?:Distribution;hourly?:Hourly[];path_distribution?:PathDistribution;traffic_overview?:TrafficOverview};
 const count=(value:unknown)=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=0;
 const time=(x:string)=>new Date(x).toLocaleString("de-DE");
 const signal=(x:number|undefined,unit:string)=>x===undefined?"—":x.toFixed(1)+" "+unit;
@@ -32,7 +34,21 @@ export function validateRegionDirectory(value:Directory,hours:number,region?:str
     [row.average_rssi,row.average_snr].some(n=>n!==undefined&&(typeof n!=="number"||!Number.isFinite(n)))))throw Error("Ungültige Regionsbelege.");
  }
  if(region===undefined&&(value.observers.length||value.nodes.length||value.rssi_distribution||value.snr_distribution||value.hourly||value.path_distribution))throw Error("Unerwartete Regionsdetails.");
+ if(region===undefined){
+  const traffic=value.traffic_overview;
+  if(!traffic||!count(traffic.total)||!Array.isArray(traffic.hourly)||traffic.hourly.length>hours+1||!Array.isArray(traffic.regions)||traffic.regions.length>100*(hours+1))throw Error("Ungültige regionsübergreifende Verkehrsstatistik.");
+  if(traffic.hourly.some((p,i)=>!p||!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(p.hour)||!Number.isFinite(Date.parse(p.hour))||!count(p.receipts)||p.receipts===0||!count(p.unique_frames)||!count(p.observers)||p.unique_frames>p.receipts||p.observers>p.receipts||(i>0&&traffic.hourly[i-1].hour>=p.hour))||traffic.hourly.reduce((n,p)=>n+p.receipts,0)!==traffic.total)throw Error("Ungültige Gesamtzeitreihe.");
+  const regionTotals=new Map(value.regions.map(r=>[r.key,r.receipts])),hourTotals=new Map(traffic.hourly.map(p=>[p.hour,p.receipts])),seen=new Set<string>(),byRegion=new Map<string,number>(),byHour=new Map<string,number>();
+  for(const p of traffic.regions){
+   if(!p||!regionTotals.has(p.region)||!hourTotals.has(p.hour)||!count(p.receipts)||p.receipts===0)throw Error("Ungültige regionale Zeitreihe.");
+   const key=p.region+"|"+p.hour;if(seen.has(key))throw Error("Doppelte regionale Stunde.");seen.add(key);
+   byRegion.set(p.region,(byRegion.get(p.region)??0)+p.receipts);byHour.set(p.hour,(byHour.get(p.hour)??0)+p.receipts);
+  }
+  for(const [key,n]of regionTotals)if(byRegion.get(key)!==n)throw Error("Abweichende regionale Summen.");
+  for(const [hour,n]of hourTotals){const regional=byHour.get(hour)??0;if(regional>n||(!value.regions_truncated&&regional!==n))throw Error("Abweichende Stundensummen.");}
+ }
  if(region!==undefined){
+  if(value.traffic_overview!==undefined)throw Error("Unerwartete Gesamtverkehrsstatistik.");
   for(const [d,lo,hi,step]of [[value.rssi_distribution,-180,20,10],[value.snr_distribution,-80,80,5]] as const){
    if(!d||!count(d.samples)||!count(d.missing_or_invalid)||!Array.isArray(d.buckets)||d.buckets.length>(hi-lo)/step+1||
     d.buckets.some((b,i)=>!b||!Number.isInteger(b.lower)||b.lower<lo||b.lower>hi||b.lower%step!==0||b.upper!==b.lower+step||!count(b.count)||b.count===0||(i>0&&d.buckets[i-1].lower>=b.lower))||
@@ -78,6 +94,37 @@ export function regionPathCsv(data:Directory){
   for(const h of p.hourly)rows.push([data.region??"","UTC-Stunde",h.hour,h.hashed,h.empty,h.trace,h.unclassified,h.multi_byte,data.since,data.until]);
  }
  return rows.map(row=>row.map(v=>csvField(String(v))).join(";")).join("\r\n");
+}
+export function regionTrafficCsv(data:Directory){
+ const rows:(string|number)[][]=[["Bereich","Empfangsregion","Stunde UTC","Empfänge","Eindeutige Frames","Observer","Ab UTC","Bis UTC"]];
+ const traffic=data.traffic_overview;
+ if(traffic){
+  for(const p of traffic.hourly)rows.push(["Alle Regionen","",p.hour,p.receipts,p.unique_frames,p.observers,data.since,data.until]);
+  for(const p of traffic.regions)rows.push(["Empfangsregion",p.region,p.hour,p.receipts,"","",data.since,data.until]);
+  if(data.regions_truncated)rows.push(["Weitere Regionen nicht einzeln aufgeschlüsselt","","","","","",data.since,data.until]);
+ }
+ return rows.map(row=>row.map(v=>csvField(String(v))).join(";")).join("\r\n");
+}
+function RegionTraffic({data}:{data:Directory}){
+ const [chosen,setChosen]=useState<string[]>([]);const t=data.traffic_overview;if(!t)return null;
+ const active=chosen.length?chosen:data.regions.slice(0,3).map(r=>r.key);
+ const values=new Map(t.regions.map(p=>[p.region+"|"+p.hour,p.receipts]));
+ const max=Math.max(1,...t.hourly.map(p=>p.receipts));
+ const peak=t.hourly.reduce<Hourly|undefined>((best,p)=>!best||p.receipts>best.receipts?p:best,undefined);
+ const hours=Array.from({length:Math.floor(Date.parse(data.until)/3600000)-Math.floor(Date.parse(data.since)/3600000)+1},(_,i)=>new Date((Math.floor(Date.parse(data.since)/3600000)+i)*3600000).toISOString().replace(".000Z","Z"));
+ const byHour=new Map(t.hourly.map(p=>[p.hour,p]));
+ const days=[...new Set(hours.map(h=>h.slice(0,10)))];
+ return <section aria-label="Regionsübergreifender Verkehr">
+  <h5>Regionsübergreifender Verkehr</h5><p className="caption">Empfänge aller Observer nach UTC-Stunde, keine eindeutigen Aussendungen. Nicht gespeicherte Stunden sind keine Nullmessungen. Die erste und letzte Stunde können unvollständig sein.</p>
+  <div className="observer-summary-kpis"><div><small>Empfänge aller Regionen</small><strong>{t.total}</strong></div><div><small>Erfasste Stunden</small><strong>{t.hourly.length} / {hours.length}</strong></div><div><small>Stärkste belegte Stunde</small><strong>{peak?.receipts??"—"}</strong>{peak&&<small>{peak.hour.slice(0,16).replace("T"," ")} UTC</small>}</div></div>
+  {data.regions_truncated&&<p className="caption">Gesamtsummen aus allen Regionen; nur die 100 häufigsten Regionen sind einzeln auswählbar.</p>}
+  {data.regions.length>0&&<fieldset className="region-traffic-select"><legend>Vergleichsregionen (1 bis 3)</legend>{data.regions.map(r=><label key={r.key}><input type="checkbox" checked={active.includes(r.key)} disabled={(!active.includes(r.key)&&active.length>=3)||(active.includes(r.key)&&active.length===1)} onChange={()=>{const next=active.includes(r.key)?active.filter(k=>k!==r.key):[...active,r.key];setChosen(next.length?next:active)}}/>{r.key||"Ohne Code"} ({(100*r.receipts/Math.max(1,t.total)).toFixed(1)} %)</label>)}</fieldset>}
+  <h6>Gesamttrend und regionale Anteile</h6>
+  <div className="region-signal-bars" role="img" aria-label={t.hourly.map(p=>p.hour+": "+p.receipts+" Empfänge").join(", ")||"Keine Stundenbelege"}>{t.hourly.map(p=><div key={p.hour}><span>{p.hour.slice(5,16).replace("T"," ")}</span><div aria-hidden="true"><i style={{width:100*p.receipts/max+"%"}}/></div><strong>{p.receipts}</strong></div>)}</div>
+  <div className="table-wrap region-directory-results"><table role="table" aria-label="Regionale Stundenvergleiche"><thead role="rowgroup"><tr role="row"><th scope="col">UTC-Stunde</th><th scope="col">Alle</th>{active.map(k=><th key={k} scope="col">{k||"Ohne Code"}</th>)}</tr></thead><tbody role="rowgroup">{t.hourly.map(p=><tr key={p.hour} role="row"><td data-label="UTC-Stunde">{p.hour.slice(0,16).replace("T"," ")}</td><td data-label="Alle">{p.receipts}</td>{active.map(k=><td key={k} data-label={k||"Ohne Code"}>{values.get(k+"|"+p.hour)??"—"}</td>)}</tr>)}</tbody></table></div>
+  <h6>Stündliche Verkehrs-Heatmap (UTC)</h6><div className="region-traffic-heatmap" tabIndex={0} role="region" aria-label="Stündliche Verkehrs-Heatmap"><table><thead><tr><th>Datum</th>{Array.from({length:24},(_,h)=><th key={h} scope="col">{String(h).padStart(2,"0")}</th>)}</tr></thead><tbody>{days.map(day=><tr key={day}><th scope="row">{day.slice(5)}</th>{Array.from({length:24},(_,h)=>{const hour=day+"T"+String(h).padStart(2,"0")+":00:00Z",p=byHour.get(hour);return <td key={h} title={hour+": "+(p?p.receipts+" Empfänge":"keine Belege")} aria-label={hour+": "+(p?p.receipts+" Empfänge":"keine Belege")} style={p?{backgroundColor:"color-mix(in srgb,var(--accent-ink) "+Math.max(8,35*p.receipts/max)+"%,var(--button))"}:undefined}>{p?p.receipts:"·"}</td>})}</tr>)}</tbody></table></div>
+  <button type="button" onClick={()=>download("observer-regionsverkehr.csv",regionTrafficCsv(data),"text/csv;charset=utf-8")}>Regionsverkehr als CSV</button>
+ </section>;
 }
 function RegionPaths({data}:{data:Directory}){
  const p=data.path_distribution;if(!p)return null;
@@ -137,6 +184,7 @@ export function ObserverRegionDirectory({hours,onOpenObservation}:{hours:number;
   <p role="status">{status}</p>
   {data&&<><p className="caption">Ab {time(data.since)} bis {time(data.until)}. Beleg- und Detailansichten verwenden den ausgewählten rollierenden Zeitraum; spätere Abfragen können neue Empfänge enthalten.</p>
    {table("regions",selectedRegion===undefined?"Empfangsregionen":"Ausgewählte Empfangsregion")}
+   {selectedRegion===undefined&&<RegionTraffic key={data.until} data={data}/>}
    {selectedRegion!==undefined&&<><RegionSignals data={data}/><RegionPaths data={data}/>{table("observers","Observer dieser Empfangsregion")}{table("nodes","Signaturgeprüfte Nodes dieser Empfangsregion")}
     {selectedObserver&&<ObserverDetail observerId={selectedObserver} region={selectedRegion} hours={hours} onClose={()=>setSelectedObserver(undefined)} onOpenObservation={onOpenObservation} onOpenNode={id=>{setSelectedObserver(undefined);setSelectedNode(id)}}/>}
     {selectedNode&&<><p className="caption">Node-Detail umfasst alle gespeicherten Empfangsregionen im ausgewählten Zeitraum.</p><ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(undefined)} onOpenNode={setSelectedNode} onOpenObservation={onOpenObservation}/></>}

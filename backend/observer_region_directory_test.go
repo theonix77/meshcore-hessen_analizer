@@ -22,7 +22,10 @@ func TestObserverRegionDirectoryUsesExactRegionAndVerifiedNodes(t *testing.T){
  directory,err:=loadObserverRegionDirectory(t.Context(),db.db,1,nil)
  if err!=nil{t.Fatal(err)}
  found:=0;for _,r:=range directory.Regions{if r.Key==a||r.Key==b{found++}}
- if found!=2||len(directory.Nodes)!=0||len(directory.Observers)!=0{t.Fatalf("directory must list independent region groups: %+v",directory)}
+ if found!=2||len(directory.Nodes)!=0||len(directory.Observers)!=0||directory.Traffic==nil{t.Fatalf("directory must list independent region groups: %+v",directory)}
+ var aCount,bCount int64
+ for _,p:=range directory.Traffic.Regions{if p.Region==a{aCount+=p.Receipts};if p.Region==b{bCount+=p.Receipts}}
+ if aCount!=2||bCount!=1||directory.Traffic.Total<3{t.Fatalf("incorrect regional traffic: %+v",directory.Traffic)}
  for _,x:=range []struct{role,url string;status int}{{"auditor","/api/admin/observer/region-directory",403},{"admin","/api/admin/observer/region-directory?region=bad%20value",400},{"admin","/api/admin/observer/region-directory?region=A&region=B",400},{"admin","/api/admin/observer/region-directory?hours=1",200}}{
   w:=httptest.NewRecorder();s.observerRegionDirectory(w,httptest.NewRequest("GET",x.url,nil),adminSession{role:x.role})
   if w.Code!=x.status{t.Fatalf("%s: %d != %d",x.url,w.Code,x.status)}

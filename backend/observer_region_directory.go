@@ -66,6 +66,16 @@ type regionHourlyTraffic struct{
  UniqueFrames int64 `json:"unique_frames"`
  Observers int64 `json:"observers"`
 }
+type regionTrafficPoint struct{
+ Region string `json:"region"`
+ Hour string `json:"hour"`
+ Receipts int64 `json:"receipts"`
+}
+type regionTrafficOverview struct{
+ Total int64 `json:"total"`
+ Hourly []regionHourlyTraffic `json:"hourly"`
+ Regions []regionTrafficPoint `json:"regions"`
+}
 type observerRegionDirectory struct {
  Source string `json:"source"`
  Hours int `json:"hours"`
@@ -82,6 +92,7 @@ type observerRegionDirectory struct {
  SNR *regionSignalDistribution `json:"snr_distribution,omitempty"`
  Hourly []regionHourlyTraffic `json:"hourly,omitempty"`
  Paths *regionPathDistribution `json:"path_distribution,omitempty"`
+ Traffic *regionTrafficOverview `json:"traffic_overview,omitempty"`
 }
 func (s *server) observerRegionDirectory(w http.ResponseWriter,r *http.Request,sess adminSession){
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
@@ -124,7 +135,11 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
   return result,truncated,rows.Err()
  }
  out.Regions,out.RegionsTruncated,err=group("MIN(region_code)","region_code","")
- if err!=nil||region==nil{return out,err}
+ if err!=nil{return out,err}
+ if region==nil{
+  out.Traffic,err=loadRegionTrafficOverview(ctx,tx,since,until)
+  return out,err
+ }
  out.Observers,out.ObserversTruncated,err=group("MIN(observer_id)","observer_id","")
  if err!=nil{return out,err}
  out.Nodes,out.NodesTruncated,err=group("LOWER(HEX(advert_node_hash))","advert_node_hash"," AND advert_verified=TRUE AND advert_node_hash IS NOT NULL")
@@ -188,4 +203,19 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  sort.Slice(paths.Hourly,func(i,j int)bool{return paths.Hourly[i].Hour<paths.Hourly[j].Hour})
  out.Paths=&paths
  return out,nil
+}
+
+ // Across all receipt regions, one actual receipt contributes exactly once
+ // to each hour. Individual series are bounded to the same top 100 as the
+ // directory; the all-region totals independently include omitted regions.
+func loadRegionTrafficOverview(ctx context.Context,tx *sql.Tx,since,until time.Time)(*regionTrafficOverview,error){
+ out:=&regionTrafficOverview{Hourly:[]regionHourlyTraffic{},Regions:[]regionTrafficPoint{}}
+ rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY 1 ORDER BY 1`,since,until)
+ if err!=nil{return nil,err};defer rows.Close()
+ for rows.Next(){var p regionHourlyTraffic;if err=rows.Scan(&p.Hour,&p.Receipts,&p.UniqueFrames,&p.Observers);err!=nil{return nil,err};out.Total+=p.Receipts;out.Hourly=append(out.Hourly,p)}
+ if err=rows.Err();err!=nil{return nil,err};rows.Close()
+ rows,err=tx.QueryContext(ctx,`SELECT d.region_key,DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z') AS hour_key,COUNT(*) FROM observer_observations o JOIN (SELECT MIN(region_code) AS region_key FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY region_code ORDER BY COUNT(*) DESC,MIN(region_code) LIMIT 100) d ON d.region_key=o.region_code WHERE o.received_at>=? AND o.received_at<=? GROUP BY d.region_key,hour_key ORDER BY d.region_key,hour_key`,since,until,since,until)
+ if err!=nil{return nil,err};defer rows.Close()
+ for rows.Next(){var p regionTrafficPoint;if err=rows.Scan(&p.Region,&p.Hour,&p.Receipts);err!=nil{return nil,err};out.Regions=append(out.Regions,p)}
+ return out,rows.Err()
 }

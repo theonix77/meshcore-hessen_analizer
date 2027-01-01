@@ -845,6 +845,7 @@ test("Geschützte TRACE-SNR trennt Zielroute und Observer-Signal",async({page},i
  await loginAsSyntheticAdmin(page);
  await page.getByRole("table",{name:"TRACE-Tag-Katalog"}).getByRole("button",{name:"Tag-Details"}).click();
  const detail=page.getByRole("region",{name:"TRACE-Details 77"});
+ if(info.project.name==="mobile")await expect(detail.locator("tbody tr").first()).toHaveCSS("display","grid");
  await expect(detail).toContainText("TRACE-Zielpfad");
  await expect(detail).toContainText("aa · -2 dB");
  await expect(detail).toContainText("bb · 3,75 dB");
@@ -869,12 +870,22 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await page.route("**/api/admin/observer/region-directory?*",route=>{
   const q=new URL(route.request().url()).searchParams;
   const region=q.get("region");expect(q.get("hours")).toBe("24");
-  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],...(region===null?{}:{rssi_distribution:{samples:2,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:2}]},snr_distribution:{samples:2,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:2}]},hourly:[{hour:"2026-10-28T11:00:00Z",receipts:2,unique_frames:1,observers:2}],path_distribution:{hashed:1,empty:0,trace:1,unclassified:0,widths:[{value:2,receipts:1}],lengths:[{value:2,receipts:1}],hourly:[{hour:"2026-10-28T11:00:00Z",hashed:1,empty:0,trace:1,unclassified:0,multi_byte:1}]}}),regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],...(region===null?{traffic_overview:{total:4,hourly:[{hour:"2026-10-28T11:00:00Z",receipts:4,unique_frames:2,observers:3}],regions:[{region:"HE",hour:"2026-10-28T11:00:00Z",receipts:2},{region:"RP",hour:"2026-10-28T11:00:00Z",receipts:2}]}}:{rssi_distribution:{samples:2,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:2}]},snr_distribution:{samples:2,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:2}]},hourly:[{hour:"2026-10-28T11:00:00Z",receipts:2,unique_frames:1,observers:2}],path_distribution:{hashed:1,empty:0,trace:1,unclassified:0,widths:[{value:2,receipts:1}],lengths:[{value:2,receipts:1}],hourly:[{hour:"2026-10-28T11:00:00Z",hashed:1,empty:0,trace:1,unclassified:0,multi_byte:1}]}}),regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
  });
  await loginAsSyntheticAdmin(page);
  await page.getByRole("button",{name:"Empfangsregionsverzeichnis öffnen"}).click();
  const root=page.getByRole("region",{name:"Empfangsregionsverzeichnis",exact:true});
  await expect(root.getByRole("table",{name:"Empfangsregionen",exact:true})).toContainText("RP");
+ const traffic=root.getByRole("region",{name:"Regionsübergreifender Verkehr",exact:true});
+ await expect(traffic.getByRole("table",{name:"Regionale Stundenvergleiche"})).toContainText("RP");
+ await expect(traffic.getByRole("region",{name:"Stündliche Verkehrs-Heatmap"})).toBeVisible();
+ await traffic.getByRole("checkbox",{name:/RP/}).uncheck();
+ await expect(traffic.getByRole("table",{name:"Regionale Stundenvergleiche"})).not.toContainText("RP");
+ await traffic.getByRole("checkbox",{name:/RP/}).check();
+ await traffic.screenshot({path:`test-results/beacon-region-traffic-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await traffic.screenshot({path:`test-results/beacon-region-traffic-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await root.getByRole("button",{name:"Region HE öffnen"}).click();
  await expect(root.getByRole("table",{name:"Observer dieser Empfangsregion"})).toContainText("HE-A");
  await expect(root.getByRole("table",{name:"Signaturgeprüfte Nodes dieser Empfangsregion"})).toContainText(node);
