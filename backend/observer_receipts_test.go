@@ -185,3 +185,32 @@ func TestObserverReceiptShortSignedPrefixBlocksFalseUniqueRoutingIdentity(t *tes
   t.Fatalf("packet candidates do not distinguish proven versus possible prefix: %+v",out.PathResolutions[0].Matches)
  }
 }
+
+func TestObserverHistoricalPathLocationsExcludeLaterAndAmbiguousCoordinates(t *testing.T) {
+ db,_:=fixture(t)
+ anchor:=time.Now().UTC().Add(-5*time.Minute).Truncate(time.Second)
+ frame:=sha256.Sum256([]byte("geo-anchor-"+t.Name()))
+ record,err:=db.db.Exec(`INSERT INTO observer_observations
+ (observer_id,region_code,topic,received_at,packet_fingerprint,packet_version,packet_type,raw_bytes,hash_size,hop_count,path_hashes)
+ VALUES('geo-anchor','HE','internal',?,?,0,5,24,1,2,JSON_ARRAY('aa','bb'))`,anchor,frame[:])
+ if err!=nil{t.Fatal(err)}
+ anchorID,err:=record.LastInsertId();if err!=nil{t.Fatal(err)}
+ a:=sha256.Sum256([]byte(t.Name()+"a"));b:=sha256.Sum256([]byte(t.Name()+"b"));c:=sha256.Sum256([]byte(t.Name()+"c"))
+ add:=func(id [32]byte,prefix string,at time.Time,lat float64,label string)string{
+  fp:=sha256.Sum256([]byte(t.Name()+label))
+  rec,e:=db.db.Exec(`INSERT INTO observer_observations
+  (observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_prefix,advert_role,advert_verified,advert_lat,advert_lon)
+  VALUES('geo-point','HE','internal',?,?,4,110,?,UNHEX(?),2,TRUE,?,8.7)`,at,fp[:],id[:],prefix,lat)
+  if e!=nil{t.Fatal(e)};n,e:=rec.LastInsertId();if e!=nil{t.Fatal(e)};return strconv.FormatInt(n,10)
+ }
+ expected:=add(a,"aa",anchor.Add(-time.Second),50.6,"historical")
+ add(a,"aa",anchor.Add(time.Second),51.6,"future")
+ add(b,"bb",anchor.Add(-time.Second),50.7,"ambiguous1")
+ add(c,"bb",anchor.Add(-time.Second),50.8,"ambiguous2")
+ out,e:=loadObserverReceipts(t.Context(),db.db,uint64(anchorID));if e!=nil{t.Fatal(e)}
+ if len(out.PathResolutions)!=2{t.Fatalf("missing positions: %+v",out.PathResolutions)}
+ m:=out.PathResolutions[0].Matches[0]
+ if out.PathResolutions[0].State!="unique"||m.Location==nil||m.Location.ReceiptID!=expected||m.Location.Latitude!=50.6||m.Location.Prefix!="aa"{t.Fatalf("historical point mismatch: %+v",m.Location)}
+ if out.PathResolutions[1].State!="ambiguous"{t.Fatalf("collision missing: %+v",out.PathResolutions[1])}
+ for _,candidate:=range out.PathResolutions[1].Matches{if candidate.Location!=nil{t.Fatal("ambiguous point must not appear")}}
+}

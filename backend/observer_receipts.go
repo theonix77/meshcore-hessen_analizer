@@ -30,10 +30,19 @@ type observerReceipt struct {
 	SNR        *float64 `json:"snr,omitempty"`
 	RawBytes   int      `json:"raw_bytes"`
 }
+type pathLocationEvidence struct {
+ ReceiptID string `json:"receipt_id"`
+ ReceivedAt string `json:"received_at"`
+ Latitude float64 `json:"latitude"`
+ Longitude float64 `json:"longitude"`
+ Role *uint8 `json:"role,omitempty"`
+ Prefix string `json:"prefix"`
+}
 type pathResolutionMatch struct {
 	ID string `json:"id"`
 	Name string `json:"name,omitempty"`
 	PrefixEvidence string `json:"prefix_evidence"`
+ Location *pathLocationEvidence `json:"location,omitempty"`
 }
 type pathHashResolution struct {
 	Hash string `json:"hash"`
@@ -215,7 +224,12 @@ func loadObserverReceipts(ctx context.Context, db *sql.DB, anchorID uint64) (obs
 		if out.PathResolutionLimited{entry.State="limited"}else if possibleTotal>1{entry.State="ambiguous"}else if noPrefix>0 || (possibleTotal==1 && len(exactIDs)==0){entry.State="insufficient_prefix"}else if len(exactIDs)==1{entry.State="unique"}
 		out.PathResolutions=append(out.PathResolutions,entry)
 	}
-	start, end := anchor.Add(-observerReceiptWindow*time.Second), anchor.Add(observerReceiptWindow*time.Second)
+	// A candidate point is a historical signed ADVERT, not the radio position
+ // of a forwarding node. Never introduce later coordinates or TRACE targets.
+ if out.PacketVersion!=nil && *out.PacketVersion==0 && out.PacketType!=nil && *out.PacketType!=9 {
+  if err:=attachHistoricalPathLocations(ctx,db,anchor,out.PathResolutions);err!=nil{return out,err}
+ }
+ start, end := anchor.Add(-observerReceiptWindow*time.Second), anchor.Add(observerReceiptWindow*time.Second)
 	if err = db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT observer_id)
 		FROM observer_observations
 		WHERE packet_fingerprint=? AND received_at BETWEEN ? AND ?`,

@@ -1,4 +1,4 @@
-.observer-map-legend{display:flex;flex-wrap:wrap;gap:6px 15px;margin-block:8px;color:var(--text);font-size:.85rem}
+.observer-map-legend{display:flex;flex-wrap:wrap;gap:6px 15px;margin-block:8px;color:var(--ink);font-size:.85rem}
 .observer-map-legend span{display:inline-flex;align-items:center;gap:5px}
 .observer-map-legend i{width:11px;height:11px;display:inline-block;border:1px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #344039}
 .observer-map-point-icon,.observer-map-cluster{background:none;border:none}

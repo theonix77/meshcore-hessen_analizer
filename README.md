@@ -218,3 +218,5 @@ Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Ziel
 [Aktuelle Chromium-Aufnahmen der erweiterten Verzeichnissuche, MHC-Gebietsauswahl, gerichteten Pfadsuche, Historienzeitfenster und Gateway-Verwaltung](docs/images/design-20261231-integration/README.md) – verifizierter Vorläuferstand `092d04a9` (synthetische Daten).
 
 **Kartenbedienung (liteScope-Funktionsvergleich):** Die geschützte Karte öffentlicher signierter ADVERT-Standorte bietet Rollenfarben, zoomabhängige Punktgruppen mit tatsächlichen Mitgliedern, Filter für Rollen und belegte Präfixbreiten, Präfixsuche und den direkten Sprung vom Knotendetail zur Karte. Standortsignaturen beweisen keine aktuelle Funkerreichbarkeit. Externe Kacheln bleiben freiwillig; der neue Stand wird durch die Browserprüfung verifiziert.
+
+**Historische Paketkarte:** Im geschützten Empfangsvergleich lassen sich vor dem jeweiligen Paketempfang gespeicherte signierte ADVERT-Standorte eindeutiger Präfixkandidaten separat öffnen. Zeit, Hashposition und ADVERT-Empfangs-ID bleiben nachvollziehbar und exportierbar; keine aus Hashes abgeleitete Funkstrecke oder späterer Standort.

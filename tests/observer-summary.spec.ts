@@ -994,14 +994,38 @@ test("liteScope Kartenrollen und Präfixbreiten gruppieren nur belegte ADVERT-St
  await root.getByLabel("Karten-Präfixbreite").selectOption("1");
  await expect(root.getByRole("status")).toContainText("1 von 2");
  await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);
- await root.getByLabel("Kartenrolle").selectOption("2");
+ await root.getByLabel("Kartenrolle",{exact:true}).selectOption("2");
  await expect(root.getByRole("status")).toContainText("0 von 2");
  await detail.getByRole("button",{name:"Auf Karte zeigen"}).click();
- await expect(root.getByLabel("Kartenrolle")).toHaveValue("");
+ await expect(root.getByLabel("Kartenrolle",{exact:true})).toHaveValue("");
  await expect(root.getByLabel("Karten-Präfixbreite")).toHaveValue("");
  await expect(root.getByRole("status")).toContainText("2 von 2");
  await root.getByLabel("Öffentlicher Kartenpräfix").fill("AB10");
  await expect(root.getByRole("status")).toContainText("1 von 2");
  await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("Geschützte historische Paketkarte zeigt ausschließlich frühere eindeutige ADVERT-Belege",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const id="ab"+"10".repeat(31),other="ab"+"21".repeat(31);
+ await page.route("**/api/admin/observer/receipts?*",route=>route.fulfill({
+  contentType:"application/json",body:JSON.stringify({anchor_id:new URL(route.request().url()).searchParams.get("id"),packet_fingerprint:"cafebabe11223344",path_hashes:["ab","bc"],path_resolutions:[
+   {hash:"ab",state:"unique",matches:[{id,name:"Historischer Repeater",prefix_evidence:"full_prefix_match",location:{receipt_id:"39",received_at:"2026-10-28T11:29:00Z",latitude:50.6,longitude:8.7,role:2,prefix:"ab10"}}]},
+   {hash:"bc",state:"ambiguous",matches:[{id:other,name:"Nicht darstellen",prefix_evidence:"full_prefix_match",location:{receipt_id:"40",received_at:"2026-10-28T11:29:00Z",latitude:51,longitude:8,role:2,prefix:"bc"}}]}
+  ],path_resolution_limited:false,packet_version:0,packet_type:5,scope_state:"unscoped",anchor_received_at:"2026-10-28T11:30:00Z",time_window_seconds:30,observer_count:1,receipt_count:1,truncated:false,evidence:"synthetischer Empfangsbeleg",receipts:[{id:"17",observer_id:"HE-A",region:"HE",received_at:"2026-10-28T11:30:00Z",offset_ms:0,raw_bytes:24}]}),
+ }));
+ await loginAsSyntheticAdmin(page);
+ await page.getByRole("button",{name:"Observer-Empfangsvergleich für #17"}).click();
+ const root=page.getByRole("region",{name:"Historische ADVERT-Kandidatenkarte"});
+ await root.getByRole("button",{name:"Historische Kandidatenkarte öffnen"}).click();
+ await expect(root.getByRole("table",{name:"Historische ADVERT-Standortbelege"})).toContainText("Historischer Repeater");
+ await expect(root).not.toContainText("Nicht darstellen");
+ await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);
+ await expect(root.getByRole("button",{name:"ADVERT-Beleg #39"})).toBeVisible();
+ await root.screenshot({path:`test-results/historical-packet-geo-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/historical-packet-geo-${info.project.name}-dark.png`,animations:"disabled"});
+ await root.getByRole("button",{name:"ADVERT-Beleg #39"}).click();
+ await expect(page.getByRole("heading",{name:"Observer-Empfangsvergleich für Beobachtung #39"})).toBeVisible();
 });
