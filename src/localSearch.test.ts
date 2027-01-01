@@ -5,7 +5,7 @@ import type {LocalEvent,Test} from "./node";
 const at="2026-12-28T10:00:00Z";
 const station:Station={key:"ab"+"1".repeat(62),name:"Fernwald Repeater",type:2,seen:0,source:"Lokaler Kontakt"};
 const event:LocalEvent={id:"rx-1",at,type:"Empfang",source:"Lokaler Companion",provenance:"local",detail:"PRIVATE_CONTENT",
- packet:{type:9,version:1,width:1,hashes:["ab"],route:"Flood",scopes:[],payloadBytes:0}};
+ packet:{type:9,version:1,width:1,hashes:[],traceTarget:{width:1,hashes:["ab"],forwardedSnrDb:[]},route:"Direct",scopes:[],payloadBytes:10}};
 const test:Test={id:"history-1",at,status:"Zeitüberschreitung",source:"Lokaler Import (nicht live verifiziert)",provenance:"imported",firmware:"Unbekannt",route:[station.key],detail:"PRIVATE_CONTENT"};
 describe("Modulübergreifende lokale Schnellsuche",()=>{
  it("findet Kontakte über Namen und Schlüssel, Route und öffentliche Paket-Hashes",()=>{

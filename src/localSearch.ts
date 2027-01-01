@@ -49,12 +49,12 @@ export function localSearch(
  }
  for(const e of events){
   const safe=publicEventMetadata(e),p=safe.packet;
-  const title=p?payloadTypeMeaning(p.type,p.version).label:safe.type;
+  const title=p?payloadTypeMeaning(p.type,p.version).label+(p.traceTarget?" · Zielpfad":""):safe.type;
   const source=safe.provenance==="imported"?"Importiert (nicht live verifiziert)":
    safe.provenance==="local"?"Lokal":"Herkunft nicht bestätigt";
   const subtitle=source+" · "+time(safe.at)+(p?" · "+p.route:"");
   add({kind:"event",id:e.id,at:e.at},title,subtitle,[title,safe.type,safeId(e.id),safe.at,source,
-   p?.route??"",...(p?.hashes??[]),...(p?.scopes??[]).map(String)]);
+   p?.route??"",...(p?.hashes??[]),...(p?.traceTarget?.hashes??[]),...(p?.scopes??[]).map(String)]);
  }
  for(const t of tests){
   const status=testStatuses.includes(t.status)?t.status:"Unbekannter Status";
