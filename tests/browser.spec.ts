@@ -97,7 +97,7 @@ test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr",
   await page.goto("/#Paketmonitor");
   const base=Date.now()-180000;
   const event=(ms:number,hash:string)=>({at:new Date(base+ms).toISOString(),type:"Empfang",source:"Lokaler Companion",
-    detail:"PRIVATE_MARKER",snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:1,hashes:[hash],scopes:[],payloadBytes:0}});
+    detail:"PRIVATE_MARKER",snr:-4.25,rssi:-92,packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:1,hashes:[hash],forwardedSnrDb:[-2]},scopes:[],payloadBytes:10}});
   const replay=page.getByRole("region",{name:"Lokale historische Paketwiedergabe"});
   await expect(replay.getByRole("button",{name:/Momentaufnahme übernehmen/})).toBeDisabled();
   await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
@@ -767,7 +767,7 @@ test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CS
  const at=new Date(Date.now()-60_000).toISOString();
  const make=(type:number,version:number,hash:string)=>({
   at,type:"Empfang",source:"Lokaler Companion",detail:"SYNTHETIC_PRIVATE_TEXT",
-  packet:{route:"Flood",type,version,width:1,hashes:[hash],scopes:[],payloadBytes:1}
+  packet:{route:"Flood",type,version,width:1,hashes:type===9&&version===1?[]:[hash],...(type===9&&version===1?{traceTarget:{width:1,hashes:[hash]}}:{}),scopes:[],payloadBytes:type===9&&version===1?10:1}
  });
  const payload={version:1,events:[make(9,1,"aa"),make(9,2,"bb"),make(2,1,"cc")]};
  await page.goto("/#Paketmonitor");
@@ -790,7 +790,8 @@ test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CS
  let text="";
  for await(const chunk of stream)text+=chunk.toString();
  expect(text).toContain("MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes");
- expect(text).toContain('"Trace (TRACE)";"1";"Flood";"aa"');
+ expect(text).toContain('"Trace (TRACE)";"1";"Flood";""');
+ expect(text).toContain(';"aa";"1";""');
  expect(text).not.toContain("SYNTHETIC_PRIVATE_TEXT");
  expect(text.split("\r\n")).toHaveLength(2);
 });
@@ -1090,7 +1091,7 @@ test("RX-Pfadradar: Aufzeichnungen sind keine echten RX-Belege und Exporte bleib
  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
   name:"rx-history.json",mimeType:"application/json",
   buffer:Buffer.from(JSON.stringify({version:1,events:[{at:new Date().toISOString(),type:"Empfang",source:"Lokaler Companion",
-    snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:2,hashes:["b012"],scopes:[],payloadBytes:0}}]}))
+    snr:-4.25,rssi:-92,packet:{route:"Flood",type:5,version:1,width:2,hashes:["b012"],scopes:[],payloadBytes:0}}]}))
  });
  await expect(page.getByText("1 sichtbar von 1 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
  await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als CSV"})).toBeDisabled();
@@ -1114,8 +1115,8 @@ test("Lokale Schnellsuche verzahnt Paketmonitor und Historie ohne Backend-Suche"
  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
   name:"spotlight-events.json",mimeType:"application/json",
   buffer:Buffer.from(JSON.stringify({version:1,events:[
-    {at,type:"Empfang",packet:{route:"Flood",type:9,version:1,width:2,hashes:["cafe"],scopes:[],payloadBytes:0}},
-    {at,type:"Empfang",packet:{route:"Flood",type:9,version:1,width:2,hashes:["beef"],scopes:[],payloadBytes:0}}
+    {at,type:"Empfang",packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:2,hashes:["cafe"],forwardedSnrDb:[-2]},scopes:[],payloadBytes:11}},
+    {at,type:"Empfang",packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:2,hashes:["beef"],forwardedSnrDb:[-2]},scopes:[],payloadBytes:11}}
   ]}))
  });
  await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();

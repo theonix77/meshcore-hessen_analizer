@@ -1,5 +1,5 @@
 import { packet, signed, unhex } from "./protocol";
-import {publicDatagramMetadata} from "./privacy";
+import {publicDatagramMetadata,publicPacketMetadata} from "./privacy";
 import type { LocalEvent } from "./node";
 // Only RX_LOG frames are accepted. Import can never complete a pending live trace.
 export function importRecording(input: string): LocalEvent[] {
@@ -37,6 +37,18 @@ export function importRecording(input: string): LocalEvent[] {
         parsedPacket={route:v.route,type:v.type as number,version:v.version as number,
           width:v.width as number,hashes:[...v.hashes] as string[],scopes:[...v.scopes] as number[],
           payloadBytes:v.payloadBytes as number};
+        // Old TRACE exports classified header SNR bytes as hashes. Never
+        // reconstruct a target from these ambiguous bytes. New exports have
+        // a separately validated target object, retained only as imported.
+        if(v.traceTarget!==undefined){
+          if(!v.traceTarget||typeof v.traceTarget!=="object"||Array.isArray(v.traceTarget))throw Error("Ungültige TRACE-Zielmetadaten.");
+          const rawTarget=v.traceTarget as Record<string,unknown>;
+          const checked=publicPacketMetadata({...parsedPacket,traceTarget:rawTarget as NonNullable<LocalEvent["packet"]>["traceTarget"]});
+          if(!checked?.traceTarget||checked.traceTarget.hashes.length*checked.traceTarget.width+9!==parsedPacket.payloadBytes||
+             (rawTarget.forwardedSnrDb!==undefined&&checked.traceTarget.forwardedSnrDb===undefined))throw Error("Ungültige TRACE-Zielmetadaten.");
+          parsedPacket.traceTarget=checked.traceTarget;
+        }
+        if(parsedPacket.type===9&&parsedPacket.version===1)parsedPacket.hashes=[];
       }
       if (e.firmware!==undefined && (typeof e.firmware!=="string"||e.firmware.length>160))
         throw Error("Ungültige Firmware-Metadaten.");
