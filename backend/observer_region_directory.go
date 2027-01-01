@@ -5,6 +5,7 @@ import (
  "database/sql"
  "net/http"
  "strconv"
+ "sort"
  "time"
 )
 
@@ -35,6 +36,30 @@ type regionSignalDistribution struct {
  Mean *float64 `json:"mean,omitempty"`
  Buckets []regionSignalBucket `json:"buckets"`
 }
+type regionPathCount struct{
+ Value int `json:"value"`
+ Receipts int64 `json:"receipts"`
+}
+type regionPathCategories struct{
+ Hashed int64 `json:"hashed"`
+ Empty int64 `json:"empty"`
+ Trace int64 `json:"trace"`
+ Unclassified int64 `json:"unclassified"`
+}
+func (c *regionPathCategories) add(category string,n int64){
+ switch category{case "hashed":c.Hashed+=n;case "empty":c.Empty+=n;case "trace":c.Trace+=n;default:c.Unclassified+=n}
+}
+type regionPathHour struct{
+ Hour string `json:"hour"`
+ regionPathCategories
+ MultiByte int64 `json:"multi_byte"`
+}
+type regionPathDistribution struct{
+ regionPathCategories
+ Widths []regionPathCount `json:"widths"`
+ Lengths []regionPathCount `json:"lengths"`
+ Hourly []regionPathHour `json:"hourly"`
+}
 type regionHourlyTraffic struct{
  Hour string `json:"hour"`
  Receipts int64 `json:"receipts"`
@@ -56,6 +81,7 @@ type observerRegionDirectory struct {
  RSSI *regionSignalDistribution `json:"rssi_distribution,omitempty"`
  SNR *regionSignalDistribution `json:"snr_distribution,omitempty"`
  Hourly []regionHourlyTraffic `json:"hourly,omitempty"`
+ Paths *regionPathDistribution `json:"path_distribution,omitempty"`
 }
 func (s *server) observerRegionDirectory(w http.ResponseWriter,r *http.Request,sess adminSession){
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
@@ -132,5 +158,34 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  if err!=nil{return out,err};defer rows.Close()
  out.Hourly=[]regionHourlyTraffic{}
  for rows.Next(){var point regionHourlyTraffic;if err=rows.Scan(&point.Hour,&point.Receipts,&point.UniqueFrames,&point.Observers);err!=nil{return out,err};out.Hourly=append(out.Hourly,point)}
- return out,rows.Err()
+ if err=rows.Err();err!=nil{return out,err};rows.Close()
+ // Only validated stored v1 header dimensions and an array of matching length
+ // contribute to ordinary path distributions. TRACE targets and SNR progress
+ // are separate; an empty path contributes no width. Other legacy metadata
+ // remains unclassified. Header path length is not distance or delivered hops.
+ profile:=`CASE
+ WHEN packet_version=0 AND packet_type=9 AND trace_tag BETWEEN 0 AND 4294967295 THEN 'trace'
+ WHEN packet_version=0 AND packet_type BETWEEN 0 AND 15 AND packet_type<>9 AND trace_tag IS NULL AND route_type BETWEEN 0 AND 3 AND hash_size BETWEEN 1 AND 3 AND hop_count BETWEEN 0 AND 63 AND hash_size*hop_count<=64 AND JSON_TYPE(path_hashes)='ARRAY' AND JSON_LENGTH(path_hashes)=hop_count
+ THEN CASE WHEN hop_count=0 THEN 'empty' ELSE 'hashed' END
+ ELSE 'unclassified' END`
+ rows,err=tx.QueryContext(ctx,`SELECT hour_key,category,CASE WHEN category='hashed' THEN hash_size ELSE 0 END AS width_value,CASE WHEN category='hashed' THEN hop_count ELSE 0 END AS length_value,COUNT(*) FROM (SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z') AS hour_key,`+profile+` AS category,hash_size,hop_count FROM observer_observations WHERE `+where+`) AS classified GROUP BY hour_key,category,width_value,length_value ORDER BY hour_key`,args...)
+ if err!=nil{return out,err};defer rows.Close()
+ paths:=regionPathDistribution{Widths:[]regionPathCount{},Lengths:[]regionPathCount{},Hourly:[]regionPathHour{}}
+ widths:=map[int]int64{};lengths:=map[int]int64{};hourly:=map[string]*regionPathHour{}
+ for rows.Next(){
+  var hour,cat string;var width,length int;var n int64
+  if err=rows.Scan(&hour,&cat,&width,&length,&n);err!=nil{return out,err}
+  paths.add(cat,n);point:=hourly[hour];if point==nil{point=&regionPathHour{Hour:hour};hourly[hour]=point};point.add(cat,n)
+  if cat=="hashed"{widths[width]+=n;lengths[length]+=n;if width>1{point.MultiByte+=n}}
+  if cat=="empty"{lengths[0]+=n}
+ }
+ if err=rows.Err();err!=nil{return out,err}
+ for k,n:=range widths{paths.Widths=append(paths.Widths,regionPathCount{Value:k,Receipts:n})}
+ for k,n:=range lengths{paths.Lengths=append(paths.Lengths,regionPathCount{Value:k,Receipts:n})}
+ for _,point:=range hourly{paths.Hourly=append(paths.Hourly,*point)}
+ sort.Slice(paths.Widths,func(i,j int)bool{return paths.Widths[i].Value<paths.Widths[j].Value})
+ sort.Slice(paths.Lengths,func(i,j int)bool{return paths.Lengths[i].Value<paths.Lengths[j].Value})
+ sort.Slice(paths.Hourly,func(i,j int)bool{return paths.Hourly[i].Hour<paths.Hourly[j].Hour})
+ out.Paths=&paths
+ return out,nil
 }

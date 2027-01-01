@@ -573,3 +573,14 @@ Die bisher fehlenden verbindlichen `main`-Vorgaben vom 28.12. einschließlich Be
 | Abnahme | [R1-Verifikation 52950846220](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846220), Quellcommit `03373a72f3fab774b479a6b576cddd3080ff8683`: 447/447 Unit-Tests (101 Dateien), 211/211 ausgeführte Playwright-Tests (drei bewusst ausgelassene doppelte Mobil-Projektläufe der gezielt auf 320/390/700 px gesetzten Desktop-Viewport-Tests), 4/4 Compose-TLS- und 4/4 isolierte offizielle Python-SDK-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit (0 Schwachstellen) und echter MariaDB-Backup/Restore (19 Tabellen, Schema 25) erfolgreich. | Reale Hardware, echte SMTP-Zustellung, produktive Mehrbroker-/Last-/Ausfall- sowie KeyHelp-/XAMPP-Serverabnahme und vollständiger Einzelfunktions-Paritätsnachweis offen. PR #7 bleibt Draft. |
 
 `main`-Pflichtenheft und die alten Nachweise bleiben nachvollziehbar erhalten. Aktuelle offene Punkte sind nicht allein aus einer fehlenden Hardwareabnahme abzuleiten; fehlende Implementierung und externe Prüfung werden getrennt geführt. Keine vollständige Fertigmeldung.
+
+
+### 01.01.2027 – weitere Integration und aktueller Nachweis
+
+Direkter geschützter HTTPS-Observer-Gateway-Datenweg (ohne MQTT), unabhängiges zentrales Node-/Observer-/Regionsverzeichnis, tatsächliche gerichtete Pfadfolgen, gemeinsame regionsübergreifende Pfadabschnitte, absolute UTC-VCR-Zeitbereiche, offizielle TRACE-Ziel-/SNR-Trennung und regionale Signal-/Empfangsverteilungen in der Anwendung ergänzt. Ausschließlich freigegebene Metadaten; keine Änderung des laufenden Pi/Testbots. Keine tatsächliche Funk-/Hardwareabnahme.
+
+[R1-Verifikation 53200476962](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476962), Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`: 468/468 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests (3 begründete Viewport-Doppelungen ausgelassen), 4/4 Compose-TLS- und 6/6 isolierte SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit (0 Schwachstellen) und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[185 Chromium-Aufnahmen](images/design-20270101/README.md) aus [Designworkflow 53200476967](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476967), Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`. Synthetische Daten oder leere Ansichten; keine vollständige manuelle Einzelabnahme. Die Regionsansicht wurde zwar im Workflow getestet, aber ihr PNG-Glob fehlte bei der Archivierung; im nächsten Lauf wird dieser ausdrücklich mitgesichert.
+
+Die nächsten Codeänderungen ergänzen historische MIT-Originalvektoren und die regionale Pfadtyp-/Hashbreitenverteilung; externe Abnahmen und vollständige Funktionsparität bleiben getrennt offen.

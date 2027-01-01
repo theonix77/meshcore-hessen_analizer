@@ -1,4 +1,4 @@
-import {parseMeshCorePacketLayout} from "./meshcorePacketLayout";
+import {parseMeshCorePacketLayout,parseMeshCoreTraceLayout} from "./meshcorePacketLayout";
 /*
  * Adapted from liteScope frontend/src/components/PacketDetailPanel.tsx,
  * parseHexSections(). Copyright (c) 2026 riko.dev — MIT License.
@@ -9,7 +9,7 @@ import {parseMeshCorePacketLayout} from "./meshcorePacketLayout";
  */
 export type PacketSectionName = "header" | "transport" | "pathLen" | "path" |
   "pubKey" | "timestamp" | "signature" | "flags" | "latitude" |
-  "longitude" | "name" | "payload";
+  "longitude" | "name" | "payload" | "traceSnr" | "traceWirePath" | "traceTag" | "traceAuthCode" | "traceFlags" | "traceTargets";
 export interface PacketSection {
   section: PacketSectionName;
   offset: number;
@@ -17,7 +17,7 @@ export interface PacketSection {
 }
 const names = new Set<string>([
   "header","transport","pathLen","path","pubKey","timestamp",
-  "signature","flags","latitude","longitude","name","payload",
+  "signature","flags","latitude","longitude","name","payload","traceSnr","traceWirePath","traceTag","traceAuthCode","traceFlags","traceTargets",
 ]);
 
 export function packetSections(raw: Uint8Array): PacketSection[] {
@@ -33,7 +33,15 @@ export function packetSections(raw: Uint8Array): PacketSection[] {
   take("header",1);
   take("transport",layout.transportBytes);
   take("pathLen",1);
-  take("path",layout.pathBytes);
+  const trace=parseMeshCoreTraceLayout(raw,layout);
+  take(trace?(trace.hasForwardedSnr?"traceSnr":"traceWirePath"):"path",layout.pathBytes);
+  if(trace){
+    take("traceTag",4);
+    take("traceAuthCode",4); // only offset/length, never value
+    take("traceFlags",1);
+    take("traceTargets",trace.targetBytes);
+    return result;
+  }
   // Only packet-format version 1 identifies these public ADVERT sections.
   if (layout.payloadVersion === 1 && layout.payloadType === 4 && raw.length - i >= 100) {
     take("pubKey",32);

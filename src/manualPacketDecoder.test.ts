@@ -32,6 +32,9 @@ describe("historische MIT-CoreScope-Originalvektoren",()=>{
  it.each(coreFixtures)("$name",f=>{
   if(!f.valid){expect(()=>decodeManualPacket(f.hex)).toThrow();return;}
   const routes=["Transport-Flood","Flood","Direct","Transport-Direct"];
-  expect(decodeManualPacket(f.hex).packet).toMatchObject({route:routes[f.route],type:f.type,version:1,width:f.width,hashes:f.hashes,scopes:f.scopes});
+  const decoded=decodeManualPacket(f.hex);
+  expect(decoded.packet).toMatchObject({route:routes[f.route],type:f.type,version:1,width:f.width,hashes:f.trace?[]:f.hashes,scopes:f.scopes});
+  if(f.trace)expect(decoded.packet.traceTarget).toEqual({width:f.width,hashes:f.hashes,forwardedSnrDb:f.forwardedSnrDb});
+  if(f.sections)expect(decoded.sections.map(x=>[x.section,x.offset,x.length])).toEqual(f.sections);
  });
 });

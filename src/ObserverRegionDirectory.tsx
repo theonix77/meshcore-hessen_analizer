@@ -9,7 +9,11 @@ type Stat={key:string;receipts:number;observers:number;verified_nodes:number;fir
 type SignalBucket={lower:number;upper:number;count:number};
 type Distribution={samples:number;missing_or_invalid:number;minimum?:number;maximum?:number;mean?:number;buckets:SignalBucket[]};
 type Hourly={hour:string;receipts:number;unique_frames:number;observers:number};
-type Directory={source:"admin_observer_metadata";hours:number;since:string;until:string;region?:string;regions:Stat[];observers:Stat[];nodes:Stat[];regions_truncated:boolean;observers_truncated:boolean;nodes_truncated:boolean;rssi_distribution?:Distribution;snr_distribution?:Distribution;hourly?:Hourly[]};
+type PathCount={value:number;receipts:number};
+type PathCategories={hashed:number;empty:number;trace:number;unclassified:number};
+type PathHour=PathCategories&{hour:string;multi_byte:number};
+type PathDistribution=PathCategories&{widths:PathCount[];lengths:PathCount[];hourly:PathHour[]};
+type Directory={source:"admin_observer_metadata";hours:number;since:string;until:string;region?:string;regions:Stat[];observers:Stat[];nodes:Stat[];regions_truncated:boolean;observers_truncated:boolean;nodes_truncated:boolean;rssi_distribution?:Distribution;snr_distribution?:Distribution;hourly?:Hourly[];path_distribution?:PathDistribution};
 const count=(value:unknown)=>typeof value==="number"&&Number.isSafeInteger(value)&&value>=0;
 const time=(x:string)=>new Date(x).toLocaleString("de-DE");
 const signal=(x:number|undefined,unit:string)=>x===undefined?"—":x.toFixed(1)+" "+unit;
@@ -27,7 +31,7 @@ export function validateRegionDirectory(value:Directory,hours:number,region?:str
     typeof row.receipt_id!=="string"||!/^[1-9][0-9]{0,19}$/.test(row.receipt_id)||(row.receipt_id.length===20&&row.receipt_id>"18446744073709551615")||
     [row.average_rssi,row.average_snr].some(n=>n!==undefined&&(typeof n!=="number"||!Number.isFinite(n)))))throw Error("Ungültige Regionsbelege.");
  }
- if(region===undefined&&(value.observers.length||value.nodes.length||value.rssi_distribution||value.snr_distribution||value.hourly))throw Error("Unerwartete Regionsdetails.");
+ if(region===undefined&&(value.observers.length||value.nodes.length||value.rssi_distribution||value.snr_distribution||value.hourly||value.path_distribution))throw Error("Unerwartete Regionsdetails.");
  if(region!==undefined){
   for(const [d,lo,hi,step]of [[value.rssi_distribution,-180,20,10],[value.snr_distribution,-80,80,5]] as const){
    if(!d||!count(d.samples)||!count(d.missing_or_invalid)||!Array.isArray(d.buckets)||d.buckets.length>(hi-lo)/step+1||
@@ -37,6 +41,13 @@ export function validateRegionDirectory(value:Directory,hours:number,region?:str
   }
   const points=value.hourly??[];
   if(!Array.isArray(points)||points.length>hours+1||points.some((p,i)=>!p||!Number.isFinite(Date.parse(p.hour))||!count(p.receipts)||!count(p.unique_frames)||!count(p.observers)||p.unique_frames>p.receipts||p.observers>p.receipts||(i>0&&points[i-1].hour>=p.hour)))throw Error("Ungültige regionale Zeitreihe.");
+  const p=value.path_distribution;
+  const validCats=(x:PathCategories)=>!!x&&[x.hashed,x.empty,x.trace,x.unclassified].every(count);
+  const sumCats=(x:PathCategories)=>x.hashed+x.empty+x.trace+x.unclassified;
+  const validBins=(rows:PathCount[],lo:number,hi:number)=>Array.isArray(rows)&&rows.length<=hi-lo+1&&rows.every((b,i)=>!!b&&Number.isInteger(b.value)&&b.value>=lo&&b.value<=hi&&count(b.receipts)&&b.receipts>0&&(i===0||rows[i-1].value<b.value));
+  if(!p||!validCats(p)||!validBins(p.widths,1,3)||!validBins(p.lengths,0,63)||p.widths.reduce((sum,b)=>sum+b.receipts,0)!==p.hashed||p.lengths.reduce((sum,b)=>sum+b.receipts,0)!==p.hashed+p.empty||
+   !Array.isArray(p.hourly)||p.hourly.length!==points.length||p.hourly.some((row,i)=>!validCats(row)||row.hour!==points[i].hour||!count(row.multi_byte)||row.multi_byte>row.hashed||sumCats(row)!==points[i].receipts)||
+   p.hourly.reduce((sum,row)=>sum+sumCats(row),0)!==sumCats(p))throw Error("Ungültige regionale Pfadstatistik.");
  }
  return value;
 }
@@ -57,6 +68,29 @@ export function regionSignalCsv(data:Directory){
  }
  for(const p of data.hourly??[])rows.push(["Empfangszeitreihe",data.region??"",p.hour,"","",p.receipts,"","","","",p.unique_frames,p.observers,data.since,data.until]);
  return rows.map(row=>row.map(v=>csvField(String(v))).join(";")).join("\r\n");
+}
+export function regionPathCsv(data:Directory){
+ const p=data.path_distribution;
+ const rows:(string|number)[][]=[["Empfangsregion","Bereich","Wert","Empfänge","Pfad leer","TRACE","Nicht klassifizierbar","Mehrbytepfade","Ab UTC","Bis UTC"]];
+ if(p){
+  rows.push([data.region??"","Kategorien","",p.hashed,p.empty,p.trace,p.unclassified,p.widths.filter(x=>x.value>1).reduce((sum,x)=>sum+x.receipts,0),data.since,data.until]);
+  for(const [kind,bins]of [["Hashbreite",p.widths],["Pfadpositionen",p.lengths]] as const)for(const b of bins)rows.push([data.region??"",kind,b.value,b.receipts,"","","","",data.since,data.until]);
+  for(const h of p.hourly)rows.push([data.region??"","UTC-Stunde",h.hour,h.hashed,h.empty,h.trace,h.unclassified,h.multi_byte,data.since,data.until]);
+ }
+ return rows.map(row=>row.map(v=>csvField(String(v))).join(";")).join("\r\n");
+}
+function RegionPaths({data}:{data:Directory}){
+ const p=data.path_distribution;if(!p)return null;
+ const multi=p.widths.filter(b=>b.value>1).reduce((sum,b)=>sum+b.receipts,0);
+ const max=Math.max(1,...p.lengths.map(b=>b.receipts));
+ return <section aria-label="Regionale Pfadstatistik"><h5>Hashbreiten und Pfadpositionen</h5>
+  <p className="caption">Nur gespeicherte v1-Header mit konsistenten Pfaddimensionen. Direktpfade enthalten verbleibende, Flood-Pfade angehängte Positionen; sie beweisen keine zurückgelegte Entfernung. TRACE-Ziele und SNR-Fortschritt zählen separat. Leere Pfade gehen nicht in die Hashbreitenstatistik ein.</p>
+  <div className="observer-summary-kpis"><div><small>Mit Hashpfad</small><strong>{p.hashed}</strong></div><div><small>Leerer Pfad</small><strong>{p.empty}</strong></div><div><small>TRACE</small><strong>{p.trace}</strong></div><div><small>Nicht klassifizierbar</small><strong>{p.unclassified}</strong></div><div><small>Mehrbyte-Anteil unter Hashpfaden</small><strong>{p.hashed?(100*multi/p.hashed).toFixed(1)+" %":"—"}</strong></div></div>
+  <h6>Hashbreiten</h6><div className="region-signal-bars" role="img" aria-label={p.widths.map(b=>b.value+" Byte: "+b.receipts+" Empfänge").join(", ")||"Keine Hashbreitenbelege"}>{p.widths.map(b=><div key={b.value}><span>{b.value} Byte</span><div aria-hidden="true"><i style={{width:100*b.receipts/Math.max(1,p.hashed)+"%"}}/></div><strong>{b.receipts}</strong></div>)}</div>
+  <h6>Pfadpositionen je Empfang</h6><div className="region-signal-bars" role="img" aria-label={p.lengths.map(b=>b.value+" Positionen: "+b.receipts+" Empfänge").join(", ")||"Keine Pfadbelege"}>{p.lengths.map(b=><div key={b.value}><span>{b.value} Positionen</span><div aria-hidden="true"><i style={{width:100*b.receipts/max+"%"}}/></div><strong>{b.receipts}</strong></div>)}</div>
+  <h6>Mehrbyte-Anteil nach UTC-Stunde</h6><div className="region-signal-bars" role="img" aria-label={p.hourly.map(h=>h.hour+": "+h.multi_byte+" von "+h.hashed+" Hashpfaden").join(", ")||"Keine Stundenbelege"}>{p.hourly.map(h=><div key={h.hour}><span>{time(h.hour)}</span><div aria-hidden="true"><i style={{width:(h.hashed?100*h.multi_byte/h.hashed:0)+"%"}}/></div><strong>{h.hashed?(100*h.multi_byte/h.hashed).toFixed(1)+" %":"—"}</strong></div>)}</div>
+  <button type="button" onClick={()=>download("observer-regionspfade.csv",regionPathCsv(data),"text/csv;charset=utf-8")}>Regionale Pfadstatistik als CSV</button>
+ </section>;
 }
 function RegionSignals({data}:{data:Directory}){
  const max=Math.max(1,...(data.hourly??[]).map(p=>p.receipts));
@@ -103,7 +137,7 @@ export function ObserverRegionDirectory({hours,onOpenObservation}:{hours:number;
   <p role="status">{status}</p>
   {data&&<><p className="caption">Ab {time(data.since)} bis {time(data.until)}. Beleg- und Detailansichten verwenden den ausgewählten rollierenden Zeitraum; spätere Abfragen können neue Empfänge enthalten.</p>
    {table("regions",selectedRegion===undefined?"Empfangsregionen":"Ausgewählte Empfangsregion")}
-   {selectedRegion!==undefined&&<><RegionSignals data={data}/>{table("observers","Observer dieser Empfangsregion")}{table("nodes","Signaturgeprüfte Nodes dieser Empfangsregion")}
+   {selectedRegion!==undefined&&<><RegionSignals data={data}/><RegionPaths data={data}/>{table("observers","Observer dieser Empfangsregion")}{table("nodes","Signaturgeprüfte Nodes dieser Empfangsregion")}
     {selectedObserver&&<ObserverDetail observerId={selectedObserver} region={selectedRegion} hours={hours} onClose={()=>setSelectedObserver(undefined)} onOpenObservation={onOpenObservation} onOpenNode={id=>{setSelectedObserver(undefined);setSelectedNode(id)}}/>}
     {selectedNode&&<><p className="caption">Node-Detail umfasst alle gespeicherten Empfangsregionen im ausgewählten Zeitraum.</p><ObserverNodeDetail id={selectedNode} hours={hours} onClose={()=>setSelectedNode(undefined)} onOpenNode={setSelectedNode} onOpenObservation={onOpenObservation}/></>}
    </>}

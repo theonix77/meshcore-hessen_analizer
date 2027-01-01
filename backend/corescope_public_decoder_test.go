@@ -45,14 +45,15 @@ func TestCoreScopeAdapterUsedInIngestMetadata(t *testing.T) {
 // TestDecodePathTruncatedBuffer intentionally requires stricter rejection here.
 func TestCoreScopeOriginalPublicFixtures(t *testing.T) {
  raw,err:=os.ReadFile("../fixtures/corescope-public-original.json");if err!=nil{t.Fatal(err)}
- var cases []struct{Name,Hex string; Route,Type,Width uint8; Hashes,Codes []string; Valid bool}
+ var cases []struct{Name,Hex string; Route,Type,Width uint8; Hashes,Codes []string; Valid bool; Trace bool; TraceTag uint32; ForwardedSnrDb []float64}
  if err=json.Unmarshal(raw,&cases);err!=nil{t.Fatal(err)}
  for _,c:=range cases {t.Run(c.Name,func(t *testing.T){
-  b,err:=hex.DecodeString(c.Hex);if err!=nil{t.Fatal(err)}
+  b,err:=hex.DecodeString(c.Hex);if err!=nil{if !c.Valid{return};t.Fatal(err)}
   meta,ok:=packetHeaderMetadata(b)
   if ok!=c.Valid{t.Fatalf("accepted=%t want=%t",ok,c.Valid)}
   if !ok{return}
   if meta.RouteType!=c.Route||meta.PacketType!=c.Type||meta.Version!=0||meta.HashSize!=c.Width||int(meta.HopCount)!=len(c.Hashes)||!slices.Equal(meta.PathHashes,c.Hashes){t.Fatalf("metadata %#v",meta)}
+  if c.Trace&&(meta.TraceTag==nil||*meta.TraceTag!=c.TraceTag||meta.TraceForwardedSNRs==nil||!slices.Equal(meta.TraceForwardedSNRs,c.ForwardedSnrDb)){t.Fatalf("TRACE metadata %#v",meta)}
   codes:=[]string{}
   if len(meta.TransportCode1)>0{codes=append(codes,hex.EncodeToString(meta.TransportCode1),hex.EncodeToString(meta.TransportCode2))}
   if !slices.Equal(codes,c.Codes){t.Fatalf("codes %v want %v",codes,c.Codes)}
