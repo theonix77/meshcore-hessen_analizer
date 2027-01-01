@@ -34,6 +34,7 @@ type observerPathCandidatesResult struct {
  ChangedOnly bool `json:"changed_only"`
  Truncated bool `json:"truncated"`
  Candidates []observerPathCandidate `json:"candidates"`
+ TraceTarget bool `json:"trace_target,omitempty"`
  Evidence string `json:"evidence"`
 }
 
@@ -79,6 +80,8 @@ func loadObserverPathCandidatesFiltered(ctx context.Context,db *sql.DB,id uint64
   out.Evidence="Für diesen älteren oder nicht unterstützten Paketdatensatz liegt keine geprüfte pfadunabhängige Kennung vor. Keine nachträgliche Rohdatenrekonstruktion.";
   return out,nil
  }
+ out.TraceTarget=packetType.Int64==9
+ if out.TraceTarget {out.Evidence="TRACE-Zielpfade sind angeforderte Positionen. Abweichende Funkframes können verschiedene SNR-Fortschrittswerte enthalten; sie beweisen keine Funkstrecke oder Zustellung."}
  out.Available=true
  // Apply server-side filtering BEFORE both COUNT and LIMIT.
  // All dynamic SQL is fixed server-owned text; user input never becomes SQL.

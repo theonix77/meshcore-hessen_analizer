@@ -5,7 +5,7 @@ import type {LocalEvent}from"./node";
 const now=Date.parse("2026-10-29T12:00:00Z");
 function rx(at="2026-10-29T11:55:00Z",extra:Partial<LocalEvent>={}):LocalEvent{
  return {id:"1",at,type:"Empfang",source:"Lokaler Companion",provenance:"local",
-  timeBasis:"browser-receipt",detail:"",packet:{route:"Flood",type:9,version:1,
+  timeBasis:"browser-receipt",detail:"",packet:{route:"Flood",type:5,version:1,
    hashes:["aa","b0"],width:1,scopes:[],payloadBytes:0},...extra};
 }
 const stations=[
@@ -27,6 +27,10 @@ describe("HopRadar-RX-Referenz: nur belegte lokale Pfad-Hashes",()=>{
   ],stations,now);
   expect(result).toHaveLength(1);
   expect(result[0].receptions).toBe(1);
+ });
+ it("zählt weder alte TRACE-SNR-Bytes noch Zielhashes als letzten Funkpfad",()=>{
+  const event=rx(undefined,{packet:{...rx().packet!,type:9,route:"Direct",hashes:["f8","0f"],traceTarget:{width:1,hashes:["aa","bb"],forwardedSnrDb:[-2,3.75]}}});
+  expect(localRxHashReceipts([event],now)).toEqual([]);
  });
  it("respektiert den ausdrücklich gewählten RX-Zeitraum",()=>{
   expect(localRxLastHashes([rx("2026-10-29T11:30:00Z")],stations,now,15*60_000)).toHaveLength(0);

@@ -27,8 +27,14 @@ export function publicPacketMetadata(p: LocalEvent["packet"]) {
       p.scopes.length !== (p.route.startsWith("Transport-") ? 2 : 0) ||
       p.scopes.some(n=> !Number.isInteger(n) || n < 0 || n > 65535))
     return undefined;
+  const isTrace=p.type===9&&p.version===1;
+  const t=p.traceTarget;
+  const validTarget=isTrace&&t&&[1,2,4].includes(t.width)&&Array.isArray(t.hashes)&&t.hashes.length<=63&&t.hashes.length*t.width<=175&&t.hashes.every(h=>typeof h==="string"&&h.length===t.width*2&&/^[0-9a-f]+$/i.test(h));
+  const snrs=t?.forwardedSnrDb;
+  const validSnrs=validTarget&&p.route==="Direct"&&Array.isArray(snrs)&&snrs.length<=t!.hashes.length&&snrs.every(v=>Number.isFinite(v)&&v>=-32&&v<=31.75&&Number.isInteger(v*4));
   return {route:p.route,type:p.type,version:p.version,width:p.width,
-    hashes:p.hashes.map(h=>h.toLowerCase()),scopes:[...p.scopes],
+    hashes:isTrace?[]:p.hashes.map(h=>h.toLowerCase()),
+    ...(validTarget?{traceTarget:{width:t!.width,hashes:t!.hashes.map(h=>h.toLowerCase()),...(validSnrs?{forwardedSnrDb:[...snrs!]}:{})}}:{}),scopes:[...p.scopes],
     payloadBytes:p.payloadBytes};
 }
 /** Metadata-only allowlist; a future decoder can never export private bytes. */

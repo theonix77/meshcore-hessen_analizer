@@ -37,8 +37,8 @@ export function localReplayEntries(events:readonly LocalEvent[]):ReplayEntry[] {
     const origin=m.provenance==="imported"?"Import (nicht live verifiziert)":
       m.provenance==="local"?"Lokales Companion-Ereignis":m.provenance==="derived"?"Abgeleitet":"Herkunft nicht verifiziert";
     const timeBasis=m.timeBasis==="browser-receipt"?"Browser-Empfang":m.timeBasis==="recorded"?"Aufzeichnungszeit":"Zeitbasis unbekannt";
-    return [{time,kind:m.type,origin,timeBasis,localKey:localReplayKey(e),route:m.packet?.route,
-      hashes:m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
+    return [{time,kind:m.packet?.traceTarget?m.type+" · TRACE-Zielpfad":m.type,origin,timeBasis,localKey:localReplayKey(e),route:m.packet?.route,
+      hashes:m.packet?.traceTarget?.hashes??m.packet?.hashes,snr:m.snr,rssi:m.rssi}];
   });
 }
 export type ObserverReplayRow = {
@@ -193,7 +193,7 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
       <label>Zeitposition<input type="range" min={0} max={Math.max(1,duration)} step={1} value={Math.floor(elapsed)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/></label>
       <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} {total===1?"Ereignis":"Ereignissen"} erreicht · Zeitpunkt {index+1} von {groups.length}</p>
       <div className="table-wrap"><table role="table" aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
-        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-Hashes</th><th>Signal</th>{(onOpenReceipt||onOpenLocal)&&<th>Beleg</th>}</tr></thead>
+        <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-/Ziel-Hashes</th><th>Signal</th>{(onOpenReceipt||onOpenLocal)&&<th>Beleg</th>}</tr></thead>
         <tbody>{group.entries.map((entry,i)=><tr key={i}>
           <td data-label="Zeit / Zeitbasis"><div>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></div></td>
           <td data-label="Herkunft"><div>{entry.origin}</div></td><td data-label="Ereignis"><div>{entry.kind}{entry.route?" · "+entry.route:""}</div></td>

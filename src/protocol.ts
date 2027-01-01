@@ -78,6 +78,7 @@ export interface Packet {
   scopes: number[];
   payloadBytes: number;
   tracePathSnrs?: number[];
+  traceTarget?: {width:number;hashes:string[];forwardedSnrDb?:number[]};
   /** Public byte offsets only; raw messages remain private. */
   sections?: PacketSection[];
   /** Public role/feature flags only, from the official MeshCore SDK; no payload. */
@@ -91,11 +92,26 @@ export function packet(b: Uint8Array): Packet {
     b.subarray(layout.pathOffset, layout.payloadOffset),
     b[layout.pathOffset - 1]!,
   ).hashes;
+  // TRACE v1: the header path contains signed SNR bytes, NOT repeater hashes.
+  // See MeshCore src/Mesh.cpp, onRecvPacket/sendDirect, 0ec908371c9e3e6c9244edff323990cfcf794a88.
+  let traceTarget:Packet["traceTarget"];
+  if(layout.payloadVersion===1&&layout.payloadType===9){
+    const payload=b.subarray(layout.payloadOffset);
+    if(payload.length<9)throw Error("Unvollständiger TRACE-Payload.");
+    const width=1<<(payload[8]&3),target=payload.subarray(9);
+    if(width>4||target.length%width!==0||target.length/width>63)throw Error("Ungültiger TRACE-Zielpfad.");
+    traceTarget={width,hashes:Array.from({length:target.length/width},(_,i)=>hex(target.subarray(i*width,(i+1)*width)))};
+    if(layout.routeType===2){
+      if(layout.hashSize!==1||layout.pathBytes>traceTarget.hashes.length)throw Error("Ungültiger TRACE-SNR-Fortschritt.");
+      traceTarget.forwardedSnrDb=Array.from(b.subarray(layout.pathOffset,layout.payloadOffset),value=>signed(value)/4);
+    }
+  }
   return {
     route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][layout.routeType],
     type: layout.payloadType,
     version: layout.payloadVersion,
-    hashes,
+    hashes:traceTarget?[]:hashes,
+    ...(traceTarget?{traceTarget}:{}),
     width: layout.hashSize,
     scopes,
     payloadBytes: b.length-layout.payloadOffset,

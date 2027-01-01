@@ -40,7 +40,7 @@ export function localRxHashReceipts(
   const received=Date.parse(e.at);
   if(!Number.isFinite(received)||received<0||received>now||received<now-lookbackMs)continue;
   const safe=publicEventMetadata(e),packet=safe.packet;
-  if(!packet||packet.hashes.length===0)continue;
+  if(!packet||(packet.type===9&&packet.version===1)||packet.hashes.length===0)continue;
   receipts.push({hash:packet.hashes[packet.hashes.length-1],width:packet.width,
    at:new Date(received).toISOString(),type:packet.type,version:packet.version,
    route:packet.route,hopCount:packet.hashes.length,

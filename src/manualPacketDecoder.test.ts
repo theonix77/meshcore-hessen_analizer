@@ -12,6 +12,12 @@ describe("manueller Paketdecoder",()=>{
     expect(result.sections).toContainEqual({section:"payload",offset:10,length:4});
     expect(JSON.stringify(result)).not.toMatch(/deadbeef|tracePathSnrs|advert|raw/i);
   });
+  it("trennt TRACE-Zielhashes von vorzeichenbehafteten SNR-Bytes",()=>{
+    const result=decodeManualPacket("2602f80f785634120000000000aabb");
+    expect(result.packet.hashes).toEqual([]);
+    expect(result.packet.traceTarget).toEqual({width:1,hashes:["aa","bb"],forwardedSnrDb:[-2,3.75]});
+    expect(()=>decodeManualPacket("2602f80f785634120000000000aa")).toThrow();
+  });
   it("bezeichnet unbekannte Versionen nicht als dokumentierte Typen",()=>{
     const result=decodeManualPacket("55 00 01");
     expect(result.packet.version).toBe(2);

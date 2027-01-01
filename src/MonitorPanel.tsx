@@ -159,7 +159,7 @@ export function MonitorPanel({events,onImport,focus}:{events:LocalEvent[];onImpo
          <dt>Firmware</dt><dd>{safe.firmware??"Nicht bekannt"}</dd>
          <dt>Geräteinformations-Format (Legacy)</dt><dd>{safe.protocolVersion??"Nicht bekannt"}</dd>
          <dt>Unsicherheit</dt><dd>{e.uncertainty??"Nicht dokumentiert"}</dd>
-         <dt>Pfad-Hashes</dt><dd>{safe.packet?.hashes.join(", ")||"Keine validierten Kennungen"}</dd>
+         {safe.packet?.traceTarget?<><dt>TRACE-Zielpfad (angefordert)</dt><dd>{safe.packet.traceTarget.hashes.join(" → ")||"Kein Zielhash"}</dd><dt>Übertragene Hop-SNR</dt><dd>{safe.packet.traceTarget.forwardedSnrDb?.map((v,i)=>`${safe.packet!.traceTarget!.hashes[i]} · ${v.toLocaleString("de-DE")} dB`).join(" / ")||"Keine Messwerte gespeichert"} · keine unabhängig verifizierte Funkstrecke</dd></>:<><dt>Pfad-Hashes</dt><dd>{safe.packet?.hashes.join(", ")||"Keine validierten Kennungen"}</dd></>}
          <dt>Routing</dt><dd>{safe.packet?.route||"Nicht validiert"}</dd>
          {sections.length>0&&<><dt>Paketaufbau (liteScope, öffentliche Byteabschnitte)</dt><dd>
            <table aria-label="Öffentliche Paketabschnitte">

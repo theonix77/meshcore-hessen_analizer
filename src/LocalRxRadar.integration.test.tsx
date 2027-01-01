@@ -6,7 +6,7 @@ import type {LocalEvent} from "./node";
 it("zeigt echte RX-Gruppen mit Signalwerten, Filtern und Belegauswahl im bestehenden Radar",()=>{
  const event:LocalEvent={id:"rx",at:new Date(Date.now()-1000).toISOString(),source:"Lokaler Companion",
   type:"Empfang",provenance:"local",timeBasis:"browser-receipt",detail:"PRIVATE_PAYLOAD",
-  snr:-4.25,rssi:-92,packet:{route:"Flood",type:9,version:1,width:1,hashes:["a1"],scopes:[],payloadBytes:0}};
+  snr:-4.25,rssi:-92,packet:{route:"Flood",type:5,version:1,width:1,hashes:["a1"],scopes:[],payloadBytes:0}};
  const html=renderToStaticMarkup(<LocalRxRadar events={[event,{...event,id:"import",provenance:"imported",snr:31}]} stations={[]}/>);
  expect(html).toContain("RX-Pfadradar-Hashbreite");
  expect(html).toContain("RX-Pfadradar-Zuordnung");

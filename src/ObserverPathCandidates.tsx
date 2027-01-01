@@ -9,7 +9,7 @@ type Candidate={
 };
 type Result={
  anchor_id:string;available:boolean;window_seconds:number;candidate_count:number;
- truncated:boolean;changed_only:boolean;candidates:Candidate[];evidence:string;
+ truncated:boolean;changed_only:boolean;candidates:Candidate[];evidence:string;trace_target?:boolean;
 };
 
 /** Deliberately user-triggered. Only existing protected database metadata
@@ -36,7 +36,7 @@ export function ObserverPathCandidates({observationId,anchorPath,onOpenObservati
  const displayed=data?.candidates??[];
  function exportCsv(){
   if(!displayed.length)return;
-  const blob=new Blob([observedPathCandidateCsv(anchorPath,displayed)],{type:"text/csv;charset=utf-8"});
+  const blob=new Blob([observedPathCandidateCsv(anchorPath,displayed,data?.trace_target===true)],{type:"text/csv;charset=utf-8"});
   const url=URL.createObjectURL(blob);
   const link=document.createElement("a");
   link.href=url;link.download="observer-pfadkandidaten-"+observationId+".csv";link.click();
@@ -53,10 +53,10 @@ export function ObserverPathCandidates({observationId,anchorPath,onOpenObservati
    
    <button type="button" disabled={!displayed.length} onClick={exportCsv}>Angezeigte Pfadkandidaten als CSV exportieren</button>
    {data.truncated&&<p role="status">Nur die ersten {data.candidates.length} Kandidaten werden angezeigt. Die Suche ist serverseitig begrenzt.</p>}
-   {displayed.length>0&&<ObserverPathTrie rows={displayed} onOpenObservation={onOpenObservation}/>}
+   {displayed.length>0&&!data.trace_target&&<ObserverPathTrie rows={displayed} onOpenObservation={onOpenObservation}/>}
    {displayed.length>0&&<div className="table-wrap"><table aria-label="Beobachtete Pfadkandidaten">
-    <thead><tr><th>Observer</th><th>Empfangszeit</th><th>Zeitversatz zum Anker</th><th>Frame</th><th>Öffentliche Pfadfolge</th><th>Pfadbezug zum Anker</th><th>Gespeicherter Beleg</th></tr></thead>
-    <tbody>{displayed.map(c=><tr key={c.id}><td>{c.observer_id}</td><td>{new Date(c.received_at).toLocaleString("de-DE")}</td><td>{c.offset_ms>0?"+":""}{c.offset_ms} ms</td><td>{c.exact_frame?"Exakter Frame":"Gleicher Inhalt, abweichender Frame"}</td><td>{c.path_hashes.length?c.path_hashes.join(" → "):"keine Hashfolge"}</td><td>{compareObservedPaths(anchorPath,c.path_hashes).description} · {compareObservedPaths(anchorPath,c.path_hashes).sharedPrefixHops} gemeinsame Präfixposition(en)</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(c.id)}>Paketbeleg öffnen</button>:<code>{c.id}</code>}</td></tr>)}</tbody>
+    <thead><tr><th>Observer</th><th>Empfangszeit</th><th>Zeitversatz zum Anker</th><th>Frame</th><th>{data.trace_target?"Angeforderter TRACE-Zielpfad":"Öffentliche Pfadfolge"}</th><th>{data.trace_target?"Zielpfadbezug zum Anker":"Pfadbezug zum Anker"}</th><th>Gespeicherter Beleg</th></tr></thead>
+    <tbody>{displayed.map(c=><tr key={c.id}><td>{c.observer_id}</td><td>{new Date(c.received_at).toLocaleString("de-DE")}</td><td>{c.offset_ms>0?"+":""}{c.offset_ms} ms</td><td>{c.exact_frame?"Exakter Frame":"Gleicher Inhalt, abweichender Frame"}</td><td>{c.path_hashes.length?c.path_hashes.join(" → "):"keine Hashfolge"}</td><td>{data.trace_target?compareObservedPaths(anchorPath,c.path_hashes).description.replace("beobachtete","angeforderte"):compareObservedPaths(anchorPath,c.path_hashes).description} · {compareObservedPaths(anchorPath,c.path_hashes).sharedPrefixHops} gemeinsame Präfixposition(en)</td><td>{onOpenObservation?<button type="button" onClick={()=>onOpenObservation(c.id)}>Paketbeleg öffnen</button>:<code>{c.id}</code>}</td></tr>)}</tbody>
    </table></div>}
   </>}
  </div>;

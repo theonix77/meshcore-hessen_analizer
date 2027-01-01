@@ -25,13 +25,13 @@ export function compareObservedPaths(anchor:readonly string[],candidate:readonly
 export type ExportablePathCandidate={
  id:string;observer_id:string;received_at:string;offset_ms:number;exact_frame:boolean;path_hashes:string[];
 };
-export function observedPathCandidateCsv(anchor:readonly string[],rows:readonly ExportablePathCandidate[]):string{
- const header="observer;received_at;offset_ms;exact_frame;public_path;path_relation;shared_prefix_hops;receipt_id";
+export function observedPathCandidateCsv(anchor:readonly string[],rows:readonly ExportablePathCandidate[],traceTarget=false):string{
+ const header=traceTarget?"observer;received_at;offset_ms;exact_frame;requested_trace_target_path;target_relation;shared_target_prefix_positions;receipt_id":"observer;received_at;offset_ms;exact_frame;public_path;path_relation;shared_prefix_hops;receipt_id";
  return [header,...rows.map(row=>{
   const comparison=compareObservedPaths(anchor,row.path_hashes);
   return [
    row.observer_id,row.received_at,String(row.offset_ms),row.exact_frame?"yes":"no",
-   row.path_hashes.join(" → "),comparison.description,String(comparison.sharedPrefixHops),row.id,
+   row.path_hashes.join(" → "),traceTarget?comparison.description.replace("beobachtete","angeforderte"):comparison.description,String(comparison.sharedPrefixHops),row.id,
   ].map(csvField).join(";");
  })].join("\r\n");
 }

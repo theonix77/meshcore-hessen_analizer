@@ -123,3 +123,16 @@ func TestObserverChangedOnlyFilterIsAppliedBeforeLimit(t *testing.T){
   t.Fatalf("unfiltered count/limit incorrect: %+v",unfiltered)
  }
 }
+
+func TestTracePathCandidatesDeclareTargetInsteadOfTraversedPath(t *testing.T){
+ db,_:=fixture(t)
+ h:=sha256.Sum256([]byte("trace-content-"+t.Name()))
+ var anchor uint64
+ for i:=0;i<2;i++{
+  raw:=sha256.Sum256([]byte(fmt.Sprint(i)+t.Name()))
+  result,err:=db.db.Exec("INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_content_hash,packet_version,packet_type,route_type,path_hashes,raw_bytes) VALUES('trace-candidate','HE','internal',UTC_TIMESTAMP(6),?,?,0,9,2,'[\"aa\",\"bb\"]',15)",raw[:],h[:])
+  if err!=nil{t.Fatal(err)};if i==0{id,err:=result.LastInsertId();if err!=nil{t.Fatal(err)};anchor=uint64(id)}
+ }
+ got,err:=loadObserverPathCandidates(t.Context(),db.db,anchor)
+ if err!=nil||!got.TraceTarget||got.CandidateCount!=1{t.Fatalf("TRACE target classification missing: %+v %v",got,err)}
+}

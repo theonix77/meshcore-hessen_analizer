@@ -41,7 +41,7 @@ export function ManualPacketDecoder({initialOpen=false}: {initialOpen?:boolean}=
           <dt>Payload-Version</dt><dd>{result.packet.version} · {meaning.note}</dd>
           <dt>Routing</dt><dd>{result.packet.route}</dd>
           <dt>Transportcodes (numerisch)</dt><dd>{result.packet.scopes.length?result.packet.scopes.map(code=>"0x"+code.toString(16).padStart(4,"0")).join(" / "):"Keine Transportcodes"}</dd>
-          <dt>Pfad</dt><dd>{result.packet.hashes.length} Hashpositionen mit {result.packet.width} Byte · {result.packet.hashes.join(" → ")||"Kein kodierter Pfad"}</dd>
+          {result.packet.traceTarget?<><dt>TRACE-Zielpfad</dt><dd>{result.packet.traceTarget.hashes.join(" → ")||"Kein Zielhash"} · {result.packet.traceTarget.width} Byte</dd><dt>Übertragene Hop-SNR</dt><dd>{result.packet.traceTarget.forwardedSnrDb?.map((v,i)=>`${result.packet.traceTarget!.hashes[i]} · ${v.toLocaleString("de-DE")} dB`).join(" / ")||"Keine Messwerte enthalten"}</dd><dt>Einordnung</dt><dd>Angeforderte Ziele und nicht unabhängig verifizierte SNR-Werte, keine belegte Funkstrecke.</dd></>:<><dt>Pfad</dt><dd>{result.packet.hashes.length} Hashpositionen mit {result.packet.width} Byte · {result.packet.hashes.join(" → ")||"Kein kodierter Pfad"}</dd></>}
           <dt>Rahmen / Nutzdaten</dt><dd>{result.frameBytes} / {result.packet.payloadBytes} Byte</dd>
         </dl>
         <div className="table-wrap"><table aria-label="Byteabschnitte der manuellen Eingabe">

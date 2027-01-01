@@ -33,7 +33,7 @@ export function LocalRxRadar({events,stations}:{events:LocalEvent[];stations:Sta
  }
  return <section className="panel" aria-label="Lokaler RX-Pfadradar">
   <h2>Lokaler RX-Pfadradar</h2>
-  <p className="caption">Echte RX-Logs aus dem lokalen Browserpuffer. Der letzte öffentliche Pfad-Hash beweist weder den unmittelbar sendenden Repeater noch eine Funkstrecke oder Zustellung. Importierte Aufzeichnungen und Demodaten zählen nicht.</p>
+  <p className="caption">Echte RX-Logs aus dem lokalen Browserpuffer. Der letzte öffentliche Pfad-Hash beweist weder den unmittelbar sendenden Repeater noch eine Funkstrecke oder Zustellung. Importierte Aufzeichnungen, Demodaten und TRACE-Zielpfade zählen nicht.</p>
   <div className="filters">
    <label>RX-Zeitraum<select aria-label="RX-Pfadradar-Zeitraum" value={minutes} onChange={e=>{setMinutes(Number(e.target.value));setSelected("");}}><option value={15}>15 Minuten</option><option value={60}>60 Minuten</option><option value={360}>6 Stunden</option><option value={1440}>24 Stunden</option></select></label>
    <label>Hash oder Kontakt<input aria-label="RX-Pfadradar-Suche" value={filters.query} maxLength={100} onChange={e=>change("query",e.target.value)}/></label>
