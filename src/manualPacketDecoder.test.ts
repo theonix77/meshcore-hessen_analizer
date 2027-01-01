@@ -35,6 +35,14 @@ describe("historische MIT-CoreScope-Originalvektoren",()=>{
   const decoded=decodeManualPacket(f.hex);
   expect(decoded.packet).toMatchObject({route:routes[f.route],type:f.type,version:1,width:f.width,hashes:f.trace?[]:f.hashes,scopes:f.scopes});
   if(f.trace)expect(decoded.packet.traceTarget).toEqual({width:f.width,hashes:f.hashes,forwardedSnrDb:f.forwardedSnrDb});
+  if(f.advertFlags)expect(decoded.advertFlags).toMatchObject({...f.advertFlags,signatureStatus:"nicht geprüft"});
   if(f.sections)expect(decoded.sections.map(x=>[x.section,x.offset,x.length])).toEqual(f.sections);
  });
+});
+
+it("manueller ADVERT-Decoder exportiert nur nicht-identifizierende Flags, keine signierte Identität oder Nutzdaten",()=>{
+ const raw="12 00 "+"AA".repeat(32)+"78563412"+"BB".repeat(64)+"82"+"4E6F6465";
+ const result=decodeManualPacket(raw);
+ expect(result.advertFlags).toMatchObject({role:"Repeater",nameFlag:true,signatureStatus:"nicht geprüft"});
+ expect(JSON.stringify(result)).not.toMatch(/aaaaaa|bbbbbb|4E6F6465|Node"/i);
 });

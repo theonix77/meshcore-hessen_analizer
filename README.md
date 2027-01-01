@@ -16,39 +16,39 @@ Die Navigation ist in zwölf kompakte Arbeitsbereiche gegliedert (Übersicht, Fu
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
-| [![Dashboard – hell](docs/images/design-20270101-rankings/design/dashboard-desktop-light.png)](docs/images/design-20270101-rankings/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270101-rankings/design/dashboard-desktop-dark.png)](docs/images/design-20270101-rankings/design/dashboard-desktop-dark.png) |
+| [![Dashboard – hell](docs/images/design-20270101-signals/design/dashboard-desktop-light.png)](docs/images/design-20270101-signals/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270101-signals/design/dashboard-desktop-dark.png)](docs/images/design-20270101-signals/design/dashboard-desktop-dark.png) |
 
 | Netzkarte – dunkel | Mobile Navigation – hell |
 | --- | --- |
-| [![Netzkarte – dunkel](docs/images/design-20270101-rankings/design/netzkarte-desktop-dark.png)](docs/images/design-20270101-rankings/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270101-rankings/design/dashboard-mobile-light.png)](docs/images/design-20270101-rankings/design/dashboard-mobile-light.png) |
+| [![Netzkarte – dunkel](docs/images/design-20270101-signals/design/netzkarte-desktop-dark.png)](docs/images/design-20270101-signals/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270101-signals/design/dashboard-mobile-light.png)](docs/images/design-20270101-signals/design/dashboard-mobile-light.png) |
 
 | Hop-Test | RF-Analyse |
 | --- | --- |
-| [![Hop-Test](docs/images/design-20270101-rankings/design/hop-test-desktop-light.png)](docs/images/design-20270101-rankings/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270101-rankings/design/rf-analyse-desktop-dark.png)](docs/images/design-20270101-rankings/design/rf-analyse-desktop-dark.png) |
+| [![Hop-Test](docs/images/design-20270101-signals/design/hop-test-desktop-light.png)](docs/images/design-20270101-signals/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270101-signals/design/rf-analyse-desktop-dark.png)](docs/images/design-20270101-signals/design/rf-analyse-desktop-dark.png) |
 
 | Paketmonitor (Testdaten) | Paketdecoder (Testdaten) |
 | --- | --- |
-| [![Paketmonitor (Testdaten)](docs/images/design-20270101-rankings/monitor-filter-desktop.png)](docs/images/design-20270101-rankings/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270101-rankings/manual-decoder-desktop-dark.png)](docs/images/design-20270101-rankings/manual-decoder-desktop-dark.png) |
+| [![Paketmonitor (Testdaten)](docs/images/design-20270101-signals/monitor-filter-desktop.png)](docs/images/design-20270101-signals/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270101-signals/manual-decoder-desktop-dark.png)](docs/images/design-20270101-signals/manual-decoder-desktop-dark.png) |
 
 | Hashmatrix – lokal | Regionen und Routing |
 | --- | --- |
-| [![Hashmatrix – lokal](docs/images/design-20270101-rankings/design/hashmatrix-desktop-light.png)](docs/images/design-20270101-rankings/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270101-rankings/design/routing-desktop-light.png)](docs/images/design-20270101-rankings/design/routing-desktop-light.png) |
+| [![Hashmatrix – lokal](docs/images/design-20270101-signals/design/hashmatrix-desktop-light.png)](docs/images/design-20270101-signals/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270101-signals/design/routing-desktop-light.png)](docs/images/design-20270101-signals/design/routing-desktop-light.png) |
 
 | Observer-Analyse (Testdaten) | Netz-Explorer (Testdaten) |
 | --- | --- |
-| [![Observer-Analyse (Testdaten)](docs/images/design-20270101-rankings/observer-summary-desktop-light.png)](docs/images/design-20270101-rankings/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270101-rankings/observer-network-desktop-dark.png)](docs/images/design-20270101-rankings/observer-network-desktop-dark.png) |
+| [![Observer-Analyse (Testdaten)](docs/images/design-20270101-signals/observer-summary-desktop-light.png)](docs/images/design-20270101-signals/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270101-signals/observer-network-desktop-dark.png)](docs/images/design-20270101-signals/observer-network-desktop-dark.png) |
 
 | Rollierender RF-Status (Testdaten) | Regionsdeklarationen (Testdaten) |
 | --- | --- |
-| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270101-rankings/rf-status-desktop.png)](docs/images/design-20270101-rankings/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270101-rankings/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270101-rankings/scope-selbstberichte-desktop-dark.png) |
+| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270101-signals/rf-status-desktop.png)](docs/images/design-20270101-signals/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270101-signals/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270101-signals/scope-selbstberichte-desktop-dark.png) |
 
 | MHC-Zielauswahl (Testdaten) | Administration (Testdaten) |
 | --- | --- |
-| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270101-rankings/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270101-rankings/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270101-rankings/admin-synthetisch-desktop.png)](docs/images/design-20270101-rankings/admin-synthetisch-desktop.png) |
+| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270101-signals/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270101-signals/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270101-signals/admin-synthetisch-desktop.png)](docs/images/design-20270101-signals/admin-synthetisch-desktop.png) |
 
-**[Alle 197 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270101-rankings/README.md)**. [Designworkflow 53202954800](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954800), UI-Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
+**[Alle 201 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270101-signals/README.md)**. [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), UI-Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
 
-**Aktuelle technische Prüfung:** [R1-Verifikation 53202954802](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954802), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`: 479/479 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+**Aktuelle technische Prüfung:** [R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
 
 **Aktualisierte Observer-VCR-Ansichten:** [Vier Desktop-/Mobilaufnahmen in Hell/Dunkel](docs/images/design-20261231-vcr/README.md), einzeln visuell geprüft. [Vollständiger neuer Designlauf mit 163 gerenderten Bildern](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620223/artifacts/18326547071); übrige Bilder dieses Laufs nicht einzeln visuell geprüft.
 
@@ -110,7 +110,7 @@ Vor eigener Entwicklung sind vorhandene Analyzer-Module, Originalquelle, Quellco
 
 ## Installation und Downloads
 
-**Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. [Paketworkflow 53202954799](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954799) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954799/artifacts/18427201831) (befristetes GitHub-Artefakt, Ablauf 2027-01-15T21:40:50Z UTC). Kein Produktivdeployment.
+**Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. [Paketworkflow 53203943708](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708/artifacts/18427342923) (befristet bis 15.01.2027, 22:51 Uhr MEZ). Kein Produktivdeployment.
 
 Der zuletzt vollständig durch das Release-Gate geprüfte [dauerhafte R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261228-routingvergleich-sicherheitsupdate) basiert auf `2354bec355bf74df09fd7c7d4244c70d37339428`. Er enthält fünf ZIP-Installationsvarianten, SHA256SUMS.txt und BITTE-LESEN.txt. Er ist **nicht** das Installationspaket der späteren Design-Commits.
 

@@ -1294,6 +1294,16 @@ test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnun
   const file=page.waitForEvent("download");
   await panel.getByRole("button",{name:"Manuelle Paketmetadaten als JSON exportieren"}).click();
   expect((await file).suggestedFilename()).toBe("meshcore-manuelle-paketmetadaten.json");
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("12 00 "+"AA".repeat(32)+"78563412"+"BB".repeat(64)+"82"+"4E6F6465");
+  await panel.getByRole("button",{name:"Paket lokal dekodieren"}).click();
+  await expect(panel).toContainText("ADVERT-Rolle (nicht signaturgeprüft)");
+  await expect(panel).toContainText("Repeater · Code 2");
+  await expect(panel).toContainText("Namens-Flag");
+  await expect(panel).not.toContainText("4E6F6465");
+  await panel.screenshot({path:`test-results/manual-advert-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await panel.screenshot({path:`test-results/manual-advert-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
   await panel.getByLabel("Funkpaket als Hex-Bytes").fill("15 02 AA");
   await panel.getByLabel("Funkpaket als Hex-Bytes").press("Control+Enter");
   await expect(panel.getByRole("alert")).toBeVisible();

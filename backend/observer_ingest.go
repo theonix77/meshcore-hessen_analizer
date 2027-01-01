@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -292,11 +293,11 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 			}
 		}
 		if flags&0x80 != 0 {
-			name := strings.Trim(strings.TrimSpace(string(appData[cursor:])), "\x00")
-			if !utf8.ValidString(name) || len([]byte(name)) > 96 || strings.ContainsAny(name, "\r\n\t") {
+			name := string(appData[cursor:])
+			if !utf8.ValidString(name) || len([]byte(name)) > 96 || strings.IndexFunc(name,unicode.IsControl)>=0 {
 				return packetMetadata{}, false
 			}
-			meta.AdvertName = name
+			meta.AdvertName = strings.TrimSpace(name)
 		}
 	}
 	return meta, true

@@ -87,6 +87,15 @@ type regionNodeRole struct{
  Role uint8 `json:"role"`
  Nodes int64 `json:"nodes"`
 }
+type observerRankRegion struct{
+ Region string `json:"region"`
+ Receipts int64 `json:"receipts"`
+}
+type observerRankRegions struct{
+ ObserverID string `json:"observer_id"`
+ Regions []observerRankRegion `json:"regions"`
+ Truncated bool `json:"truncated"`
+}
 type observerRegionDirectory struct {
  Source string `json:"source"`
  Hours int `json:"hours"`
@@ -105,6 +114,7 @@ type observerRegionDirectory struct {
  Paths *regionPathDistribution `json:"path_distribution,omitempty"`
  Traffic *regionTrafficOverview `json:"traffic_overview,omitempty"`
  NodeRoles []regionNodeRole `json:"node_roles"`
+ ObserverRegions []observerRankRegions `json:"observer_regions,omitempty"`
 }
 func (s *server) observerRegionDirectory(w http.ResponseWriter,r *http.Request,sess adminSession){
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
@@ -148,9 +158,9 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  }
  out.Regions,out.RegionsTruncated,err=group("MIN(region_code)","region_code","")
  if err!=nil{return out,err}
- if region!=nil{
  out.Observers,out.ObserversTruncated,err=group("MIN(observer_id)","observer_id","")
  if err!=nil{return out,err}
+ if region!=nil{
  out.Nodes,out.NodesTruncated,err=group("LOWER(HEX(advert_node_hash))","advert_node_hash"," AND advert_verified=TRUE AND advert_node_hash IS NOT NULL")
  if err!=nil{return out,err}
  }
@@ -183,7 +193,11 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  if e!=nil{return out,e};defer roleRows.Close()
  for roleRows.Next(){var p regionNodeRole;if e=roleRows.Scan(&p.Role,&p.Nodes);e!=nil{return out,e};out.NodeRoles=append(out.NodeRoles,p)}
  if e=roleRows.Err();e!=nil{return out,e};roleRows.Close()
- if region==nil{out.Traffic,err=loadRegionTrafficOverview(ctx,tx,since,until);return out,err}
+ if region==nil{
+  out.ObserverRegions,err=loadObserverRankRegions(ctx,tx,since,until)
+  if err!=nil{return out,err}
+  out.Traffic,err=loadRegionTrafficOverview(ctx,tx,since,until);return out,err
+ }
  // Raw retained receipts, not an hour-rollup; partial boundary hours are
  // naturally limited by the actual query window.
  rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id),COUNT(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),COUNT(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END),AVG(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),AVG(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1`,args...)
@@ -236,4 +250,22 @@ func loadRegionTrafficOverview(ctx context.Context,tx *sql.Tx,since,until time.T
  if err!=nil{return nil,err};defer rows.Close()
  for rows.Next(){var p regionTrafficPoint;if err=rows.Scan(&p.Region,&p.Hour,&p.Receipts);err!=nil{return nil,err};out.Regions=append(out.Regions,p)}
  return out,rows.Err()
+}
+
+ // Link each of the top 100 observer identities to actual stored region
+ // choices. All totals precede limiting; region breakdowns have an explicit
+ // sentinel, so selecting a region never implies the others were absent.
+func loadObserverRankRegions(ctx context.Context,tx *sql.Tx,since,until time.Time)([]observerRankRegions,error){
+ rows,err:=tx.QueryContext(ctx,`SELECT observer_key,region_key,receipts FROM (
+ SELECT observer_key,region_key,receipts,ROW_NUMBER() OVER(PARTITION BY observer_key ORDER BY receipts DESC,region_key) AS region_rank FROM (
+ SELECT d.observer_key,MIN(o.region_code) AS region_key,COUNT(*) AS receipts FROM observer_observations o JOIN (SELECT MIN(observer_id) AS observer_key FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY observer_id ORDER BY COUNT(*) DESC,MIN(observer_id) LIMIT 100) d ON d.observer_key=o.observer_id WHERE o.received_at>=? AND o.received_at<=? GROUP BY d.observer_key,o.region_code
+ ) AS grouped
+ ) AS ranked WHERE region_rank<=21 ORDER BY observer_key,region_rank`,since,until,since,until)
+ if err!=nil{return nil,err};defer rows.Close()
+ result:=[]observerRankRegions{}
+ for rows.Next(){var key string;var p observerRankRegion;if err=rows.Scan(&key,&p.Region,&p.Receipts);err!=nil{return nil,err}
+  if len(result)==0||result[len(result)-1].ObserverID!=key{result=append(result,observerRankRegions{ObserverID:key,Regions:[]observerRankRegion{}})}
+  group:=&result[len(result)-1];if len(group.Regions)==20{group.Truncated=true;continue};group.Regions=append(group.Regions,p)
+ }
+ return result,rows.Err()
 }

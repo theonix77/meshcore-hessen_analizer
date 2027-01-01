@@ -432,3 +432,13 @@ func TestObserverAbsoluteReplayWindow(t *testing.T) {
   if w.Code!=400{t.Fatalf("invalid range %s: %d",query,w.Code)}
  }
 }
+
+func TestSignedAdvertRejectsControlCharactersInName(t *testing.T){
+ pub,priv,err:=ed25519.GenerateKey(rand.Reader);if err!=nil{t.Fatal(err)}
+ for _,name:=range []string{"test\x00name","test\x07name","test\x08name","test\x0bname","test\x0cname","test\x0ename","test\x1fname","test\x7fname","test\tname","PEAK🌳"}{
+  payload:=make([]byte,101+len(name));copy(payload[:32],pub);payload[100]=0x82;copy(payload[101:],name)
+  signed:=append(append([]byte{},payload[:36]...),payload[100:]...);copy(payload[36:100],ed25519.Sign(priv,signed))
+  meta,ok:=packetHeaderMetadata(append([]byte{0x12,0},payload...))
+  if name=="PEAK🌳"{if !ok||meta.AdvertName!=name||meta.AdvertVerified==nil||!*meta.AdvertVerified{t.Fatal("valid signed Unicode name rejected")}}else if ok{t.Fatalf("invalid control character accepted in signed public ADVERT name %q",name)}
+ }
+}

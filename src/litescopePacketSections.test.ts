@@ -20,9 +20,9 @@ it("liteScope: ADVERT with location and name exposes no private bytes",()=>{
  const sections=packetSections(raw);
  expect(sections.map(v=>v.section)).toEqual([
   "header","pathLen","pubKey","timestamp","signature","flags",
-  "latitude","longitude","name","payload"
+  "latitude","longitude","name"
  ]);
- expect(sections.find(v=>v.section==="name")?.length).toBe(4);
+ expect(sections.find(v=>v.section==="name")?.length).toBe(5);
  expect(JSON.stringify(sections)).not.toContain("ABC");
  expect(publicPacketMetadata(packet(raw))).not.toHaveProperty("sections");
 });
@@ -67,4 +67,11 @@ it("liteScope: abgeschnittene Standortdaten mit gesetztem Name-Flag bleiben opak
  expect(sections.some(v=>["latitude","longitude","name"].includes(v.section))).toBe(false);
  expect(sections.at(-1)).toMatchObject({section:"payload",offset:103,length:4});
  expect(JSON.stringify(sections)).not.toContain("ABC");
+});
+
+it("offizielles ADVERT-Namensfeld umfasst den gesamten Rest nach optionalen Fähigkeitsfeldern",()=>{
+ const raw=new Uint8Array(2+101+4+40);raw[0]=0x11;raw[102]=0xe2;raw.fill(65,107);raw[111]=0;
+ const parts=packetSections(raw);
+ expect(parts.slice(-3)).toEqual([{section:"capability1",offset:103,length:2},{section:"capability2",offset:105,length:2},{section:"name",offset:107,length:40}]);
+ expect(parts.some(p=>p.section==="payload")).toBe(false);
 });

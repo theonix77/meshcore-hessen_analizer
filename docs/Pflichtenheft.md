@@ -606,3 +606,14 @@ Serverweite, nach Flood/Direkt/Gesamt sortierte signaturgeprüfte ADVERT-Empfang
 [197 Chromium-Aufnahmen](images/design-20270101-rankings/README.md) aus [Designworkflow 53202954800](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954800), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
 
 Weitere globale Signal- und Node-Rollenstatistik im folgenden Stand. Keine vollständige Gesamtparität oder externe Funkabnahme.
+
+
+### 01.01.2027 – globale Signal- und Rollenstatistik
+
+Globale und einzelne regionale RSSI-/SNR-Verteilungen, echte Stundenstichproben/-mittel, Lückenanzeige und CSV, globale exakt deduplizierte Frame-/Observer-/Regionsgruppen und Node-Rollen nach jüngstem signaturgeprüftem ADVERT. Mobile UTC-Heatmap vollständig technisch geprüft.
+
+[R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[201 Chromium-Aufnahmen](images/design-20270101-signals/README.md) aus [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Observer-Rangliste über alle Regionen und weitere historische MIT-ADVERT-Decoder-Testvektoren werden im folgenden Stand geprüft; vollständige Gesamtparität und externe Abnahme nicht behauptet.

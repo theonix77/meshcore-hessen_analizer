@@ -676,3 +676,14 @@ Die ADVERT-Ranglistenergänzung ist in diesem Nachweis noch nicht enthalten. Kei
 **Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. [Paketworkflow 53202954799](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954799) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954799/artifacts/18427201831) (befristetes GitHub-Artefakt, Ablauf 2027-01-15T21:40:50Z UTC). Kein Produktivdeployment.
 
 Die nächsten globalen Signal-/Rollenstatistiken sind noch nicht Bestandteil dieses Nachweises. Keine Produktiv- oder Hardwareabnahme.
+
+
+## 01.01.2027 – globale Signal-/Node-Rollenstatistiken und mobile Heatmap
+
+[R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[201 Chromium-Aufnahmen](images/design-20270101-signals/README.md) aus [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+**Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. [Paketworkflow 53203943708](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708/artifacts/18427342923) (befristet bis 15.01.2027, 22:51 Uhr MEZ). Kein Produktivdeployment.
+
+Die nächsten Observer-Ranglisten- und ADVERT-Decoder-Ergänzungen sind noch nicht Bestandteil dieses Nachweises. Keine Produktiv- oder Hardwareabnahme.

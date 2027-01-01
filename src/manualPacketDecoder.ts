@@ -28,6 +28,7 @@ export function decodeManualPacket(input: string) {
       frameBytes: bytes.length,
       packet: metadata,
       documentedType: meaning.documented,
+      ...(decoded.advert?{advertFlags:decoded.advert}:{}),
       sections,
     };
   } finally {

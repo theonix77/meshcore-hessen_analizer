@@ -9,7 +9,7 @@ import {parseMeshCorePacketLayout,parseMeshCoreTraceLayout} from "./meshcorePack
  */
 export type PacketSectionName = "header" | "transport" | "pathLen" | "path" |
   "pubKey" | "timestamp" | "signature" | "flags" | "latitude" |
-  "longitude" | "name" | "payload" | "traceSnr" | "traceWirePath" | "traceTag" | "traceAuthCode" | "traceFlags" | "traceTargets";
+  "longitude" | "capability1" | "capability2" | "name" | "payload" | "traceSnr" | "traceWirePath" | "traceTag" | "traceAuthCode" | "traceFlags" | "traceTargets";
 export interface PacketSection {
   section: PacketSectionName;
   offset: number;
@@ -17,7 +17,7 @@ export interface PacketSection {
 }
 const names = new Set<string>([
   "header","transport","pathLen","path","pubKey","timestamp",
-  "signature","flags","latitude","longitude","name","payload","traceSnr","traceWirePath","traceTag","traceAuthCode","traceFlags","traceTargets",
+  "signature","flags","latitude","longitude","capability1","capability2","name","payload","traceSnr","traceWirePath","traceTag","traceAuthCode","traceFlags","traceTargets",
 ]);
 
 export function packetSections(raw: Uint8Array): PacketSection[] {
@@ -65,21 +65,19 @@ export function packetSections(raw: Uint8Array): PacketSection[] {
           take("payload",raw.length-i);
           return result;
         }
-        take("payload",2);
+        take("capability1",2);
       }
       if (flags & 0x40) {
         if (i + 2 > raw.length) {
           take("payload",raw.length-i);
           return result;
         }
-        take("payload",2);
+        take("capability2",2);
       }
       if ((flags & 0x80) && i < raw.length) {
-        let end=i;
-        while (end < raw.length && end-i < 33) {
-          if (raw[end++] === 0) break;
-        }
-        take("name",end-i);
+        // The official AdvertDataBuilder writes the name as the entire
+        // remaining app-data field. No terminator or appended telemetry.
+        take("name",raw.length-i);
       }
     }
   }
