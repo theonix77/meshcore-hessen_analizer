@@ -870,21 +870,28 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await page.route("**/api/admin/observer/region-directory?*",route=>{
   const q=new URL(route.request().url()).searchParams;
   const region=q.get("region");expect(q.get("hours")).toBe("24");
-  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],...(region===null?{traffic_overview:{total:4,hourly:[{hour:"2026-10-28T11:00:00Z",receipts:4,unique_frames:2,observers:3}],regions:[{region:"HE",hour:"2026-10-28T11:00:00Z",receipts:2},{region:"RP",hour:"2026-10-28T11:00:00Z",receipts:2}]}}:{rssi_distribution:{samples:2,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:2}]},snr_distribution:{samples:2,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:2}]},hourly:[{hour:"2026-10-28T11:00:00Z",receipts:2,unique_frames:1,observers:2}],path_distribution:{hashed:1,empty:0,trace:1,unclassified:0,widths:[{value:2,receipts:1}],lengths:[{value:2,receipts:1}],hourly:[{hour:"2026-10-28T11:00:00Z",hashed:1,empty:0,trace:1,unclassified:0,multi_byte:1}]}}),regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],...(region===null?{rssi_distribution:{samples:4,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:4}]},snr_distribution:{samples:4,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:4}]},traffic_overview:{total:4,unique_frames:2,observers:3,region_groups:2,hourly:[{hour:"2026-10-28T11:00:00Z",receipts:4,unique_frames:2,observers:3,rssi_samples:4,snr_samples:4,average_rssi:-90,average_snr:4}],regions:[{region:"HE",hour:"2026-10-28T11:00:00Z",receipts:2},{region:"RP",hour:"2026-10-28T11:00:00Z",receipts:2}]}}:{rssi_distribution:{samples:2,missing_or_invalid:0,minimum:-90,maximum:-90,mean:-90,buckets:[{lower:-90,upper:-80,count:2}]},snr_distribution:{samples:2,missing_or_invalid:0,minimum:4,maximum:4,mean:4,buckets:[{lower:0,upper:5,count:2}]},hourly:[{hour:"2026-10-28T11:00:00Z",receipts:2,unique_frames:1,observers:2,rssi_samples:2,snr_samples:2,average_rssi:-90,average_snr:4}],path_distribution:{hashed:1,empty:0,trace:1,unclassified:0,widths:[{value:2,receipts:1}],lengths:[{value:2,receipts:1}],hourly:[{hour:"2026-10-28T11:00:00Z",hashed:1,empty:0,trace:1,unclassified:0,multi_byte:1}]}}),node_roles:[{role:2,nodes:1}],regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
  });
  await loginAsSyntheticAdmin(page);
  await page.getByRole("button",{name:"Empfangsregionsverzeichnis öffnen"}).click();
  const root=page.getByRole("region",{name:"Empfangsregionsverzeichnis",exact:true});
  await expect(root.getByRole("table",{name:"Empfangsregionen",exact:true})).toContainText("RP");
+ await expect(root.getByRole("region",{name:"Node-Rollenverteilung"})).toContainText("Repeater");
  const traffic=root.getByRole("region",{name:"Regionsübergreifender Verkehr",exact:true});
+ const allSignal=root.getByRole("region",{name:"Gesamte Empfangssignal- und Zeitstatistik"});
+ await expect(allSignal.getByRole("img",{name:/RSSI-Mittelwert nach UTC-Stunde/})).toBeVisible();
+ await allSignal.screenshot({path:`test-results/beacon-region-signal-${info.project.name}-light.png`,animations:"disabled"});
  await expect(traffic.getByRole("table",{name:"Regionale Stundenvergleiche"})).toContainText("RP");
- await expect(traffic.getByRole("region",{name:"Stündliche Verkehrs-Heatmap"})).toBeVisible();
+ const heatmap=traffic.getByRole("region",{name:"Stündliche Verkehrs-Heatmap"});await expect(heatmap).toBeVisible();
+ await expect(heatmap.getByRole("cell",{name:"2026-10-28T11:00:00Z: 4 Empfänge"})).toBeVisible();
+ if(info.project.name==="mobile")await expect(heatmap.locator("tbody tr").first()).toHaveCSS("display","grid");
  await traffic.getByRole("checkbox",{name:/RP/}).uncheck();
  await expect(traffic.getByRole("table",{name:"Regionale Stundenvergleiche"})).not.toContainText("RP");
  await traffic.getByRole("checkbox",{name:/RP/}).check();
  await traffic.screenshot({path:`test-results/beacon-region-traffic-${info.project.name}-light.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await traffic.screenshot({path:`test-results/beacon-region-traffic-${info.project.name}-dark.png`,animations:"disabled"});
+ await allSignal.screenshot({path:`test-results/beacon-region-signal-${info.project.name}-dark.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await root.getByRole("button",{name:"Region HE öffnen"}).click();
  await expect(root.getByRole("table",{name:"Observer dieser Empfangsregion"})).toContainText("HE-A");
@@ -892,6 +899,7 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await expect(root.getByRole("region",{name:"Regionale Empfangssignal- und Zeitstatistik"})).toContainText("2 Messwerte");
  await expect(root.getByRole("region",{name:"Regionale Pfadstatistik"})).toContainText("Mehrbyte-Anteil");
  await expect(root.getByRole("img",{name:/SNR-Verteilung/})).toBeVisible();
+ await expect(root.getByRole("table",{name:"Stündlicher RSSI- und SNR-Verlauf"})).toContainText("-90,0 dBm");
  if(info.project.name==="mobile")await expect(root.getByRole("table",{name:"Ausgewählte Empfangsregion"}).locator("tbody tr").first()).toHaveCSS("display","grid");
  await root.screenshot({path:`test-results/beacon-region-directory-${info.project.name}-light.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();

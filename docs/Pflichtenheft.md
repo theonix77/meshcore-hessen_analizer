@@ -595,3 +595,14 @@ Zusätzliche historische MIT-CoreScope-Originalvektoren, ein gemeinsamer TRACE-B
 [193 Chromium-Aufnahmen](images/design-20270101-traffic/README.md) aus [Designworkflow 53202019266](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019266), exakt Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
 
 Serverweite ADVERT-Rangliste mit Region und getrennten Routingarten wird im nächsten Codeprüflauf nachgewiesen. Keine vollständige Gesamtparitäts- oder externe Abnahme.
+
+
+### 01.01.2027 – exakte ADVERT-Rangliste und Scope-Verknüpfung
+
+Serverweite, nach Flood/Direkt/Gesamt sortierte signaturgeprüfte ADVERT-Empfangsrangliste mit Regionsfilter, Raten/CSV und Node-Drilldown. Repeater-Detail bindet die bereits vorhandenen autorisierten MQTT-Selbstdeklarationen über exakten Repeater-Filter ein; beide Wildcard-Schreibweisen unterstützt. Keine private Nachrichtenauswertung.
+
+[R1-Verifikation 53202954802](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954802), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`: 479/479 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[197 Chromium-Aufnahmen](images/design-20270101-rankings/README.md) aus [Designworkflow 53202954800](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954800), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Weitere globale Signal- und Node-Rollenstatistik im folgenden Stand. Keine vollständige Gesamtparität oder externe Funkabnahme.

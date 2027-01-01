@@ -65,6 +65,10 @@ type regionHourlyTraffic struct{
  Receipts int64 `json:"receipts"`
  UniqueFrames int64 `json:"unique_frames"`
  Observers int64 `json:"observers"`
+ RSSISamples int64 `json:"rssi_samples"`
+ SNRSamples int64 `json:"snr_samples"`
+ AverageRSSI *float64 `json:"average_rssi,omitempty"`
+ AverageSNR *float64 `json:"average_snr,omitempty"`
 }
 type regionTrafficPoint struct{
  Region string `json:"region"`
@@ -73,8 +77,15 @@ type regionTrafficPoint struct{
 }
 type regionTrafficOverview struct{
  Total int64 `json:"total"`
+ UniqueFrames int64 `json:"unique_frames"`
+ Observers int64 `json:"observers"`
+ RegionGroups int64 `json:"region_groups"`
  Hourly []regionHourlyTraffic `json:"hourly"`
  Regions []regionTrafficPoint `json:"regions"`
+}
+type regionNodeRole struct{
+ Role uint8 `json:"role"`
+ Nodes int64 `json:"nodes"`
 }
 type observerRegionDirectory struct {
  Source string `json:"source"`
@@ -93,6 +104,7 @@ type observerRegionDirectory struct {
  Hourly []regionHourlyTraffic `json:"hourly,omitempty"`
  Paths *regionPathDistribution `json:"path_distribution,omitempty"`
  Traffic *regionTrafficOverview `json:"traffic_overview,omitempty"`
+ NodeRoles []regionNodeRole `json:"node_roles"`
 }
 func (s *server) observerRegionDirectory(w http.ResponseWriter,r *http.Request,sess adminSession){
  if sess.role!="admin"{http.Error(w,"Nicht berechtigt",403);return}
@@ -111,7 +123,7 @@ func (s *server) observerRegionDirectory(w http.ResponseWriter,r *http.Request,s
 func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region *string)(observerRegionDirectory,error){
  until:=time.Now().UTC();since:=until.Add(-time.Duration(hours)*time.Hour)
  out:=observerRegionDirectory{Source:"admin_observer_metadata",Hours:hours,Since:since.Format(time.RFC3339Nano),Until:until.Format(time.RFC3339Nano),Region:region,
- Regions:[]regionReceiptStats{},Observers:[]regionReceiptStats{},Nodes:[]regionReceiptStats{}}
+ Regions:[]regionReceiptStats{},Observers:[]regionReceiptStats{},Nodes:[]regionReceiptStats{},NodeRoles:[]regionNodeRole{}}
  // Freeze one repeatable-read snapshot for cross-table totals and bucket sums.
  tx,err:=db.BeginTx(ctx,&sql.TxOptions{Isolation:sql.LevelRepeatableRead,ReadOnly:true})
  if err!=nil{return out,err};defer tx.Rollback()
@@ -136,14 +148,12 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  }
  out.Regions,out.RegionsTruncated,err=group("MIN(region_code)","region_code","")
  if err!=nil{return out,err}
- if region==nil{
-  out.Traffic,err=loadRegionTrafficOverview(ctx,tx,since,until)
-  return out,err
- }
+ if region!=nil{
  out.Observers,out.ObserversTruncated,err=group("MIN(observer_id)","observer_id","")
  if err!=nil{return out,err}
  out.Nodes,out.NodesTruncated,err=group("LOWER(HEX(advert_node_hash))","advert_node_hash"," AND advert_verified=TRUE AND advert_node_hash IS NOT NULL")
  if err!=nil{return out,err}
+ }
  // The existing ingest permits floating-point reported values in these
  // ranges. There is no documented zero/zero sentinel for all our sources,
  // so report zero as a stored value rather than silently deleting it.
@@ -167,12 +177,19 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  }
  if out.RSSI,err=distribution("rssi",-180,20,10);err!=nil{return out,err}
  if out.SNR,err=distribution("snr",-80,80,5);err!=nil{return out,err}
+ // A changing ADVERT role must not count one node in two groups. Use the
+ // latest verified receipt inside the selected window and region (if set).
+ roleRows,e:=tx.QueryContext(ctx,`SELECT role_key,COUNT(*) FROM (SELECT CASE WHEN advert_role BETWEEN 0 AND 255 THEN advert_role ELSE 255 END AS role_key,ROW_NUMBER() OVER(PARTITION BY advert_node_hash ORDER BY received_at DESC,id DESC) AS position_no FROM observer_observations WHERE `+where+` AND advert_verified=TRUE AND OCTET_LENGTH(advert_node_hash)=32) AS latest WHERE position_no=1 GROUP BY role_key ORDER BY role_key`,args...)
+ if e!=nil{return out,e};defer roleRows.Close()
+ for roleRows.Next(){var p regionNodeRole;if e=roleRows.Scan(&p.Role,&p.Nodes);e!=nil{return out,e};out.NodeRoles=append(out.NodeRoles,p)}
+ if e=roleRows.Err();e!=nil{return out,e};roleRows.Close()
+ if region==nil{out.Traffic,err=loadRegionTrafficOverview(ctx,tx,since,until);return out,err}
  // Raw retained receipts, not an hour-rollup; partial boundary hours are
  // naturally limited by the actual query window.
- rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1`,args...)
+ rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id),COUNT(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),COUNT(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END),AVG(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),AVG(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END) FROM observer_observations WHERE `+where+` GROUP BY 1 ORDER BY 1`,args...)
  if err!=nil{return out,err};defer rows.Close()
  out.Hourly=[]regionHourlyTraffic{}
- for rows.Next(){var point regionHourlyTraffic;if err=rows.Scan(&point.Hour,&point.Receipts,&point.UniqueFrames,&point.Observers);err!=nil{return out,err};out.Hourly=append(out.Hourly,point)}
+ for rows.Next(){var point regionHourlyTraffic;var rssi,snr sql.NullFloat64;if err=rows.Scan(&point.Hour,&point.Receipts,&point.UniqueFrames,&point.Observers,&point.RSSISamples,&point.SNRSamples,&rssi,&snr);err!=nil{return out,err};point.AverageRSSI=sqlFloatOrNil(rssi);point.AverageSNR=sqlFloatOrNil(snr);out.Hourly=append(out.Hourly,point)}
  if err=rows.Err();err!=nil{return out,err};rows.Close()
  // Only validated stored v1 header dimensions and an array of matching length
  // contribute to ordinary path distributions. TRACE targets and SNR progress
@@ -210,9 +227,10 @@ func loadObserverRegionDirectory(ctx context.Context,db *sql.DB,hours int,region
  // directory; the all-region totals independently include omitted regions.
 func loadRegionTrafficOverview(ctx context.Context,tx *sql.Tx,since,until time.Time)(*regionTrafficOverview,error){
  out:=&regionTrafficOverview{Hourly:[]regionHourlyTraffic{},Regions:[]regionTrafficPoint{}}
- rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id) FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY 1 ORDER BY 1`,since,until)
+ if err:=tx.QueryRowContext(ctx,`SELECT COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id),COUNT(DISTINCT region_code) FROM observer_observations WHERE received_at>=? AND received_at<=?`,since,until).Scan(&out.UniqueFrames,&out.Observers,&out.RegionGroups);err!=nil{return nil,err}
+ rows,err:=tx.QueryContext(ctx,`SELECT DATE_FORMAT(received_at,'%Y-%m-%dT%H:00:00Z'),COUNT(*),COUNT(DISTINCT packet_fingerprint),COUNT(DISTINCT observer_id),COUNT(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),COUNT(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END),AVG(CASE WHEN rssi BETWEEN -180 AND 20 THEN rssi END),AVG(CASE WHEN snr BETWEEN -80 AND 80 THEN snr END) FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY 1 ORDER BY 1`,since,until)
  if err!=nil{return nil,err};defer rows.Close()
- for rows.Next(){var p regionHourlyTraffic;if err=rows.Scan(&p.Hour,&p.Receipts,&p.UniqueFrames,&p.Observers);err!=nil{return nil,err};out.Total+=p.Receipts;out.Hourly=append(out.Hourly,p)}
+ for rows.Next(){var p regionHourlyTraffic;var rssi,snr sql.NullFloat64;if err=rows.Scan(&p.Hour,&p.Receipts,&p.UniqueFrames,&p.Observers,&p.RSSISamples,&p.SNRSamples,&rssi,&snr);err!=nil{return nil,err};p.AverageRSSI=sqlFloatOrNil(rssi);p.AverageSNR=sqlFloatOrNil(snr);out.Total+=p.Receipts;out.Hourly=append(out.Hourly,p)}
  if err=rows.Err();err!=nil{return nil,err};rows.Close()
  rows,err=tx.QueryContext(ctx,`SELECT d.region_key,DATE_FORMAT(o.received_at,'%Y-%m-%dT%H:00:00Z') AS hour_key,COUNT(*) FROM observer_observations o JOIN (SELECT MIN(region_code) AS region_key FROM observer_observations WHERE received_at>=? AND received_at<=? GROUP BY region_code ORDER BY COUNT(*) DESC,MIN(region_code) LIMIT 100) d ON d.region_key=o.region_code WHERE o.received_at>=? AND o.received_at<=? GROUP BY d.region_key,hour_key ORDER BY d.region_key,hour_key`,since,until,since,until)
  if err!=nil{return nil,err};defer rows.Close()

@@ -38,7 +38,7 @@ jobs:
       - name: Neue originale und ergänzende Analysebausteine
         run: |
           npx playwright test tests/observer-summary.spec.ts -g 'Paketempfang wird über echte Observer-IDs|Explizit freigegebene MQTT-RF-Statusberichte|Geschützte MQTT-Scope-Selbstdeklarationen|Observer-Distanzvergleich nutzt|Beacon gerichtete Pfadsuche|Geschützte TRACE-SNR|Beacon Empfangsregionsverzeichnis|Beacon ADVERT-Rangliste'
-          cp test-results/litescope-pfadgraph-*.png test-results/rf-status-*.png test-results/scope-selbstberichte-*.png test-results/observer-empfangsdistanzen-*.png test-results/beacon-gerichtete-pfadsuche-*.png test-results/observer-trace-snr-*.png test-results/beacon-region-directory-*.png test-results/beacon-region-traffic-*.png test-results/beacon-advert-ranking-*.png review-images/
+          cp test-results/litescope-pfadgraph-*.png test-results/rf-status-*.png test-results/scope-selbstberichte-*.png test-results/observer-empfangsdistanzen-*.png test-results/beacon-gerichtete-pfadsuche-*.png test-results/observer-trace-snr-*.png test-results/beacon-region-directory-*.png test-results/beacon-region-traffic-*.png test-results/beacon-region-signal-*.png test-results/beacon-advert-ranking-*.png review-images/
       - name: Belegte Hop-Trace-Wiedergabe mit synthetischen Funkantworten
         run: |
           npx playwright test tests/browser.spec.ts -g 'HopRadar-Wiedergabe folgt'
