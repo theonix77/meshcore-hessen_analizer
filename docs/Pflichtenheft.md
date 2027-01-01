@@ -584,3 +584,14 @@ Direkter geschützter HTTPS-Observer-Gateway-Datenweg (ohne MQTT), unabhängiges
 [185 Chromium-Aufnahmen](images/design-20270101/README.md) aus [Designworkflow 53200476967](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476967), Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`. Synthetische Daten oder leere Ansichten; keine vollständige manuelle Einzelabnahme. Die Regionsansicht wurde zwar im Workflow getestet, aber ihr PNG-Glob fehlte bei der Archivierung; im nächsten Lauf wird dieser ausdrücklich mitgesichert.
 
 Die nächsten Codeänderungen ergänzen historische MIT-Originalvektoren und die regionale Pfadtyp-/Hashbreitenverteilung; externe Abnahmen und vollständige Funktionsparität bleiben getrennt offen.
+
+
+### 01.01.2027 – regionaler Pfad-/Verkehrsvergleich
+
+Zusätzliche historische MIT-CoreScope-Originalvektoren, ein gemeinsamer TRACE-Byteabschnittsvertrag, regionale Hashbreiten-/Pfadlängen- und Mehrbyteanteile, regionsübergreifende UTC-Zeitreihe/Heatmap, begrenzte Regionalvergleiche und CSV sowie mobile TRACE-Karten vollständig technisch geprüft.
+
+[R1-Verifikation 53202019249](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019249), Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`: 478/478 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore erfolgreich.
+
+[193 Chromium-Aufnahmen](images/design-20270101-traffic/README.md) aus [Designworkflow 53202019266](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019266), exakt Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Serverweite ADVERT-Rangliste mit Region und getrennten Routingarten wird im nächsten Codeprüflauf nachgewiesen. Keine vollständige Gesamtparitäts- oder externe Abnahme.

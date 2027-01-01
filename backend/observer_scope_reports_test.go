@@ -18,6 +18,7 @@ func TestScopeReportExplicitSelfAndAuthorization(t *testing.T){
  p,s,n,e:=splitObserverFiltersAll("meshcore/+/+/packets;meshcore/+/+/neighbors;meshcore/+/+/status");if e!=nil||p!="meshcore/+/+/packets"||s!="meshcore/+/+/status"||n!=filter{t.Fatalf("filters %s %s %s %v",p,s,n,e)}
  row,e:=parseScopeReport(topic,scopeBody(now,id,"*, #HE, he, be-van"),id,filter,"broker",now,false)
  if e!=nil||!row.Wildcard||!row.NameCasePreserved||strings.Join(row.Names,",")!="HE,be-van,he"||row.RepeaterID==id{t.Fatalf("row %#v %v",row,e)}
+ prefixed,e:=parseScopeReport(topic,scopeBody(now,id,"#*, #HE"),id,filter,"broker",now,false);if e!=nil||!prefixed.Wildcard||strings.Join(prefixed.Names,",")!="HE"{t.Fatalf("prefixed wildcard rejected: %#v %v",prefixed,e)}
  encoded,_:=json.Marshal(row);if strings.Contains(string(encoded),"secret-neighbor"){t.Fatal("third-party neighbor retained")}
  for _,bad:=range []struct{body []byte;allow string;retained bool}{
   {scopeBody(now,id,"*"),id,true},{scopeBody(now.Add(-3*time.Minute),id,"*"),id,false},
@@ -35,7 +36,7 @@ func TestScopeReportEncryptedAndExactRepeater(t *testing.T){
  t.Cleanup(func(){_,_=db.db.Exec("DELETE FROM observer_evidence_catalog WHERE kind=?",scopeReportKind);_,_=db.db.Exec("DELETE FROM observer_observations WHERE packet_fingerprint=?",fp[:]);_,_=db.db.Exec("UPDATE integration_settings SET mqtt_enabled=FALSE,observer_enabled=FALSE WHERE id=1")})
  broker:="mqtts://broker.example.invalid:8883";_,e:=db.db.Exec(`INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at) VALUES(1,TRUE,TRUE,?,?,?,?,?,'','',UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE mqtt_enabled=TRUE,observer_enabled=TRUE,broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter)`,broker,"scope-report-test",id,"meshcore/+/+/packets;meshcore/+/+/neighbors","")
  if e!=nil{t.Fatal(e)}
- m:=newIntegrationManager(db.db);ctx:=context.Background();now:=time.Now().UTC().Truncate(time.Second);body:=scopeBody(now,id,"#he,*");topic:="meshcore/HE/"+id+"/neighbors"
+ m:=newIntegrationManager(db.db);ctx:=context.Background();now:=time.Now().UTC().Truncate(time.Second);body:=scopeBody(now,id,"#he,#*");topic:="meshcore/HE/"+id+"/neighbors"
  if e=m.ingestScopeReport(ctx,topic,body,brokerSourceID(broker),false);e==nil{t.Fatal("unverified repeater accepted")}
  _,e=db.db.Exec(`INSERT INTO observer_observations(observer_id,region_code,topic,received_at,packet_fingerprint,packet_type,raw_bytes,advert_node_hash,advert_verified,advert_role) VALUES('scope-report-fixture','HE','internal',?,?,4,101,?,TRUE,2)`,now.Add(-time.Minute),fp[:],hash)
  if e!=nil{t.Fatal(e)}

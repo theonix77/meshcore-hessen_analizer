@@ -907,3 +907,47 @@ test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbele
  await root.getByRole("button",{name:"Alle Empfangsregionen"}).click();
  await expect(root.getByRole("table",{name:"Empfangsregionen",exact:true})).toContainText("RP");
 });
+
+test("Beacon ADVERT-Rangliste sortiert serverseitig getrennte Empfangsarten",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const id="ab"+"10".repeat(31),other="ab"+"21".repeat(31);
+ await page.route("**/api/admin/observer/scope-reports?*",route=>{
+  const q=new URL(route.request().url()).searchParams;expect(q.get("repeater_id")).toBe(other);
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"authorized_mqtt_self_scope_reports",enabled:true,rows:[{repeater_id:other,region:"HE",broker_source:"broker-test",reported_at:new Date().toISOString(),reported_scope_names:["HE"],name_case_preserved:true,reported_wildcard:true}]})});
+ });
+ await page.route("**/api/admin/observer/advertisers?*",route=>{
+  const q=new URL(route.request().url()).searchParams;const sort=q.get("sort"),region=q.get("region");expect(q.get("hours")).toBe("24");
+  const a={id,name:"Signierter Repeater A",role:2,flood:12,direct:1,observers:2,regions:1};
+  const b={id:other,name:"Signierter Repeater B",role:2,flood:2,direct:15,observers:2,regions:2};
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,sort,...(region!==null?{region}:{}),since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",rows:region==="HE"?[a]:sort==="flood"?[a,b]:[b,a],truncated:false})});
+ });
+ await loginAsSyntheticAdmin(page);
+ const explorer=page.getByRole("region",{name:"Zentraler Node- und Routing-Explorer"});
+ const root=explorer.getByRole("region",{name:"ADVERT-Rangliste",exact:true});
+ await root.getByRole("button",{name:"ADVERT-Rangliste öffnen"}).click();
+ const table=root.getByRole("table",{name:"Häufigste ADVERT-Identitäten"});
+ await expect(table.locator("tbody tr").first()).toContainText("Signierter Repeater A");
+ await root.getByRole("button",{name:"Direkt",exact:true}).click();
+ await expect(table.locator("tbody tr").first()).toContainText("Signierter Repeater B");
+ await root.getByRole("button",{name:"Gesamt",exact:true}).click();
+ await expect(table.locator("tbody tr").first()).toContainText("Signierter Repeater B");
+ await root.getByLabel("Empfangsregion (optional)").fill("HE");
+ await root.getByRole("button",{name:"Regionsfilter anwenden"}).click();
+ await expect(table.locator("tbody tr")).toHaveCount(1);
+ await root.getByRole("button",{name:"Alle Regionen",exact:true}).click();
+ await expect(table.locator("tbody tr")).toHaveCount(2);
+ await root.getByRole("button",{name:"Direkt",exact:true}).click();
+ await expect(table.locator("tbody tr").first()).toContainText("Signierter Repeater B");
+ if(info.project.name==="mobile")await expect(table.locator("tbody tr").first()).toHaveCSS("display","grid");
+ await root.screenshot({path:`test-results/beacon-advert-ranking-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/beacon-advert-ranking-${info.project.name}-dark.png`,animations:"disabled"});
+ const pending=page.waitForEvent("download");
+ await root.getByRole("button",{name:"ADVERT-Rangliste als CSV"}).click();
+ const stream=await (await pending).createReadStream();let csv="";for await(const chunk of stream)csv+=chunk.toString();
+ expect(csv).toContain(other);expect(csv).toContain('"15.00"');
+ await table.locator("tbody tr").first().getByRole("button",{name:"Node-Verlauf öffnen"}).click();
+ const detail=explorer.getByRole("region",{name:"Knotendetail "+other});await expect(detail).toBeVisible();
+ const scope=detail.getByRole("region",{name:"Scope-Deklarationen des Knotens"});
+ await scope.getByRole("button",{name:"MQTT-Scope-Deklarationen laden"}).click();await expect(scope.getByRole("table",{name:"Automatische Scope-Berichte"})).toContainText("HE");
+});

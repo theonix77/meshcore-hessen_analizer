@@ -654,3 +654,14 @@ Die drei neuen Unit-Tests prüfen exakte MariaDB-Dezimalcursor auch oberhalb der
 **Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`. [Paketworkflow 53200477039](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200477039) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200477039/artifacts/18425389284) (befristet bis 15.01.2027, 22:20 Uhr MEZ). Kein Produktivdeployment.
 
 Dieser Nachweis umfasst noch nicht die nachfolgenden zusätzlichen MIT-Originalvektoren und regionalen Pfadverteilungen; dafür ist ein erneuter Prüflauf erforderlich.
+
+
+## 01.01.2027 – MIT-Originalvektoren, regionale Pfad- und Verkehrsverteilungen
+
+[R1-Verifikation 53202019249](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019249), Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`: 478/478 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore erfolgreich.
+
+[193 Chromium-Aufnahmen](images/design-20270101-traffic/README.md) aus [Designworkflow 53202019266](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019266), exakt Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Die ADVERT-Ranglistenergänzung ist in diesem Nachweis noch nicht enthalten. Keine produktive Funk- oder Hardwareabnahme.
+
+**Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. [Paketworkflow 53202019232](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019232) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019232/artifacts/18426916765) (befristet bis 15.01.2027, 22:32 Uhr MEZ). Kein Produktivdeployment.

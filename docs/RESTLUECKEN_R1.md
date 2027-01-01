@@ -1,6 +1,6 @@
 # R1 – nachweisbar offene Funktionslücken und Abnahmegrenzen
 
-Letzter technisch geprüfter Programmstand: 01.01.2027, `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`; [Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476962). Historischer Ausgangspunkt der nachfolgenden Liste: 28.12.2026, Entwicklungsbranch `assist/observer-complete-integration-20261028`, Quellcommit `a144806f2700c4738453034febda84ace24dc8ac`. Diese Liste ist **kein** vollständiger Soll-Ist-Abschluss aller Upstreams. Sie ergänzt das [Pflichtenheft](Pflichtenheft.md), die [verbindliche Integrationsmatrix](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md) und den [Funktionsparitätsauftrag](CODEX_FUNKTIONSPARITAET_GESAMTPRUEFUNG_2026-10-31.md). Alle sechs Referenzbereiche sind in der einen Anwendung vertreten; das ist nicht dasselbe wie vollständige Funktionsparität.
+Letzter technisch geprüfter Programmstand: 01.01.2027, `128485583fe3abfa9b10ae2aa07b2e09cb29676b`; [Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019249). Historischer Ausgangspunkt der nachfolgenden Liste: 28.12.2026, Entwicklungsbranch `assist/observer-complete-integration-20261028`, Quellcommit `a144806f2700c4738453034febda84ace24dc8ac`. Diese Liste ist **kein** vollständiger Soll-Ist-Abschluss aller Upstreams. Sie ergänzt das [Pflichtenheft](Pflichtenheft.md), die [verbindliche Integrationsmatrix](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md) und den [Funktionsparitätsauftrag](CODEX_FUNKTIONSPARITAET_GESAMTPRUEFUNG_2026-10-31.md). Alle sechs Referenzbereiche sind in der einen Anwendung vertreten; das ist nicht dasselbe wie vollständige Funktionsparität.
 
 
 ## Aktualisierung am 29.12.2026
@@ -352,3 +352,23 @@ Originalabgleich: [Beacon paths.go](https://github.com/MeshCore-Beacon/beacon-se
 ### Regionsübergreifende Verkehrsauswertung (REST-08)
 
 Originalabgleich [Beacon TrafficTab.tsx](https://github.com/MeshCore-Beacon/beacon-web/blob/00cf1e057ec2af4a9838fc929ad5f598a44dd3e8/src/features/stats/TrafficTab.tsx), eigenständige Umsetzung: Gesamt-UTC-Stunden, aktive Stunden, Spitzenstunde, Regionsanteile, auswählbarer Vergleich von bis zu drei der 100 häufigsten Empfangsregionen, UTC-Tages-/Stunden-Heatmap und CSV. Gesamtwerte umfassen unabhängig davon alle Regionen im gleichen MariaDB-Transaktionssnapshot; fehlende Belege bleiben als solche kenntlich. Keine tatsächlichen Aussendezahlen, keine AGPL-Codeübernahme. Zusätzlich mobile TRACE-Detailtabelle nach visueller Prüfung von `observer-trace-snr-mobile-dark.png` in beschriftete Karten aufgelöst. Die mobile gerichtete Pfadsuche im Quellstand d5aa wurde geöffnet und ist mit dem neuen Kartenlayout lesbar. Neue Tests und Designprüfung noch auszuführen.
+
+
+### Serverweite ADVERT-Rangliste (REST-08)
+
+Originalabgleich [Beacon stats.go](https://github.com/MeshCore-Beacon/beacon-server/blob/942115117bc3a08b45f8354d7712e7a6e53ba95d/internal/api/handlers/stats.go) und [TalkersTab.tsx](https://github.com/MeshCore-Beacon/beacon-web/blob/00cf1e057ec2af4a9838fc929ad5f598a44dd3e8/src/features/stats/TalkersTab.tsx). Vorhandenes Node-Verzeichnis begrenzt auf 500 jüngste passende Identitäten; neue unabhängige, admin-geschützte Rangliste sortiert die gesamten gespeicherten verifizierten ADVERT-Empfänge vor LIMIT 20 nach Flood, Direkt oder Gesamtzahl (inklusive Transportvarianten), optional nach einem Empfangsregionscode gefiltert, mit tatsächlicher Observer-/Regionsanzahl, 24-Stunden-normalisierter Empfangsrate, CSV und vorhandenem Node-Detail. Keine private Nachrichtenauswertung, kein Absendername aus Chat-Inhalten; Upstream-Top-Talkers auf entschlüsselten Nachrichten bleibt durch Betreiber-/Datenschutzvorgaben ausgeschlossen. Keine AGPL-Codeübernahme. Regressionen und Screenshotlauf ergänzt; technische Prüfung ausstehend.
+
+
+### Abgrenzung CoreScope-RX-Lückenkarte
+
+Der tatsächlich geprüfte [Originalcode rx_coverage_gaps.go](https://github.com/Kpa-clawbot/CoreScope/blob/660cbbf5ff22177dd37b81de227a04f1977655f1/cmd/server/rx_coverage_gaps.go) erfordert Bewegungs-GPS-Stichproben des verbundenen Companions (`client_rf_samples`) und georeferenzierte Companion-Empfänge im selben Zeitfenster; selbst upstream ist ein fehlender Empfang dort kein Reichweitenbeweis. Die bindende [Umsetzungsfreigabe](UMSETZUNGSFREIGABE.md) schließt RX-03 bis RX-09 und damit zusätzliche zentrale Tracking-/Abdeckungserfassungen in R1 aus. Vorhandene geschützte signaturgeprüfte Standort- und Empfangsbelege bleiben erhalten. Keine Umdeutung fehlender gespeicherter Empfänge in Coverage-Lücken und keine Sammlung von GPS-Bewegungsverläufen.
+
+
+[R1-Verifikation 53202019249](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019249), Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`: 478/478 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore erfolgreich.
+
+[193 Chromium-Aufnahmen](images/design-20270101-traffic/README.md) aus [Designworkflow 53202019266](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019266), exakt Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+
+### CoreScope-Scopes im Repeater-Detail (REST-01 / REST-08)
+
+[Original scope_config_state.go](https://github.com/Kpa-clawbot/CoreScope/blob/660cbbf5ff22177dd37b81de227a04f1977655f1/cmd/server/scope_config_state.go) unterscheidet ausdrücklich die Wildcard-Schreibweisen `*` und `#*` nicht als Regionsnamen und trennt gemeldete Deklarationen von beobachteter Weiterleitung. Korrektur des bisherigen MQTT-Parsers auf beide dokumentierten Wildcards; Node-Detail verbindet das bestehende geschützte Selbstbericht-/Exportmodul über exakt gefilterte Repeater-Pseudonyme. Keine automatische Funkabfrage, keine Auswertung fremder Nachbarreports, keine Behauptung fehlender Konfiguration aus ausbleibenden Meldungen. Test der beiden Wildcards und Browserdrilldown ergänzt; erneute technische Prüfung erforderlich.
