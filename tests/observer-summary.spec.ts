@@ -1017,8 +1017,9 @@ test("Geschützte historische Paketkarte zeigt ausschließlich frühere eindeuti
  }));
  await loginAsSyntheticAdmin(page);
  await page.getByRole("button",{name:"Observer-Empfangsvergleich für #17"}).click();
- const root=page.getByRole("region",{name:"Historische ADVERT-Kandidatenkarte"});
- await root.getByRole("button",{name:"Historische Kandidatenkarte öffnen"}).click();
+ const allCards=page.getByRole("region",{name:"Historische ADVERT-Kandidatenkarte"});
+ await allCards.getByRole("button",{name:"Historische Kandidatenkarte öffnen"}).click();
+ const root=allCards.filter({has:page.getByRole("table",{name:"Historische ADVERT-Standortbelege"})});
  await expect(root.getByRole("table",{name:"Historische ADVERT-Standortbelege"})).toContainText("Historischer Repeater");
  await expect(root).not.toContainText("Nicht darstellen");
  await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);

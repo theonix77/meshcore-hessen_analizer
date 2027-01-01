@@ -12,6 +12,7 @@ import {
   type Packet,
 } from "./protocol";
 import { openBLE, openSerial, type Transport } from "./transport";
+import {LocalLongRecording} from "./localLongRecording";
 import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
 import { planTrace } from "./routeValidation";
 import { parseDeviceInfo, traceCapabilities, type DeviceInfo } from "./deviceInfo";
@@ -94,6 +95,10 @@ export class NodeClient {
   lastDisconnectAt?: string;
   connectionError = "";
   events: LocalEvent[] = [];
+  readonly longRecording=new LocalLongRecording();
+  startLongRecording(){this.longRecording.start();this.emit()}
+  stopLongRecording(){this.longRecording.stop();this.emit()}
+  clearLongRecording(){this.longRecording.clear();this.emit()}
   tests: Test[] = [];
   onChange = () => {};
   private pending?: Pending;
@@ -128,6 +133,7 @@ export class NodeClient {
       },
       ...this.events,
     ].slice(0, 1000);
+    this.longRecording.record(this.events[0]);
     this.emit();
   }
   async connect(kind: "ble" | "serial") {

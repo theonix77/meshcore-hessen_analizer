@@ -1310,3 +1310,60 @@ test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnun
   await expect(panel.getByRole("table")).toHaveCount(0);
   expect(sent).toEqual([]);
 });
+
+test("Lokaler VCR zeichnet ausdrücklich auf und importiert mehr als 1000 Ereignisse ohne Funkaktion",async({page},info)=>{
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+ await page.addInitScript(()=>{
+  const queue:Uint8Array[]=[];let waiting:((value:{value?:Uint8Array;done:boolean})=>void)|undefined;
+  const enqueue=(payload:Uint8Array)=>{
+   const frame=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+   if(waiting){const finish=waiting;waiting=undefined;finish({value:frame,done:false})}else queue.push(frame);
+  };
+  const reader={read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{waiting=resolve}),cancel:async()=>{if(waiting){const finish=waiting;waiting=undefined;finish({done:true})}},releaseLock:()=>{}};
+  const writer={write:async(framed:Uint8Array)=>{
+   const cmd=framed.slice(3);
+   queueMicrotask(()=>{
+    if(cmd[0]===1){const self=new Uint8Array(80);self[0]=5;enqueue(self)}
+    else if(cmd[0]===22){const device=new Uint8Array(80);device[0]=13;device[1]=3;device.set(new TextEncoder().encode("v1.12.0"),60);enqueue(device)}
+    else if(cmd[0]===4){enqueue(Uint8Array.from([4]));}
+   });
+  },releaseLock:()=>{}};
+  const port={readable:{getReader:()=>reader},writable:{getWriter:()=>writer},open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}};
+  Object.defineProperty(navigator,"serial",{configurable:true,value:{requestPort:async()=>port}});
+ });
+ await page.goto("/#Paketmonitor");
+ const root=page.getByRole("region",{name:"Lokale VCR-Langzeitaufzeichnung"});
+ await expect(root.getByRole("button",{name:"Langzeitarchiv exportieren"})).toBeDisabled();
+ await root.getByRole("button",{name:"Langzeitaufzeichnung starten"}).click();
+ await page.getByRole("navigation").getByRole("link",{name:"Mein Node"}).click();
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Paketmonitor"}).click();
+ await expect(root.getByRole("status")).toContainText("Aufzeichnung läuft");
+ await expect(root.getByRole("status")).not.toContainText(/ · 0 Ereignisse/);
+ await root.getByRole("button",{name:"Langzeitaufzeichnung stoppen"}).click();
+ const pending=page.waitForEvent("download");
+ await root.getByRole("button",{name:"Langzeitarchiv exportieren"}).click();
+ const downloaded=await pending;
+ expect(downloaded.suggestedFilename()).toBe("meshcore-langzeit-vcr.json");
+ let json="";const stream=await downloaded.createReadStream();for await(const part of stream)json+=part.toString();
+ const exported=JSON.parse(json);expect(exported.version).toBe(2);expect(exported.events.length).toBeGreaterThan(0);
+ expect(json).not.toContain("Synthetischer Node");
+ const base=Date.now()-1000000;
+ const events=Array.from({length:1005},(_,i)=>({at:new Date(base+i*100).toISOString(),type:"Empfang",source:"Lokaler Companion",detail:"PRIVATE_MARKER",packet:{route:"Flood",type:5,version:1,width:1,hashes:[i===1004?"ff":"aa"],scopes:[],payloadBytes:1}}));
+ await root.getByLabel("Langzeitarchiv importieren").setInputFiles({name:"long-vcr.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:2,format:"meshcore-local-vcr",events}))});
+ const replay=root.getByRole("region",{name:"VCR-Langzeitwiedergabe"});
+ await replay.getByRole("button",{name:"Momentaufnahme übernehmen (1005)"}).click();
+ const table=replay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+ await expect(table).toContainText("aa");
+ await expect(replay).toContainText("1005 Ereignisse");
+ await replay.getByLabel("Zeitposition").focus();
+ await replay.getByLabel("Zeitposition").press("End");
+ await expect(table).toContainText("ff");
+ await expect(table).not.toContainText("PRIVATE_MARKER");
+ await root.screenshot({path:`test-results/local-long-vcr-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/local-long-vcr-${info.project.name}-dark.png`,animations:"disabled"});
+ expect(posts).toEqual([]);
+});

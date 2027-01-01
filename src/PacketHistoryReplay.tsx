@@ -67,9 +67,9 @@ export function appendPausedObserverEntry(buffer:PausedObserverReplay,entry:Repl
   const entries=[...buffer.entries,entry];
   return {entries:entries.slice(-LIMIT),truncated:buffer.truncated||entries.length>LIMIT};
 }
-export function groupReplayEntries(entries:readonly ReplayEntry[]):ReplayGroup[] {
+export function groupReplayEntries(entries:readonly ReplayEntry[],limit=LIMIT):ReplayGroup[] {
   const groups:ReplayGroup[]=[];
-  for(const entry of entries.slice(0,LIMIT).filter(e=>Number.isFinite(e.time)).sort((a,b)=>a.time-b.time)){
+  for(const entry of entries.slice(0,Math.min(20000,Math.max(1,limit))).filter(e=>Number.isFinite(e.time)).sort((a,b)=>a.time-b.time)){
     const last=groups[groups.length-1];
     if(last?.time===entry.time)last.entries.push(entry);
     else groups.push({time:entry.time,entries:[entry]});
@@ -99,14 +99,15 @@ export function absoluteReplayWindow(from:string,to:string,now=Date.now()):Repla
   return {history_from:new Date(start).toISOString(),history_to:new Date(end).toISOString()};
 }
 
-export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onOpenReceipt,onOpenLocal,canOpenLocal}:{
-  scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];onOpenReceipt?:(id:string)=>void;
+export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onOpenReceipt,onOpenLocal,canOpenLocal,titleOverride,entryLimit=LIMIT}:{
+  scope:"lokal"|"observer";count:number;capture:()=>ReplayEntry[];titleOverride?:string;entryLimit?:number;onOpenReceipt?:(id:string)=>void;
   onOpenLocal?:(key:string)=>void;canOpenLocal?:(key:string)=>boolean;
   catchup?:{entries:readonly ReplayEntry[];notice:string};
   loadHistory?:(signal:AbortSignal,window?:ReplayTimeWindow)=>Promise<{entries:ReplayEntry[];limited:boolean;skipped:number}>;
 }) {
   const [groups,setGroups]=useState<ReplayGroup[]>([]);
   const [elapsed,setElapsed]=useState(0);
+  const [detailPage,setDetailPage]=useState(0);
   const [speed,setSpeed]=useState(1);
   const [playing,setPlaying]=useState(false);
   const [attempted,setAttempted]=useState(false);
@@ -135,6 +136,8 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
   const duration=groups.length?groups[groups.length-1].time-groups[0].time:0;
   const index=replayGroupIndex(groups,elapsed);
   const group=groups[index];
+  const pageSize=100,visibleDetailPage=Math.min(detailPage,Math.max(0,Math.ceil((group?.entries.length??0)/pageSize)-1));
+  useEffect(()=>setDetailPage(0),[index]);
   const total=groups.reduce((n,g)=>n+g.entries.length,0);
   const reached=groups.slice(0,index+1).reduce((n,g)=>n+g.entries.length,0);
   useEffect(()=>{
@@ -149,17 +152,17 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
   useEffect(()=>{if(playing&&elapsed>=duration)setPlaying(false);},[elapsed,duration,playing]);
   function snapshot(entries:readonly ReplayEntry[]){
     setPlaying(false);setElapsed(0);setAttempted(true);
-    setGroups(groupReplayEntries(entries));
+    setGroups(groupReplayEntries(entries,entryLimit));
   }
   function seek(target:number){
     setPlaying(false);setElapsed(Math.min(duration,Math.max(0,target)));
   }
-  const title=scope==="lokal"?"Lokale historische Paketwiedergabe":"Interne historische Observer-Wiedergabe";
+  const title=titleOverride??(scope==="lokal"?"Lokale historische Paketwiedergabe":"Interne historische Observer-Wiedergabe");
   return <section className="packet-history-replay" aria-label={title}>
     <h3>{title}</h3>
-    <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal 1.000). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
+    <p className="caption">Momentaufnahme der bereits geladenen technischen Metadaten (maximal {entryLimit.toLocaleString("de-DE")}). Keine neue Erfassung, keine Funkübertragung und keine Rekonstruktion unbelegter Funkstrecken.</p>
     <div className="actions">
-      <button type="button" disabled={!count} onClick={()=>{cancelHistory();setHistoryMessage("");snapshot(capture());}}>Momentaufnahme übernehmen ({Math.min(count,LIMIT)})</button>
+      <button type="button" disabled={!count} onClick={()=>{cancelHistory();setHistoryMessage("");snapshot(capture());}}>Momentaufnahme übernehmen ({Math.min(count,entryLimit)})</button>
       {catchup&&<button type="button" disabled={!catchup.entries.length} onClick={()=>{cancelHistory();setHistoryMessage("");snapshot(catchup.entries);}}>Pausen-Ereignisse übernehmen ({catchup.entries.length})</button>}
       {loadHistory&&<button type="button" disabled={loadingHistory} onClick={()=>void retrieveHistory()}>Gefilterte Serverhistorie laden (bis 1.000)</button>}
       {loadingHistory&&<button type="button" onClick={()=>{cancelHistory();setHistoryMessage("Historienabruf abgebrochen.");}}>Historienabruf abbrechen</button>}
@@ -194,7 +197,7 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
       <p>{displayTime(groups[0].time+elapsed)} · {reached} von {total} {total===1?"Ereignis":"Ereignissen"} erreicht · Zeitpunkt {index+1} von {groups.length}</p>
       <div className="table-wrap"><table role="table" aria-label="Ereignisse am ausgewählten Wiedergabezeitpunkt">
         <thead><tr><th>Zeit / Zeitbasis</th><th>Herkunft</th><th>Ereignis</th><th>Gespeicherte Pfad-/Ziel-Hashes</th><th>Signal</th>{(onOpenReceipt||onOpenLocal)&&<th>Beleg</th>}</tr></thead>
-        <tbody>{group.entries.map((entry,i)=><tr key={i}>
+        <tbody>{group.entries.slice(visibleDetailPage*pageSize,(visibleDetailPage+1)*pageSize).map((entry,i)=><tr key={i}>
           <td data-label="Zeit / Zeitbasis"><div>{displayTime(entry.time)}<br/><small>{entry.timeBasis}</small></div></td>
           <td data-label="Herkunft"><div>{entry.origin}</div></td><td data-label="Ereignis"><div>{entry.kind}{entry.route?" · "+entry.route:""}</div></td>
           <td data-label="Pfad-Hashes"><div>{entry.hashes?.length?<code>{entry.hashes.join(" → ")}</code>:"—"}</div></td>
@@ -203,6 +206,7 @@ export function PacketHistoryReplay({scope,count,capture,catchup,loadHistory,onO
           {onOpenLocal&&<td data-label="Beleg"><div>{entry.localKey&&canOpenLocal?.(entry.localKey)?<button type="button" onClick={()=>{setPlaying(false);onOpenLocal(entry.localKey!);}}>Paketdetails öffnen</button>:<small>Nicht im aktuellen Filter/Puffer</small>}</div></td>}
         </tr>)}</tbody>
       </table></div>
+      {group.entries.length>pageSize&&<div className="actions"><button type="button" disabled={visibleDetailPage===0} onClick={()=>setDetailPage(n=>Math.max(0,n-1))}>Vorherige Ereignisse</button><span>Seite {visibleDetailPage+1} von {Math.ceil(group.entries.length/pageSize)}</span><button type="button" disabled={(visibleDetailPage+1)*pageSize>=group.entries.length} onClick={()=>setDetailPage(n=>n+1)}>Weitere Ereignisse</button></div>}
     </>}
   </section>;
 }

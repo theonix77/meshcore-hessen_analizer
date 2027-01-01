@@ -27,6 +27,7 @@ import { Activity } from "./Activity";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { DemoPanel } from "./DemoPanel";
 import { MonitorPanel } from "./MonitorPanel";
+import {LocalLongRecordingPanel} from "./LocalLongRecordingPanel";
 import { LocalRxRadar } from "./LocalRxRadar";
 import { LocalSearch } from "./LocalSearch";
 import type { LocalSearchTarget } from "./localSearch";
@@ -777,7 +778,7 @@ function App() {
           if(station) choose(station);
         }}/>}
         {page === "Paketmonitor" && (
-          <><ConnectionStatus node={node} /><MonitorPanel key={searchSelection?.kind==="event"?JSON.stringify(searchSelection):"monitor"} focus={searchSelection?.kind==="event"?searchSelection:undefined} events={node.events} onImport={async (file) => {
+          <><ConnectionStatus node={node} /><LocalLongRecordingPanel node={node}/><MonitorPanel key={searchSelection?.kind==="event"?JSON.stringify(searchSelection):"monitor"} focus={searchSelection?.kind==="event"?searchSelection:undefined} events={node.events} onImport={async (file) => {
             if(file.size>2_000_000) throw Error("Datei zu groß (maximal 2 MB).");
             const imported=importRecording(await file.text());
             node.events=[...imported,...node.events].slice(0,1000);
