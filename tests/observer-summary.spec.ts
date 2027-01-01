@@ -967,3 +967,41 @@ test("Beacon ADVERT-Rangliste sortiert serverseitig getrennte Empfangsarten",asy
  const scope=detail.getByRole("region",{name:"Scope-Deklarationen des Knotens"});
  await scope.getByRole("button",{name:"MQTT-Scope-Deklarationen laden"}).click();await expect(scope.getByRole("table",{name:"Automatische Scope-Berichte"})).toContainText("HE");
 });
+
+test("liteScope Kartenrollen und Präfixbreiten gruppieren nur belegte ADVERT-Standorte",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const id="ab"+"10".repeat(31),other="ab"+"21".repeat(31);
+ await page.route("**/api/admin/observer/network?*",route=>route.fulfill({
+  contentType:"application/json",body:JSON.stringify({source:"authorized_observer_public_metadata",window_hours:24,nodes:[
+   {id,prefix:"ab10",name:"Signierter Repeater A",role:2,latitude:50.6,longitude:8.7,observations:2,observers:2,last_seen:"2026-10-29T15:00:00Z"},
+   {id:other,prefix:"ab",name:"Signierter Chat B",role:1,latitude:50.6,longitude:8.7,observations:1,observers:1,last_seen:"2026-10-29T15:01:00Z"},
+   {id:"c".repeat(64),prefix:"cd1234",name:"Sensor C ohne Koordinate",role:4,observations:1,observers:1,last_seen:"2026-10-29T15:02:00Z"},
+  ],edges:[],routes:[],collisions:[],truncated:false,status:{observations:4,observers:2,broker_sources:1,recent_observers_5m:2,recent_advert_nodes_30m:3,evidence:"Signaturgeprüfte ADVERT-Beobachtungen"}}),
+ }));
+ await loginAsSyntheticAdmin(page);
+ const root=page.getByRole("region",{name:"Karte verifizierter öffentlicher ADVERT-Standorte"});
+ await expect(root.getByRole("status")).toContainText("2 von 2");
+ await expect(root.locator(".observer-map-cluster")).toHaveCount(1);
+ await root.locator(".observer-map-cluster").click();
+ await expect(root.locator(".observer-map-members")).toContainText("1 Repeater · 1 Chat");
+ await expect(root.locator(".observer-map-members")).not.toContainText("Sensor C");
+ await root.screenshot({path:`test-results/litescope-observer-map-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/litescope-observer-map-${info.project.name}-dark.png`,animations:"disabled"});
+ await root.getByRole("button",{name:"Signierter Repeater A · Repeater · AB10"}).click();
+ const detail=page.getByRole("region",{name:`Knotendetail ${id}`});
+ await expect(detail).toBeVisible();
+ await root.getByLabel("Karten-Präfixbreite").selectOption("1");
+ await expect(root.getByRole("status")).toContainText("1 von 2");
+ await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);
+ await root.getByLabel("Kartenrolle").selectOption("2");
+ await expect(root.getByRole("status")).toContainText("0 von 2");
+ await detail.getByRole("button",{name:"Auf Karte zeigen"}).click();
+ await expect(root.getByLabel("Kartenrolle")).toHaveValue("");
+ await expect(root.getByLabel("Karten-Präfixbreite")).toHaveValue("");
+ await expect(root.getByRole("status")).toContainText("2 von 2");
+ await root.getByLabel("Öffentlicher Kartenpräfix").fill("AB10");
+ await expect(root.getByRole("status")).toContainText("1 von 2");
+ await expect(root.locator(".observer-map-point-icon")).toHaveCount(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

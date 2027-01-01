@@ -254,7 +254,7 @@ func packetHeaderMetadata(raw []byte) (packetMetadata, bool) {
 		signed := make([]byte, 0, 37+len(payload)-100)
 		signed = append(signed, payload[:36]...)
 		signed = append(signed, payload[100:]...)
-		if !ed25519.Verify(ed25519.PublicKey(payload[:32]), signed, payload[36:100]) {
+		if !validAdvertPublicKey(payload[:32]) || !ed25519.Verify(ed25519.PublicKey(payload[:32]), signed, payload[36:100]) {
 			return packetMetadata{}, false
 		}
 		verified := true

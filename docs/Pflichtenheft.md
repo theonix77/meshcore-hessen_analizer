@@ -617,3 +617,5 @@ Globale und einzelne regionale RSSI-/SNR-Verteilungen, echte Stundenstichproben/
 [201 Chromium-Aufnahmen](images/design-20270101-signals/README.md) aus [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
 
 Observer-Rangliste über alle Regionen und weitere historische MIT-ADVERT-Decoder-Testvektoren werden im folgenden Stand geprüft; vollständige Gesamtparität und externe Abnahme nicht behauptet.
+
+**Fortsetzung 01.01.2027 – liteScope Kartenbedienung:** Die geschützte ADVERT-Karte nutzt Rollenfarben, gruppiert nahe dargestellte Punkte dynamisch nach Zoomstufe, zeigt tatsächliche Mitglieder mit öffentlichem Schlüsselpräfix, ermöglicht rollen-/präfixbezogene Filterung und verknüpft bestehende Knotendetails in beide Richtungen. Keine abgeleiteten Standorte, keine erfundene Hashbreite, keine unaufgeforderten externen Kacheln. Originalvergleich und Tests im [Upstream-Inventar](UPSTREAM_VOLLINVENTAR_2026-10-30.md); neuer Prüflauf noch erforderlich.
