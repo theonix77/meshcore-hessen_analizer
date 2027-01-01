@@ -826,6 +826,7 @@ test("Beacon gerichtete Pfadsuche zeigt tatsächliche Empfangsregionen und öffn
  await expect(table).toContainText("HE: 2 · RP: 1");
  await expect(root).toContainText("nicht die tatsächliche geografische Route");
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(info.project.name.includes("mobile"))await expect(table.locator("tbody tr").first()).toHaveCSS("display","grid");
  await root.screenshot({path:`test-results/beacon-gerichtete-pfadsuche-${info.project.name}-light.png`,animations:"disabled"});
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await root.screenshot({path:`test-results/beacon-gerichtete-pfadsuche-${info.project.name}-dark.png`,animations:"disabled"});

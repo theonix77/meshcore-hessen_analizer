@@ -2,6 +2,7 @@ import{useEffect,useRef,useState,type FormEvent}from "react";
 import{adminApi}from "./adminApi";
 import{csvField}from "./storage";
 import{compareDecimalReceiptIds}from "./decimalReceiptId";
+import "./ObserverRouteSearch.css";
 
 type RegionCount={region:string;receipts:number};
 type Span={path:string[];receipts:number;regions:RegionCount[];latest_receipt:string;last_seen:string};
@@ -72,7 +73,7 @@ export function ObserverRouteSearch({hours,onOpenObservation}:{hours:number;onOp
    <label>Start-Pfadhash<input required maxLength={6} value={from} onChange={e=>setFrom(e.target.value)}/></label>
    <label>Ziel-Pfadhash<input required maxLength={6} value={to} onChange={e=>setTo(e.target.value)}/></label>
    <label>Empfangsregionen (optional, kommagetrennt)<input maxLength={329} value={regions} onChange={e=>setRegions(e.target.value)}/></label>
-   <label><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/> Nur in mindestens zwei Empfangsregionen belegte Abschnitte</label>
+   <label className="route-search-checkbox"><input type="checkbox" checked={shared} onChange={e=>setShared(e.target.checked)}/> Nur in mindestens zwei Empfangsregionen belegte Abschnitte</label>
    <button type="submit" className="primary" disabled={busy}>Pfadabschnitte suchen</button>
   </form>
   {notice&&<p role="status">{notice}</p>}
@@ -83,8 +84,8 @@ export function ObserverRouteSearch({hours,onOpenObservation}:{hours:number;onOp
    {result.result_limit_reached&&<p role="status">Mehr als 100 Pfadgruppen: nur die ersten 100 nach Länge und Belegzahl angezeigt.</p>}
    {result.invalid_candidates>0&&<p>{result.invalid_candidates} unbrauchbare gespeicherte Kandidaten wurden nicht ausgewertet.</p>}
    <button type="button" disabled={!result.spans.length} onClick={save}>Pfadabschnitte als CSV exportieren</button>
-   <div className="table-wrap"><table aria-label="Beobachtete gerichtete Pfadabschnitte"><thead><tr><th>Hashabschnitt</th><th>Empfangsregionen / Belege</th><th>Empfangsbelege gesamt</th><th>Neuester Empfang</th></tr></thead><tbody>
-    {result.spans.map(x=><tr key={x.path.join(">")}><td><code>{x.path.join(" → ")}</code></td><td>{x.regions.map(r=>(r.region||"Region unbekannt")+": "+r.receipts).join(" · ")}</td><td>{x.receipts}</td><td>{new Date(x.last_seen).toLocaleString("de-DE")}{onOpenObservation&&<><br/><button type="button" aria-label={"Pfadbeleg #"+x.latest_receipt+" öffnen"} onClick={()=>onOpenObservation(x.latest_receipt)}>Empfang öffnen</button></>}</td></tr>)}
+   <div className="table-wrap route-search-results"><table role="table" aria-label="Beobachtete gerichtete Pfadabschnitte"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Hashabschnitt</th><th role="columnheader" scope="col">Empfangsregionen / Belege</th><th role="columnheader" scope="col">Empfangsbelege gesamt</th><th role="columnheader" scope="col">Neuester Empfang</th></tr></thead><tbody role="rowgroup">
+    {result.spans.map(x=><tr role="row" key={x.path.join(">")}><td role="cell" data-label="Hashabschnitt"><code>{x.path.join(" → ")}</code></td><td role="cell" data-label="Empfangsregionen / Belege">{x.regions.map(r=>(r.region||"Region unbekannt")+": "+r.receipts).join(" · ")}</td><td role="cell" data-label="Empfangsbelege gesamt">{x.receipts}</td><td role="cell" data-label="Neuester Empfang">{new Date(x.last_seen).toLocaleString("de-DE")}{onOpenObservation&&<><br/><button type="button" aria-label={"Pfadbeleg #"+x.latest_receipt+" öffnen"} onClick={()=>onOpenObservation(x.latest_receipt)}>Empfang öffnen</button></>}</td></tr>)}
    </tbody></table></div>
   </>}
  </section>;
