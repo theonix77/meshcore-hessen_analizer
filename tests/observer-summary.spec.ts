@@ -861,3 +861,35 @@ test("Geschützte TRACE-SNR trennt Zielroute und Observer-Signal",async({page},i
  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
  await detail.screenshot({path:`test-results/observer-trace-snr-${info.project.name}-dark.png`,animations:"disabled"});
 });
+
+test("Beacon Empfangsregionsverzeichnis bietet unabhängige regionale Detailbelege",async({page},info)=>{
+ await mockObserverAdmin(page);
+ const node="ab"+"10".repeat(31);
+ const base={receipts:2,observers:2,verified_nodes:1,first_seen:"2026-10-28T10:00:00Z",last_seen:"2026-10-28T11:30:00Z",receipt_id:"17",average_rssi:-90,average_snr:4};
+ await page.route("**/api/admin/observer/region-directory?*",route=>{
+  const q=new URL(route.request().url()).searchParams;
+  const region=q.get("region");expect(q.get("hours")).toBe("24");
+  return route.fulfill({contentType:"application/json",body:JSON.stringify({source:"admin_observer_metadata",hours:24,since:"2026-10-28T00:00:00Z",until:"2026-10-29T00:00:00Z",...(region!==null?{region}:{}),regions:[{...base,key:"HE"},...(region===null?[{...base,key:"RP"}]:[])],observers:region===null?[]:[{...base,key:"HE-A",observers:1}],nodes:region===null?[]:[{...base,key:node}],regions_truncated:false,observers_truncated:false,nodes_truncated:false})});
+ });
+ await loginAsSyntheticAdmin(page);
+ await page.getByRole("button",{name:"Empfangsregionsverzeichnis öffnen"}).click();
+ const root=page.getByRole("region",{name:"Empfangsregionsverzeichnis",exact:true});
+ await expect(root.getByRole("table",{name:"Empfangsregionen",exact:true})).toContainText("RP");
+ await root.getByRole("button",{name:"Region HE öffnen"}).click();
+ await expect(root.getByRole("table",{name:"Observer dieser Empfangsregion"})).toContainText("HE-A");
+ await expect(root.getByRole("table",{name:"Signaturgeprüfte Nodes dieser Empfangsregion"})).toContainText(node);
+ if(info.project.name==="mobile")await expect(root.getByRole("table",{name:"Ausgewählte Empfangsregion"}).locator("tbody tr").first()).toHaveCSS("display","grid");
+ await root.screenshot({path:`test-results/beacon-region-directory-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/beacon-region-directory-${info.project.name}-dark.png`,animations:"disabled"});
+ const pending=page.waitForEvent("download");
+ await root.getByRole("button",{name:"Regionsauswertung als CSV"}).click();
+ const stream=await (await pending).createReadStream();let csv="";for await(const chunk of stream)csv+=chunk.toString();
+ expect(csv).toContain(node);expect(csv).toContain('"17"');
+ await root.getByRole("button",{name:"Observer HE-A öffnen"}).click();
+ await expect(root.getByRole("region",{name:"Observer-Detail HE-A"})).toBeVisible();
+ await root.getByRole("button",{name:"Node-Detail öffnen",exact:true}).click();
+ await expect(root.getByRole("region",{name:"Knotendetail "+node})).toBeVisible();
+ await root.getByRole("button",{name:"Alle Empfangsregionen"}).click();
+ await expect(root.getByRole("table",{name:"Empfangsregionen",exact:true})).toContainText("RP");
+});

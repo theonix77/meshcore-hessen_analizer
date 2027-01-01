@@ -9,6 +9,7 @@ import {ObserverTraceDetail} from "./ObserverTraceDetail";
 import "./ObserverSummary.css";
 import {ObserverRfFleet} from "./ObserverRfFleet";
 import {ObserverScopeAudit} from "./ObserverScopeAudit";
+import {ObserverRegionDirectory} from "./ObserverRegionDirectory";
 
 type ObserverNode = {
   observer_id:string;region:string;count:number;last_seen:string;
@@ -58,6 +59,7 @@ export function ObserverSummary({onOpenObservation,initialRfAndScope=false}:{onO
   const [pathWidthFilter,setPathWidthFilter]=useState("");
   const [rfOpen,setRfOpen]=useState(initialRfAndScope);
   const [scopeAuditOpen,setScopeAuditOpen]=useState(initialRfAndScope);
+  const [regionDirectoryOpen,setRegionDirectoryOpen]=useState(false);
   useEffect(()=>{
     let disposed=false;
     const refresh=()=>{
@@ -175,6 +177,8 @@ export function ObserverSummary({onOpenObservation,initialRfAndScope=false}:{onO
           <small>{point.hour.slice(11,16)}</small>
         </div>):<p className="empty">Keine Empfangsdaten in diesem Zeitraum.</p>}
       </div>
+      <button type="button" aria-expanded={regionDirectoryOpen} onClick={()=>setRegionDirectoryOpen(v=>!v)}>{regionDirectoryOpen?"Empfangsregionsverzeichnis schließen":"Empfangsregionsverzeichnis öffnen"}</button>
+      {regionDirectoryOpen&&<ObserverRegionDirectory hours={hours} onOpenObservation={onOpenObservation}/>}
       <h4>Observer- und Signalübersicht</h4>
        {summary.catalog_limits?.observers&&<p role="status">Mehr als 100 Observer-/Regionsgruppen vorhanden. Tabelle und CSV enthalten nur die 100 häufigsten Gruppen; Filter ändern diesen serverseitigen Ausschnitt nicht.</p>}
       <button type="button" disabled={!shown.length} onClick={exportVisibleObservers}>Gefilterte Observer-Statistik als CSV exportieren</button>
