@@ -45,7 +45,7 @@ func requestLane(path string) int {
 	case strings.HasPrefix(path, "/api/gateway/"):
 		return 3
 	case path == "/api/admin/login" || path == "/api/admin/verify" ||
-		strings.HasPrefix(path, "/api/admin/invite") ||
+		path == "/api/admin/accounts/activate" ||
 		strings.HasPrefix(path, "/api/admin/step-up/"):
 		return 1
 	case strings.HasPrefix(path, "/api/admin/"):

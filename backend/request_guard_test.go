@@ -49,3 +49,8 @@ func TestFirstAdminCannotBeRepeated(t *testing.T) {
 	var count int
 	if err := db.db.QueryRow("SELECT COUNT(*) FROM admin_accounts WHERE email=?", "blocked-"+id+"@example.invalid").Scan(&count); err != nil || count != 0 { t.Fatal(count, err) }
 }
+
+func TestInvitationActivationUsesAuthenticationBudget(t *testing.T) {
+	if requestLane("/api/admin/accounts/activate") != requestLane("/api/admin/login") { t.Fatal("invitation activation not isolated from authenticated management") }
+	if requestLane("/api/admin/accounts/invite") == requestLane("/api/admin/login") { t.Fatal("protected invitation creation shares public authentication budget") }
+}

@@ -57,6 +57,8 @@ jobs:
           results = json.loads(path.read_text())
           for (rule, file), count in sorted(collections.Counter((r.get("RuleID"), r.get("File")) for r in results).items()):
               print("Historical finding:", rule, file, "count:", count)
+          for result in results:
+              print("Historical location:", result.get("RuleID"), result.get("Commit"), result.get("File"), result.get("StartLine"))
           print("Historical findings requiring inventory:", len(results))
           path.unlink()
           PY
