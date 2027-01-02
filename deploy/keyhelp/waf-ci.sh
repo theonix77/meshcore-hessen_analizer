@@ -23,7 +23,7 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=do_PUT=do_PATCH=handle_request
 HTTPServer(("0.0.0.0",8000),Handler).serve_forever()
 ' >/dev/null
-image="owasp/modsecurity-crs:apache"
+image="owasp/modsecurity-crs@sha256:4f88b8c5c7e79c1d8374beb3bcc8f0fe35dbf6668fa2444ccc4585bf4c30484d"
 docker pull "$image"
 docker image inspect "$image" --format='WAF_IMAGE {{index .RepoDigests 0}}'
 docker run -d --name "$waf" --network "$network" -p 127.0.0.1:18084:8080 \

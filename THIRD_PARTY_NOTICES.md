@@ -672,3 +672,7 @@ Die Typbeschreibung und zwei Last-Testwerte (Typ 122) aus `smlng/pycayennelpp@28
 ## Mesh Health Check v1.4.2 – geografische Gebietshierarchie
 
 `src/mhcGeographicRegions.ts` adaptiert die MIT-lizenzierten Regionserkennungsfunktionen aus [server.js](https://github.com/yellowcooln/meshcore-health-check/blob/98de59f816d95b1f3385ce6b8f15dd8f9e0dabcf/server.js), Copyright (c) 2026 yellowcooln and contributors, mit expliziter Grenz-/Mehrdeutigkeitsprüfung. Der Lizenztext liegt in `third_party/mesh-health-check/LICENSE.md`. `src/data/mhc-de-bundeslaender.json` ist der unveränderte historische [de-bundeslaender.geojson-Datensatz](https://github.com/yellowcooln/meshcore-health-check/blob/98de59f816d95b1f3385ce6b8f15dd8f9e0dabcf/regions/de-bundeslaender.geojson); laut [Upstream-Quellenverzeichnis](https://github.com/yellowcooln/meshcore-health-check/blob/98de59f816d95b1f3385ce6b8f15dd8f9e0dabcf/regions/README.md) Natural Earth 1:10m Admin-1, Public Domain, vereinfacht um ca. 0,05°. Kein aktueller GPL-Code oder Fremdfrontend übernommen. Keine neue Laufzeitabhängigkeit.
+
+## go-webauthn v0.18.2
+
+Passkey-Registrierung und -Authentifizierung: [Go-WebAuthn v0.18.2](https://github.com/go-webauthn/webauthn/tree/v0.18.2), BSD-3-Clause. [Original-Lizenztext](docs/licenses/go-webauthn-BSD-3-Clause.txt). Die WebAuthn-Bibliothek ist als versionierte Go-Abhängigkeit eingebunden; keine proprietären Authenticator-Implementierungen werden mitgeliefert.

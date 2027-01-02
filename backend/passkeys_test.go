@@ -87,6 +87,15 @@ func TestPasskeyEnrolmentLoginReplayAndRecovery(t *testing.T){
  pkRead(t,passkeyCall(s,"POST","/api/admin/passkeys/login",wrong,nil,""),401)
  goodAfterFailure:=map[string]any{"ceremony":proof.Ceremony,"response":key.assertion(t,proof.Options.PublicKey.Challenge,s.origin,"analyzer.example.com",0x05,1)}
  pkRead(t,passkeyCall(s,"POST","/api/admin/passkeys/login",goodAfterFailure,nil,""),401)
+ // A different signing key with the legitimate credential ID is not a valid assertion.
+ w,proof=login()
+ other:=newVirtualPasskey(t);other.id=key.id
+ forged:=map[string]any{"ceremony":proof.Ceremony,"response":other.assertion(t,proof.Options.PublicKey.Challenge,s.origin,"analyzer.example.com",0x05,1)}
+ pkRead(t,passkeyCall(s,"POST","/api/admin/passkeys/login",forged,nil,""),401)
+ // The valid signature cannot authenticate a different RP/Origin.
+ w,proof=login()
+ wrongRP:=map[string]any{"ceremony":proof.Ceremony,"response":key.assertion(t,proof.Options.PublicKey.Challenge,"https://other.example.com","other.example.com",0x05,1)}
+ pkRead(t,passkeyCall(s,"POST","/api/admin/passkeys/login",wrongRP,nil,""),401)
  w,proof=login()
  valid:=map[string]any{"ceremony":proof.Ceremony,"response":key.assertion(t,proof.Options.PublicKey.Challenge,s.origin,"analyzer.example.com",0x05,1)}
  w=passkeyCall(s,"POST","/api/admin/passkeys/login",valid,nil,"")
