@@ -50,14 +50,15 @@ it("weist gefälschte Versions- und Zeitmetadaten beim Import zurück",()=>{
 
 
 it("RX-06: alle Testhistorien-Exportformate unterdrücken Freitext und unbekannte Antwortfelder",()=>{
- const secret="PRIVATE_MSG_KEY_99";
+ // Synthetic privacy-test marker, never a usable key.
+  const privacyMarker="PRIVATE_MSG_KEY_99";
  const record={
   id:"9",at:"2026-10-21T08:00:00Z",route:["aa".repeat(32)],
   status:"Antwort empfangen",firmware:"v1.14.2",
-  detail:secret,source:"Lokaler Companion",uncertainty:secret,
+  detail:privacyMarker,source:"Lokaler Companion",uncertainty:privacyMarker,
   provenance:"local" as const,timeBasis:"browser-send" as const,
   reply:{tag:9,auth:0,flags:0,hashes:["aa"],snrs:[-8],lastSnr:-4,
-    privateKey:secret,payload:secret}
+    privateKey:privacyMarker,payload:privacyMarker}
  };
  const archive=exportTests([record]);
  expect(archive.tests[0].id).toBe("9");

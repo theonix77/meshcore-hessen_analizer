@@ -118,7 +118,8 @@ test("Admin: unvollständige Health-API-Antwort zerstört nicht den geschützten
 
 
 test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer Stop",async({page},info)=>{
- const secret="0123456789abcdef".repeat(4);
+ // Deterministic isolated browser fixture, never used on air.
+  const mockChannel="0123456789abcdef".repeat(4);
  let started=false;
  let stopped=false;
  let startCalls=0, stepUpCalls=0;
@@ -152,7 +153,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
   else if(path.endsWith("/observer/mhc-sessions")){
    if(req.method()==="POST"){
     const body=req.postDataJSON();
-    expect(body.channel_secret).toBe(secret);
+    expect(body.channel_secret).toBe(mockChannel);
     expect(body.confirm_authorized).toBe(true);
     expect(body.expected_observers).toEqual(startCalls===0?["HE-A","HE-B"]:["HE-B"]);
     expect(body.public_scope_names).toEqual(startCalls===0?["#Fictional-Cloud","#fictional-cloud"]:[]);
@@ -262,7 +263,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await widget.getByRole("button",{name:"Geografische Auswahl schließen"}).click();
  await captureAnalystPanel(page,widget,info,"mhc-zielkatalog");
  await widget.getByRole("button",{name:"Diese 2 ausgewählten Observer als Zielgruppe übernehmen"}).click();
- await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);
+ await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(mockChannel);
  await expect(widget.getByLabel("Ziel-Observer (kommagetrennt)")).toHaveValue("HE-A,HE-B");
  await widget.getByLabel("Öffentliche MeshCore-Regionsnamen (optional, kommagetrennt)").fill("#Fictional-Cloud, #fictional-cloud");
  expect(startCalls).toBe(0);
@@ -287,7 +288,7 @@ test("Autorisierter MHC: Passwort + Mail-OTP, einmaliger Testkanal und sicherer 
  await widget.getByRole("button",{name:"Bestätigungscode anfordern"}).click();
  await widget.getByLabel("MHC-E-Mail-Einmalcode").fill("12345678");
  await widget.getByRole("button",{name:"Einmalcode bestätigen"}).click();
- await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(secret);
+ await widget.getByLabel("Eigenes MHC-Testkanalgeheimnis").fill(mockChannel);
  await widget.getByRole("checkbox",{name:/Ich verwalte diesen Testkanal/}).check();
  await widget.getByRole("button",{name:"Autorisierte MHC-Testsitzung starten"}).click();
  await expect(widget.getByRole("table",{name:"MHC-Testsitzungen"}).getByRole("row")).toHaveCount(3);

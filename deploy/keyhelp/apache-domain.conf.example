@@ -3,6 +3,9 @@
 # KeyHelp-Version und unterstützten Weg für domainspezifische Direktiven prüfen.
 # Benötigt mod_proxy, mod_proxy_http; WebSocket-Upgrade: Apache >= 2.4.47.
 ProxyRequests Off
+# Die spezifische geschützte Stream-Regel muss vor /api/ stehen.
+ProxyPass /api/admin/observer/stream http://127.0.0.1:8081/api/admin/observer/stream upgrade=websocket connectiontimeout=5 timeout=60
+ProxyPassReverse /api/admin/observer/stream http://127.0.0.1:8081/api/admin/observer/stream
 ProxyPass /api/ http://127.0.0.1:8081/api/ connectiontimeout=5 timeout=30
 ProxyPassReverse /api/ http://127.0.0.1:8081/api/
 ProxyPass /ws/ http://127.0.0.1:8081/ws/ upgrade=websocket timeout=60
@@ -29,3 +32,10 @@ Header always set Content-Security-Policy "default-src 'self'; script-src 'self'
 # Header always set Strict-Transport-Security "max-age=31536000"
 # mod_security + OWASP CRS und vorgelagerten DDoS-Schutz separat einrichten.
 # Kein Schutz gegen volumetrische Angriffe durch diese Direktiven allein.
+
+# Optional: Zugriff auf Admin-API zusätzlich über vertrauenswürdiges VPN/IP-Netz
+# einschränken. Erst reale Betreiber-Netze eintragen und Proxy-IP-Auflösung
+# prüfen. Ohne bekannte Netze bewusst nicht aktiviert (Aussperrgefahr).
+# <LocationMatch "^/api/admin(?:/|$)">
+#     Require ip 192.0.2.0/24
+# </LocationMatch>
