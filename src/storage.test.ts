@@ -67,7 +67,7 @@ it("RX-06: alle Testhistorien-Exportformate unterdrücken Freitext und unbekannt
  });
  expect(archive.tests[0].uncertainty).toContain("Browser");
  for(const output of [JSON.stringify(archive),csv([record]),diagnosticReport([record])]){
-   expect(output).not.toContain(secret);
+   expect(output).not.toContain(privacyMarker);
    expect(output).not.toContain("privateKey");
    expect(output).not.toContain("payload");
  }
