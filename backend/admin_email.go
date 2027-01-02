@@ -105,6 +105,7 @@ func (s *server) confirmAdminEmailChange(w http.ResponseWriter,r *http.Request,s
  if count!=1{http.Error(w,"Altes Konto wurde zwischenzeitlich geändert",409);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_passkey_ceremonies WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_email_changed',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  notified:=s.mailCode(oldEmail,"NOTICE-EMAIL-CHANGED")==nil

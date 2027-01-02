@@ -57,3 +57,17 @@ func TestIntegrationCredentialsUseRandomAuthenticatedEncryption(t *testing.T) {
 		t.Fatal("short key accepted")
 	}
 }
+
+func TestExplicitGatewayOnlyMode(t *testing.T) {
+ input:=serviceConfigInput{ObserverEnabled:true,ObserverGatewayOnly:true,ObserverID:"gateway",TopicFilter:"meshcore/+/gateway/packets"}
+ if err:=validateServiceConfig(input);err!=nil{t.Fatal(err)}
+ input.ObserverGatewayOnly=false
+ if validateServiceConfig(input)==nil{t.Fatal("missing explicit HTTPS acknowledgement accepted")}
+ input.ObserverGatewayOnly=true
+ for _,bad:=range []serviceConfigInput{
+  {ObserverEnabled:true,ObserverGatewayOnly:true,TopicFilter:"meshcore/+/packets"},
+  {ObserverEnabled:true,ObserverGatewayOnly:true,ObserverID:"gateway"},
+  {ObserverEnabled:true,ObserverGatewayOnly:true,ObserverID:"gateway",TopicFilter:"meshcore/+/gateway/packets;meshcore/+/gateway/status"},
+  {MQTTEnabled:true,ObserverEnabled:true,ObserverGatewayOnly:true,ObserverID:"gateway",TopicFilter:"meshcore/+/gateway/packets"},
+ }{if validateServiceConfig(bad)==nil{t.Fatalf("invalid mode accepted: %+v",bad)}}
+}

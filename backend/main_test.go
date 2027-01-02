@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"github.com/coder/websocket"
 	"net/http"
+	"os"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -18,6 +19,24 @@ func fixture(t *testing.T) (*MariaDB, *server) {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { s.db.Close() })
+	// The GitHub workflow reuses one ephemeral MariaDB schema across Go
+	// tests. Without a clean Observer/MHC catalog, an unrelated earlier
+	// test silently changes counts, prefix uniqueness and pagination.
+	// This includes corrupt stored health-check targets deliberately injected by
+	// fail-closed API tests; do not disable validation to hide cross-test rows.
+	// Restrict cleanup to the named disposable GitHub CI database: never
+	// erase a developer or production database merely because tests run.
+	if os.Getenv("GITHUB_ACTIONS")=="true" && os.Getenv("DB_NAME")=="analyzer_test" {
+		var actual string
+		if err:=s.db.QueryRow("SELECT DATABASE()").Scan(&actual);err!=nil||actual!="analyzer_test" {
+			t.Fatalf("refusing CI fixture cleanup for DB %q: %v",actual,err)
+		}
+		for _,table:=range []string{"observer_mhc_sessions","observer_health_checks","observer_observations"} {
+			if _,err:=s.db.Exec("DELETE FROM "+table);err!=nil {
+				t.Fatalf("cannot isolate %s in disposable CI schema: %v",table,err)
+			}
+		}
+	}
 	if _, e = s.db.Exec("DELETE FROM service_events"); e != nil { t.Fatal(e) }
  // Test cases share an ephemeral CI schema; isolate persistent rate limits per fixture.
  if _, e = s.db.Exec("DELETE FROM login_limits"); e != nil { t.Fatal(e) }
@@ -71,10 +90,12 @@ func TestWebSocket(t *testing.T) {
 }
 func TestRateLimit(t *testing.T) {
 	_, s := fixture(t)
-	s.window = time.Now()
-	s.requests = 600
+	h := s.handler()
+	for i := 0; i < guardPolicies[0].perIP; i++ {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/health", nil))
+	}
 	w := httptest.NewRecorder()
-	s.handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/health", nil))
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/health", nil))
 	if w.Code != 429 {
 		t.Fatal(w.Code)
 	}

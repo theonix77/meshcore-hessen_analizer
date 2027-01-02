@@ -39,8 +39,24 @@ export function parseMeshCorePacketLayout(raw:Uint8Array):MeshCorePacketLayout {
   if(hashSize===4||pathBytes>64)throw Error("Nicht unterstützte Pfadkodierung.");
   const pathOffset=pathHeaderOffset+1;
   const payloadOffset=pathOffset+pathBytes;
-  if(payloadOffset>raw.length)throw Error("Unvollständiger Protokollrahmen.");
+  // Firmware Packet::readFrom requires at least one payload byte.
+  if(payloadOffset>=raw.length)throw Error("Unvollständiger Protokollrahmen ohne Nutzdaten.");
   if(raw.length-payloadOffset>184)throw Error("Paket zu groß.");
   return {routeType,payloadType,payloadVersion,transportBytes,
     hashSize,hashCount,pathBytes,pathOffset,payloadOffset};
+}
+
+/** Official TRACE v1 body: tag, auth code, flags, requested target hashes.
+ * Direct wire path bytes are signed quarter-dB SNR measurements. Shared
+ * validation for metadata decoding and structural offsets; no auth value is
+ * returned. MeshCore src/Mesh.cpp, 0ec908371c9e3e6c9244edff323990cfcf794a88.
+ */
+export function parseMeshCoreTraceLayout(raw:Uint8Array,base:MeshCorePacketLayout){
+ if(base.payloadVersion!==1||base.payloadType!==9)return undefined;
+ const payloadLength=raw.length-base.payloadOffset;
+ if(payloadLength<9)throw Error("Unvollständiger TRACE-Payload.");
+ const width=1<<(raw[base.payloadOffset+8]&3),targetOffset=base.payloadOffset+9,targetBytes=payloadLength-9;
+ if(width>4||targetBytes%width!==0||targetBytes/width>63)throw Error("Ungültiger TRACE-Zielpfad.");
+ if(base.routeType===2&&(base.hashSize!==1||base.pathBytes>targetBytes/width))throw Error("Ungültiger TRACE-SNR-Fortschritt.");
+ return {width,targetOffset,targetBytes,hasForwardedSnr:base.routeType===2};
 }

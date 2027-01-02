@@ -1,0 +1,640 @@
+[
+  {
+    "name": "TestDecodePathZeroHops",
+    "hex": "050000000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath1ByteHashes",
+    "hex": "0505AABBCCDDEE00000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 1,
+    "hashes": [
+      "aa",
+      "bb",
+      "cc",
+      "dd",
+      "ee"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath2ByteHashes",
+    "hex": "0545AA11BB22CC33DD44EE5500000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 2,
+    "hashes": [
+      "aa11",
+      "bb22",
+      "cc33",
+      "dd44",
+      "ee55"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePath3ByteHashes",
+    "hex": "058AAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FFAA11FF00000000000000000000",
+    "route": 1,
+    "type": 1,
+    "width": 3,
+    "hashes": [
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff",
+      "aa11ff"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestTransportCodes",
+    "hex": "14AABBCCDD0000000000000000000000",
+    "route": 0,
+    "type": 5,
+    "width": 1,
+    "hashes": [],
+    "codes": [
+      "aabb",
+      "ccdd"
+    ],
+    "scopes": [
+      48042,
+      56780
+    ],
+    "valid": true
+  },
+  {
+    "name": "TestDecodePathTruncatedBuffer (strict analyzer)",
+    "hex": "0545AA11BB22",
+    "route": 1,
+    "type": 1,
+    "width": 2,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": false
+  },
+  {
+    "name": "TestDecodePacketTooShort",
+    "hex": "FF",
+    "route": 0,
+    "type": 0,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": false
+  },
+  {
+    "name": "TestDecodePacketTransportRouteTooShort",
+    "hex": "1400",
+    "route": 0,
+    "type": 5,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": false
+  },
+  {
+    "name": "TestDecodePacketInvalidHex",
+    "hex": "ZZZZ",
+    "route": 0,
+    "type": 0,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": false
+  },
+  {
+    "name": "TestDecodePacket_TransportFloodHasCodes",
+    "hex": "14AABBCCDD00112233445566778899",
+    "route": 0,
+    "type": 5,
+    "width": 1,
+    "hashes": [],
+    "codes": [
+      "aabb",
+      "ccdd"
+    ],
+    "scopes": [
+      48042,
+      56780
+    ],
+    "valid": true
+  },
+  {
+    "name": "TestBuildBreakdown_FloodNonAdvert",
+    "hex": "1501AAFFFF00",
+    "route": 1,
+    "type": 5,
+    "width": 1,
+    "hashes": [
+      "aa"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "path",
+        2,
+        1
+      ],
+      [
+        "payload",
+        3,
+        3
+      ]
+    ]
+  },
+  {
+    "name": "TestBuildBreakdown_TransportFlood",
+    "hex": "14AABBCCDD01EEFF00",
+    "route": 0,
+    "type": 5,
+    "width": 1,
+    "hashes": [
+      "ee"
+    ],
+    "codes": [
+      "aabb",
+      "ccdd"
+    ],
+    "scopes": [
+      48042,
+      56780
+    ],
+    "valid": true,
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "transport",
+        1,
+        4
+      ],
+      [
+        "pathLen",
+        5,
+        1
+      ],
+      [
+        "path",
+        6,
+        1
+      ],
+      [
+        "payload",
+        7,
+        2
+      ]
+    ]
+  },
+  {
+    "name": "TestBuildBreakdown_FloodNoHops",
+    "hex": "150000AABB",
+    "route": 1,
+    "type": 5,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "payload",
+        2,
+        3
+      ]
+    ]
+  },
+  {
+    "name": "TestDecodePacket_FloodHasNoCodes",
+    "hex": "110011223344556677889900AABBCCDD",
+    "route": 1,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true
+  },
+  {
+    "name": "TestDecodeTracePathParsing",
+    "hex": "260001807dca00000000007d547d",
+    "route": 2,
+    "type": 9,
+    "width": 1,
+    "hashes": [
+      "7d",
+      "54",
+      "7d"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "trace": true,
+    "traceTag": 3397222401,
+    "forwardedSnrDb": [],
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "traceTag",
+        2,
+        4
+      ],
+      [
+        "traceAuthCode",
+        6,
+        4
+      ],
+      [
+        "traceFlags",
+        10,
+        1
+      ],
+      [
+        "traceTargets",
+        11,
+        3
+      ]
+    ]
+  },
+  {
+    "name": "TestDecodeAdvertFull (synthetic signature, local structural flags)",
+    "hex": "1200AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA78563412BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB9240933402E0E6B8F8546573744E6F6465",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    },
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "pubKey",
+        2,
+        32
+      ],
+      [
+        "timestamp",
+        34,
+        4
+      ],
+      [
+        "signature",
+        38,
+        64
+      ],
+      [
+        "flags",
+        102,
+        1
+      ],
+      [
+        "latitude",
+        103,
+        4
+      ],
+      [
+        "longitude",
+        107,
+        4
+      ],
+      [
+        "name",
+        111,
+        8
+      ]
+    ]
+  },
+  {
+    "name": "TestDecodeAdvertTypeEnums Chat",
+    "hex": "1200AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA00000000BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB01",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Chat",
+      "typeCode": 1
+    }
+  },
+  {
+    "name": "TestDecodeAdvertTypeEnums Repeater",
+    "hex": "1200AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA00000000BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB02",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    }
+  },
+  {
+    "name": "TestDecodeAdvertTypeEnums Raum",
+    "hex": "1200AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA00000000BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB03",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Raum",
+      "typeCode": 3
+    }
+  },
+  {
+    "name": "TestDecodeAdvertTypeEnums Sensor",
+    "hex": "1200AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA00000000BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB04",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Sensor",
+      "typeCode": 4
+    }
+  },
+  {
+    "name": "TestDecodeAdvertNoLocationNoName",
+    "hex": "1200CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC00000000DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD02",
+    "route": 2,
+    "type": 4,
+    "width": 1,
+    "hashes": [],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    }
+  },
+  {
+    "name": "TestBuildBreakdown_AdvertBasic",
+    "hex": "1101AAABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB00000000CDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCDCD02",
+    "route": 1,
+    "type": 4,
+    "width": 1,
+    "hashes": [
+      "aa"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    },
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "path",
+        2,
+        1
+      ],
+      [
+        "pubKey",
+        3,
+        32
+      ],
+      [
+        "timestamp",
+        35,
+        4
+      ],
+      [
+        "signature",
+        39,
+        64
+      ],
+      [
+        "flags",
+        103,
+        1
+      ]
+    ]
+  },
+  {
+    "name": "TestBuildBreakdown_AdvertWithLocation",
+    "hex": "1101AA00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000120000000000000000",
+    "route": 1,
+    "type": 4,
+    "width": 1,
+    "hashes": [
+      "aa"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    },
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "path",
+        2,
+        1
+      ],
+      [
+        "pubKey",
+        3,
+        32
+      ],
+      [
+        "timestamp",
+        35,
+        4
+      ],
+      [
+        "signature",
+        39,
+        64
+      ],
+      [
+        "flags",
+        103,
+        1
+      ],
+      [
+        "latitude",
+        104,
+        4
+      ],
+      [
+        "longitude",
+        108,
+        4
+      ]
+    ]
+  },
+  {
+    "name": "TestBuildBreakdown_AdvertWithName",
+    "hex": "1101AA00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000824E6F6465",
+    "route": 1,
+    "type": 4,
+    "width": 1,
+    "hashes": [
+      "aa"
+    ],
+    "codes": [],
+    "scopes": [],
+    "valid": true,
+    "backendValid": false,
+    "advertFlags": {
+      "role": "Repeater",
+      "typeCode": 2
+    },
+    "sections": [
+      [
+        "header",
+        0,
+        1
+      ],
+      [
+        "pathLen",
+        1,
+        1
+      ],
+      [
+        "path",
+        2,
+        1
+      ],
+      [
+        "pubKey",
+        3,
+        32
+      ],
+      [
+        "timestamp",
+        35,
+        4
+      ],
+      [
+        "signature",
+        39,
+        64
+      ],
+      [
+        "flags",
+        103,
+        1
+      ],
+      [
+        "name",
+        104,
+        4
+      ]
+    ]
+  }
+]

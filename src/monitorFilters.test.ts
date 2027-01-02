@@ -99,3 +99,15 @@ it("RX-02: auch 24-Stunden-/7-Tage-Grenzen und zukünftige Empfangszeiten planen
  expect(filterMonitorEvents([future],{...defaultMonitorFilters,period:"day"},now+250)).toHaveLength(1);
  expect(nextMonitorRefreshDelay([{...day,at:"ungültig"}],"day",now)).toBe(60_000);
 });
+
+it("0x1B: sucht Kanal-Datagrammtypen auch bei importierten Metadaten",()=>{
+ const datagram:LocalEvent={
+  ...make("received-datagram",0,"Import","Lokale Aufzeichnung (nicht live verifiziert)"),
+  packet:undefined,datagram:{
+   channelIndex:3,dataType:0x1234,payloadBytes:10,route:"direct",
+  },detail:"Importierter Metadatensatz",
+ };
+ expect(filterMonitorEvents([datagram],{...defaultMonitorFilters,query:"0x1234"},now)).toHaveLength(1);
+ expect(filterMonitorEvents([datagram],{...defaultMonitorFilters,query:"fake_private_payload"},now)).toHaveLength(0);
+ expect(filterMonitorEvents([datagram],{...defaultMonitorFilters,type:"Kanal-Datagramm"},now)).toHaveLength(0);
+});

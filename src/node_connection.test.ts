@@ -528,3 +528,26 @@ it("HOP-07/RX-06: Companion-ACK → korrelierter Trace → lokale Historie → I
   await node.disconnect();
  } finally {vi.unstubAllGlobals();}
 });
+
+it("Companion 0x1B appears as a local datagram without leaking channel payload",async()=>{
+ const radio=fakeCompanion();
+ const node=new NodeClient();
+ await node.connect("serial");
+ radio.deliver(Uint8Array.from([0x1b,0xe8,0x23,0x42,1,0xff,0x34,0x12,3,
+   0x53,0x45,0x43]));
+ const event=node.events[0];
+ expect(event.type).toBe("Kanal-Datagramm");
+ expect(event.snr).toBe(-6);
+ expect(event.datagram).toEqual({
+   channelIndex:1,dataType:0x1234,payloadBytes:3,route:"direct",
+ });
+ expect(event.detail).toContain("0x1234");
+ expect(event.detail).toContain("3 Nutzdatenbytes");
+ expect(JSON.stringify(event)).not.toContain("534543");
+ expect(event.packet).toBeUndefined();
+ const before=node.events.length;
+ radio.deliver(Uint8Array.from([0x1b,0,0,0,1,0xff,0x34,0x12,2,0x41]));
+ expect(node.events.length).toBe(before+1);
+ expect(node.events[0].type).toBe("Protokollfehler");
+ await node.disconnect();
+});

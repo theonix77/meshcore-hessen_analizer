@@ -302,7 +302,7 @@ func TestBootstrapRejectsInvalidAdminMailbox(t *testing.T) {
 	db, s := fixture(t)
 	_ = s
 	for _, addr := range []string{"example.invalid", "Name <name@example.invalid>", "admin@example.invalid\r\nBcc:another@example.invalid"} {
-		if err := bootstrapAdmin(db.db, addr, "long bootstrap password 12345"); err == nil {
+		if err := bootstrapFirstAdmin(db.db, addr, "long bootstrap password 12345"); err == nil {
 			t.Fatalf("accepted malformed bootstrap mailbox %q", addr)
 		}
 	}
@@ -351,7 +351,11 @@ func TestConcurrentOTPVerificationSingleSession(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			result := authCall(s, "POST", "/api/admin/verify", codeInput{Challenge: response.Challenge, Code: mailed}, nil, "")
+			// Exercise the DB transaction itself; transport concurrency limits are
+			// verified separately by request_guard_test.go.
+			payload, _ := json.Marshal(codeInput{Challenge: response.Challenge, Code: mailed})
+			result := httptest.NewRecorder()
+			s.verify(result, httptest.NewRequest("POST", "/api/admin/verify", bytes.NewReader(payload)))
 			results <- result.Code
 		}()
 	}
@@ -442,4 +446,14 @@ func TestSessionRefreshRejectsStaleAdminRole(t *testing.T) {
 	if e != nil || refreshed {
 		t.Fatalf("inactive account still refreshed: %v", e)
 	}
+}
+
+func TestSMTPRejectsMalformedMailboxesBeforeSend(t *testing.T) {
+	calls := 0
+	s := &server{smtpSender: func(string, string) error { calls++; return nil }}
+	for _, input := range []string{"a@example.invalid\r\nBcc: other@example.invalid", "Name <a@example.invalid>", "a@example.invalid\x00", ""} {
+		if err := s.mailCode(input, "12345678"); err == nil { t.Fatalf("invalid recipient accepted: %q", input) }
+	}
+	if calls != 0 { t.Fatal("invalid address reached SMTP") }
+	if err := s.mailCode("a@example.invalid", "12345678"); err != nil || calls != 1 { t.Fatal(err, calls) }
 }

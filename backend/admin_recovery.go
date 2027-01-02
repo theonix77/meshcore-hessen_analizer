@@ -10,6 +10,10 @@ import (
 // Only invoked by the operator CLI, never by public HTTP. The mailbox is not
 // changed and the subsequent login still requires a valid email OTP.
 func recoverAdminAccount(ctx context.Context, db *sql.DB, rawEmail, newPassword string, confirmed bool) error {
+ return recoverAdminAccountWithPasskeys(ctx,db,rawEmail,newPassword,confirmed,false)
+}
+
+func recoverAdminAccountWithPasskeys(ctx context.Context, db *sql.DB, rawEmail, newPassword string, confirmed, resetPasskeys bool) error {
  if !confirmed{return errors.New("ausdrueckliche Offline-Recovery-Bestaetigung fehlt")}
  email,ok:=invitationEmail(rawEmail)
  if !ok{return errors.New("ungueltige Admin-E-Mail-Adresse")}
@@ -37,6 +41,7 @@ func recoverAdminAccount(ctx context.Context, db *sql.DB, rawEmail, newPassword 
   "DELETE FROM admin_email_changes WHERE admin_id=?",
   "DELETE FROM admin_sessions WHERE admin_id=?",
   "DELETE FROM otp_challenges WHERE admin_id=?",
+  "DELETE FROM admin_passkey_ceremonies WHERE admin_id=?",
   "DELETE FROM admin_invitations WHERE invited_by=?",
  }{
   if _,err=tx.ExecContext(ctx,q,id);err!=nil{return fmt.Errorf("Recovery-Invalidierung: %w",err)}
@@ -44,6 +49,10 @@ func recoverAdminAccount(ctx context.Context, db *sql.DB, rawEmail, newPassword 
  if _,err=tx.ExecContext(ctx,
   "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_offline_password_recovery',UTC_TIMESTAMP(6))",id);err!=nil{
   return fmt.Errorf("Recovery-Audit: %w",err)
+ }
+ if resetPasskeys {
+  if _,err=tx.ExecContext(ctx,"DELETE FROM admin_passkeys WHERE admin_id=?",id);err!=nil{return err}
+  if err=auditTx(ctx,tx,id,"admin_offline_passkey_reset");err!=nil{return err}
  }
  return tx.Commit()
 }

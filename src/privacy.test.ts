@@ -51,7 +51,7 @@ it("RX-06: untrusted field values cannot leak from packet or origin metadata",()
 });
 it("RX-06: valid transport paths survive, invalid widths or scopes do not",()=>{
  const e={at:"2026-10-21T09:00:00Z",id:"x",type:"Empfang",source:"Lokaler Companion",
-  detail:"",packet:{route:"Transport-Flood",type:9,version:1,width:2,
+  detail:"",packet:{route:"Transport-Flood",type:5,version:1,width:2,
    hashes:["abcd"],scopes:[0x1234,0],payloadBytes:5}} as LocalEvent;
  expect(publicEventMetadata(e).packet?.hashes).toEqual(["abcd"]);
  for(const packet of [
@@ -107,4 +107,10 @@ it("RX-06: RSSI must be an integral signed-byte Companion reading",()=>{
  for(const valid of [-128,-90,0,127])
   expect(publicEventMetadata({...e,rssi:valid}).rssi).toBe(valid);
  expect(publicEventMetadata({...e,rssi:127.5})).not.toHaveProperty("rssi");
+});
+
+it("TRACE: exportiert nur validierte Zielhashes und Fortschrittsmesswerte getrennt",()=>{
+ const e={id:"trace",at:"2026-10-21T14:00:00Z",type:"Empfang",source:"Lokaler Companion",detail:"",packet:{route:"Direct",type:9,version:1,width:1,hashes:["f8","0f"],scopes:[],payloadBytes:11,traceTarget:{width:1,hashes:["aa","bb"],forwardedSnrDb:[-2,3.75]}}} as LocalEvent;
+ expect(publicEventMetadata(e).packet).toMatchObject({hashes:[],traceTarget:{width:1,hashes:["aa","bb"],forwardedSnrDb:[-2,3.75]}});
+ expect(publicEventMetadata({...e,packet:{...e.packet!,traceTarget:{width:1,hashes:["aa"],forwardedSnrDb:[-2,3.75]}}}).packet?.traceTarget).toEqual({width:1,hashes:["aa"]});
 });

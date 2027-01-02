@@ -68,6 +68,7 @@ func (s *server) changeAccountState(w http.ResponseWriter,r *http.Request,sess a
  if !input.Active{
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE admin_id=?",targetID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
   if _,e=tx.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE admin_id=?",targetID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_passkey_ceremonies WHERE admin_id=?",targetID);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  }
  event:="admin_account_disabled"
  notice:="NOTICE-ACCOUNT-DISABLED"

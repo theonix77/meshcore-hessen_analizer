@@ -1,0 +1,11 @@
+.observer-path-trie{min-width:0;margin:16px 0}
+.observer-path-trie-scroll{max-width:100%;max-height:460px;overflow:auto;border:1px solid var(--outline);border-radius:5px;padding:4px}
+.observer-path-trie-scroll svg{display:block;max-width:none;flex:none}
+.path-trie-edge{stroke:var(--subtle);stroke-width:1.6;stroke-dasharray:5 3}
+.path-trie-node rect{fill:var(--button);stroke:var(--outline);stroke-width:1.2}
+.path-trie-node text{fill:var(--text);font-size:11px;font-weight:600}
+.path-trie-root rect,.path-trie-observer rect{stroke:var(--accent-ink)}
+.path-trie-hash rect{stroke-dasharray:4 2}
+.path-trie-secondary{font-size:9px!important;font-weight:400!important}
+.path-trie-links{overflow-wrap:anywhere;padding-left:22px}
+.path-trie-links button{margin:3px}

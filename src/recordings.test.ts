@@ -147,3 +147,15 @@ it("RX-06: imported RSSI cannot contain decimals absent from signed-byte Compani
  for(const forged of [-90.5,-0.25,127.5])
   expect(()=>importRecording(data(forged))).toThrow("Ungültige Empfangswerte");
 });
+
+it("TRACE: Import bewahrt separat validierte Zielmetadaten, verwirft mehrdeutige Altpfade",()=>{
+ const p={route:"Direct",type:9,version:1,width:1,hashes:[],scopes:[],payloadBytes:11,traceTarget:{width:1,hashes:["aa","bb"],forwardedSnrDb:[-2,3.75]}};
+ const file=(packet:unknown)=>JSON.stringify({version:1,events:[{at:"2026-10-21T14:00:00Z",type:"Empfang",packet}]});
+ const imported=importRecording(file(p))[0];
+ expect(imported.provenance).toBe("imported");
+ expect(publicEventMetadata(imported).packet).toMatchObject({hashes:[],traceTarget:p.traceTarget});
+ const older=importRecording(file({...p,traceTarget:undefined,hashes:["f8","0f"]}))[0];
+ expect(older.packet?.hashes).toEqual([]);expect(older.packet?.traceTarget).toBeUndefined();
+ expect(()=>importRecording(file({...p,traceTarget:{...p.traceTarget,forwardedSnrDb:[-2,3.7]}}))).toThrow("Ungültige TRACE-Zielmetadaten");
+ expect(()=>importRecording(file({...p,payloadBytes:10}))).toThrow("Ungültige TRACE-Zielmetadaten");
+});

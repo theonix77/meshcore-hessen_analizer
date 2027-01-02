@@ -1,0 +1,20 @@
+import {expect,it} from "vitest";
+import {parseRfSamples,rfFleet} from "./observerRfFleet";
+import {parseObserverLocations} from "./observerGeoTargets";
+import {rfNeighbors} from "./observerRfNeighbors";
+const now=Date.parse("2026-12-29T10:00:00Z");
+const base={observer_id:"A",source:"Test-Messung",start:"2026-12-29T08:00:00Z",end:"2026-12-29T09:00:00Z",frequency_mhz:869.618,bandwidth_khz:62.5,sf:8,cr:8};
+const rf=[base,{...base,observer_id:"B",sf:9},{...base,observer_id:"C",start:"2026-12-29T09:00:00Z",end:"2026-12-29T09:30:00Z"},{...base,observer_id:"D",frequency_mhz:915},{...base,observer_id:"E"},{...base,observer_id:"F"}];
+const location={observer_id:"A",lat:50,lon:8,source:"Test-Standort",verified_on:"2026-12-28"};
+it("verknüpft nur exakte IDs mit Radius, Frequenzfenster und überlappender Messzeit",()=>{
+ const fleet=rfFleet(parseRfSamples(JSON.stringify(rf),now),rf.map(x=>x.observer_id));
+ const positions=parseObserverLocations(JSON.stringify([location,{...location,observer_id:"B",lat:50.01},{...location,observer_id:"C"},{...location,observer_id:"D"},{...location,observer_id:"e"},{...location,observer_id:"F",lat:52}]),now);
+ const rows=rfNeighbors(fleet,positions,"A",25,.25);
+ expect(rows.map(r=>r.observer_id)).toEqual(["B"]);
+ expect(rows[0].different_fields).toEqual(["SF"]);
+ expect(rows[0].distance_km).toBeGreaterThan(1);
+ expect(rows[0].overlap_start).toBe("2026-12-29T08:00:00.000Z");
+ expect(rfNeighbors(fleet,positions,"E",25,.25)).toEqual([]);
+ expect(rfNeighbors(fleet,positions,"A",0,.25)).toEqual([]);
+ expect(Object.keys(rows[0])).not.toContain("lat");
+});

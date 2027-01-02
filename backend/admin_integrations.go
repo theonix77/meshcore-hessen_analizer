@@ -9,8 +9,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"github.com/theonix77/meshcore-hessen_analizer/backend/internal/servicepolicy"
 )
 
 func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Request, sess adminSession) {
@@ -24,12 +22,15 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	input.ClientID = strings.TrimSpace(input.ClientID)
 	input.ObserverID = strings.TrimSpace(input.ObserverID)
 	input.TopicFilter = strings.TrimSpace(input.TopicFilter)
+	if input.ObserverRetentionDays == 0 {
+		input.ObserverRetentionDays = 30
+	}
 	if e := validateServiceConfig(input); e != nil {
 		http.Error(w, e.Error(), 400)
 		return
 	}
-	if input.BrokerURL != "" {
-		input.BrokerURL, _ = servicepolicy.BrokerEndpoint(input.BrokerURL)
+	if brokers, brokerErr := brokerEndpoints(input.BrokerURL); brokerErr == nil {
+		input.BrokerURL = strings.Join(brokers, "\n")
 	}
 	cookie, e := r.Cookie(adminCookie)
 	if e != nil {
@@ -63,7 +64,7 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 	if input.KeepTLSCA && strings.TrimSpace(caPEM) == "" {
 		caPEM = oldCA
 	}
-	if (input.MQTTEnabled || input.ObserverEnabled) && strings.TrimSpace(caPEM) == "" {
+	if input.MQTTEnabled && strings.TrimSpace(caPEM) == "" {
 		http.Error(w, "Aktivierung erfordert ein TLS-CA-Zertifikat", 400)
 		return
 	}
@@ -92,21 +93,30 @@ func (s *server) updateIntegrationSettings(w http.ResponseWriter, r *http.Reques
 			}
 		}
 	}
-	_, e = tx.ExecContext(r.Context(), `INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,tls_ca_pem,username_cipher,password_cipher,updated_at,updated_by)
- VALUES(1,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, caPEM, userCipher, passCipher, sess.id)
+	_, e = tx.ExecContext(r.Context(), `INSERT INTO integration_settings(id,mqtt_enabled,observer_enabled,broker_url,client_id,observer_id,topic_filter,observer_retention_days,tls_ca_pem,username_cipher,password_cipher,updated_at,updated_by)
+ VALUES(1,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6),?) ON DUPLICATE KEY UPDATE mqtt_enabled=VALUES(mqtt_enabled),observer_enabled=VALUES(observer_enabled),broker_url=VALUES(broker_url),client_id=VALUES(client_id),observer_id=VALUES(observer_id),topic_filter=VALUES(topic_filter),observer_retention_days=VALUES(observer_retention_days),tls_ca_pem=VALUES(tls_ca_pem),username_cipher=VALUES(username_cipher),password_cipher=VALUES(password_cipher),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by)`, input.MQTTEnabled, input.ObserverEnabled, input.BrokerURL, input.ClientID, input.ObserverID, input.TopicFilter, input.ObserverRetentionDays, caPEM, userCipher, passCipher, sess.id)
 	if e != nil {
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return
 	}
-	if _, e = tx.ExecContext(r.Context(), "DELETE FROM admin_stepup_grants WHERE session_hash=?", sessionHash); e != nil {
+	// Changing the central observer policy revokes all gateway credentials.
+ if _,e=tx.ExecContext(r.Context(),"UPDATE integration_settings SET gateway_enabled=0,gateway_token_hash=NULL,gateway_lease_hash=NULL,gateway_seen_at=NULL WHERE id=1");e!=nil{
+  http.Error(w,"Gateway-Freigabe konnte nicht widerrufen werden",503);return
+ }
+ if _, e = tx.ExecContext(r.Context(), "DELETE FROM admin_stepup_grants WHERE session_hash=?", sessionHash); e != nil {
 		http.Error(w, "Dienst nicht verfügbar", 503)
+		return
+	}
+	// Audit is part of the same transaction as the settings and one-time
+	// step-up consumption. Failure must roll back the entire mutation.
+	if e = auditTx(r.Context(), tx, sess.id, "integration_config_changed"); e != nil {
+		http.Error(w, "Konfiguration konnte nicht revisionssicher gespeichert werden", 503)
 		return
 	}
 	if e = tx.Commit(); e != nil {
 		http.Error(w, "Konfiguration konnte nicht gespeichert werden", 503)
 		return
 	}
-	s.audit(r.Context(), sess.id, "integration_config_changed")
 	if s.integrations != nil {
 		go func() { _ = s.integrations.reload(context.Background()) }()
 	}

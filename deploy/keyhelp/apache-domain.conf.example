@@ -3,6 +3,9 @@
 # KeyHelp-Version und unterstützten Weg für domainspezifische Direktiven prüfen.
 # Benötigt mod_proxy, mod_proxy_http; WebSocket-Upgrade: Apache >= 2.4.47.
 ProxyRequests Off
+# Die spezifische geschützte Stream-Regel muss vor /api/ stehen.
+ProxyPass /api/admin/observer/stream http://127.0.0.1:8081/api/admin/observer/stream upgrade=websocket connectiontimeout=5 timeout=60
+ProxyPassReverse /api/admin/observer/stream http://127.0.0.1:8081/api/admin/observer/stream
 ProxyPass /api/ http://127.0.0.1:8081/api/ connectiontimeout=5 timeout=30
 ProxyPassReverse /api/ http://127.0.0.1:8081/api/
 ProxyPass /ws/ http://127.0.0.1:8081/ws/ upgrade=websocket timeout=60
@@ -14,3 +17,25 @@ Header always set X-Content-Type-Options "nosniff"
 Header always set Referrer-Policy "no-referrer"
 Header always set Permissions-Policy "bluetooth=(self), serial=(self), geolocation=()"
 Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+# Gateway nur bei separat freigegebenem HTTPS-VHost: mod_headers erforderlich.
+# Ausschließlich im SSL-VHost aktivieren, niemals im HTTP-VHost:
+# RequestHeader set X-Forwarded-Proto "https"
+# Backend TRUSTED_PROXY_IPS nur auf tatsächliche unmittelbare Proxy-IP setzen.
+
+# Nur im Analyzer-VHost, nach Prüfung der installierten Apache-Module:
+# mod_reqtimeout: langsame Header/Body-Verbindungen früh begrenzen.
+# RequestReadTimeout header=10-20,MinRate=500 body=10,MinRate=500
+# LimitRequestFields 50
+# LimitRequestFieldSize 8190
+# Nur im TLS-VHost nach Prüfung der HTTPS-Erreichbarkeit:
+# Header always set Strict-Transport-Security "max-age=31536000"
+# mod_security + OWASP CRS und vorgelagerten DDoS-Schutz separat einrichten.
+# Kein Schutz gegen volumetrische Angriffe durch diese Direktiven allein.
+
+# Optional: Zugriff auf Admin-API zusätzlich über vertrauenswürdiges VPN/IP-Netz
+# einschränken. Erst reale Betreiber-Netze eintragen und Proxy-IP-Auflösung
+# prüfen. Ohne bekannte Netze bewusst nicht aktiviert (Aussperrgefahr).
+# <LocationMatch "^/api/admin(?:/|$)">
+#     Require ip 192.0.2.0/24
+# </LocationMatch>

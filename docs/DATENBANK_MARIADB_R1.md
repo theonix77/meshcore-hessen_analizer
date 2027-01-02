@@ -1,5 +1,17 @@
 # Verbindliche Datenbankentscheidung R1 — MariaDB/MySQL statt SQLite
 
+## Observer-Netzanalyse — Migrationen 007 bis 011
+
+Die Observer-Verarbeitung verwendet ausschließlich MariaDB/MySQL. Migration `010.sql` ergänzt die bereits geschützten Observer-Tabellen um die öffentliche MeshCore-Paketmetadaten `trace_tag`, `path_hashes`, eine pseudonymisierte ADVERT-Knotenkennung, den kurzen öffentlichen Präfix und die öffentliche Geräterolle. Der öffentliche Schlüssel wird vor der Speicherung mit SHA-256 pseudonymisiert; Name, Koordinaten, Signatur, Rohpaket und private Nachrichten werden in dieser Analyse nicht gespeichert.
+
+Ein Administrator kann einen lokal und freiwillig gestarteten Trace über dessen numerischen Trace-Tag einem Health-Check zuordnen. Die Zuordnung erfolgt erst nach ausdrücklicher Auswahl in der geschützten Admin-Oberfläche. Die Datenbank speichert reale Observer-Empfänge im gewählten Zeitfenster; ein Treffer beweist weder Zustellung noch eine direkte Funkverbindung. `path_hashes` dienen ausschließlich zur Darstellung beobachteter Pfadfolgen und zur Kollisionsanalyse.
+
+Die Migrationen werden beim Backend-Start in Versionsreihenfolge und transaktional ausgeführt. Für XAMPP und KeyHelp ist keine SQLite-Datei vorgesehen; Backup und Wiederherstellung müssen die MariaDB-Datenbank einschließlich `schema_migrations` umfassen.
+
+Migration `011.sql` speichert bei Transport-Routen ausschließlich die beiden öffentlichen Transportcodes und einen Scope-Zustand. `unscoped` bedeutet keine Transport-Route, `unresolved` eine Transport-Route ohne eindeutige namensbezogene Auflösung. `resolved` ist für eine spätere, ausdrücklich freigegebene eindeutige Zuordnung vorgesehen. Regions-/Kanalschlüssel und entschlüsselte Inhalte werden dafür nicht gespeichert.
+
+Migration `012.sql` kennzeichnet serverseitig erfolgreich nach dem offiziellen MeshCore-Format geprüfte Ed25519-ADVERTs. Ungültig signierte ADVERT-Pakete werden nicht als Node-/Repeaterdaten gespeichert. Explorer, Kollisionsanalyse und Node-Drilldown berücksichtigen ausschließlich verifizierte ADVERT-Identitäten.
+
 ## R1 MariaDB-Anwendungsrechte / reale CRUD-Abnahme vorbereitet – 22.10.2026
 
 **Ausgangs-HEAD:** `9179862a3194da3912a0f84fa53383d9795dc839`; bestehende MariaDB-TLS-, Compose-, Admin-/Backup-/Restore-Korrekturen unverändert erhalten.
@@ -119,3 +131,11 @@ Der Betreiber verwendet einen bestehenden, durch **KeyHelp verwalteten Apache-Se
 Der bereits erstellte Draft-PR **#2 auf `codex/release-r1`** basiert noch auf SQLite. Nicht neu anfangen oder dessen Änderungen blind überschreiben. Nach Einbeziehung des aktuellen `main` die bestehende Go-Persistenz und Backendtests auf MariaDB/MySQL portieren, Admin/2FA im selben Standard-Backend ergänzen, reproduzierbare Tests durchführen, den bestehenden Draft-PR aktualisieren. Solange DB-01 bis DB-07 und SEC-01 bis SEC-10 nicht nachweislich erfüllt sind, ist PR #2 **nicht produktionsreif**.
 
 **Diese Spezifikation hat bei DB-Technologie und XAMPP-/KeyHelp-Hosting Vorrang vor älteren Dateien.**
+
+
+### 29.12.2026 – gemeinsamer zentraler Analysedatenkatalog
+
+MariaDB-Migration 024 (`observer_evidence_catalog`) ergänzt die drei ausdrücklich vom Betreiber freigegebenen Referenzdatensätze Scope-Deklarationen, RF-/TX-Messintervalle und Observerstandorte. Geschützte HTTPS-API und React-Adminverwaltung mit aktueller Rolle, CSRF, einmaliger Passwort-/E-Mail-Code-Step-up, Rate-Limits, Revisionskontrolle, AES-GCM mit separatem Kontext, atomarem Audit und expliziter zeitlicher Freigabe; Ablauf und Entfernung von Daten berücksichtigt. Die Fachmodule nutzen denselben optionalen Katalog, lokale Eingaben bleiben möglich. Keine automatische Funkaktion, automatische MQTT-Statussammlung, unbestätigte Standorte oder Fremdcodekopie. Der Originalfunktionsvergleich und die tatsächlich noch fehlenden Datenquellen stehen in [RESTLUECKEN_R1.md](RESTLUECKEN_R1.md). Tests im Quellcode ergänzt; die Ergebnisse des neuen Quellstands sind gesondert nachzuweisen. Die zuvor vollständige technische Prüfung auf `56a7bdd8` ([52463078665](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52463078665)) war erfolgreich: 400/400 Units, 174/174 Browser und 4/4 Compose-TLS; Sicherheitsprüfungen erfolgreich.
+
+
+Migration 025 ergänzt `observer_mhc_receipts.scope_evidence` (JSON, NULL erlaubt). Ausschließlich nach bestehender Testkanal-Authentifizierung ermittelte öffentliche Scope-Namenskandidaten und Auswertungszustand werden zusammen mit dem Empfangsbeleg transaktional gespeichert. Frühere Zeilen bleiben NULL und werden als historisch nicht erfasst ausgewiesen; keine Rückrechnung aus statischen Transportcodes. Das bestehende kaskadierende Löschen über Sitzungen/Empfangsbelege und die Aufbewahrung gelten unverändert. Wiederanlaufprüfung für die neue Spalte und Backup-/Restore-/Compose-TLS-Erwartung auf Schema 25 aktualisiert.

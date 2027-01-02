@@ -1,0 +1,97 @@
+name: R1 design screenshot review
+on:
+  pull_request:
+    branches: [assist/mqtt-observer-policy-20261027]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    if: github.event.pull_request.head.ref == 'assist/observer-complete-integration-20261028' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/design.spec.ts
+      - run: mkdir review-images && cp -r test-results/design review-images/
+      - name: Gefüllte synthetische Ansichten
+        run: |
+          npx playwright test tests/browser.spec.ts --project=desktop -g 'Administration verlangt Code|Historie zeigt belastbaren SNR-Vergleich|Paketmonitor filtert Import|Lokale Schnellsuche verzahnt'
+          cp test-results/admin-synthetisch-desktop.png test-results/trace-vergleich-desktop.png test-results/monitor-filter-desktop.png test-results/schnellsuche-desktop.png review-images/
+      - name: Passkey-Anmeldung und Verwaltung mit virtuellem Authenticator
+        run: |
+          npx playwright test tests/passkeys.spec.ts
+          cp test-results/passkey-login-*.png test-results/passkey-verwaltung-*.png review-images/
+      - name: Geschützte Analyseansichten mit Test-Fixtures
+        run: |
+          npx playwright test tests/observer-summary.spec.ts -g 'Geschützte Analyseansichten'
+          cp test-results/observer-summary-*.png test-results/observer-network-*.png review-images/
+      - name: RF-Flottenvergleich, Scope-Audit und sicherer Katalog
+        run: |
+          npx playwright test tests/observer-summary.spec.ts -g 'Geschützter RF-Flottenvergleich|Geschützter Scope-Audit|Zentraler Operator-Messkatalog'
+          cp test-results/rf-flottenvergleich-*.png test-results/repeater-scope-audit-*.png test-results/zentraler-analysedatenkatalog-*.png review-images/
+      - name: Neue originale und ergänzende Analysebausteine
+        run: |
+          npx playwright test tests/observer-summary.spec.ts -g 'Paketempfang wird über echte Observer-IDs|Explizit freigegebene MQTT-RF-Statusberichte|Geschützte MQTT-Scope-Selbstdeklarationen|Observer-Distanzvergleich nutzt|Beacon gerichtete Pfadsuche|Geschützte TRACE-SNR|Beacon Empfangsregionsverzeichnis|Beacon ADVERT-Rangliste|liteScope Kartenrollen|Geschützte historische Paketkarte'
+          cp test-results/litescope-pfadgraph-*.png test-results/rf-status-*.png test-results/scope-selbstberichte-*.png test-results/observer-empfangsdistanzen-*.png test-results/beacon-gerichtete-pfadsuche-*.png test-results/observer-trace-snr-*.png test-results/beacon-region-directory-*.png test-results/beacon-region-traffic-*.png test-results/beacon-region-signal-*.png test-results/beacon-advert-ranking-*.png test-results/litescope-observer-map-*.png test-results/historical-packet-geo-*.png review-images/
+      - name: Belegte Hop-Trace-Wiedergabe mit synthetischen Funkantworten
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'HopRadar-Wiedergabe folgt'
+          cp test-results/trace-replay-*.png review-images/
+      - name: Historische lokale und geschützte Paketwiedergabe
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'Historische Paketwiedergabe übernimmt|MQTT und Observer werden nur nach Admin-Step-up|Lokaler VCR zeichnet'
+          cp test-results/packet-history-replay-*.png test-results/observer-history-replay-*.png test-results/gateway-admin-*.png test-results/local-long-vcr-*.png review-images/
+      - name: Routingdiagnose mit synthetischen Zielbelegen
+        run: |
+          npx playwright test tests/observer-health-flow.spec.ts --project=desktop -g 'Routingdiagnose führt'
+          cp test-results/routingdiagnose-desktop.png review-images/
+      - name: MHC-Zielkatalog und Ersatztest mit Test-Fixtures
+        run: |
+          npx playwright test tests/observer-health-flow.spec.ts -g 'Autorisierter MHC: Passwort'
+          cp test-results/mhc-zielkatalog-*.png test-results/mhc-ersatztest-*.png test-results/mhc-geo-zielauswahl-*.png review-images/
+      - name: Zentrale Schnellsuche mit synthetischen Testbelegen
+        run: |
+          npx playwright test tests/observer-health-flow.spec.ts -g 'Geschützte zentrale Schnellsuche'
+          cp test-results/zentrale-schnellsuche-*.png review-images/
+      - name: Manueller Decoder, Mehrfachbeobachtungsfilter und MHC-Scope-Historie
+        run: |
+          npx playwright test tests/browser.spec.ts -g 'Manueller Paketdecoder arbeitet'
+          cp test-results/manual-decoder-*.png test-results/manual-advert-*.png review-images/
+          npx playwright test tests/observer-summary.spec.ts -g 'MHC-Integration unterscheidet|Geschützte Empfangsliste filtert'
+          cp test-results/mhc-scope-history-*.png test-results/min-observers-*.png review-images/
+      - name: Screenshot-Dateien
+        run: find review-images -type f -name '*.png' -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r1-design-screenshots
+          path: review-images/**/*.png
+          retention-days: 7
+  blobs:
+    needs: screenshots
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: r1-design-screenshots
+          path: screenshots
+      - name: Git-Bildobjekte ohne Branch-Änderung
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          find screenshots -type f -name '*.png' -print0 | sort -z | while IFS= read -r -d '' file; do
+            sha=$(base64 -w0 "$file" | jq -Rs '{encoding:"base64",content:.}' | gh api "repos/$GITHUB_REPOSITORY/git/blobs" --method POST --input - --jq '.sha')
+            echo "SCREENSHOT ${file#screenshots/} $sha"
+          done

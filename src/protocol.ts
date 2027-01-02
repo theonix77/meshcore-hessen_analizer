@@ -1,5 +1,5 @@
 import { packetSections, type PacketSection } from "./litescopePacketSections";
-import { parseMeshCorePacketLayout } from "./meshcorePacketLayout";
+import { parseMeshCorePacketLayout,parseMeshCoreTraceLayout } from "./meshcorePacketLayout";
 import { parseMeshCoreAdvertPublicFlags, type AdvertPublicFlags } from "./meshcoreAdvertPublic";
 import { meshCorePathFromBytes } from "./officialMeshCorePath";
 import { officialMeshCoreConstants as Official } from "./officialMeshCoreConstants";
@@ -78,6 +78,7 @@ export interface Packet {
   scopes: number[];
   payloadBytes: number;
   tracePathSnrs?: number[];
+  traceTarget?: {width:number;hashes:string[];forwardedSnrDb?:number[]};
   /** Public byte offsets only; raw messages remain private. */
   sections?: PacketSection[];
   /** Public role/feature flags only, from the official MeshCore SDK; no payload. */
@@ -91,11 +92,21 @@ export function packet(b: Uint8Array): Packet {
     b.subarray(layout.pathOffset, layout.payloadOffset),
     b[layout.pathOffset - 1]!,
   ).hashes;
+  // TRACE v1: the header path contains signed SNR bytes, NOT repeater hashes.
+  // See MeshCore src/Mesh.cpp, onRecvPacket/sendDirect, 0ec908371c9e3e6c9244edff323990cfcf794a88.
+  let traceTarget:Packet["traceTarget"];
+  const trace=parseMeshCoreTraceLayout(b,layout);
+  if(trace){
+    const width=trace.width,target=b.subarray(trace.targetOffset);
+    traceTarget={width,hashes:Array.from({length:target.length/width},(_,i)=>hex(target.subarray(i*width,(i+1)*width)))};
+    if(trace.hasForwardedSnr)traceTarget.forwardedSnrDb=Array.from(b.subarray(layout.pathOffset,layout.payloadOffset),value=>signed(value)/4);
+  }
   return {
     route: ["Transport-Flood", "Flood", "Direct", "Transport-Direct"][layout.routeType],
     type: layout.payloadType,
     version: layout.payloadVersion,
-    hashes,
+    hashes:traceTarget?[]:hashes,
+    ...(traceTarget?{traceTarget}:{}),
     width: layout.hashSize,
     scopes,
     payloadBytes: b.length-layout.payloadOffset,
@@ -157,7 +168,7 @@ export interface TraceReply {
 }
 export function traceReply(b: Uint8Array): TraceReply {
   need(b, 13);
-  if (b[0] !== 0x89) throw Error("Ungültiger Trace-Antwortrahmen.");
+  if (b[0] !== Official.PushCodes.TraceData) throw Error("Ungültiger Trace-Antwortrahmen.");
   // The upstream Companion PUSH_CODE_TRACE_DATA decoder uses flags & 3:
   // 1, 2, 4 or 8 incoming hash bytes. Decoding an 8-byte response does NOT
   // authorize sending 8-byte trace requests or confirming unsupported widths.

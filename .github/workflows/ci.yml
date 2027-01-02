@@ -9,8 +9,61 @@ on:
 permissions:
   contents: read
 jobs:
+  gateway-sdk-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pinned official MeshCore Python SDK (isolated test only)
+        run: python -m pip install -r gateway/requirements.txt
+      - name: Offline RX event to analyzer ingest contract
+        run: python -m unittest discover -s gateway/tests -v
+  secret-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Redacted secret scan of tracked source
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.24.3
+          result=0
+          "$(go env GOPATH)/bin/gitleaks" dir --redact=100 --no-banner --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" . || result=$?
+          python3 - "$RUNNER_TEMP/gitleaks.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if path.exists():
+              for item in json.loads(path.read_text()):
+                  print("Secret scan finding:", item.get("RuleID"), item.get("File"), item.get("StartLine"))
+              path.unlink()
+          PY
+          exit "$result"
+      - name: Redacted historical secret inventory
+        if: always()
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --log-opts="--all" --redact=100 --no-banner --exit-code 0 --report-format json --report-path "$RUNNER_TEMP/gitleaks-history.json" .
+          python3 - "$RUNNER_TEMP/gitleaks-history.json" <<'PY'
+          import collections, json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.exists():
+              sys.exit("Missing historical secret scan report")
+          results = json.loads(path.read_text())
+          for (rule, file), count in sorted(collections.Counter((r.get("RuleID"), r.get("File")) for r in results).items()):
+              print("Historical finding:", rule, file, "count:", count)
+          for result in results:
+              print("Historical location:", result.get("RuleID"), result.get("Commit"), result.get("File"), result.get("StartLine"))
+          print("Historical findings requiring inventory:", len(results))
+          path.unlink()
+          PY
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +99,7 @@ jobs:
           grep -Fq 'src="/MeshCore%20Hessen%20Analizer/assets/' dist/index.html
           grep -Fq 'href="/MeshCore%20Hessen%20Analizer/assets/' dist/index.html
       - run: npm test
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: Browser-Screenshots und Testprotokolle
@@ -60,7 +113,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       mariadb:
         image: mariadb:11.4
@@ -83,7 +136,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.9'
+          go-version: '1.26.12'
           cache-dependency-path: backend/go.sum
       - name: MariaDB-Start überprüfen
         run: |
@@ -98,10 +151,23 @@ jobs:
       - run: go mod tidy
       - name: Go-Abhängigkeiten sind reproduzierbar
         run: git diff --exit-code -- go.mod go.sum
-      - run: go test -race ./...
+      - run: go test -race -count=1 ./...
       - run: go vet ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go build -trimpath -o analyzer .
+      - name: Erstes Administratorkonto – separate leere Datenbank
+        run: |
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -e "CREATE DATABASE analyzer_bootstrap_test CHARACTER SET utf8mb4"
+          export DB_NAME=analyzer_bootstrap_test
+          export ADMIN_BOOTSTRAP_PASSWORD="$(openssl rand -hex 32)"
+          ./analyzer -bootstrap-admin first@example.invalid
+          if ./analyzer -bootstrap-admin second@example.invalid; then
+            echo "Second bootstrap unexpectedly accepted" >&2
+            exit 1
+          fi
+          unset ADMIN_BOOTSTRAP_PASSWORD
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM analyzer_bootstrap_test.admin_accounts" | grep -qx 1
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM analyzer_bootstrap_test.security_audit WHERE event_type='admin_bootstrap'" | grep -qx 1
       - name: MariaDB-Backup und isolierte Wiederherstellung
         run: |
           # The GitHub runner may contain third-party APT feeds that fail
@@ -155,13 +221,31 @@ jobs:
           echo "Backup: $source_tables Tabellen, Schema $source_schema; Restore: $restored_tables Tabellen, Schema $restored_schema"
           test "$source_tables" = "$restored_tables"
           test "$source_schema" = "$restored_schema"
-          test "$restored_schema" = 5
+          test "$restored_schema" = 28
+          docker exec -e MYSQL_PWD=integration_only "${{ job.services.mariadb.id }}" mariadb -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='analyzer_restore' AND table_name='observer_evidence_catalog'" | grep -qx 1
           rm -f "$BACKUP_FILE" "$BACKUP_FILE.meta.json"
   compose-tls:
-    # Independent CI job: real MariaDB TLS, not a replacement for the other jobs.
-    runs-on: ubuntu-latest
+    # Independent CI job: real MariaDB TLS and a browser->API/WebSocket
+    # smoke test. Never replaces the full frontend and backend test jobs.
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Isolierte Compose-/MariaDB-TLS-Integration
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Isolierte Compose-/MariaDB-TLS- und echte Browserintegration
         run: bash deploy/compose/ci-tls-test.sh
+      - name: Live-Backend-Browserprotokolle bei Fehlern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyzer-real-backend-browser-failures
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

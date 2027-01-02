@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/smtp"
 	"os"
 	"strings"
@@ -122,24 +123,61 @@ func newCode() (string, error) {
 	}
 	return fmt.Sprintf("%08d", n.Int64()), nil
 }
-func bootstrapAdmin(db *sql.DB, email, password string) error {
+// The first account may be installed only through the offline CLI. Lock a
+// stable migration row to serialize concurrent bootstrap invocations even
+// when admin_accounts is empty. Later accounts require the authenticated
+// invitation workflow; deleting or disabling a single account is no bypass.
+func bootstrapFirstAdmin(db *sql.DB, email, password string) error {
 	validated, ok := invitationEmail(email)
 	if !ok {
 		return errors.New("gültige Admin-E-Mail erforderlich")
 	}
-	email = validated
-	hash, e := makePassword(password)
-	if e != nil {
-		return e
+	if len(password) < 15 {
+		return errors.New("Erstpasswort muss mindestens 15 Bytes haben")
 	}
-	// Explicit CLI only. Does not reset existing accounts.
-	_, e = db.Exec("INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)", email, hash, "admin")
-	return e
+	hash, err := makePassword(password)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err = tx.QueryRowContext(ctx, "SELECT version FROM schema_version WHERE version=1 FOR UPDATE").Scan(&version); err != nil {
+		return err
+	}
+	var count int
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_accounts").Scan(&count); err != nil {
+		return err
+	}
+	if count != 0 {
+		return errors.New("Erstanlage gesperrt: Ein Konto existiert bereits; Einladungsfunktion oder Offline-Recovery verwenden")
+	}
+	result, err := tx.ExecContext(ctx, "INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)", validated, hash, "admin")
+	if err != nil {
+		return err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	if err = auditTx(ctx, tx, id, "admin_bootstrap"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 func (s *server) audit(ctx context.Context, id any, event string) {
 	if db := s.adminDB(); db != nil {
 		_, _ = db.ExecContext(ctx, "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))", id, event)
 	}
+}
+func auditTx(ctx context.Context, tx *sql.Tx, id any, event string) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,?,UTC_TIMESTAMP(6))", id, event)
+	return err
 }
 func (s *server) adminDB() *sql.DB {
 	db, ok := s.store.(*MariaDB)
@@ -208,7 +246,24 @@ func (s *server) limit(ctx context.Context, key string, max int, increment bool)
 	}
 	return n < max, err
 }
+// Require a bare RFC mailbox before any mock or real SMTP call. Do not
+// interpolate recipient-controlled text into RFC 5322 headers.
+func smtpMailbox(raw string) (*mail.Address, error) {
+	if len(raw) > 254 || strings.ContainsAny(raw, "\x00\r\n") {
+		return nil, errors.New("ungültige E-Mail")
+	}
+	address, err := mail.ParseAddress(raw)
+	if err != nil || address.Address != raw || address.Name != "" {
+		return nil, errors.New("ungültige E-Mail")
+	}
+	return address, nil
+}
+
 func (s *server) mailCode(email, code string) error {
+	recipient, err := smtpMailbox(email)
+	if err != nil {
+		return err
+	}
 	if s.smtpSender != nil {
 		return s.smtpSender(email, code)
 	}
@@ -220,11 +275,19 @@ func (s *server) mailCode(email, code string) error {
 	if host == "" || port == "" || user == "" || password == "" || from == "" {
 		return errors.New("SMTP unvollständig")
 	}
+	sender, err := smtpMailbox(from)
+	if err != nil {
+		return err
+	}
+	mode := os.Getenv("SMTP_TLS_MODE")
+	if mode == "" { mode = "starttls" }
+	if mode != "starttls" && mode != "implicit" {
+		return errors.New("ungültiger SMTP-TLS-Modus")
+	}
 	addr := net.JoinHostPort(host, port)
 	var conn net.Conn
-	var err error
 	dial := &net.Dialer{Timeout: 8 * time.Second}
-	if os.Getenv("SMTP_TLS_MODE") == "implicit" {
+	if mode == "implicit" {
 		conn, err = tls.DialWithDialer(dial, "tcp", addr, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
 	} else {
 		conn, err = dial.Dial("tcp", addr)
@@ -233,12 +296,14 @@ func (s *server) mailCode(email, code string) error {
 		return err
 	}
 	defer conn.Close()
+	// Bound greeting, TLS negotiation, authentication and message delivery.
+	if err = conn.SetDeadline(time.Now().Add(8*time.Second)); err != nil { return err }
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-	if os.Getenv("SMTP_TLS_MODE") != "implicit" {
+	if mode != "implicit" {
 		supported, _ := client.Extension("STARTTLS")
 		if !supported {
 			return errors.New("SMTP-Server unterstützt kein STARTTLS")
@@ -250,13 +315,10 @@ func (s *server) mailCode(email, code string) error {
 	if err = client.Auth(smtp.PlainAuth("", user, password, host)); err != nil {
 		return err
 	}
-	if strings.ContainsAny(from, "\r\n") || strings.ContainsAny(email, "\r\n") {
-		return errors.New("ungültige E-Mail")
-	}
-	if err = client.Mail(from); err != nil {
+	if err = client.Mail(sender.Address); err != nil {
 		return err
 	}
-	if err = client.Rcpt(email); err != nil {
+	if err = client.Rcpt(recipient.Address); err != nil {
 		return err
 	}
 	writer, err := client.Data()
@@ -317,7 +379,7 @@ func (s *server) mailCode(email, code string) error {
 		subject = "MeshCore Hessen - Adminpasswort geändert"
 		body = "Das Passwort Ihres Administratorkontos wurde nach erneuter Bestätigung geändert. Alle Sitzungen wurden beendet. Falls Sie diese Änderung nicht veranlasst haben, prüfen Sie unverzüglich den Zugang zu Ihrem Konto und Ihrer Mailbox.\r\n"
 	}
-	text := "From: " + from + "\r\nTo: " + email + "\r\nSubject: " + subject + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + body
+	text := "From: " + sender.String() + "\r\nTo: undisclosed-recipients:;\r\nSubject: " + subject + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + body
 	if _, err = io.WriteString(writer, text); err != nil {
 		writer.Close()
 		return err
@@ -477,6 +539,21 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
 		}
 		s.audit(r.Context(), id, "otp_failed")
 		http.Error(w, "Code ungültig oder abgelaufen", 401)
+		return
+	}
+	// The existing password and OTP checks are still mandatory. Once a key
+	// is registered, no full session is issued until its assertion verifies.
+	pending, passkeyErr := s.preparePasskeyLogin(r.Context(), tx, id)
+	if passkeyErr != nil {
+		http.Error(w, "Passkey-Anmeldedienst nicht verfügbar", 503)
+		return
+	}
+	if pending != nil {
+		if _, e = tx.Exec("DELETE FROM otp_challenges WHERE id=?", input.Challenge); e != nil {
+			http.Error(w, "Dienst nicht verfügbar", 503); return
+		}
+		if e = tx.Commit(); e != nil { http.Error(w, "Dienst nicht verfügbar", 503); return }
+		writeJSON(w, pending)
 		return
 	}
 	token, e := randomHex(32)
@@ -640,6 +717,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 			"client_id":                    services.ClientID,
 			"observer_id":                  services.ObserverID,
 			"topic_filter":                 services.TopicFilter,
+			"observer_retention_days":      services.ObserverRetentionDays,
 			"username_configured":          services.UsernameConfigured,
 			"password_configured":          services.PasswordConfigured,
 			"managed_via":                  services.ManagedVia,
@@ -647,7 +725,21 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 		})
 	}, false))
 	mux.HandleFunc("PUT /api/admin/config/integrations", s.protected(s.updateIntegrationSettings, true))
+ s.registerGatewayRoutes(mux)
 	mux.HandleFunc("GET /api/admin/observer/observations", s.protected(s.observerAnalytics, false))
+ mux.HandleFunc("GET /api/admin/observer/directory",s.protected(s.observerDirectorySearch,false))
+	s.registerObserverHealthRoutes(mux)
+    s.registerEvidenceCatalog(mux)
+    mux.HandleFunc("GET /api/admin/observer/rf-status",s.protected(s.observerRFStatus,false))
+    mux.HandleFunc("GET /api/admin/observer/signed-geo",s.protected(s.observerSignedGeo,false))
+    mux.HandleFunc("GET /api/admin/observer/scope-reports",s.protected(s.observerScopeReports,false))
+	mux.HandleFunc("GET /api/admin/observer/network", s.protected(s.observerNetwork, false))
+ mux.HandleFunc("GET /api/admin/observer/route-search",s.protected(s.observerRouteSearch,false))
+ mux.HandleFunc("GET /api/admin/observer/region-directory",s.protected(s.observerRegionDirectory,false))
+ mux.HandleFunc("GET /api/admin/observer/advertisers",s.protected(s.observerAdvertisers,false))
+	mux.HandleFunc("GET /api/admin/observer/node", s.protected(s.observerNodeDetail, false))
+	mux.HandleFunc("GET /api/admin/observer/detail", s.protected(s.observerDetail, false))
+	mux.HandleFunc("GET /api/admin/observer/compare", s.protected(s.observerCompare, false))
 	mux.HandleFunc("POST /api/admin/smtp-test", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		allowed, e := s.limit(r.Context(), fmt.Sprintf("smtp-test:%d", sess.id), 3, true)
 		if adminRateLimitRejected(w, e, allowed, "SMTP-Testlimit erreicht") {
@@ -679,6 +771,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	s.registerAdminMetrics(mux)
 	s.registerSecurityAlertRoutes(mux)
 	s.registerStepUpRoutes(mux)
+	s.registerPasskeyRoutes(mux)
 	mux.HandleFunc("POST /api/admin/logout", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		cookie, _ := r.Cookie(adminCookie)
 		if e := revokeAdminSession(r.Context(), s.adminDB(), digest(cookie.Value)); e != nil {

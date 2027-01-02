@@ -30,3 +30,12 @@ npm run build -- --mode xampp
 Nur `dist/` in das **passende** Analyzer-Verzeichnis übertragen. URL: `http://localhost/MeshCore%20Hessen%20Analizer/`. Ohne diese Variable bleibt der unveränderte Standard `meshcore-analyzer`. Der CI-Check prüft beide Assetpfade. Keine globalen VHosts, Rewrite- oder Proxyregeln verändern. Lokale Apache-Funktionalität bleibt gesondert abzunehmen.
 
 Vite-`base`: https://vite.dev/config/shared-options.html#base
+
+## Administrator-Erstanlage
+
+[Einmalige Anlage unter Windows und Linux](../../docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Kein Standardkonto und keine öffentliche Registrierung. Alle weiteren Konten durch geschützte Einladung.
+
+
+## Passkeys und WAF
+
+[Passkeys einrichten, Offline-Recovery und Schutzmaßnahmen](../../docs/PASSKEYS_UND_WAF.md). Nach der lokalen Erstanlage im geschützten Adminbereich Passkeys registrieren. Die zusätzlich erforderliche Anmeldung mit Passkey setzt einen unterstützten Browser und eine konfigurierte HTTPS-Origin mit DNS-Hostname (oder localhost) voraus. Für die tatsächliche öffentlich erreichbare Installation sind die WAF-/Edge-/Origin-Muster separat zu konfigurieren und abzunehmen; keine automatische Aktivierung.

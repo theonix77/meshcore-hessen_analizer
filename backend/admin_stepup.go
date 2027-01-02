@@ -150,6 +150,7 @@ func (s *server) changeAdminPassword(w http.ResponseWriter,r *http.Request,sess 
  if _,e=tx.ExecContext(r.Context(),"UPDATE admin_accounts SET password_hash=? WHERE id=?",newHash,sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_sessions WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"DELETE FROM otp_challenges WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
+ if _,e=tx.ExecContext(r.Context(),"DELETE FROM admin_passkey_ceremonies WHERE admin_id=?",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if _,e=tx.ExecContext(r.Context(),"INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_password_changed',UTC_TIMESTAMP(6))",sess.id);e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  if e=tx.Commit();e!=nil{http.Error(w,"Dienst nicht verfügbar",503);return}
  notified:=s.mailCode(email,"NOTICE-PASSWORD")==nil

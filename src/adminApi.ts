@@ -3,11 +3,12 @@ import { apiBase } from "./apiPaths";
 // The backend's public routes do not require an existing admin session.
 // Step-up and email confirmation DO require one, even though invalid codes
 // also return HTTP 401. Distinguish these replies by their documented bodies.
-const publicOperations = new Set(["login", "verify", "accounts/activate"]);
+const publicOperations = new Set(["login", "verify", "accounts/activate", "passkeys/login"]);
 const invalidProof401: Record<string,string> = {
   "step-up/request": "Bestätigung fehlgeschlagen",
   "step-up/verify": "Code ungültig oder abgelaufen",
   "email/confirm": "Code ungültig oder abgelaufen",
+  "passkeys/register/finish": "Passkey-Nachweis ungültig oder abgelaufen",
 };
 export const ADMIN_SESSION_ENDED = "meshcore-admin-session-ended";
 export type SessionEndReason = "expired" | "logout";

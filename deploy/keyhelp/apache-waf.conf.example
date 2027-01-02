@@ -1,0 +1,22 @@
+# Only in the dedicated Analyzer HTTPS virtual host.
+# Prerequisites: locally installed/updated ModSecurity 2.x and OWASP CRS 4.x
+# loaded exactly once by the administrator; validate with apachectl configtest.
+# Fail configuration validation rather than silently ignoring a missing module.
+# Initially set DetectionOnly and exercise all Analyzer routes in staging.
+# After verified clean traffic, switch to On (blocking profile below).
+SecRuleEngine On
+SecRequestBodyAccess On
+SecRequestBodyLimit 2097152
+SecRequestBodyNoFilesLimit 2097152
+SecRequestBodyLimitAction Reject
+# No inspection or logging of sensitive response bodies.
+SecResponseBodyAccess Off
+# Audit metadata only. Apache error logs can nevertheless include rule
+# matches; restrict log permissions, retention and review before production.
+SecAuditEngine RelevantOnly
+SecAuditLogParts AZ
+# CRS 4.31+ pipe-delimited allowed methods; do not broaden to TRACE/CONNECT.
+# Verify local ID is unused and directive comes after the CRS setup action.
+SecAction "id:10001,phase:1,pass,nolog,setvar:'tx.allowed_methods=|GET|HEAD|POST|OPTIONS|PUT|'"
+# No blanket exclusions for /api/admin/, WebAuthn or JSON.
+# If a false positive exists, narrow only the verified rule/field/route.

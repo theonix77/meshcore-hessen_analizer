@@ -22,6 +22,10 @@ test("Navigation, ehrliche Leerzustände, keine Datenuploads", async ({
   ).toBeVisible();
   for (const name of [
     "Mein Node",
+    "Netzkarte",
+    "Paketdecoder",
+    "RF-Analyse",
+    "Hashmatrix",
     "Hop-Test",
     "Paketmonitor",
     "Regionen & Routing",
@@ -37,6 +41,7 @@ test("Navigation, ehrliche Leerzustände, keine Datenuploads", async ({
     ).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/observer/i);
   }
+  await expect(page.getByRole("navigation").getByRole("link", {name:"Administration", exact:true})).toHaveCount(0);
   expect(uploads).toEqual([]);
   expect(
     await page.evaluate(
@@ -87,6 +92,66 @@ test("Monitor lässt sich ohne Node pausieren und fortsetzen", async ({ page }) 
   await page.getByRole("button", { name: "Anzeige fortsetzen" }).click();
   await expect(page.getByRole("button", { name: "Anzeige anhalten" })).toBeVisible();
 });
+test("Historische Paketwiedergabe übernimmt lokale Metadaten ohne Funkverkehr", async ({page},info)=>{
+  const posts:string[]=[];
+  page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+  await page.goto("/#Paketmonitor");
+  const base=Date.now()-180000;
+  const event=(ms:number,hash:string)=>({at:new Date(base+ms).toISOString(),type:"Empfang",source:"Lokaler Companion",
+    detail:"PRIVATE_MARKER",snr:-4.25,rssi:-92,packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:1,hashes:[hash],forwardedSnrDb:[-2]},scopes:[],payloadBytes:10}});
+  const replay=page.getByRole("region",{name:"Lokale historische Paketwiedergabe"});
+  await expect(replay.getByRole("button",{name:/Momentaufnahme übernehmen/})).toBeDisabled();
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+    name:"packet-replay.json",mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({version:1,events:[event(120000,"bb"),event(0,"aa"),event(120000,"cc")]}))
+  });
+  await expect(replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"})).toBeEnabled();
+  await replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"}).click();
+  const table=replay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+  await expect(table).toContainText("Import (nicht live verifiziert)");
+  await expect(table).toContainText("aa");
+  await expect(table).not.toContainText("PRIVATE_MARKER");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await table.getByRole("button",{name:"Paketdetails öffnen"}).click();
+  await expect(page.locator("details.packet-entry[open]")).toHaveCount(1);
+  await expect(page.locator("details.packet-entry[open]")).toContainText("aa");
+  await page.getByLabel("Paketmonitor-Suche").fill("NICHT_IM_PUFFER");
+  await expect(table.getByText("Nicht im aktuellen Filter/Puffer")).toBeVisible();
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toHaveCount(0);
+  await page.getByLabel("Paketmonitor-Suche").fill("");
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toBeVisible();
+  await replay.getByRole("button",{name:"Nächster Zeitpunkt"}).click();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(table).toContainText("bb");
+  await expect(table).toContainText("cc");
+  expect(await table.locator("tbody tr").first().evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await replay.screenshot({path:`test-results/packet-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await replay.getByRole("button",{name:"Vorheriger Zeitpunkt"}).click();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await replay.getByLabel("Wiedergabetempo").selectOption("8");
+  await replay.getByRole("button",{name:"Wiedergabe starten"}).click();
+  await replay.getByRole("button",{name:"Wiedergabe pausieren"}).click();
+  await replay.getByRole("button",{name:"Wiedergabe leeren"}).click();
+  await expect(table).toHaveCount(0);
+  await page.getByRole("button",{name:"Anzeige anhalten"}).click();
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({name:"pause-history.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,events:[event(130000,"dd")]}))});
+  await expect(replay.getByRole("button",{name:"Momentaufnahme übernehmen (3)"})).toBeEnabled();
+  await replay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"}).click();
+  await expect(table).toContainText("dd");
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table.getByText("Nicht im aktuellen Filter/Puffer")).toBeVisible();
+  await page.getByRole("button",{name:"Anzeige fortsetzen"}).click();
+  await expect(replay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"})).toBeEnabled();
+  await expect(table.getByRole("button",{name:"Paketdetails öffnen"})).toBeVisible();
+  await replay.getByLabel("Wiedergabetempo").selectOption("0.25");
+  await expect(replay.getByLabel("Wiedergabetempo")).toHaveValue("0.25");
+  expect(posts).toEqual([]);
+});
+
 test("Hell ist Standard, Dunkel wird unabhängig vom Systemwunsch gespeichert", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
@@ -104,6 +169,7 @@ test("Administration ist ohne freigegebene Sitzung nur ein Anmeldeformular", asy
   await expect(page.getByRole("heading", { name: "Administrationszugang" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Code anfordern" })).toBeVisible();
   await expect(page.getByText("Administratorkonten (nur Ansicht)")).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Interne historische Observer-Wiedergabe"})).toHaveCount(0);
 });
 
 test("API-Pfade folgen dem Vite-Basispfad", async ({ page }) => {
@@ -246,12 +312,12 @@ test("Admin-Passwortwechsel erzwingt nach Step-up eine neue Anmeldung (synthetis
   expect(authenticated).toBe(false);
 });
 
-test("Mobile Navigation zeigt den tatsächlich aktiven Adminbereich ohne irreführenden Node-Button", async ({ page }) => {
+test("Mobile Navigation verbirgt Admin-Einstieg auch beim direkten Aufruf", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#Administration");
   const active = page.getByRole("link", {name:/Administration/});
-  await expect(active).toHaveAttribute("aria-current", "page");
-  await expect(active).toBeInViewport();
+  await expect(active).toHaveCount(0);
+  await expect(page.getByRole("heading", {name:"Administrationszugang"})).toBeVisible();
   await expect(page.getByRole("link", {name:"Node verbinden ↗"})).toHaveCount(0);
 });
 
@@ -339,8 +405,12 @@ test("Backupübersicht sperrt Downloads ohne Manifest auch nach Sicherheitsbest�
   await page.screenshot({path:`test-results/backup-manifest-${info.project.name}.png`,fullPage:true});
 });
 
-test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page})=>{
+test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async({page},info)=>{
+  let pausedStream:{send(message:string):void}|undefined;
+  await page.routeWebSocket("**/api/admin/observer/stream*",ws=>{pausedStream=ws;});
   let saved: Record<string,unknown>|undefined;
+  let gatewayEnabled=false;
+  let gatewaySaved:Record<string,unknown>|undefined;
   const integrationConfig={smtp_configured:false,smtp_tls_mode:"starttls",otp_enabled:true,
     mqtt_enabled:false,mqtt_broker_configured:false,mqtt_tls_configured:false,
     observer_enabled:false,observer_identity_configured:false,broker_url:"",client_id:"",observer_id:"",topic_filter:"meshcore/+/packets",
@@ -362,12 +432,21 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     else if(path.endsWith("/invitations"))data={invitations:[]};
     else if(path.endsWith("/security-alerts"))data={alerts:[]};
     else if(path.endsWith("/backups"))data={status:"nicht konfiguriert",backups:[]};
-    else if(path.endsWith("/observer/observations"))data={observations:[{id:1,observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",rssi:-108,snr:4.5,raw_bytes:24,seen_by:2}],retention_days:30};
+    else if(path.endsWith("/observer/observations")&&new URL(request.url()).searchParams.get("limit")==="200"){
+      const query=new URL(request.url()).searchParams;
+      const before=query.get("before");
+      if(query.has("history_from"))data={observations:[{id:"87",observer_id:"observer-exact-window",region:"HE",received_at:query.get("history_from"),packet_type:9,route_type:1,hash_size:1,path_hashes:["aa"]}],has_more:false,next_cursor:""};
+      else data={observations:[{id:before?"9007199254740992":"9007199254740993",observer_id:before?"observer-older":"observer-newer",region:"HE",received_at:before?"2026-10-28T11:00:00Z":"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",packet_type:9,route_type:1,hash_size:1,path_hashes:["aa"]}],has_more:!before,next_cursor:before?"":"9007199254740993"};
+    }
+    else if(path.endsWith("/observer/observations"))data={observations:[{id:"1",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:00:00Z",packet_fingerprint:"aabbccddeeff0011",packet_type:9,route_type:1,hash_size:1,path_hashes:["aa","bb"],rssi:-108,snr:4.5,raw_bytes:24,seen_by:2},{id:"4",observer_id:"observer-hessen",region:"HE",received_at:"2026-10-28T12:01:00Z",packet_fingerprint:"aabbccddeeff0044",packet_type:9,route_type:1,hash_size:1,path_hashes:["cc"],rssi:-94,snr:-2,raw_bytes:24,seen_by:1}],series:[],retention_days:30,has_more:false,next_cursor:""};
     else if(path.endsWith("/config/integrations")){
       if(request.method()==="PUT"){saved=request.postDataJSON();data={...integrationConfig,...saved,
         mqtt_broker_configured:true,mqtt_tls_configured:true,observer_identity_configured:true,
         username_configured:true,password_configured:true,runtime:{...integrationConfig.runtime,state:"verbinde"}};}
       else data=integrationConfig;
+    } else if(path.endsWith("/config/gateway")){
+      if(request.method()==="PUT"){gatewaySaved=request.postDataJSON();gatewayEnabled=gatewaySaved?.enabled===true;}
+      data={enabled:gatewayEnabled,observer_ready:saved?.observer_enabled===true,region:gatewayEnabled?"HE":"",observer_id:gatewayEnabled?"gateway-test":"",source_id:"",lease_active:false,last_seen:null};
     } else if(path.endsWith("/config"))data=integrationConfig;
     await route.fulfill({status,contentType:"application/json",body:JSON.stringify(data)});
   });
@@ -380,15 +459,55 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
   await page.getByRole("button",{name:"MQTT & Observer"}).click();
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).toContainText("observer-hessen");
   await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("mqtt-secret");
+  const observerReplay=page.getByRole("region",{name:"Interne historische Observer-Wiedergabe"});
+  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (2)"}).click();
+  const replayTable=observerReplay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+  await expect(replayTable).toContainText("observer-hessen");
+  await expect(replayTable).toContainText("Server-Empfangszeit");
+  await expect(replayTable).not.toContainText("mqtt-secret");
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #1"})).toBeVisible();
+  await expect(replayTable).toContainText("aa → bb");
+  await observerReplay.getByRole("button",{name:"Gefilterte Serverhistorie laden (bis 1.000)"}).click();
+  await expect(observerReplay.getByRole("status")).toContainText("2 gespeicherte Empfangsbelege geladen");
+  await expect(replayTable).toContainText("observer-older");
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #9007199254740992"})).toBeVisible();
+  const from=new Date(Date.now()-3*3600000).toISOString().slice(0,16),to=new Date(Date.now()-2*3600000).toISOString().slice(0,16);
+  await observerReplay.getByLabel("Historie von (UTC)").fill(from);
+  await observerReplay.getByLabel("Historie bis (UTC)").fill(to);
+  const exactRequest=page.waitForRequest(r=>r.url().includes("/observer/observations")&&new URL(r.url()).searchParams.get("history_from")===from+":00.000Z");
+  await observerReplay.getByRole("button",{name:"Zeitfenster laden"}).click();
+  expect(new URL((await exactRequest).url()).searchParams.get("history_to")).toBe(to+":00.000Z");
+  await expect(replayTable).toContainText("observer-exact-window");
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #87"})).toBeVisible();
+  await observerReplay.getByRole("button",{name:"Momentaufnahme übernehmen (2)"}).click();
+  await expect(replayTable).toContainText("aa → bb");
+  expect(await replayTable.locator("tbody tr").first().evaluate(row=>getComputedStyle(row).display)).toBe(info.project.name==="mobile"?"grid":"table-row");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await observerReplay.screenshot({path:`test-results/observer-history-replay-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await expect.poll(()=>Boolean(pausedStream)).toBe(true);
+  await page.getByRole("button",{name:"Liveanzeige pausieren"}).click();
+  await expect(page.getByRole("region",{name:"Observer-Echtzeitstatus"})).toContainText("Liveanzeige pausiert");
+  const pausedFrame=JSON.stringify({kind:"observation",id:"2",observer_id:"observer-pause",region:"HE",received_at:new Date(Date.now()-2000).toISOString(),packet_fingerprint:"aabbccddeeff0022",packet_type:9,route_type:1,hash_size:1,path_hashes:["dd"],snr:-4.25,rssi:-88,raw_bytes:24});
+  pausedStream!.send(pausedFrame);pausedStream!.send(pausedFrame);
+  await observerReplay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"}).click();
+  await expect(replayTable).toContainText("observer-pause");
+  await expect(replayTable.locator("tbody tr")).toHaveCount(1);
+  await expect(replayTable.getByRole("button",{name:"Empfangsbeleg öffnen #2"})).toBeVisible();
+  await expect(page.getByRole("table",{name:"Interne Observer-Empfangsauswertung"})).not.toContainText("observer-pause");
+  await page.getByRole("button",{name:"Liveanzeige fortsetzen"}).click();
+  await expect(observerReplay.getByRole("button",{name:"Pausen-Ereignisse übernehmen (1)"})).toBeEnabled();
   await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
   await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
   await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
   await page.getByRole("button",{name:"Bestätigen"}).click();
   await page.getByLabel("MQTT aktivieren").check();
   await page.getByLabel("Observer aktivieren").check();
-  await page.getByLabel("Broker (nur mqtts://)").fill("mqtts://broker.example.invalid:8883");
+  await page.getByLabel("Broker (bis zu vier, je Zeile nur mqtts://)").fill("mqtts://broker.example.invalid:8883");
   await page.getByLabel("Client-ID").fill("meshcore-hessen-r1");
-  await page.getByLabel("Observer-Kennung").fill("observer-hessen");
+  await page.getByLabel("Freigegebene Observer-Kennungen (kommagetrennt)").fill("observer-hessen");
   await page.getByLabel("Topic-Filter").fill("meshcore/hessen/packets");
   await page.getByLabel("TLS-CA-Zertifikat").fill("-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----");
   await page.getByLabel("MQTT-Benutzer").fill("mqtt-user");
@@ -399,6 +518,44 @@ test("MQTT und Observer werden nur nach Admin-Step-up sicher gespeichert",async(
     username:"mqtt-user",password:"mqtt-secret"});
   await expect(page.getByLabel("MQTT-Passwort")).toHaveCount(0);
   await expect(page.getByText("Bestätige zuerst deine Identität.")).toBeVisible();
+  const gateway=page.getByRole("region",{name:"Raspberry-Pi-Gateway"});
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+  await expect(gateway.getByRole("button",{name:"Gateway freigeben"})).toHaveCount(0);
+  const confirmGateway=async()=>{
+    await page.getByLabel("Mein Passwort").fill("synthetisches-passwort");
+    await page.getByRole("button",{name:"E-Mail-Code anfordern"}).click();
+    await page.getByLabel("E-Mail-Einmalcode").fill("12345678");
+    await page.getByRole("button",{name:"Bestätigen"}).click();
+  };
+  await confirmGateway();
+  await gateway.getByLabel("Gateway-Region").fill("HE");
+  await gateway.getByLabel("Gateway-Observer-Kennung").fill("gateway-test");
+  await gateway.getByLabel("Neues Gateway-Token").fill("a".repeat(64));
+  await gateway.getByRole("button",{name:"Gateway freigeben"}).click();
+  await expect(gateway).toContainText("Freigabe: Aktiv");
+  expect(gatewaySaved).toMatchObject({enabled:true,region:"HE",observer_id:"gateway-test",token:"a".repeat(64)});
+  await expect(gateway.getByLabel("Neues Gateway-Token")).toHaveCount(0);
+  await gateway.screenshot({path:`test-results/gateway-admin-${info.project.name}.png`,animations:"disabled"});
+  await confirmGateway();
+  await gateway.getByRole("button",{name:"Gateway widerrufen"}).click();
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+  expect(gatewaySaved).toMatchObject({enabled:false,token:""});
+  await confirmGateway();
+  await page.getByLabel("MQTT aktivieren").uncheck();
+  await page.getByLabel("Observer ausschließlich über HTTPS-Gateway freigeben").check();
+  await page.getByLabel("Broker (bis zu vier, je Zeile nur mqtts://)").fill("");
+  await page.getByLabel("Client-ID").fill("");
+  await page.getByLabel("Topic-Filter").fill("meshcore/+/observer-hessen/packets");
+  const gatewayOnlyForm=page.locator("form.admin-form").filter({has:page.getByRole("button",{name:"Sicher speichern"})});
+  await gatewayOnlyForm.screenshot({path:`test-results/gateway-admin-only-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await gatewayOnlyForm.screenshot({path:`test-results/gateway-admin-only-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await page.getByRole("button",{name:"Sicher speichern"}).click();
+  await expect(page.getByText("Konfiguration wurde verschlüsselt gespeichert",{exact:false})).toBeVisible();
+  expect(saved).toMatchObject({mqtt_enabled:false,observer_enabled:true,observer_gateway_only:true,broker_url:"",client_id:""});
+  await expect(gateway).toContainText("Freigabe: Deaktiviert");
+
 });
 
 test("Kartenfilter bleiben lokal und weisen unbekannte Beobachtungszeiten ausdrücklich aus",async ({page})=>{
@@ -611,7 +768,7 @@ test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CS
  const at=new Date(Date.now()-60_000).toISOString();
  const make=(type:number,version:number,hash:string)=>({
   at,type:"Empfang",source:"Lokaler Companion",detail:"SYNTHETIC_PRIVATE_TEXT",
-  packet:{route:"Flood",type,version,width:1,hashes:[hash],scopes:[],payloadBytes:1}
+  packet:{route:"Flood",type,version,width:1,hashes:type===9&&version===1?[]:[hash],...(type===9&&version===1?{traceTarget:{width:1,hashes:[hash]}}:{}),scopes:[],payloadBytes:type===9&&version===1?10:1}
  });
  const payload={version:1,events:[make(9,1,"aa"),make(9,2,"bb"),make(2,1,"cc")]};
  await page.goto("/#Paketmonitor");
@@ -634,7 +791,8 @@ test("RX-02: Browser kombiniert MeshCore-Pakettyp, Version und datensparsamen CS
  let text="";
  for await(const chunk of stream)text+=chunk.toString();
  expect(text).toContain("MeshCore-Pakettyp;Payload-Version;Routing;Pfad-Hashes");
- expect(text).toContain('"Trace (TRACE)";"1";"Flood";"aa"');
+ expect(text).toContain('"Trace (TRACE)";"1";"Flood";""');
+ expect(text).toContain(';"aa";"1";""');
  expect(text).not.toContain("SYNTHETIC_PRIVATE_TEXT");
  expect(text.split("\r\n")).toHaveLength(2);
 });
@@ -710,6 +868,7 @@ test("USB-Fixture: Geräte-ACK ist kein bestätigter Funkweg; Trace-Abbruch und 
  await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
  const key=await page.evaluate(()=>(window as unknown as {__meshcoreSyntheticKey:string}).__meshcoreSyntheticKey);
  await page.getByLabel("Repeater auswählen").selectOption(key);
+ await page.getByRole("button",{name:"Repeater zur Route hinzufügen"}).click();
  await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
  await page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.").check();
  await page.getByRole("button",{name:"Einzeltest senden"}).click();
@@ -889,4 +1048,323 @@ test("Hop-Test integriert eine durchsuchbare Repeaterauswahl und lokale Trace-Vo
   await expect(page.getByRole("combobox", { name: "Repeater auswählen" })).toBeVisible();
   await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("Wähle mindestens einen Ziel-Repeater");
   await expect(page.getByRole("button", { name: "Einzeltest senden" })).toBeDisabled();
+});
+
+test("ROUTE-05: Sollwerte separat erfassen, bewusst mit einem Import vergleichen und exportieren", async ({page}) => {
+  await page.goto("/#Paketmonitor");
+  await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+    name:"route05.json", mimeType:"application/json",
+    buffer:Buffer.from(JSON.stringify({version:1,events:[{
+      at:new Date().toISOString(),type:"Empfang",source:"Lokaler Companion",detail:"PRIVATE_MARKER",
+      packet:{route:"Transport-Flood",type:4,version:1,width:2,hashes:["aabb","ccdd"],scopes:[4660,0],payloadBytes:1}
+    }]}))
+  });
+  await page.getByRole("navigation").getByRole("link",{name:"Regionen & Routing",exact:true}).click();
+  const panel=page.getByRole("article",{name:"Routing-Soll-Ist-Vergleich"});
+  await panel.getByLabel("Erwartete Routingart").selectOption("Transport-Flood");
+  await panel.getByLabel("Erwarteter Scope-Code (dezimal)").fill("4660");
+  await panel.getByLabel("Erwartete Pfad-Hashfolge vergleichen").check();
+  await panel.getByLabel("Erwartete Hashbreite").selectOption("2");
+  await panel.getByLabel("Erwartete Pfad-Hashes (Hex, durch Leerzeichen getrennt)").fill("aabb ccdd");
+  await expect(panel.getByRole("button",{name:"Sollangaben übernehmen"})).toBeDisabled();
+  await panel.getByLabel("Ich bin zur Nutzung dieser separat erfassten Sollangaben berechtigt.").check();
+  await panel.getByRole("button",{name:"Sollangaben übernehmen"}).click();
+  await panel.getByLabel("Beobachtetes Paket auswählen").selectOption({index:1});
+  await expect(panel.getByText("Importiert (nicht live verifiziert)",{exact:false}).filter({hasText:"Datenherkunft:"})).toBeVisible();
+  await expect(panel.getByRole("cell",{name:"Gleich",exact:true})).toHaveCount(4);
+  const pending=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Vergleich als JSON exportieren",exact:true}).click();
+  const stream=await (await pending).createReadStream();
+  let output="";
+  for await (const part of stream) output+=part.toString();
+  expect(JSON.parse(output).provenance).toBe("imported");
+  expect(output).not.toContain("PRIVATE_MARKER");
+  await panel.getByLabel("Erwarteter Scope-Code (dezimal)").fill("12");
+  await expect(panel.getByRole("button",{name:"Vergleich als JSON exportieren"})).toHaveCount(0);
+  await panel.getByRole("button",{name:"Sollangaben übernehmen"}).click();
+  await panel.getByLabel("Beobachtetes Paket auswählen").selectOption({index:1});
+  await expect(panel.getByRole("row").filter({hasText:"Scope-Code (Transportcode 1)"})).toContainText("Abweichend");
+});
+
+test("RX-Pfadradar: Aufzeichnungen sind keine echten RX-Belege und Exporte bleiben deaktiviert", async ({page})=>{
+ await page.goto("/#Paketmonitor");
+ const radar=page.getByRole("region",{name:"Lokaler RX-Pfadradar"});
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"rx-history.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,events:[{at:new Date().toISOString(),type:"Empfang",source:"Lokaler Companion",
+    snr:-4.25,rssi:-92,packet:{route:"Flood",type:5,version:1,width:2,hashes:["b012"],scopes:[],payloadBytes:0}}]}))
+ });
+ await expect(page.getByText("1 sichtbar von 1 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als CSV"})).toBeDisabled();
+ await expect(radar.getByRole("button",{name:"Sichtbare Hashgruppen als JSON"})).toBeDisabled();
+ await radar.getByLabel("RX-Pfadradar-Hashbreite").selectOption("2");
+ await radar.getByLabel("RX-Pfadradar-Zuordnung").selectOption("ambiguous");
+ await radar.getByLabel("RX-Pfadradar-Suche").fill("b0");
+ await radar.getByLabel("RX-Pfadradar-Sortierung").selectOption("snr");
+ await radar.getByRole("button",{name:"RX-Filter zurücksetzen"}).click();
+ await expect(radar.getByLabel("RX-Pfadradar-Hashbreite")).toHaveValue("0");
+ await expect(radar.getByLabel("RX-Pfadradar-Suche")).toHaveValue("");
+ await expect(radar.getByText("Keine passenden lokalen RX-Logs", {exact:false})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("Lokale Schnellsuche verzahnt Paketmonitor und Historie ohne Backend-Suche",async({page},info)=>{
+ const at=new Date().toISOString();
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+ await page.goto("/#Paketmonitor");
+ await page.getByLabel("Empfangsaufzeichnung importieren").setInputFiles({
+  name:"spotlight-events.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,events:[
+    {at,type:"Empfang",packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:2,hashes:["cafe"],forwardedSnrDb:[-2]},scopes:[],payloadBytes:11}},
+    {at,type:"Empfang",packet:{route:"Direct",type:9,version:1,width:1,hashes:[],traceTarget:{width:2,hashes:["beef"],forwardedSnrDb:[-2]},scopes:[],payloadBytes:11}}
+  ]}))
+ });
+ await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Dashboard",exact:true}).click();
+ await page.getByRole("button",{name:"Lokale Schnellsuche öffnen"}).click();
+ const search=page.getByRole("dialog",{name:"Lokale Schnellsuche"});
+ await search.getByLabel("Suchbegriff").fill("cafe");
+ await expect(search.getByText("1 von 1 Treffern",{exact:false})).toBeVisible();
+ await expect(search.getByText("Importiert (nicht live verifiziert)",{exact:false})).toBeVisible();
+ await page.screenshot({path:"test-results/schnellsuche-"+info.project.name+".png",fullPage:true});
+ await search.getByLabel("Suchbegriff").press("Enter");
+ await expect(page.getByRole("heading",{name:"Paketmonitor",exact:true})).toBeVisible();
+ await expect(page.getByText("Gezielte lokale Auswahl aus der Schnellsuche.")).toBeVisible();
+ await expect(page.getByText("1 sichtbar von 1 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ expect(page.url()).not.toContain("cafe");
+ await page.getByRole("button",{name:"Auswahl aufheben"}).click();
+ await expect(page.getByText("2 sichtbar von 2 vorhandenen Ereignissen.",{exact:false})).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Testhistorie",exact:true}).click();
+ await page.getByLabel("Datei lokal importieren").setInputFiles({
+  name:"spotlight-tests.json",mimeType:"application/json",
+  buffer:Buffer.from(JSON.stringify({version:1,tests:[
+   {id:"test-1",at,route:[],status:"Zeitüberschreitung",detail:"synthetisch",firmware:"Test"},
+   {id:"test-2",at,route:[],status:"Abgebrochen",detail:"synthetisch",firmware:"Test"}
+  ]}))
+ });
+ await expect(page.getByRole("heading",{name:"Zeitüberschreitung",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Lokale Schnellsuche öffnen"}).click();
+ await search.getByLabel("Suchbegriff").fill("Zeitüberschreitung");
+ await search.getByRole("button",{name:"Testhistorie",exact:true}).click();
+ await expect(search.getByText("1 von 1 Treffern",{exact:false})).toBeVisible();
+ await search.getByLabel("Suchbegriff").press("Enter");
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toHaveCount(0);
+ await page.getByRole("button",{name:"Auswahl aufheben"}).click();
+ await expect(page.getByRole("heading",{name:"Abgebrochen",exact:true})).toBeVisible();
+ expect(posts).toEqual([]);
+});
+
+
+test("HopRadar-Wiedergabe folgt ausschließlich einer synthetisch korrelierten USB-Trace-Antwort",async({page},info)=>{
+ // Browser fixture only; no real radio or network send.
+ await page.emulateMedia({reducedMotion:"no-preference"});
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url());});
+ await page.addInitScript(()=>{
+  const queue:Uint8Array[]=[];
+  let waiting:((value:{value?:Uint8Array;done:boolean})=>void)|undefined;
+  let closed=false;
+  const enqueue=(payload:Uint8Array)=>{
+   const frame=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+   if(waiting){const finish=waiting;waiting=undefined;finish({value:frame,done:false});}else queue.push(frame);
+  };
+  const reader={read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):closed?Promise.resolve({done:true}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{waiting=resolve;}),
+   cancel:async()=>{closed=true;if(waiting){const finish=waiting;waiting=undefined;finish({done:true});}},releaseLock:()=>{}};
+  const writer={write:async(framed:Uint8Array)=>{
+   const cmd=framed.slice(3);
+   queueMicrotask(()=>{
+    if(cmd[0]===1){const self=new Uint8Array(80);self[0]=5;self.set(new TextEncoder().encode("Synthetischer Node"),58);enqueue(self);}
+    else if(cmd[0]===22){const device=new Uint8Array(80);device[0]=13;device[1]=3;device.set(new TextEncoder().encode("v1.12.0"),60);enqueue(device);}
+    else if(cmd[0]===4){
+     for(const [hash,lat,lon,name] of [[0xab,50500000,8500000,"Test-Repeater A"],[0xcd,50600000,8600000,"Test-Repeater B"]] as const){
+      const contact=new Uint8Array(144);contact[0]=3;contact.fill(hash,1,33);contact[33]=2;
+      contact.set(new TextEncoder().encode(name),100);const v=new DataView(contact.buffer);
+      v.setUint32(132,Math.floor(Date.now()/1000),true);v.setInt32(136,lat,true);v.setInt32(140,lon,true);enqueue(contact);
+     }
+     enqueue(Uint8Array.from([4]));
+    }else if(cmd[0]===36){
+     const tag=new DataView(cmd.buffer,cmd.byteOffset,cmd.byteLength).getUint32(1,true);
+     const ack=new Uint8Array(10);ack[0]=6;const av=new DataView(ack.buffer);av.setUint32(2,tag,true);av.setUint32(6,1000,true);enqueue(ack);
+     const path=cmd.slice(10),reply=new Uint8Array(13+2*path.length);reply[0]=0x89;reply[2]=path.length;reply[3]=0;
+     new DataView(reply.buffer).setUint32(4,tag,true);reply.set(path,12);reply.fill(4,12+path.length);
+     window.setTimeout(()=>enqueue(reply),100);
+    }
+   });
+  },releaseLock:()=>{}};
+  const port={readable:{getReader:()=>reader},writable:{getWriter:()=>writer},open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}};
+  Object.defineProperty(navigator,"serial",{configurable:true,value:{requestPort:async()=>port}});
+ });
+ await page.goto("/#Mein%20Node");
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Hop-Test"}).click();
+ const repeaterChoice=page.getByLabel("Repeater auswählen");
+ await expect(repeaterChoice.locator("option")).toHaveCount(3);
+ await expect(repeaterChoice.locator('option[value="'+"ab".repeat(32)+'"]')).toHaveCount(1);
+ const addRepeater=page.getByRole("button",{name:"Repeater zur Route hinzufügen"});
+ await expect(addRepeater).toBeDisabled();
+ await repeaterChoice.selectOption("ab".repeat(32));
+ await expect(repeaterChoice).toHaveValue("ab".repeat(32));
+ await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("0 Ziel-Repeater");
+ await expect(addRepeater).toBeEnabled();
+ await addRepeater.click();
+ await expect(page.getByLabel("Technische Route vor dem Sendetest")).toContainText("1 Ziel-Repeater");
+ await expect(repeaterChoice).toHaveValue("");
+ await expect(addRepeater).toBeDisabled();
+ await expect(repeaterChoice.locator("option")).toHaveCount(2);
+ await repeaterChoice.selectOption("cd".repeat(32));
+ await expect(repeaterChoice).toHaveValue("cd".repeat(32));
+ await addRepeater.click();
+ await expect(page.getByText("2 Ziel-Repeater",{exact:false})).toBeVisible();
+ await expect(page.getByText("Lokale Route formal gültig.",{exact:false})).toBeVisible();
+ await expect(page.getByText("2 Station(en) mit verwendbarer Koordinate von 2 passenden Kontakten.",{exact:false})).toBeVisible();
+ await page.getByLabel("Animationsdauer je Abschnitt").selectOption("1800");
+ const follow=page.getByRole("checkbox",{name:"Neueste bestätigte Antwort verfolgen"});
+ await follow.check();
+ await expect(follow).toBeChecked();
+ await expect(page.getByRole("button",{name:"Trace-Wiedergabe",exact:true})).toBeDisabled();
+ const confirm=page.getByLabel("Ich möchte einen aktiven Funk-Test über meinen Node senden.");
+ await confirm.check();
+ await expect(confirm).toBeChecked();
+ const send=page.getByRole("button",{name:"Einzeltest senden"});
+ await expect(send).toBeEnabled();
+ await send.click();
+ await expect(page.getByRole("heading",{name:"Antwort empfangen"})).toBeVisible();
+ await expect(follow).toBeChecked();
+ const selection=page.getByLabel("Gespeicherten Trace hervorheben");
+ await expect(selection.locator("option")).toHaveCount(2);
+ await expect(selection).not.toHaveValue("");
+ await expect(page.locator(".mesh-trace-highlight")).toHaveCount(2);
+ const replay=page.getByRole("button",{name:"Trace-Wiedergabe",exact:true});
+ await expect(replay).toBeEnabled();
+ // The mobile scroll/interaction may finish a short replay before the assertion.
+ // Either active playback or its final second segment proves auto-follow.
+ await expect.poll(async()=>await replay.getAttribute("aria-pressed")==="true"||
+  await page.getByText("Abschnitt 2 von 2 darstellbaren Abschnitten",{exact:false}).isVisible()).toBe(true);
+ if(await replay.getAttribute("aria-pressed")==="true")await replay.click();
+ if(await replay.getAttribute("aria-pressed")==="true")await replay.click();
+ await expect(replay).toHaveAttribute("aria-pressed","false");
+ await expect(page.locator(".mesh-trace-pulse")).toHaveCount(1);
+ await expect(page.locator(".mesh-trace-active")).toHaveCount(1);
+ await page.getByRole("button",{name:"Vorheriger Abschnitt"}).isEnabled().then(async enabled=>{if(enabled)await page.getByRole("button",{name:"Vorheriger Abschnitt"}).click();});
+ await page.getByRole("button",{name:"Nächster Abschnitt"}).click();
+ await expect(page.getByText("Abschnitt 2 von 2 darstellbaren Abschnitten",{exact:false})).toBeVisible();
+ await page.locator(".network-map").screenshot({path:`test-results/trace-replay-${info.project.name}.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await page.locator(".network-map").screenshot({path:`test-results/trace-replay-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.emulateMedia({reducedMotion:"reduce"});
+ await expect(replay).toBeDisabled();
+ await page.getByText("Parallele Trace-Routen vergleichen",{exact:true}).click();
+ const compare=page.getByLabel("Trace für Kartenvergleich");
+ await expect(compare.locator("option")).toHaveCount(2);
+ await compare.selectOption({index:1});
+ await page.getByRole("button",{name:"Zum Kartenvergleich hinzufügen"}).click();
+ const routes=page.locator(".trace-comparison-list");
+ await expect(routes).toBeVisible();
+ await expect(page.locator(".mesh-trace-compare-1")).toHaveCount(2);
+ await routes.getByRole("button",{name:/^Hop /}).first().click();
+ await expect(page.getByRole("region",{name:"Trace-Abschnittsdetails"})).toContainText("gemeldeter Hop-SNR");
+ await page.locator(".trace-map-comparison").screenshot({path:`test-results/trace-replay-vergleich-${info.project.name}-dark.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await page.locator(".trace-map-comparison").screenshot({path:`test-results/trace-replay-vergleich-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Vergleich zurücksetzen"}).click();
+ await expect(routes).toHaveCount(0);
+ await expect(page.locator(".mesh-trace-compare-1")).toHaveCount(0);
+ expect(posts).toEqual([]);
+});
+
+test("Manueller Paketdecoder arbeitet ohne Node, Upload oder Empfangsaufzeichnung", async({page},info)=>{
+  await page.goto("/#Paketmonitor");
+  await page.getByText("Manuellen Paketdecoder öffnen",{exact:true}).click();
+  const panel=page.getByRole("region",{name:"Manueller Paketdecoder"});
+  const sent:string[]=[];
+  page.on("request",r=>{if(/deadbeef/i.test((r.postData()??"").replace(/\s/g,""))||/deadbeef/i.test(r.url()))sent.push(r.url());});
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("14 34 12 00 00 42 AB CD EF 12 DE AD BE EF");
+  await panel.getByRole("button",{name:"Paket lokal dekodieren"}).click();
+  await expect(panel.getByRole("table",{name:"Byteabschnitte der manuellen Eingabe"})).toBeVisible();
+  await expect(panel.getByText("abcd → ef12",{exact:false})).toBeVisible();
+  await expect(panel.getByLabel("Funkpaket als Hex-Bytes")).toHaveValue("");
+  await expect(panel).not.toContainText("DE AD BE EF");
+  await expect(page.getByText("Noch keine Empfangsereignisse vorhanden.",{exact:false})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await panel.screenshot({path:`test-results/manual-decoder-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await panel.screenshot({path:`test-results/manual-decoder-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  const file=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Manuelle Paketmetadaten als JSON exportieren"}).click();
+  expect((await file).suggestedFilename()).toBe("meshcore-manuelle-paketmetadaten.json");
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("12 00 "+"AA".repeat(32)+"78563412"+"BB".repeat(64)+"82"+"4E6F6465");
+  await panel.getByRole("button",{name:"Paket lokal dekodieren"}).click();
+  await expect(panel).toContainText("ADVERT-Rolle (nicht signaturgeprüft)");
+  await expect(panel).toContainText("Repeater · Code 2");
+  await expect(panel).toContainText("Namens-Flag");
+  await expect(panel).not.toContainText("4E6F6465");
+  await panel.screenshot({path:`test-results/manual-advert-${info.project.name}-light.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await panel.screenshot({path:`test-results/manual-advert-${info.project.name}-dark.png`,animations:"disabled"});
+  await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+  await panel.getByLabel("Funkpaket als Hex-Bytes").fill("15 02 AA");
+  await panel.getByLabel("Funkpaket als Hex-Bytes").press("Control+Enter");
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await expect(panel.getByRole("table")).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("Lokaler VCR zeichnet ausdrücklich auf und importiert mehr als 1000 Ereignisse ohne Funkaktion",async({page},info)=>{
+ const posts:string[]=[];
+ page.on("request",r=>{if(r.method()==="POST")posts.push(r.url())});
+ await page.addInitScript(()=>{
+  const queue:Uint8Array[]=[];let waiting:((value:{value?:Uint8Array;done:boolean})=>void)|undefined;
+  const enqueue=(payload:Uint8Array)=>{
+   const frame=Uint8Array.from([62,payload.length&255,payload.length>>8,...payload]);
+   if(waiting){const finish=waiting;waiting=undefined;finish({value:frame,done:false})}else queue.push(frame);
+  };
+  const reader={read:()=>queue.length?Promise.resolve({value:queue.shift(),done:false}):new Promise<{value?:Uint8Array;done:boolean}>(resolve=>{waiting=resolve}),cancel:async()=>{if(waiting){const finish=waiting;waiting=undefined;finish({done:true})}},releaseLock:()=>{}};
+  const writer={write:async(framed:Uint8Array)=>{
+   const cmd=framed.slice(3);
+   queueMicrotask(()=>{
+    if(cmd[0]===1){const self=new Uint8Array(80);self[0]=5;enqueue(self)}
+    else if(cmd[0]===22){const device=new Uint8Array(80);device[0]=13;device[1]=3;device.set(new TextEncoder().encode("v1.12.0"),60);enqueue(device)}
+    else if(cmd[0]===4){enqueue(Uint8Array.from([4]));}
+   });
+  },releaseLock:()=>{}};
+  const port={readable:{getReader:()=>reader},writable:{getWriter:()=>writer},open:async()=>{},close:async()=>{},addEventListener:()=>{},removeEventListener:()=>{}};
+  Object.defineProperty(navigator,"serial",{configurable:true,value:{requestPort:async()=>port}});
+ });
+ await page.goto("/#Paketmonitor");
+ const root=page.getByRole("region",{name:"Lokale VCR-Langzeitaufzeichnung"});
+ await expect(root.getByRole("button",{name:"Langzeitarchiv exportieren"})).toBeDisabled();
+ await root.getByRole("button",{name:"Langzeitaufzeichnung starten"}).click();
+ await page.getByRole("navigation").getByRole("link",{name:"Mein Node"}).click();
+ await page.getByRole("button",{name:"USB / Serial verbinden"}).click();
+ await expect(page.getByText("Verbunden",{exact:true}).first()).toBeVisible();
+ await page.getByRole("navigation").getByRole("link",{name:"Paketmonitor"}).click();
+ await expect(root.getByRole("status")).toContainText("Aufzeichnung läuft");
+ await expect(root.getByRole("status")).not.toContainText(/ · 0 Ereignisse/);
+ await root.getByRole("button",{name:"Langzeitaufzeichnung stoppen"}).click();
+ const pending=page.waitForEvent("download");
+ await root.getByRole("button",{name:"Langzeitarchiv exportieren"}).click();
+ const downloaded=await pending;
+ expect(downloaded.suggestedFilename()).toBe("meshcore-langzeit-vcr.json");
+ let json="";const stream=await downloaded.createReadStream();for await(const part of stream)json+=part.toString();
+ const exported=JSON.parse(json);expect(exported.version).toBe(2);expect(exported.events.length).toBeGreaterThan(0);
+ expect(json).not.toContain("Synthetischer Node");
+ const base=Date.now()-1000000;
+ const events=Array.from({length:1005},(_,i)=>({at:new Date(base+i*100).toISOString(),type:"Empfang",source:"Lokaler Companion",detail:"PRIVATE_MARKER",packet:{route:"Flood",type:5,version:1,width:1,hashes:[i===1004?"ff":"aa"],scopes:[],payloadBytes:1}}));
+ await root.getByLabel("Langzeitarchiv importieren").setInputFiles({name:"long-vcr.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:2,format:"meshcore-local-vcr",events}))});
+ const replay=root.getByRole("region",{name:"VCR-Langzeitwiedergabe"});
+ await replay.getByRole("button",{name:"Momentaufnahme übernehmen (1005)"}).click();
+ const table=replay.getByRole("table",{name:"Ereignisse am ausgewählten Wiedergabezeitpunkt"});
+ await expect(table).toContainText("aa");
+ await expect(replay).toContainText("1005 Ereignisse");
+ await replay.getByLabel("Zeitposition").focus();
+ await replay.getByLabel("Zeitposition").press("End");
+ await expect(table).toContainText("ff");
+ await expect(table).not.toContainText("PRIVATE_MARKER");
+ await root.screenshot({path:`test-results/local-long-vcr-${info.project.name}-light.png`,animations:"disabled"});
+ await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+ await root.screenshot({path:`test-results/local-long-vcr-${info.project.name}-dark.png`,animations:"disabled"});
+ expect(posts).toEqual([]);
 });

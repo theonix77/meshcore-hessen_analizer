@@ -207,7 +207,7 @@ export function diagnosticReport(tests: Test[]): string {
       ? t.reply.hashes.map((hash, i) => `Hop ${i+1} (${hash}): ${t.reply!.snrs[i]} dB`).join("\n") +
         `\nEmpfang am eigenen Node: ${t.reply.lastSnr} dB`
       : "Keine technisch validierte Trace-Antwort / keine Hop-SNR-Werte.";
-    return `${t.at} · ${t.status}\nRoute: ${route}\n${measurements}\n${t.detail}\nQuelle: ${t.source} · Herkunft: ${t.provenance}\n`;
+    return `${t.at} · ${t.status}\nRoute: ${route}\nHashbreite: ${t.hashWidth} Byte\nFirmware: ${t.firmware} · Companion-Protokoll: ${t.protocolVersion??"unbekannt"}\nAntwortzeit: ${t.replyAt??"keine zugeordnete Antwort"}\n${measurements}\n${t.detail}\nQuelle: ${t.source} · Herkunft: ${t.provenance}\nMessgrenze: ${t.uncertainty}\n`;
   }).join("\n");
 }
 export function download(

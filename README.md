@@ -1,105 +1,155 @@
-# MeshCore Hessen Analyzer – technischer R1-Releasekandidat
+# MeshCore Hessen Analyzer
 
-> **Neue verbindliche Betreiberentscheidung 27.10.2026:** [Schutz- und Integrationsvorgaben](docs/VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md). Die frühere „nur SSH/keine Aktivierung“-Regel gilt für MQTT-/Observer-**Adminverwaltung** nicht mehr. Im Entwicklungsstand sind Konfiguration und bewusste Freischaltung ausschließlich nach Passwort, E-Mail-OTP und einmaligem Step-up vorgesehen. Die veröffentlichten historischen R1-Downloads enthalten diese Funktionen noch nicht; der zusammengeführte und getestete Stand liegt in [Draft-PR #6](https://github.com/theonix77/meshcore-hessen_analizer/pull/6). Produktive Dienste bleiben bis zur bewussten Betreiberaktivierung ausgeschaltet.
+Eine deutschsprachige, selbst hostbare Webanwendung zur Analyse von MeshCore-Funknetzen, zur lokalen Companion-Diagnose und zu aktiven, bewusst ausgelösten Hop-/Trace-Tests. Der Analyzer vereint die Funktionsbereiche der vorhandenen Referenzprojekte in einer gemeinsamen React-Oberfläche mit optionalem Go-/MariaDB-Backend. Die unterschiedlichen XAMPP- und KeyHelp-Pakete sind alternative Installationsvarianten derselben Anwendung.
 
-
-**Installationsdownloads für XAMPP und KeyHelp:** [korrigierter GitHub-Pre-Release `r1-rc-20261027-r1-audit`](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261027-r1-audit) · [Download- und Installationsanleitung](docs/DOWNLOADS_R1.md). Der vorherige Pre-Release `r1-rc-20261026-bdf33f9` bleibt unverändert als historischer technischer Kandidat erhalten. Die GitHub-Quellcode-ZIP ist keine fertige XAMPP-Webseite.
-
-
-**Ein Analyzer unter einer Webadresse:** Dashboard, lokale Companion-Verbindung, Hop-/Trace-Test, Paketmonitor, Routing/Scopes, Karte, Historie, Hilfe und geschützte Administration gehören zur selben React-Webanwendung. Die XAMPP- und KeyHelp-Archive sind alternative Installationsziele derselben Oberfläche und niemals parallel benötigte Analyzer-Websites. Der separate Go-Prozess und MariaDB sind technische Bestandteile des Backendbetriebs, kein zweites Produkt.
-
-## Oberfläche in Bildern
-
-Die folgenden unveränderten Full-Page-Aufnahmen stammen aus der automatisierten Chromium-Testumgebung. Sie enthalten keine echten Nutzer-, Funk- oder Zugangsdaten. Gefüllte Ansichten sind ausdrücklich synthetische Test-Fixtures. Ein Klick öffnet das jeweilige Bild in voller Auflösung.
-
-[![Dashboard des MeshCore Hessen Analyzer](docs/images/readme/dashboard-desktop.png)](docs/images/readme/dashboard-desktop.png)
-
-<details>
-<summary>Mobile Dashboardansicht</summary>
-
-[![Mobile Dashboardansicht](docs/images/readme/dashboard-mobile.png)](docs/images/readme/dashboard-mobile.png)
-
-</details>
-
-<details>
-<summary>Hop-Test mit Routenvorprüfung und Karte</summary>
-
-[![Hop-Test mit Routenvorprüfung](docs/images/readme/hop-test-desktop.png)](docs/images/readme/hop-test-desktop.png)
-
-</details>
-
-<details>
-<summary>Paketmonitor mit lokalen Filtern und Export</summary>
-
-[![Paketmonitor mit synthetischen Importereignissen](docs/images/readme/paketmonitor-desktop.png)](docs/images/readme/paketmonitor-desktop.png)
-
-</details>
-
-<details>
-<summary>Trace-Vergleich mit synthetischen Messungen</summary>
-
-[![Trace-Vergleich mit synthetischen Messungen](docs/images/readme/trace-vergleich-desktop.png)](docs/images/readme/trace-vergleich-desktop.png)
-
-</details>
-
-<details>
-<summary>Geschützte Administration und vorbereitete Dienste</summary>
-
-[![Geschützte Administration mit synthetischem Backend](docs/images/readme/administration-desktop.png)](docs/images/readme/administration-desktop.png)
-
-</details>
-
-Die Anwendung verbindet den lokalen MeshCore-Hop-Tester (Browser/BLE/USB über den eigenen Node) mit der vorgesehenen zentralen Netzwerkanalyse. Für Server- und Admin-Funktionen ist ein eigenständiges Go-/REST-/WebSocket-/MariaDB-Backend vorhanden; die persönlichen Browserfunktionen können ohne Backend arbeiten. MQTT/Observer sind nach Neuinstallation deaktiviert und öffentlich unsichtbar. Ein Administrator kann den TLS-geschützten Subscriber erst nach vollständiger Anmeldung und zusätzlichem Step-up bewusst konfigurieren und aktivieren.
-
-## Originalauftrag und Fremdcode-Wiederverwendung (Korrektur 25.10.2026)
+## Verbindlicher Originalauftrag – Integration sämtlicher Referenzfunktionen
 
 Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
 
-**Verbindliche Entscheidung:** Keine erneute Eigenentwicklung einer schon vorhandenen Funktion, bevor tatsächlicher Analyzer-Bestand, Upstream-Code, Lizenz und Wiederverwendung dokumentiert wurden. Die R1-Codebasis verwendet die dokumentierten kompatiblen Übernahmen und vorhandenen Analyzer-Module; weitere Upstream-Übernahmen erfordern weiterhin eine konkrete Funktions- und Lizenzprüfung. CoreScope (GPL), liteScope (MIT laut README) und Beacon (AGPL) dürfen nicht ungeprüft zusammenkopiert werden. Die bestehende Gelände-/Reichweiten-/Funkstreckenplanung auf meshcore-hessen.de wird **nicht** dupliziert. MQTT/Observer sind initial aus und öffentlich unsichtbar; ihre Konfiguration und Freischaltung erfolgt ausschließlich im 2FA- und Step-up-geschützten Adminbereich. Eine gespeicherte Einstellung allein gilt nicht als laufender Dienst; Raspberry Pi und Hessen-TestBot bleiben unangetastet.
+**Abnahmesperre:** Jede Referenzanwendung ist vollständig auf Einzelfunktionsebene gegen den aktuellen Anwendungscode einschließlich PR #7 und vorhandener Pilotzweige abzugleichen. Für jede Funktion sind Quellpfad, Revision, Lizenz, Zielmodul, Implementierungsstand und ausgeführter Funktionstest nachzuweisen. Alle fehlenden fachlich relevanten Funktionen sind in die gemeinsame Anwendung zu integrieren; keine separaten Dashboards als Ersatz, keine bloßen Links, keine Platzhalter. Lizenzkonforme Wiederverwendung hat Vorrang; bei nicht übernehmbarem Code ist die Funktion eigenständig umzusetzen. Historische MIT-Stände und deren Abhängigkeiten sind ausdrücklich zu berücksichtigen. Keine Fertigmeldung allein aufgrund von Dokumentation, Pilotcode oder vorhandenen Menüeinträgen. Die bestehenden Sicherheitsvorgaben bleiben verbindlich: zentrale deaktivierte Module bleiben standardmäßig aus und sind ausschließlich durch autorisierte Administratoren im Admin-Panel aktivierbar.
 
-### MQTT und Observer im Adminbereich
+## Oberfläche
 
-Nach Anmeldung mit Passwort und E-Mail-Einmalcode erscheint für Administratoren der Bereich **MQTT & Observer**. Vor dem Speichern ist eine erneute Bestätigung mit Passwort und E-Mail-Code erforderlich. Zulässig sind ausschließlich TLS-geschützte Brokeradressen (`mqtts://`), ein TLS-CA-Zertifikat, Client-/Observer-Kennung und Topic-Filter. Benutzername und Passwort werden mit AES-256-GCM verschlüsselt in MariaDB abgelegt und nie an den Browser zurückgegeben. Der Masterkey `ANALYZER_CONFIG_KEY` ist ein Base64-kodierter zufälliger 32-Byte-Wert und muss außerhalb des Webroots und des Repositories gesichert werden. Ohne diesen Key lassen sich neue Zugangsdaten nicht speichern oder verwenden.
+Helles Design als Standard, optionaler persistenter Dunkelmodus, Original-Logo je Farbschema, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten. Im geschützten Adminbereich verbindet eine zentrale Schnellsuche die serverseitig paginierten Empfangsbelege, signaturgeprüfte Node-Namen und exakte Paket-, Node- und Observer-Detailansichten.
 
-Die öffentliche Oberfläche zeigt weder Konfiguration noch Aktivierung oder Zugangsdaten. Jede Änderung wird als `integration_config_changed` auditiert. Die erstmalige Einstellung ist deaktiviert; eine Aktivierung ist nur bewusst durch einen Administrator möglich.
+Die öffentliche Navigation ist in elf kompakte Arbeitsbereiche gegliedert (Übersicht, Funk und Pakete, Routen und Diagnose, System). Alle öffentlichen Bereiche bleiben auch auf Mobilgeräten ohne horizontales Scrollen der Navigation erreichbar. Der Desktop-Kurzstatus ist getrennt von der scrollbaren Navigation. Karten, Tabellen, Filter und technische Messwerte stehen im Mittelpunkt.
 
-**Maßgebliche Übersicht:** [Originalauftrag, Quellprojekte, Lizenz- und Integrationsmatrix](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) · [vollständiger neuer Quellprojektabgleich vom 28.10.2026](docs/QUELLPROJEKTE_VOLLABGLEICH_2026-10-28.md). Der neue Abgleich benennt ausdrücklich die noch fehlenden Zentralanalysefunktionen; grüne Tests einzelner Stände werden nicht länger als Vollständigkeitsnachweis verwendet.
+| Dashboard – hell | Dashboard – dunkel |
+| --- | --- |
+| [![Dashboard – hell](docs/images/design-20270102-passkeys/design/dashboard-desktop-light.png)](docs/images/design-20270102-passkeys/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-passkeys/design/dashboard-desktop-dark.png)](docs/images/design-20270102-passkeys/design/dashboard-desktop-dark.png) |
 
-**Neue tatsächliche Open-Source-Integrationen im Draft-Entwicklungsbranch:** [liteScope Hash-Matrix (MIT)](docs/OPEN_SOURCE_LITESCOPE_HASH_MATRIX_R1.md) in „Regionen & Routing“ mit Übergabe an den manuellen Hop-Test; liteScope-RF-Statistik im Paketmonitor; offizielle MIT-Module aus `meshcore.js` für Packet-Path, ADVERT-Flags sowie BLE-/USB-/Trace-Konstanten. [Herkunft, Änderungen, Lizenz und Abnahmegrenzen](docs/OPEN_SOURCE_WEITERE_INTEGRATIONEN_2026-10-27.md). Am 28.10.2026 bestanden 236 Vitest-Prüfungen, 76 Playwright-Prüfungen für Desktop/Mobil, der Produktionsbuild und die vollständige Go-/MariaDB-Suite einschließlich eines lokalen echten TLS-MQTT-CONNECT/SUBSCRIBE/PUBLISH-Laufs. Diese Änderungen gehören noch nicht zum historischen R1-Releasekandidaten.
+| Netzkarte – dunkel | Mobile Navigation – hell |
+| --- | --- |
+| [![Netzkarte – dunkel](docs/images/design-20270102-passkeys/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-passkeys/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-passkeys/design/dashboard-mobile-light.png)](docs/images/design-20270102-passkeys/design/dashboard-mobile-light.png) |
 
-## Aktueller Integrations- und Abnahmestand (27.10.2026)
+| Hop-Test | RF-Analyse |
+| --- | --- |
+| [![Hop-Test](docs/images/design-20270102-passkeys/design/hop-test-desktop-light.png)](docs/images/design-20270102-passkeys/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-passkeys/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-passkeys/design/rf-analyse-desktop-dark.png) |
 
-PR [#4](https://github.com/theonix77/meshcore-hessen_analizer/pull/4) ist gemergt; Ausgangs-`main` der Abschlussprüfung war `8a4fb6a696a5282ed41a100178b011e636416b73`. Der alte Paketquellstand `bdf33f9d54b8351b623980f74634cb0da38c3963` wurde unabhängig heruntergeladen: alle fünf ZIP-Hashes stimmen mit `SHA256SUMS.txt` und den GitHub-Digests überein, die Archive sind strukturell sicher und die Windows-Binärdatei startet. Der damalige genaue Buildbefehl ist jedoch nicht beweisbar, weil das unveränderte Skript ohne Race-Toolchain nicht bis zu den Backendpaketen gelangen konnte.
+| Paketmonitor (Testdaten) | Paketdecoder (Testdaten) |
+| --- | --- |
+| [![Paketmonitor (Testdaten)](docs/images/design-20270102-passkeys/monitor-filter-desktop.png)](docs/images/design-20270102-passkeys/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-passkeys/manual-decoder-desktop-dark.png)](docs/images/design-20270102-passkeys/manual-decoder-desktop-dark.png) |
 
-Der korrigierte Paketbauer protokolliert jeden Gate-Befehl und Exitcode, verlangt Node 24, Go 1.26.9, eine lokale `*_test`-MariaDB sowie GCC/CGO und führt normale Go-Tests **und** `go test -race` getrennt aus. Der finale Paketquellstand `17904bc53ab6654e48bae26a47c38595b19416ea` bestand 210 Vitest-Tests, 68 serielle Playwright-Prüfungen für Desktop/Mobil, alle Vite-/TypeScript-Zielbuilds, `npm audit` ohne Befund, `go mod verify`, die vollständige Go-Suite gegen MariaDB 10.4.32, `go vet`, Windows-/Linux-Crossbuild und den Race Detector. Ein echter Offline-Dump mit Manifest und Restore in eine zweite eingeschränkte Testdatenbank wurde ebenfalls erfolgreich ausgeführt. [Aktuelle Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md).
+| Hashmatrix – lokal | Regionen und Routing |
+| --- | --- |
+| [![Hashmatrix – lokal](docs/images/design-20270102-passkeys/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-passkeys/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-passkeys/design/routing-desktop-light.png)](docs/images/design-20270102-passkeys/design/routing-desktop-light.png) |
 
-## Tatsächlicher Code in diesem Branch
+| Observer-Analyse (Testdaten) | Netz-Explorer (Testdaten) |
+| --- | --- |
+| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-passkeys/observer-summary-desktop-light.png)](docs/images/design-20270102-passkeys/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-passkeys/observer-network-desktop-dark.png)](docs/images/design-20270102-passkeys/observer-network-desktop-dark.png) |
 
-- **Helles Design ist Standard**, mit persistentem manuellem Dunkelmodus. Das vorhandene MeshCore-Hessen-Logo wird nicht nachgezeichnet.
-- Browserlokale Node-/Trace-Funktionen stammen aus `codex/release-r1`; diagnostische Meldungen für gescheitertes Öffnen von USB-Ports wurden ergänzt. Reale Funkhardwaretests stehen weiterhin aus.
-- Paketmonitor mit Pause/Fortsetzen, Detailansicht und explizitem lokalem CSV-/JSON-Export; keine automatische Übertragung von privaten Funkdaten.
-- Go-Datenbankadapter für **MariaDB/MySQL** mit versioniertem SQL-Schema; SQLite ist kein Standard mehr.
-- Umfangreiche **Admin-Implementierung**: Bootstrap, Passwort/OTP, Sessions, CSRF, Rollen/Step-up, Audit, Konten- und Backupfunktionen. Implementierung ist nicht gleich vollständige Sicherheits- und Datenbankabnahme.
-- Raspberry Pi und Hessen-TestBot bleiben unangetastet. MQTT/Observer starten standardmäßig nicht; der getrennte Serveradapter ist ausschließlich nach geschützter Admin-Aktivierung nutzbar.
+| Rollierender RF-Status (Testdaten) | Regionsdeklarationen (Testdaten) |
+| --- | --- |
+| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-passkeys/rf-status-desktop.png)](docs/images/design-20270102-passkeys/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-passkeys/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-passkeys/scope-selbstberichte-desktop-dark.png) |
 
-## Aktuelle Einschränkungen
+| MHC-Zielauswahl (Testdaten) | Administration (Testdaten) |
+| --- | --- |
+| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-passkeys/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-passkeys/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-passkeys/admin-synthetisch-desktop.png)](docs/images/design-20270102-passkeys/admin-synthetisch-desktop.png) |
 
-Der Adminbereich einschließlich Passwort plus synthetisch zugestelltem E-Mail-Einmalcode, Rollen, Step-up, Sessions, Rate-Limits und Backup/Restore ist in der isolierten Entwicklungsumgebung automatisiert geprüft. Offen bleiben echte SMTP-Zustellung, reale USB-/BLE-/Funkhardware sowie Installation und Sicherheitsabnahme auf dem produktiven KeyHelp-Zielsystem. Diese externen Prüfungen sind keine Freigabe zur Änderung des Servers oder Raspberry Pi.
+| Live-Hop-Wiedergabe – dunkel (Testdaten) | Trace-Parallelvergleich – hell (Testdaten) |
+| --- | --- |
+| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-passkeys/trace-replay-desktop-dark.png)](docs/images/design-20270102-passkeys/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-passkeys/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-passkeys/trace-replay-vergleich-desktop-light.png) |
 
-**Build-/Testergebnisse:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) für Commit **232e32b7** ist erfolgreich: Frontend, XAMPP-Assetpfade einschließlich des tatsächlichen Ordners mit Leerzeichen, Node-Mocktests, Admin-Browserprüfungen, MariaDB-Go-Tests und isolierter Restore. Die reale PC-Node-Verbindung und Hosting sind noch nicht abgenommen.
+| Rollenbasierte Observer-Karte (Testdaten) | Historische Paketkarte (Testdaten) |
+| --- | --- |
+| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-passkeys/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-passkeys/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-passkeys/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-passkeys/historical-packet-geo-desktop-light.png) |
 
-## Lokaler Start
+| VCR-Langzeitaufzeichnung (Testdaten) | Manuelle ADVERT-Analyse (Testdaten) |
+| --- | --- |
+| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-passkeys/local-long-vcr-desktop-light.png)](docs/images/design-20270102-passkeys/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-passkeys/manual-advert-desktop-dark.png)](docs/images/design-20270102-passkeys/manual-advert-desktop-dark.png) |
 
-Siehe [XAMPP- und KeyHelp-Anleitung](deploy/keyhelp/README.md) und [MariaDB-Umgebungsvorlage](backend/.env.example). Im Frontend:
+| Regionsvergleich – Verkehr (Testdaten) | Regionsvergleich – Signal (Testdaten) |
+| --- | --- |
+| [![Regionsvergleich – Verkehr](docs/images/design-20270102-passkeys/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-passkeys/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-passkeys/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-passkeys/beacon-region-signal-desktop-dark.png) |
+| [![Passkey-Bestätigung (Desktop, dunkel)](docs/images/design-20270102-passkeys/passkey-login-desktop-dark.png)](docs/images/design-20270102-passkeys/passkey-login-desktop-dark.png) | [![Passkey-Verwaltung (Mobil, hell)](docs/images/design-20270102-passkeys/passkey-verwaltung-mobile.png)](docs/images/design-20270102-passkeys/passkey-verwaltung-mobile.png) |
+
+**[Alle 225 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-passkeys/README.md)**. [Designworkflow 53282114943](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114943), UI-Quellcommit `0787fd23b0c98aa3e1578d6786b428946b31f384`, [acht erneut aufgenommene Passkey-Ansichten ohne laufende Animationen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282868312). Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Die acht neuen Passkey-Aufnahmen und die veränderte Adminübersicht wurden visuell kontrolliert; vollständige manuelle Einzelabnahme der übrigen Aufnahmen bleibt offen.
+
+**Aktuelle technische Prüfung:** [R1-Verifikation 53282114964](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114964), Quellcommit `0787fd23b0c98aa3e1578d6786b428946b31f384`: 500/500 Unit-Tests (110 Dateien), 227/227 ausgeführte Playwright-Tests (3 übersprungen), 4/4 Compose-TLS- sowie 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (21 Tabellen, Schema 28) erfolgreich. [CodeQL](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114958): 0 Befunde. [Passkey-/WAF-Prüfnachweis](docs/PASSKEYS_WAF_PRUEFNACHWEIS_2027-01-02.md).
+
+**Aktualisierte Observer-VCR-Ansichten:** [Vier Desktop-/Mobilaufnahmen in Hell/Dunkel](docs/images/design-20261231-vcr/README.md), einzeln visuell geprüft. [Vollständiger neuer Designlauf mit 163 gerenderten Bildern](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620223/artifacts/18326547071); übrige Bilder dieses Laufs nicht einzeln visuell geprüft.
+
+## Funktionsumfang des integrierten Entwicklungsstands
+
+Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhandene lokale Zähler und bereits gelesene Companion-Werte mit Zeitstand. Die integrierte Stationskarte bietet explizite Parallelvergleiche bestätigter Trace-Antworten, visuelle Hop-Wiedergabe, anklickbare bzw. tastaturzugängliche Abschnittsdetails und den vorhandenen numerischen SNR-Vergleich. Die obige Galerie dokumentiert den neuen Programmstand mit den beiden Original-Logos und den integrierten Analyseansichten.
+
+### Browserlokaler Analyzer – ohne Registrierung und ohne Backend nutzbar
+
+| Bereich | Funktionen |
+| --- | --- |
+| Dashboard | Verbindungsstatus, lokale Empfangsaktivität, Trace-Statistik, Systemzustand, Stationskarte und Navigation in die Analysebereiche |
+| Mein Node | Bewusst gestartete Verbindung per Web Bluetooth oder USB/Web Serial (nur wenn vom Browser unterstützt); Gerätedaten, Firmware-/Protokollfähigkeiten, Batterie, Funkparameter, Kontakte, Repeater, Geräteuhr und Zeitabweichung; sauberes Trennen und Verbindungsfehlerdiagnose |
+| Gerätestatistik | Manuelles Lesen belegter Core-/Radio-/Paketzähler einschließlich Laufzeit, Warteschlangen, Fehler, Noise-Floor, RSSI/SNR und Sende-/Empfangsairtime |
+| Repeater-/Nachbaranalyse | Manuell bestätigte Status- und Telemetrieabfragen; offiziell unterstützte Cayenne-LPP-Sensordaten einschließlich vorzeichenkorrekter Last (122) und Helligkeit (101); GetNeighbours-Seiten, Zusammenführung, Suche, Filter, Widersprüche, fehlende Positionen und Präfixkollisionen; CSV/JSON; freiwillige Übernahme ausschließlich eindeutig belegter vollständiger lokaler Repeaterkennungen in die Route |
+| Lokaler Hop-Test | Geordnete manuelle Route, Routenvorprüfung, bestätigte Hashbreiten, gespeicherte Routenvorlagen, Kartenansicht, Trace-Anfrage über eigenen Companion, Tag-/Auth-/Pfadkorrelation, echte Hop-/End-SNR soweit geliefert, Laufzeit, Timeout, Abbruch und Fehlerdiagnose |
+| Paketmonitor | Browserlokale RX-, Advert-, Trace-, Status-, Kontakt-, Steuer- und Kanal-Datagramm-Ereignisse; öffentliche Header-/Paketstrukturdekodierung, manueller browserlokaler Hex-Paketdecoder mit strukturellem Ergebnis und Metadatenexport; Pause/Fortsetzen, Zeit-, Typ-, Herkunfts- und Suchfilter, Details, bewusst ausgelöster Import und CSV-/JSON-Export der sichtbaren Metadaten; chronologische Paketwiedergabe mit Zeitregler, Pause, Geschwindigkeit und begrenzter Nachholung; ausdrücklich gestartete Langzeitaufzeichnung bis 20.000 Ereignisse bzw. 12 MB, JSON-Archivimport/-export und Wiedergabe |
+| RF-Diagnose | RSSI-/SNR-Verteilungen mit getrennter Datenherkunft; lokaler RX-Pfadradar mit Zeitfenstern, letzten öffentlichen Pfad-Hashes, konservativer Kontaktzuordnung/Kollisionen, SNR-/RSSI-Mittelwerten, Min/Max und Stichprobengröße, Hash-/Kontakt-/Breiten-/Zuordnungsfiltern, sortierten Einzelbelegen sowie sichtbarem CSV-/JSON-Export |
+| Regionen & Routing | Paket-/Routingtyp, Scope-/Transportcodes, öffentliche Hashbreiten und Pfadfolgen, Kollisionen, belegbare Herkunft; separat erfasster Soll-Ist-Vergleich berechtigt vorliegender Konfiguration mit bewusst ausgewähltem Paket, JSON-Bericht |
+| Hashmatrix | MIT-adaptierte liteScope-Hashmatrix für lokale Kontakte; belegte Präfixe, Mehrdeutigkeiten und Detailverknüpfungen, keine Senderverifikation durch Hash allein |
+| Karte | Lokale Stations-/Kontaktkoordinaten, bestätigte und unbekannte Datenherkunft, geplante Route und belegte Trace-Hops getrennt; keine erfundene Live-Abdeckung oder Funkstrecke |
+| Testhistorie | Browserlokale Tests, Routenvorlagen und Vergleich, technische Diagnoseberichte, CSV/JSON, kontrollierter Reimport, keine automatische Übertragung |
+| Lokale Kommunikation | Kanalname/-index ohne Schlüssel, ausdrücklicher Einzelabruf wartender Nachrichten ausschließlich als inhaltsfreie Metadaten; bewusst bestätigter Kanal-/Direkttext mit gemeinsamem 15-s-Sendelimit; Geräteannahme ist keine Zustellung |
+
+### Geschützter zentraler Analyzer – Go, MariaDB, MQTT/TLS
+
+Die geschützte RF-Flottenanalyse kombiniert auf ausdrückliche Auswahl autorisierte Messintervalle mit separat bestätigten Observerstandorten. Geografischer RF-Profilvergleich nach exakter Identität, überlappender Messzeit, Frequenzabstand und Luftlinienradius, mit Quellenangabe und lokalem JSON-Bericht ohne Koordinaten. Keine automatische Funk- oder Standortdatenerhebung und keine Funkreichweitenbehauptung.
+
+Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zur Verfügung. MQTT und Observer sind im Auslieferungszustand deaktiviert; keine öffentliche Observer-Anzeige, kein automatisches Einschalten.
+
+| Bereich | Funktionen |
+| --- | --- |
+| Ingest | Mehrbroker-MQTT über TLS, zugelassene Quellen, Schema-/Paketvalidierung, dedizierte Brokerkennung, serverseitige Persistenz; QoS-1-Bestätigung erst nach erfolgreicher Speicherung bzw. permanenter Validierungsablehnung; Empfangsbelege bleiben getrennt |
+| Live-Pakete | Admin-geschützter WebSocket, begrenztes Nachladen, Paginierung, zentrale Schnellsuche und Filter (einschließlich Mindestzahl verschiedener Observer), Datenherkunft, Paketdetail, Empfangsperspektiven und Verknüpfungen zu Node, Observer, Pfad und Health Check ; zentrale getrennte Empfangs-, Node- und Observer-Verzeichnissuche |
+| Nodes und Observer | Signaturgeprüfte ADVERT-Metadaten, pseudonyme Kennungen, Typ/Rolle, Aktivitäts-/Signalzeitreihen, ADVERT-Uhrdrift, Profile, Heatmap, Paket- und Pfadbelege, Beobachtervergleich und Empfangsregionen; rollenbasierte Punktgruppen und Präfixfilter, historische ADVERT-Kandidatenkarte im Paketvergleich mit exakten Belegverknüpfungen |
+| Netz-Explorer | Empfangs-Reach an belegten Observern/Regionen, bestätigte Stationspunkte, belegbasierte Pfad-/Nachbarschaftsansichten, Kollisionen/Mehrdeutigkeiten, Hash-/Hop-Analysen, Datensatzgrenzen und sichere Rückverknüpfung zum lokalen Hop-Test |
+| Statistik und Scope-Audit | Traffic, RSSI/SNR, Paket-/Routingtypen, Scope, Pfadlänge/Hashbreite, Empfangsvergleich und konservative Wiederholungskandidaten; Routenkatalog, Präfixmatrix, Clock-Diagnose, CSV-Exporte, geschützter Regionsdeklarationsvergleich, rollierende gemeldete TX-Anteile (30–60 Minuten aus aktuellen gültigen Meldungen), RF-Profilvergleich mit autorisiertem Standortbezug ; gerichtete serverseitige Pfadabschnittssuche, Empfangsregionsvergleich und CSV |
+| Mesh Health Check | Freiwillig korrelierte lokale Trace-Tags und autorisierte HMAC-verifizierte Testmarker, Testsitzungen, geschützter regionaler Ziel-Observer-Katalog (auch im HMAC-Formular) mit expliziter Aktivitätsmarkierung und lokaler geografischer Auswahl über Kartenmitte oder Browserstandort, unabhängiger Ersatztest mit neuer Sicherheitsbestätigung und unverändertem bisherigen Empfangsnachweis, Regionen, Empfangsbelege, Zeit-/Signal-/Pfadvergleich, Historie, CSV/HTML-Berichte; integrierte Routingdiagnose für fehlende Zielgruppenbelege mit optional freiwillig zugeordnetem lokalem Trace, aggregiertem TXT-/JSON-Bericht und gezielten Prüfhinweisen; fehlende Beobachtung ist kein Zustell- oder Fehlerbeweis |
+| Administration | Passwort und E-Mail-Einmalcode, Rollen/Prüferrolle, Session-/CSRF-/Rate-Limit-Schutz, Einladungen und Konten, Sitzungswiderruf, Recovery, Audit, Step-up für sensible Aktionen, Betriebskennzahlen, sichere Backupprüfung und -Download |
+| MQTT-/Observer-Konfiguration | Ausdrücklicher Admin-Step-up für jede Änderung, bis zu vier TLS-Broker, Allowlist, Topic-Filter, Aufbewahrung, verschlüsselte Zugangsdaten (AES-256-GCM), Zertifikatsprüfung; keine Geheimnisse in Browserantwort/Logs |
+| Raspberry-Pi-Gateway (isolierter Entwicklungsstand) | Separater Python-SDK-Empfangsprozess, admin- und Step-up-geschützte Freigabe/Widerruf, kurzlebige exklusive HTTPS-Sitzung, eigenständige Quellenkennung und gemeinsame Ingest-Fixture mit MariaDB. Standardmäßig deaktiviert; ausdrücklich bestätigter HTTPS-Nur-Gateway-Modus ohne MQTT-Broker, separate Gateway-Freigabe erforderlich. Reale Hardware-Inbetriebnahme nicht durchgeführt. [Gateway-Handbuch](gateway/README.md) |
+| Server und Betrieb | Go REST/WebSocket, MariaDB/MySQL mit Migrationen 001–025, eigenständige Health-API, Offline-Sicherung und isolierter Test-Restore, Deployment für KeyHelp/Apache und XAMPP, statischer lokaler Modus ohne Backend |
+
+**Wichtig:** Die Auflistung beschreibt den implementierten Entwicklungsumfang, nicht einen Nachweis, dass jede Unterfunktion jedes Upstream-Projekts bereits gleichwertig abgenommen wurde. Fehlende, teilweise umgesetzte und ausgeschlossene Anforderungen sind im verbindlichen [Pflichtenheft](docs/Pflichtenheft.md), [Vollinventar](docs/UPSTREAM_VOLLINVENTAR_2026-10-30.md), [Integrationsmatrix](docs/VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md) und **[konkreten Restlücken](docs/RESTLUECKEN_R1.md)** sowie [Folgeauftrag zur Funktionsparität](docs/CODEX_FUNKTIONSPARITAET_GESAMTPRUEFUNG_2026-10-31.md) nachvollziehbar zu führen.
+
+## Originalauftrag und Wiederverwendung
+
+| Referenz | Funktion und Entscheidung |
+| --- | --- |
+| [CoreScope](https://github.com/Kpa-clawbot/CoreScope) | Zuerst geprüfte Pilotbasis: Ingest, RF, Scope-Audit, Node-Reach, Nachbarn/Netzgraph und Flottenanalyse. Aktuell GPL-3.0; historischer MIT-Stand 592061ec: öffentliche Header-/Pfadfunktionen in die geschützte MQTT-Verarbeitung integriert; separat autorisierbare Statusaufnahme für RF-Profile und kumulative Sendezeitzähler; kein Import aus späteren GPL-Ständen; öffentliche Original-Testvektoren in beiden Decoderpfaden. |
+| [liteScope](https://github.com/RikoDEV/litescope) | Go-/React-Alternative: Paketstruktur, Hashmatrix, RF-Verteilungen, Such-/Filter-/Detailansichten und Exporte. Dokumentierte MIT-Adaptionen mit Lizenzhinweisen, einschließlich verzweigtem Hashpfadgraphen im geschützten Paketvergleich. |
+| [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) / [Web](https://github.com/MeshCore-Beacon/beacon-web) | Zentrale Mehrbroker-, Traffic-, Pfad-, Scope-, Signal-, Observer- und Clock-Auswertungen; AGPL-3.0, unabhängige fachliche Umsetzung mit geschützt und getrennt autorisierter MQTT-Statusaufnahme sowie exakter Standortzuordnung aus signierten ADVERTs zu freigegebenen vollständigen Observer-Public-Keys sowie belegbasiertem geografischem Empfangsdistanzvergleich mit Filter und Export. |
+| [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) | Empfangs-/Testsitzungen, Zielobserver, Korrelation, Historie und Berichte. Historischer MIT-Stand v1.4.2: Standortverfeinerung integriert; übrige Funktionsintegration eigenständig, kein Import aus späteren GPL-Ständen. |
+| [meshcore.js](https://github.com/meshcore-dev/meshcore.js) und [meshcore_py](https://github.com/meshcore-dev/meshcore_py) | Offizielle Protokollreferenzen für BLE/USB, Companion-Befehle, Trace, Header, ADVERT, Kontakt- und Empfangsdiagnose; dokumentierte MIT-Quellübernahmen, zusätzliche Paritätstests mit dem tatsächlichen Python-SDK. |
+| [HopRadar](https://hopradar.net/) | Funktionsreferenz für lokalen Node-/Hop-/Trace-/RX-Test; kein zur Kopie freigegebener Quellcode. |
+| HessenMesh Analyzer | Zusätzliche Funktionsreferenz gemäß Betreiberauftrag, keine bestätigte Quellcodefreigabe. Vollständige Live-Inspektion und Deltaabgleich noch offen. |
+
+Vor eigener Entwicklung sind vorhandene Analyzer-Module, Originalquelle, Quellcommit, Lizenz und Funktionsdelta zu vergleichen. [Originalauftrag](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md) · [Quellprojektvergleich](docs/QUELLPROJEKTE_VOLLABGLEICH_2026-10-28.md) · [Drittcodehinweise](THIRD_PARTY_NOTICES.md).
+
+## Installation und Downloads
+
+**Aktuelle geprüfte Vorabpakete (02.01.2027):** Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`. [Paketworkflow 53277592385](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385): fünf ZIP-Archive (Linux-/Windows-Backend, KeyHelp-Frontend sowie XAMPP-Standard und bestehender XAMPP-Ordner) erstellt und alle fünf SHA-256-Prüfsummen erfolgreich verifiziert. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385/artifacts/18457368495) (befristet bis 16.01.2027, 10:29 Uhr MEZ). Kein Produktivdeployment.
+
+Der zuletzt vollständig durch das Release-Gate geprüfte [dauerhafte R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261228-routingvergleich-sicherheitsupdate) basiert auf `2354bec355bf74df09fd7c7d4244c70d37339428`. Er enthält fünf ZIP-Installationsvarianten, SHA256SUMS.txt und BITTE-LESEN.txt. Er ist **nicht** das Installationspaket der späteren Design-Commits.
+
+- XAMPP-Frontend (Standardordner bzw. vorhandener Ordner mit Leerzeichen)
+- KeyHelp-Frontend für die separate HTTPS-Subdomain
+- Backend für Linux-amd64 oder Windows-amd64; separate MariaDB erforderlich
+- [Installation und Paketprüfung](docs/RELEASE_RC_2026-12-28.md) · [Downloads](docs/DOWNLOADS_R1.md) · [XAMPP](deploy/xampp/README.md) · [KeyHelp](deploy/keyhelp/README.md)
+
+Das Frontend lässt sich auch rein statisch mit lokalem Node-/Hop-Tester nutzen. Zentrale Funktionen benötigen laufendes Go-Backend und MariaDB. Docker ist keine Pflicht für den produktiven KeyHelp-Betrieb. Keine produktiven Server-, Datenbank-, Domain- oder Portänderungen sind Bestandteil dieses Entwicklungsstands.
+
+### Entwicklung
+
+Node 24 und die in `backend/go.mod` festgelegte Go-Toolchain verwenden. Frontend:
 
 ```sh
 npm ci
-npm run build
 npm test
+npm run build
 npm run dev
 ```
 
-Im Backend (nach Einrichtung einer **eigenen** Datenbank und serverseitiger Umgebungsvariablen):
+Backend in einer isolierten Testumgebung mit separater MariaDB gemäß [Konfigurationsvorlage](backend/.env.example):
 
 ```sh
 cd backend
@@ -108,158 +158,90 @@ go test ./...
 go run . -listen 127.0.0.1:8081 -origin http://localhost:5173
 ```
 
-XAMPP-Unterordner-Build: `npm run build -- --mode xampp`. Nur `dist/` ins Webroot, niemals Secrets, Datenbank oder Quellcode. Für die Node-Geräteverbindung im Browser HTTPS oder geeignetes localhost verwenden.
+Für den XAMPP-Standardordner: `npm run build -- --mode xampp`. Nur den erzeugten Frontend-Build ins Webroot legen; Backend, Konfiguration, Datenbank, Schlüssel und Backups bleiben außerhalb aller Webroots. Das lokale BLE-/USB-API benötigt einen unterstützten Browser und einen sicheren Kontext (HTTPS bzw. geeigneter localhost).
 
-## Einmalige Serverinstallation; laufende Verwaltung in der Admin-GUI
+## Prüfstand und ausdrücklich offene Abnahmen
 
-Die folgenden Schritte werden ausschließlich in einer autorisierten SSH-Sitzung ausgeführt. Sie verändern keine vorhandene Webseite, keine KeyHelp-Systemdatenbank und keinen globalen Apache-Port. Vorher müssen die tatsächliche Linux-Distribution, verfügbare `systemd`-/Dienstrechte, der KeyHelp-Webroot der eigenen Analyzer-Subdomain und der von KeyHelp unterstützte Weg für domainspezifische Apache-Direktiven geprüft werden.
+- Erfolgreiches [vollständiges Release-Gate](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52286816578), Quellcommit `2354bec3`: vollständige Releaseprüfung inkl. Datenbank, TLS, Browser, Sicherheitsprüfungen und Paketbau.
+- Erfolgreiche [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838815) und [Designprüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838797) für den damaligen geprüften Programmstand `a144806f2700c4738453034febda84ace24dc8ac`: **387/387 Unit-Tests, 168/168 Playwright-Prüfungen, 4 TLS-/Browser-Integrationstests**, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore; npm- und Go-Sicherheitsprüfung ohne Befund. Der Designlauf erzeugte 61 Screenshots. [Paketbau des neuen Stands](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838880) läuft noch; der letzte vollständig gebaute Quellstand `13d507b7b36041134708bcbc7ead285b299eeb44` ist erfolgreich (fünf ZIP-Archive und SHA-256-Prüfsummen; [Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52350830695/artifacts/18074885512)). Ein neuer dauerhafter Release wurde nicht veröffentlicht. Der korrigierte REST-02-Code, der visuelle Feinschliff und die Tastatur-Sprunglink-Regressionsprüfung sind technisch geprüft.
+- Offen bleiben funktionsgenaue vollständige Soll-Ist-Parität, manuelle visuelle Gesamtabnahme, reale BLE-/USB-/Funkhardware, echte SMTP-Zustellung, produktive Mehrbroker-/Observerlast und KeyHelp-/XAMPP-Zielsystemabnahme. Der produktive Raspberry Pi mit Hessen-TestBot bleibt ausdrücklich unangetastet.
+- Keine vollständige Produktivfreigabe. [Draft-PR #7](https://github.com/theonix77/meshcore-hessen_analizer/pull/7) bleibt geöffnet und ungemergt.
 
-### 1. Dateien und Dienstkonto
+## Dokumentation und Sicherheit
 
-Das Frontend-ZIP wird nur in den Webroot der **eigenen Analyzer-Subdomain** entpackt. Backend, Konfiguration, Zertifikate und Backups liegen außerhalb jedes Webroots. Beispiel mit bewusst getrennten Pfaden:
+[Pflichtenheft](docs/Pflichtenheft.md) · [Masterauftrag](docs/CODEX_MASTER_AUFTRAG.md) · [Entwicklungsfreigabe](docs/UMSETZUNGSFREIGABE.md) · [Betreiberentscheidungen](docs/VERBINDLICHE_BETREIBERVORGABEN_2026-10-27.md) · [Architektur](docs/ARCHITEKTUR.md) · [API](docs/API.md) · [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md) · [MariaDB](docs/DATENBANK_MARIADB_R1.md) · [Tests](docs/TESTS.md) · [Abnahme](docs/ABNAHME_R1.md) · [Sicherheitshinweise](SECURITY.md) · [Lizenz](LICENSE).
 
-```sh
-sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin meshcore-analyzer
-sudo install -d -o root -g meshcore-analyzer -m 0750 /opt/meshcore-analyzer
-sudo install -d -o root -g meshcore-analyzer -m 0750 /etc/meshcore-analyzer
-sudo install -d -o meshcore-analyzer -g meshcore-analyzer -m 0700 /var/lib/meshcore-analyzer/backups
-sudo install -o root -g meshcore-analyzer -m 0750 analyzer /opt/meshcore-analyzer/analyzer
-```
+Der Analyzer speichert keine privaten Nachrichten oder Schlüssel aus dem lokalen Companion zentral. Ausbleibende Antworten, Präfixe und Beobachtungen werden nicht als eindeutige Zustellung, Funkstrecke, Online-Status oder Fehlerursache ausgegeben. Die vorhandene externe Funknetzplanung wird nicht nachgebaut. MQTT/Observer müssen bewusst im geschützten und erneut bestätigten Adminbereich freigeschaltet werden.
 
-Falls KeyHelp keine eigenen Systemdienste oder kein `sudo` erlaubt, diese Schritte nicht erzwingen. Dann muss der Betreiber einen unterstützten Dienstweg oder einen getrennten freigegebenen Backend-Host bereitstellen; das statische Frontend bleibt unabhängig nutzbar.
 
-### 2. Eigene MariaDB-Datenbank
+### Geografische MHC-Zielauswahl
 
-In KeyHelp eine separate Datenbank und einen separaten Benutzer nur für den Analyzer anlegen. Niemals MariaDB-Root, die KeyHelp-Systemdatenbank oder die Zugangsdaten anderer Webseiten verwenden. Der Benutzer benötigt im Analyzer-Schema ausschließlich `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `INDEX` und `REFERENCES`. `DROP`, `GRANT OPTION` und globale Rechte sind nicht vorgesehen. Migrationen 001–007 werden beim ersten Backendstart ausgeführt.
+Im geschützten Observer-Zielkatalog kann ein berechtigter Administrator einen zuvor geprüften JSON-Standortkatalog temporär lokal einfügen. Nach Eingabe eines Bezugsorts und Umkreises zeigt die Anwendung ausschließlich exakt bekannte Observer mit bestätigter Koordinate nach Luftlinienentfernung sowie eine datensparsame Punktkarte. Die Auswahl von bis zu zehn Kandidaten erfordert einen Klick; der bestehende MHC-Teststart bleibt separat freigabepflichtig. Keine Standortübertragung, Funkreichweitenschätzung oder öffentliche Observerkarte. Siehe [Restlücken und Prüfstatus](docs/RESTLUECKEN_R1.md).
 
-Bei einer Datenbank auf einem anderen Host ist verifiziertes TLS Pflicht. Das private CA-Zertifikat wird außerhalb des Webroots abgelegt; `DB_HOST` muss exakt zum DNS-Namen im Datenbankzertifikat passen. Nur bei MariaDB auf demselben Loopback-Host darf ausdrücklich `DB_TLS_MODE=disabled` verwendet werden.
 
-### 3. Private Environment-Datei
+### RF- und Airtime-Flottenvergleich
 
-Die Datei `/etc/meshcore-analyzer/environment` wird über SSH angelegt, gehört `root:meshcore-analyzer` und erhält Modus `0640`. Keine echten Werte in Git, Tickets, Chat oder Shell-Skripte kopieren.
+Die geschützte Observer-Netzwerkanalyse vergleicht ausdrücklich autorisierte, lokal eingefügte RF-Messberichte mit realen Observer-Kennungen. Frequenz, Bandbreite, SF und CR lassen sich nach Profil filtern; nur aus einer gemeldeten tatsächlichen TX-Zeit und ihrer Messintervalllänge wird ein TX-Zeitanteil berechnet. Unbekannte Werte bleiben unbekannt. Die gefilterte Auswertung ist lokal als JSON exportierbar. Ein automatischer Radio-/TX-Zählerdatenweg setzt weiterhin eine verlässliche freigegebene Datenquelle voraus.
 
-```dotenv
-DB_HOST=db.example.internal
-DB_PORT=3306
-DB_NAME=analyzer
-DB_USER=analyzer
-DB_PASSWORD=EIN_EIGENES_LANGES_DATENBANKPASSWORT
-DB_TLS_MODE=required
-DB_TLS_CA_FILE=/etc/meshcore-analyzer/mariadb-ca.pem
 
-ADMIN_OTP_SECRET=MINDESTENS_32_ZUFAELLIGE_BYTES
-# Genau 32 zufällige Byte, Base64-kodiert; schützt MQTT-Zugangsdaten in MariaDB.
-ANALYZER_CONFIG_KEY=BASE64_KODIERTER_32_BYTE_SCHLUESSEL
-SMTP_HOST=mail.example.invalid
-SMTP_PORT=587
-SMTP_USER=analyzer@example.invalid
-SMTP_PASSWORD=EIN_EIGENES_SMTP_PASSWORT
-SMTP_FROM=analyzer@example.invalid
-SMTP_TLS_MODE=starttls
+### Repeater-Scope-Audit
 
-# Nur der tatsächliche lokale Apache-Reverse-Proxy, sonst leer lassen.
-TRUSTED_PROXY_IPS=127.0.0.1,::1
+Die zentrale geschützte Netzwerkanalyse bietet einen Soll-Ist-Abgleich für ausdrücklich autorisierte Repeater-Deklarationen und ausgewählte gespeicherte Paketbelege mit eindeutiger Präfixzuordnung. Eine leere Belegliste startet jetzt eine begrenzte serverseitige Suche nach passenden Flood-Pfadkandidaten; die vorhandene historische Einzelbelegprüfung verwirft nicht eindeutige Kandidaten. Vergleichsfenster, Prüfhinweise für abweichende/fehlende Transportcodes und Wildcard, Suchfilter, Detailbelege und JSON-Export ergänzen die bisherige aggregierte Scope-Statistik. Die Analyse behauptet keine verifizierte Weiterleitung oder automatisch ausgelesene Konfiguration. Weitere Voraussetzungen und aktueller Prüfstand: [Restlücken](docs/RESTLUECKEN_R1.md).
 
-ANALYZER_BACKUP_DIR=/var/lib/meshcore-analyzer/backups
-ANALYZER_PUBLIC_ROOT=/PFAD/ZUM/KEYHELP-WEBROOT-DER-ANALYZER-SUBDOMAIN
-```
 
-Zufallswerte lokal auf dem Server erzeugen, beispielsweise `openssl rand -hex 32` für `ADMIN_OTP_SECRET`. Die Environment-Datei anschließend prüfen, ohne ihren Inhalt in Logs auszugeben:
+### Gerichtete Trace-Wiedergabe
 
-```sh
-sudo chown root:meshcore-analyzer /etc/meshcore-analyzer/environment
-sudo chmod 0640 /etc/meshcore-analyzer/environment
-sudo test "$(stat -c %a /etc/meshcore-analyzer/environment)" = 640
-```
+Die vorhandene Stationskarte kann eine bestätigte lokale Trace-Antwort mit einem gerichteten grünen Impuls je darstellbarem Abschnitt rekonstruieren. Pausieren, Schrittwechsel, visuelle Geschwindigkeit und automatisches Folgen neuer gültiger Antworten stehen zur Verfügung. Reduzierte Bewegung wird berücksichtigt. Keine animierte Weiterleitung ohne echte passende Antwort, keine simulierte Funklaufzeit und keine überbrückten unbekannten Standorte. Die älteren Screenshots im README dokumentieren den jeweiligen früheren Stand; die aktuellen neuen Ansichten werden über die Browserregressionen gerendert.
 
-`SMTP_TLS_MODE=starttls` erzwingt STARTTLS; `implicit` verwendet TLS ab Verbindungsbeginn. Ohne funktionierendes SMTP wird keine vollständige Admin-Sitzung ausgestellt. Brokeradresse, Client-/Observer-Kennung und Topic-Filter werden in der geschützten Admin-GUI bearbeitet. TLS-CA und Zugangsdaten werden nach dem Speichern nicht zurückgegeben. Aktivierung und jede Änderung verlangen eine frische Passwort-plus-E-Mail-Code-Bestätigung; öffentlich existiert weder Anzeige noch Schalter.
 
-### 4. Backend als Loopback-Dienst
+### Historische Paketwiedergabe
 
-[`deploy/keyhelp/analyzer.service.example`](deploy/keyhelp/analyzer.service.example) auf die festgelegte HTTPS-Origin und die tatsächlichen Pfade anpassen, danach als eigenen Dienst installieren:
+Im **Paketmonitor** können die bereits gefilterten und geladenen Empfangs- und Importmetadaten als eingefrorene Momentaufnahme übernommen werden. Start/Pause, Zeitregler, Anfang, Schrittwechsel und sechs Wiedergabetempi (0,25×, 0,5×, 1×, 2×, 4×, 8×) verwenden die tatsächlich aufgezeichneten Zeitabstände bis zur Millisekunde. Gleichzeitige Empfänge werden zusammen angezeigt. Die Herkunft und Zeitbasis bleiben kenntlich; Paketdetails werden nur geöffnet, wenn der exakte lokale Eintrag weiterhin im aktuellen Filter/Puffer vorhanden ist.
 
-```sh
-sudo install -o root -g root -m 0644 deploy/keyhelp/analyzer.service.example /etc/systemd/system/meshcore-analyzer.service
-sudo systemctl daemon-reload
-sudo systemctl enable --now meshcore-analyzer.service
-sudo systemctl status --no-pager meshcore-analyzer.service
-sudo journalctl -u meshcore-analyzer.service -n 100 --no-pager
-```
+Administratoren finden dieselbe Wiedergabe in **MQTT & Observer → Interne Empfangsauswertung**; sie können aus der Wiedergabe direkt den exakten geschützten Empfangsbeleg öffnen. Während einer ausdrücklich aktivierten Anzeigepause können neu im lokalen Puffer beziehungsweise passende, bereits im geschützten WebSocket gelieferte Empfangsmetadaten getrennt übernommen und nach der Fortsetzung wiedergegeben werden. Der zentrale Pausenpuffer ist browserlokal, dedupliziert über exakte Empfangs-IDs, auf 1.000 begrenzt und wird bei Filter-/Ansichts-/Sitzungswechsel geleert. Bei Pufferüberlauf oder Verbindungslücken besteht kein Vollständigkeitsnachweis. Beide Momentaufnahmen sind auf maximal 1.000 Ereignisse begrenzt und bleiben bei späteren Liveereignissen unverändert. Im geschützten Observer-Bereich wird die Wiedergabe bei Filter- oder Ansichtswechsel geleert. Dort können Administratoren zusätzlich die gefilterte Serverhistorie direkt abrufen: bis zu fünf Seiten mit je 200 gespeicherten Empfangsbelegen, unter Beibehaltung der exakten dezimalen Empfangs-IDs. Ein laufender Abruf kann abgebrochen werden; die Abrufgrenze und ausgelassene ungültige Zeitangaben werden ausgewiesen. Dies ist kein unbegrenztes Archiv und keine Garantie dafür, dass sämtliche Funkereignisse erfasst wurden. Keine zusätzliche Datenerhebung, keine Funkübertragung, kein Rohpayload, keine simulierte Funklaufzeit. Die vorhandenen JSON-/CSV-Filterexporte und der Aufzeichnungsimport bleiben erhalten; auf Mobilgeräten werden Empfangsbelege als lesbare Karten statt zusammengedrückter Tabellenspalten dargestellt.
 
-`ExecStart` muss eine **exakte** öffentliche Origin enthalten, zum Beispiel `-origin https://analyzer.example.de`. Das Backend bindet nur an `127.0.0.1:8081`; Port 8081 wird weder in der Firewall noch in KeyHelp öffentlich freigegeben.
+| Lokale Wiedergabe – hell | Geschützte Observer-Wiedergabe – dunkel |
+| --- | --- |
+| [![Lokale Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png)](docs/images/design-20261230-replay/packet-history-replay-desktop-light.png) | [![Observer-Wiedergabe](docs/images/design-20261231-vcr/observer-history-replay-desktop-dark.png)](docs/images/design-20261231-vcr/observer-history-replay-desktop-dark.png) |
 
-Das erste Adminkonto wird einmalig in einer geschützten SSH-Sitzung angelegt. Dafür den Dienst kurz stoppen, ein mindestens zwölf Zeichen langes Einmal-Bootstrap-Passwort verdeckt einlesen und nur für diesen Prozess übergeben:
+| Mobile Paketwiedergabe – dunkel | Mobile Observer-Wiedergabe – hell |
+| --- | --- |
+| [![Mobile Paketwiedergabe](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png)](docs/images/design-20261230-replay/packet-history-replay-mobile-dark.png) | [![Mobile Observer-Wiedergabe](docs/images/design-20261231-vcr/observer-history-replay-mobile-light.png)](docs/images/design-20261231-vcr/observer-history-replay-mobile-light.png) |
 
-```sh
-sudo systemctl stop meshcore-analyzer.service
-read -rsp 'Einmaliges Bootstrap-Passwort: ' ADMIN_BOOTSTRAP_PASSWORD; printf '\n'
-export ADMIN_BOOTSTRAP_PASSWORD
-sudo --preserve-env=ADMIN_BOOTSTRAP_PASSWORD -u meshcore-analyzer \
-  /bin/sh -c 'set -a; . /etc/meshcore-analyzer/environment; set +a; exec /opt/meshcore-analyzer/analyzer -bootstrap-admin admin@example.de'
-unset ADMIN_BOOTSTRAP_PASSWORD
-sudo systemctl start meshcore-analyzer.service
-```
+[Alle neun neu gerenderten und visuell geprüften Aufnahmen](docs/images/design-20261230-replay/README.md) (synthetische Testdaten, keine tatsächlichen Funkmessungen). Der [Designworkflow](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52821841629) hat insgesamt 127 Chromium-Aufnahmen erzeugt.
 
-Das Passwort wird nicht als Kommandozeilenargument gespeichert. Danach ist für jede Anmeldung zusätzlich der achtstellige E-Mail-Code erforderlich. Eine verlorene Mailbox wird ausschließlich über den dokumentierten Offline-Recovery-Weg behandelt, nie über eine öffentliche Umgehungsroute.
+### Zentraler freigegebener Analysedatenkatalog
 
-### 5. Apache-/KeyHelp-Proxy und Prüfung
+Unter **MQTT & Observer → Interne Empfangsauswertung → Freigegebene Analysedaten** können Administratoren autorisierte Scope-Deklarationen, gemessene RF-/TX-Intervalle und verifizierte Observerstandorte zentral verwalten. Die Speicherung erfordert HTTPS, explizite Berechtigung, Passwort und erneuten E-Mail-Einmalcode; sie erfolgt verschlüsselt in MariaDB und zeitlich begrenzt. Die Fachansichten laden diese Kataloge auf ausdrücklichen Klick und behalten ihre lokalen Importwege. Ausschließlich konfigurierte Observer beziehungsweise signaturverifizierte Repeater sind zulässig; keine automatische Funkaktion, keine Übermittlung lokaler Node-Daten, keine automatische Standort- oder RF-Erhebung. Reale Daten sind durch den Betreiber freizugeben. [Prüfstand und verbleibende Grenzen](docs/RESTLUECKEN_R1.md).
 
-Das Fragment [`deploy/keyhelp/apache-domain.conf.example`](deploy/keyhelp/apache-domain.conf.example) ausschließlich für die Analyzer-Subdomain über den von der installierten KeyHelp-Version unterstützten Mechanismus eintragen. Es proxyt nur `/api/` und `/ws/` an Loopback; `/`, Assets und `/.well-known/acme-challenge/` bleiben beim vorhandenen KeyHelp-/Apache-Setup. Vor einem Reload immer Konfiguration und betroffene Subdomain prüfen:
 
-```sh
-sudo apachectl configtest
-sudo systemctl reload apache2
-curl --fail --silent --show-error https://analyzer.example.de/api/health
-```
+### Technischer Prüfstand – 29.12.2026
 
-Abschließend im Browser HTTPS, statische Assets, Admin-Login mit E-Mail-Code, `/api/health`, WebSocket-Status und Zertifikatserneuerung prüfen. Reale SMTP-, KeyHelp-, BLE-/USB- und Funkabnahmen dürfen erst nach tatsächlichem Test als bestanden bezeichnet werden.
+[Gesamttest](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055175) für `5617b3f5`: 402/402 Unit-Tests, 176/176 Browserprüfungen und 4/4 TLS-Browserintegrationstests bestanden; Go/MariaDB, Backup/Restore und Sicherheitsprüfungen erfolgreich. [61 neu gerenderte Aufnahmen mit synthetischen Testdaten](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055176). Die älteren README-Aufnahmen bleiben datiert; reale Hardware, produktive Installation und vollständige manuelle Sichtprüfung sind nicht abgenommen. [Dokumentierter Prüfstand](docs/TESTS.md).
 
-**Docker ist für Installation und Livebetrieb nicht erforderlich.** Das Frontend, der
-Go-Dienst und MariaDB werden gemäß der SSH-Anleitung nativ betrieben. Eine ältere,
-optionale und vollständig getrennte Container-TLS-Testumgebung bleibt ausschließlich
-für zusätzliche Entwicklungsprüfungen dokumentiert: [Compose-Testanleitung](deploy/compose/README.md).
-Sie ist kein Bestandteil der Livekonfiguration.
+Der [Vorabpaket-Lauf 52465055167](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055167) für `5617b3f5` ist ebenfalls erfolgreich. Fünf ZIP-Archive für Linux-/Windows-Backend, KeyHelp-Frontend sowie XAMPP-Standard und bestehenden XAMPP-Ordner; alle fünf SHA-256-Prüfsummen erfolgreich verifiziert. [Installationspakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52465055167/artifacts/18121466699) (GitHub-Artefakt, befristet verfügbar). Kein Produktionsdeployment.
 
-## Anforderungen und Dokumentation
+**Separat autorisierbare Statusdaten:** Der geschützte MQTT-Filter unterstützt optionale, per Semikolon getrennte Status- und Nachbarschaftsfilter. Funkprofile/Zähler und deklarierte Scope-Namen werden aus den passenden Quellen getrennt und verschlüsselt gespeichert; keine unbekannten Scope-Namen als Funkcodes, keine fremden Nachbaridentitäten oder Rohpayloads. Die Aufnahme bleibt ohne ausdrückliche Konfiguration deaktiviert.
 
-Verbindlich sind [AGENTS.md](AGENTS.md), [Pflichtenheft](docs/Pflichtenheft.md), [Originalauftrag und Quellprojektvergleich](docs/QUELLPROJEKTE_ORIGINALAUFTRAG_2026-10-25.md), [MariaDB-Entscheidung](docs/DATENBANK_MARIADB_R1.md), [Sicherheitsfreigabe](docs/SICHERHEIT_ADMIN_R1.md), [KeyHelp-Hosting](docs/DEPLOYMENT_KEYHELP.md). Die neuen Anforderungen haben Vorrang vor älteren Aussagen in anderen Dateien.
 
-Primärquellen: [MeshCore Companion-Protokoll](https://docs.meshcore.io/companion_protocol/), [offizielles meshcore.js](https://github.com/meshcore-dev/meshcore.js), [Go MySQL Driver](https://github.com/go-sql-driver/mysql) und [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+### Paketabhängige Regionsnamen im autorisierten MHC-Test
 
-## Isolierte Datenbanksicherung (Operator-CLI)
+Optional können vor dem geschützten MHC-Test bis zu 64 ausdrücklich freigegebene öffentliche MeshCore-Regionsnamen angegeben werden. Erst nach gültiger Testkanal-Authentifizierung und exaktem Testmarker wird der erste Transportcode anhand des vollständigen unveränderten Funkpayloads verglichen. Groß-/Kleinschreibung bleibt erhalten. Eindeutige Namenskandidaten im angegebenen Katalog, Kollisionen, unbekannte, nicht aktivierte und nicht erfasste Zustände werden getrennt angezeigt. Die nach Observer gruppierten Empfangsbelege und der CSV-Export enthalten keine Rohpakete, Regions-/Kanalschlüssel oder privaten Nachrichtentexte. Eine 16-Bit-Übereinstimmung ist keine Identitäts- oder Weiterleitungsbestätigung. Keine Änderung der einmaligen Funkfreigabe. Datenbank-Migration 025 ist im Backend enthalten.
 
-`backend/database_cli.go` ergänzt `-backup-db /absoluter/pfad.sql` für lokale MariaDB-Dumps und `-restore-db /absoluter/pfad.sql -confirm-test-restore` **ausschließlich** für separate Datenbanken mit Suffix `_test` bzw. `_restore`. Die Bedienung erfolgt außerhalb der Weboberfläche mit eigenen eingeschränkten Datenbankzugängen. Das Backup ist vertraulich und nur lokal abzulegen. Ein produktiver Restore ist ausdrücklich noch nicht freigegeben; ein SQL-Dump und Restore in eine separate MariaDB-Testdatenbank wurden in GitHub Actions erfolgreich geprüft.
+### Interne TRACE-Belege
 
-## Ergänzungen im Adminbereich
+Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Zielpfad, die tatsächlich im Paket übertragenen vorzeichenbehafteten Viertel-dB-Hop-SNR-Werte und das separat gemessene RSSI/SNR des empfangenden Observers. Ältere Belege ohne gespeicherte Hop-SNR werden ausdrücklich gekennzeichnet. Die allgemeine Routensuche und Netzgraphen verwenden keine TRACE-Zielpfade als Beleg bereits durchlaufener Strecken.
 
-Die Administrationsansicht zeigt jetzt ausschließlich nach vollständigem Login Betriebskennzahlen und eine auf die eigene Kennung begrenzte Sitzungsliste. `POST /api/admin/step-up/request` und `POST /api/admin/step-up/verify` verlangen für kritische Änderungen **erneut Passwort und frischen fünf Minuten gültigen E-Mail-Code**. Die Freigabe ist an die Sitzung gebunden und pro Aktion nur einmal nutzbar. Implementierte geschützte Aktionen sind das Beenden anderer Sitzungen und der Wechsel des eigenen Passworts (anschließend Abmeldung aller Sitzungen).
+[Aktuelle Chromium-Aufnahmen der erweiterten Verzeichnissuche, MHC-Gebietsauswahl, gerichteten Pfadsuche, Historienzeitfenster und Gateway-Verwaltung](docs/images/design-20261231-integration/README.md) – verifizierter Vorläuferstand `092d04a9` (synthetische Daten).
 
-Ein funktionierendes SMTP-Konto ist für Anmeldung und Step-up zwingend. Die automatisierten Tests verwenden synthetische E-Mail-Zustellung statt einer echten Mailbox; die reale SMTP-Zustellung ist deshalb Teil der Zielsystemabnahme. Ein Restore der **produktiven** Datenbank über die GUI ist aus Sicherheitsgründen nicht freigegeben.
+**Kartenbedienung (liteScope-Funktionsvergleich):** Die geschützte Karte öffentlicher signierter ADVERT-Standorte bietet Rollenfarben, zoomabhängige Punktgruppen mit tatsächlichen Mitgliedern, Filter für Rollen und belegte Präfixbreiten, Präfixsuche und den direkten Sprung vom Knotendetail zur Karte. Standortsignaturen beweisen keine aktuelle Funkerreichbarkeit. Externe Kacheln bleiben freiwillig; Der neue Stand wurde im verlinkten Gesamtprüflauf erfolgreich verifiziert.
 
-## Weiterentwicklung: PC-Node, Einladungen, XAMPP
+**Historische Paketkarte:** Im geschützten Empfangsvergleich lassen sich vor dem jeweiligen Paketempfang gespeicherte signierte ADVERT-Standorte eindeutiger Präfixkandidaten separat öffnen. Zeit, Hashposition und ADVERT-Empfangs-ID bleiben nachvollziehbar und exportierbar; keine aus Hashes abgeleitete Funkstrecke oder späterer Standort.
 
-Der lokale Companion initialisiert zuerst `APP_START` und dann `DEVICE_QUERY`. Simulierte Tests kontrollieren Abbruch, Portfreigabe und Wiederverbinden. [Realer PC-Test](docs/PC_NODE_ABNAHME.md).
+**Lokale VCR-Langzeitaufzeichnung:** Bewusst gestartete Aufzeichnung neuer Companion-Metadaten über bis zu 20.000 Ereignisse bzw. 12 MB, getrennt vom 1.000er-Monitorpuffer, auch beim Wechsel der Ansicht. Export/Import im separaten JSON-Langzeitformat und vollständige chronologische Wiedergabe innerhalb der ausgewiesenen Grenze. Kein unbemerkter Export, keine Rohdaten, keine automatische Funkaktion; vor erneutem Laden des Browser-Tabs sichern.
 
-Historisch ergänzte Migration 004 zeitlich begrenzte Administrator-Einladungen; spätere Rollen-, E-Mail- und Recovery-Funktionen wurden weiterbearbeitet. Die damals offene Liste beschreibt **nicht** den aktuellen HEAD.
+## Administration und Sicherheits-Härtung
 
-Für Standardordner und vorhandenen XAMPP-Ordner mit Leerzeichen bestehen getrennte Build-/Paketkonfigurationen: [XAMPP-Hinweise](deploy/xampp/README.md). [Abgleich mit Mustervorlagen](docs/REFERENZVERGLEICH.md). Pi-Testbot und Observer bleiben unangetastet.
+[Vorheriger Abnahme- und Sicherheitsnachweis (vor Passkey-Erweiterung)](docs/SICHERHEIT_2027-01-02_NACHWEIS.md): 498 Unit-Tests, 225 Browserprüfungen, vier TLS-Browsertests, sechs SDK-Gateway-Tests, CodeQL ohne Befund, Gitleaks-Inventur, MariaDB-Erstanlage und Backup/Restore bestanden.
 
-## Historischer Entwicklungsstand vom 19.10.2026 (nicht aktueller HEAD)
-
-**Neuer bestätigter CI-Stand:** [GitHub Actions 39305049786](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39305049786) – Commit `232e32b7`, beide Jobs erfolgreich. Enthält MariaDB-Migration 004, geschützte Administrator-Einladungen mit Einmalcode und selbst gewähltem Passwort sowie das Aktivieren/Deaktivieren vorhandener Admin-Konten mit Step-up und Session-Widerruf. Der gesonderte Windows-PC-Companion initialisiert jetzt vor DEVICE_QUERY mit APP_START; Simulations-Tests prüfen Portverlust und Wiederverbindung.
-
-**XAMPP:** Für den Projektordner `MeshCore Hessen Analizer` überprüft der CI-Build die echten HTML-Asset-Referenzen mit Leerzeichen. Der Browser führt das URL-Encoding aus; es ist falsch, schon im generierten HTML zwingend `%20` zu erwarten.
-
-**Damals offen:** reale USB-/Bluetooth-Prüfung mit dem **PC-Node**, SMTP, KeyHelp/XAMPP und Sicherheitsabnahme. Die historischen Hinweise auf fehlende Rechte-/Recovery-/E-Mail-/Backup-Funktionen sind aufgrund nachfolgender Codecommits nicht mehr als aktuelle Bestandsaussage zu verwenden. Der separate Pi-Node bleibt ausschließlich dem Hessen-Testbot zugeordnet und unverändert.
-
-## Rollen, Einladungswiderruf und Betreiber-Recovery
-
-Serverseitige Rollenmatrix mit Admin- und rein lesender Prüferrolle, kritische Rollenänderungen mit Einmal-Step-up, Audit/Session-Widerruf und Schutz des letzten Administrators: [Rollenmatrix](docs/RBAC_ADMIN_R1.md). Ausstehende Admin-Einladungen können nach erneuter Bestätigung widerrufen werden; ein widerrufener Code aktiviert kein Konto mehr. Bei Postfachverlust gibt es **keinen OTP-Bypass**; der Betreiber-Notfallweg ist in [Mailbox-Recovery](docs/RECOVERY_MAILBOX.md) beschrieben.
-
-## Geschützte Backupverwaltung (Entwicklungsstand)
-
-Private SQL-Backups können jetzt über die Administratoransicht mit Metadaten aufgelistet, anhand eines privaten Prüfsummen-Manifests nachgeprüft und nach erneuter Passwort-/E-Mail-Bestätigung heruntergeladen werden. Die sichere Betreiberablage muss **außerhalb des Apache-Webroots** liegen. SQL-Upload, Web-Restore und Wiederherstellung in produktive Datenbanken bleiben verboten. [Betriebs-/Sicherheitsdetails](docs/BACKUP_ADMIN_R1.md).
-
-## Paketmonitor, Stationskarte und Metadaten-Herkunft (20.10.2026)
-
-Neue [Filter, Herkunftsregeln und Export-Semantik](docs/FUNKTIONEN_DATENHERKUNFT_R1.md) für den lokal betriebenen Paketmonitor und die Stationskarte. Empfangsereignisse können kombiniert nach Zeit, Typ, Herkunft und Kennung gefiltert und sortiert werden. JSON/CSV enthalten nur die sichtbare Ansicht. Die Karte zeigt tatsächliche Kontaktquellen, Details und trennt geplante Routen von eindeutig zugeordneten lokalen Trace-Antworten. Alte JSON-Aufzeichnungen werden nach erneutem Import ausdrücklich als **nicht live verifiziert** behandelt. [CI 39426892084](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/39426892084) bestätigt 64 Unit-Tests, 34 Browserprüfungen und erfolgreiche Go/MariaDB-Tests; die zusätzliche Routing-Herkunftszählung ist danach entstanden.
+Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die aktuelle Galerie zeigt die Navigation ohne Admin-Link; ältere Galerien bleiben als Entwicklungsnachweis erhalten. Passkeys können nach der Erstanlage im geschützten Adminbereich registriert werden. Für registrierte Konten sind sie bei jeder weiteren Anmeldung zusätzlich zu Passwort und E-Mail-Code verbindlich. [Passkey-Einrichtung, Offline-Wiederherstellung und WAF-/Edge-Muster](docs/PASSKEYS_UND_WAF.md). Contabo stellt laut [offizieller Anbieter-Dokumentation](https://help.contabo.com/de/support/solutions/articles/103000269957-verf%C3%BCgt-mein-server-%C3%BCber-einen-ddos-schutz-) den vorgelagerten DDoS-Grundschutz für alle Server und Webspace-Pakete automatisch und kostenfrei bereit (geprüft am 02.01.2027). Das bestätigt die allgemeine Anbieterleistung, nicht die individuelle Betriebsabnahme oder eine Garantie gegen sämtliche Angriffe. Ein zusätzlicher HTTP-Edge-Dienst ist davon zu unterscheiden. Die produktive WAF-/Origin-Konfiguration auf KeyHelp und die Prüfung der konkreten Analyzer-Installation bleiben offen.

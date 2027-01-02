@@ -1,3 +1,53 @@
+## Verbindlicher Originalauftrag – Integration sämtlicher Referenzfunktionen
+
+Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene Open-Source-Bausteine **vor eigener Neuprogrammierung verglichen** werden. [CoreScope](https://github.com/Kpa-clawbot/CoreScope) ist die zunächst vorgeschlagene Pilotbasis, [liteScope](https://github.com/RikoDEV/litescope) die alternative Go-/React-Basis, [MeshCore Beacon](https://github.com/MeshCore-Beacon/beacon-server) und [Mesh Health Check](https://github.com/yellowcooln/meshcore-health-check) weitere Kandidaten für zentrale Ingest-/Empfangsdiagnose. [HopRadar](https://hopradar.net/) ist das **Funktionsvorbild** für den voll integrierten lokalen Hop-/Trace-/RX-Tester, aber keine als frei kopierbar bestätigte Quellcodebasis. Die offiziellen MeshCore-Bibliotheken `meshcore.js` und `meshcore_py` bleiben Protokollreferenzen.
+
+**Abnahmesperre:** Jede Referenzanwendung ist vollständig auf Einzelfunktionsebene gegen den aktuellen Anwendungscode einschließlich PR #7 und vorhandener Pilotzweige abzugleichen. Für jede Funktion sind Quellpfad, Revision, Lizenz, Zielmodul, Implementierungsstand und ausgeführter Funktionstest nachzuweisen. Alle fehlenden fachlich relevanten Funktionen sind in die gemeinsame Anwendung zu integrieren; keine separaten Dashboards als Ersatz, keine bloßen Links, keine Platzhalter. Lizenzkonforme Wiederverwendung hat Vorrang; bei nicht übernehmbarem Code ist die Funktion eigenständig umzusetzen. Historische MIT-Stände und deren Abhängigkeiten sind ausdrücklich zu berücksichtigen. Keine Fertigmeldung allein aufgrund von Dokumentation, Pilotcode oder vorhandenen Menüeinträgen. Die bestehenden Sicherheitsvorgaben bleiben verbindlich: zentrale deaktivierte Module bleiben standardmäßig aus und sind ausschließlich durch autorisierte Administratoren im Admin-Panel aktivierbar.
+
+# Verbindliche Betreiberentscheidung vom 28.12.2026 – vollständige Implementierung, Aktivierung ausschließlich im Admin-Panel
+
+Diese aktuelle Entscheidung hat Vorrang vor allen widersprechenden älteren R1/R2-Regeln, insbesondere Platzhalterpflicht, Implementierungsverbot, Verschiebung auf R2 und SSH-exklusiver Aktivierung. Alle übrigen Anforderungen und Sicherheitsgrenzen bleiben erhalten.
+
+- Alle Funktionen des Pflichtenhefts und der Quellprojekt-Referenzen vollständig integrieren, einschließlich Observer, MQTT, zentralem RX/Ingest, Health Check, zentraler Netz-/Routinganalyse und Pi-Gateway. Keine Platzhalter als Fertigstellung.
+- Bisher deaktivierte Module bleiben standardmäßig und bei diesem Entwicklungsauftrag deaktiviert. Ausschließlich ein vollständig authentifizierter, berechtigter Administrator darf sie im Admin-Panel ausdrücklich aktivieren oder deaktivieren. Keine Aktivierung durch Installation, Migration, Neustart, Umgebungsvariable, SSH-Schalter oder öffentliche API. Persistente serverseitige Zustände in MariaDB, bei Fehlern sicher deaktiviert; bestehende deaktivierte Installationen nicht umschalten.
+- Admin-Panel: Konfiguration, Status, Voraussetzungen, Verbindungsprüfung, explizite Aktivierung/Deaktivierung, verständliche Fehler und Auditprotokoll. Geheimnisse geschützt speichern und niemals öffentlich ausgeben. Serverseitige Autorisierung, CSRF-Schutz, bestehende Passwort/E-Mail-Code-Sicherheit und Rate-Limits erhalten. Abhängigkeiten prüfen; keine implizite Aktivierung anderer Module.
+- Im deaktivierten Zustand keine Listener, Subscriber, Gateway-Verbindungen, Ingest, Datensammlung oder öffentlichen Modulhinweise/-menüs; geschützte Ingest-Endpunkte müssen Zugriffe ablehnen. Beim Abschalten laufende Verarbeitung kontrolliert stoppen. Lokale Companion-Funktionen bleiben unabhängig und ohne Anmeldung nutzbar. Keine automatische Übertragung privater Daten.
+- Produktiv-Pi, Testbot, seriellen Anschluss und KeyHelp-Server nicht verändern. Gateway vollständig in isolierter Testumgebung implementieren; reale Anbindung erst nach gesonderter Betriebsfreigabe und Prüfung des Bot-Zugriffsmodells. Keine öffentliche Funkfernsteuerung.
+- Vor neuer Programmierung vorhandenen Analyzer und echte Upstream-Quellen vergleichen: CoreScope als erster Pilot, liteScope als Alternative, MeshCore Beacon und Mesh Health Check für zentrale Funktionen, HopRadar als vollständiges funktionales Vorbild, meshcore.js und meshcore_py als Protokollreferenzen. Für jedes Feature Commit, Lizenztext, Abhängigkeiten, vorhandenen Code, Delta, Übernahmeentscheidung und Tests dokumentieren. Lizenzkonformen vorhandenen Code bevorzugen; GPL/AGPL-Pflichten prüfen, keine eigenmächtige Relizenzierung, kein unlizenzierter HopRadar-Code. Lizenzkonflikte nur für betroffene Übernahme als Blocker behandeln, unabhängige Arbeit fortsetzen.
+- Alle Anforderungs-IDs einschließlich bisher verschobener RX-, NET-, HOP-, ROUTE-, PI-, DATA- und Abnahmeanforderungen einzeln abgleichen; keine stillschweigende Auslassung. Technisch nicht belegbare Funktionen oder gesondert freigabepflichtige Eingriffe ausdrücklich ausweisen. Keine zweite Reichweitenplanung.
+- Bestehenden Stack React/TypeScript/Vite, Go, MariaDB/MySQL, REST/WebSocket, KeyHelp/XAMPP und statischen lokalen Modus erhalten. Modernes eigenständiges deutsches responsives Design, heller Standard und Dunkelmodus. README, Installations-/Adminhandbuch, Lizenzhinweise, Änderungsprotokoll und aktuelle echte Screenshots aktualisieren.
+- Tests für Default-OFF, unberechtigte Aktivierung, Admin-Aktivierung in isolierter Umgebung, Persistenz, Neustart, Abschaltung, Abhängigkeiten, Datenschutz, lokale Unabhängigkeit sowie vollständige Funktions-, Build-, DB-, API-, Browser- und Sicherheitstests ausführen. Keine Produktivaktivierung für Tests. Hardware-/SMTP-/Hosting-Abnahme ohne Zugang ausdrücklich offen lassen. Keine Fertigmeldung bei fehlenden Funktionen; kein Abschluss allein durch Dokumentation, Mockups oder CI ohne ausgeführte Tests.
+
+
+---
+
+## Offene Funktionen und verbindliche Restarbeiten (28.12.2026)
+
+Maßgeblicher zusätzlicher Entwicklungsbestand: [Draft-PR #7](https://github.com/theonix77/meshcore-hessen_analizer/pull/7), [Integrationsmatrix im Entwicklungszweig](https://github.com/theonix77/meshcore-hessen_analizer/blob/fe7a761924f6c172074bf7d8486e5c8374a43afd/docs/VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md). Der veröffentlichte R1-Stand ist nicht der gesamte PR-#7-Code. Vorhandene Funktionen dürfen nicht erneut entwickelt werden.
+
+| Restarbeit | Konkret fehlender Nachweis bzw. Umfang |
+| --- | --- |
+| Zusammenführung | PR #7 einschließlich aller lokalen, zentralen und Admin-Komponenten mit main und neuen Betreiber-/Lizenzvorgaben abgleichen; keine vorhandenen Funktionen verlieren |
+| CoreScope / liteScope | Historischen MIT-Decoder mit Originaltests und aktuellen offiziellen Protokollfixtures praktisch vergleichen; geeignete bestehende Bausteine wiederverwenden; Decoder-Herkunft klären; VCR-Aufzeichnung/Wiedergabe und vollständige Paketdetails gegen Referenzen prüfen und fehlende Teile ergänzen |
+| Beacon / Observer / MQTT | Vorhandene Mehrbroker-, Live-, Netzwerk- und Empfangswege erhalten; reale Mehrbroker-, Reconnect-, Last- und Ausfalltests; stabile Ereignisidentität/Deduplizierung und Geräteauthentizität nur bei belegbarer Protokollgrundlage |
+| Mesh Health Check | Vorhandene MHC-Sitzungen, autorisierten Testkanal, Zielobserver, Empfangsvergleich und Pfadkorrelation mit historischem MIT-Code vergleichen; fehlende Teile ergänzen; reale Testkanal-/Hardwareabnahme |
+| HopRadar | Lokalen RX-Radar, USB/BLE, Hop-/Trace, RSSI/SNR, Routenvergleich, Historie, Karte, Geräte-/Nachbar-/Telemetrieansichten vollständig gegen tatsächlichen Referenzumfang prüfen; fehlende Funktionen ergänzen |
+| HessenMesh Analyzer | Live-Inspektion aller tatsächlichen Ansichten, Filter, Karten-, Paket-, Observer-, Routing- und Statistikfunktionen; Funktionsdelta dokumentieren und implementieren; keine Quellcodefreigabe unterstellen |
+| Raspberry Pi | Eigenständigen Gateway-Datenweg vollständig nachweisen bzw. ergänzen; isolierte Tests mit offiziellen SDKs; keine Änderung des produktiven Pi/Testbots ohne gesonderte Freigabe |
+| Admin | Vorhandene geschützte MQTT-/Observer-Steuerung prüfen und auf sämtliche zentralen Module ausweiten: standardmäßig aus, explizite Admin-Aktivierung, Persistenz, Status, Fehler, Audit, Abhängigkeiten, kontrolliertes Abschalten; keine öffentliche Aktivierung |
+| Design | Begonnene Modernisierung des neueren Zweigs erhalten, sämtliche Ansichten konsistent gestalten; responsive Darstellung, Hell-/Dunkelmodus; keine erfundenen Daten |
+| Screenshots | Neue echte Aufnahmen jeder relevanten Ansicht: Dashboard, Live-Karte, Paketmonitor/-details, Hop/Trace, RX-Radar, Hashmatrix, Signalstatistik, Geräte/Telemetrie/Nachbarn/Kontakte/Kanäle, Observer-Übersicht/-Detail/-Vergleich/-Live, Netzwerkexplorer/-karte, Node-Details, Pfadkandidaten, Routing-Baseline, Health-Check-Sitzungen/-Ziele/-Abdeckung, Admin-Konfiguration/-Status; zusätzlich Mobil und Dunkelmodus. Alte Bilder nicht als neuen Stand ausgeben |
+| Abnahme | Vollständige aktuelle Unit-, Browser-, Go-, MariaDB-, Sicherheits-, Hardware-, SMTP- und Hostingtests; Installationspakete, Handbücher, Lizenznachweise und README aktualisieren |
+
+PR #7 enthält bereits zahlreiche der genannten Ansichten und Datenwege. Ein offener Referenzabgleich ist kein Beweis, dass eine Funktion fehlt. Private fremde Nachrichten und Schlüssel bleiben gemäß bestehender Datenschutzgrenzen ausgeschlossen. Keine Fertigmeldung vor tatsächlicher Abnahme.
+
+
+**Verbindliche Arbeitsbasis:** PR #7 (`assist/observer-complete-integration-20261028`, Stand `fe7a761924f6c172074bf7d8486e5c8374a43afd`) vor jeder weiteren Implementierung vollständig berücksichtigen. Auch noch nicht veröffentlichte lokale Änderungen des früheren Entwicklungsauftrags sind, soweit verfügbar, zu sichern und abzugleichen. Die neue Restarbeitsliste ergänzt sämtliche bestehenden Anforderungs-IDs und ersetzt keine Sicherheitsgrenzen. Jede Zeile ist bis zum belegten Abschluss nachzuverfolgen. Historische R1-Verbote dürfen nicht als Begründung für fehlende Implementierung verwendet werden.
+
+---
+
+## Bisherige Vorgaben und neuerer Entwicklungsbestand (bei Widerspruch gilt die obige Entscheidung)
+
 # Pflichtenheft
 
 > **Verbindliche DB-Änderung R1:** **MariaDB/MySQL** ist primäre Datenbank auf KeyHelp sowie XAMPP. Dokument [`docs/DATENBANK_MARIADB_R1.md`](DATENBANK_MARIADB_R1.md) übersteuert sämtliche SQLite-als-Standard-Aussagen dieser älteren Spezifikation. Verbindliche Admin-GUI mit E-Mail-Code gemäß [`docs/SICHERHEIT_ADMIN_R1.md`](SICHERHEIT_ADMIN_R1.md).
@@ -441,3 +491,151 @@ Die folgenden Punkte **dürfen nicht durch Annahmen ersetzt** werden und werden 
 12. Bundesnetzagentur: https://www.bundesnetzagentur.de/
 
 **Prüfhinweis:** Dieses Pflichtenheft legt Anforderungen und Prüfbedingungen fest. Es bestätigt weder die unbekannte aktuelle Firmware des Pi-Nodes noch das tatsächliche Verhalten des vorhandenen Bot-Codes oder des nicht direkt abrufbaren HessenMesh-Analyzers. Diese Nachweise sind ausdrücklich Gegenstand von Etappe 0.
+
+### Konkretisierung RX-02/RX-07 (28.12.2026)
+
+Der lokale RX-Pfadradar muss pro beobachtetem letztem Pfad-Hash und Hashbreite die Anzahl echter lokaler Empfangsbeobachtungen sowie vorhandene RSSI-/SNR-Messwerte (Anzahl, Minimum, Maximum, Mittelwert) anzeigen. Kombinierte Filter, sortierte Einzelbelege, sichtbare CSV-/JSON-Exporte und klare Puffer-/Zeitgrenzen sind Bestandteil des Datenwegs. Importierte, abgeleitete oder Demo-Ereignisse zählen nicht als echter RX-Empfang. Der letzte Hash ist kein Sender- oder Weiterleitungsbeweis. Die reale Hardwareabnahme bleibt offen. Der aktuelle Code- und Prüfstand steht in der [Integrationsmatrix](VERBINDLICHE_INTEGRATIONSMATRIX_2026-10-29.md).
+
+### Konkretisierung UI/RX-02/DATA-04 – modulübergreifende Schnellsuche (28.12.2026)
+
+Die eine Anwendung benötigt eine von jeder Hauptansicht erreichbare browserlokale Suche mit Kategorien für Kontakte, Paket-/Ereignismetadaten und Testhistorie. Treffer führen gezielt in die bereits vorhandenen Fachansichten; eine Auswahl ist wieder aufhebbar. Der lokale Suchdialog darf keine privaten Paketnutzdaten, Schlüssel oder zentralen Admin-Daten durchsuchen und keinen Suchbegriff oder Trefferbezeichner an den Server übertragen. Geschützte zentrale Daten werden weiterhin nur über entsprechend berechtigte Fachansichten durchsucht.
+
+### Konkretisierung ROUTE-07 (28.12.2026)
+
+Im geschützten zentralen Empfangsbereich wird für einen ausgewählten Health-Check ein datensparsamer Routingdiagnosebericht aus dem gespeicherten Testzeitfenster, ausdrücklich gewählten Ziel-Observern, vorhandenen öffentlichen Pfadbelegen und optional bewusst gegenübergestelltem lokalem Trace erzeugt. Eine fehlende oder widersprüchliche Beobachtung bleibt von einer bestätigten Beobachtung getrennt. Ein gleicher Trace-Tag und ein passendes Zeitfenster sind nur Zuordnungskandidaten; auch nach bewusster Auswahl ist keine gesicherte gemeinsame Paketidentität zu behaupten. Die Diagnose muss ohne freigegebene geografische Observerpositionen ausdrücklich auf die gewählte Zielgruppe beschränkt bleiben. Bericht und konkrete nächste Prüfhinweise müssen lokal als TXT/JSON exportierbar sein; keine automatische Funkübertragung, Änderung oder Veröffentlichung.
+
+## Verbindlicher Restlücken- und Prüfstatus (28.12.2026)
+
+Die nachweisbar fehlenden bzw. teilweise realisierten Einzelanforderungen der sechs Originalbereiche sind in [RESTLUECKEN_R1.md](RESTLUECKEN_R1.md) mit Quellbeleg, Code-Iststand, fehlender Funktion und konkreter Fortsetzung festgehalten. Sie sind weiterhin Bestandteil des Entwicklungsauftrags, soweit nicht ausdrücklich gesperrt. Die technische Verifikation von `6db7026914df8252f9106ce1866a1a0da26fff00` ([CI](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52347065644)) bestätigt die drei neu verbundenen Diagnosefunktionen, ersetzt aber weder die ausstehenden Code-Deltas noch die externe Abnahme.
+
+
+### REST-03 – MHC-Zielauswahl und unabhängiger Ersatztest (28.12.2026)
+
+Wiederverwendung des bestehenden geschützten `ObserverHealthTargets.tsx`-Katalogs im HMAC-MHC-Formular: Region und Zeitfenster, bis zu zehn ausdrücklich ausgewählte Ziele. Die Auswahl löst ausschließlich eine lokale Formularänderung aus, keinen Teststart oder Funkversand. Für eine laut letztem validierten Bericht laufende Sitzung ohne Empfang kann eine neue unabhängige Testsitzung vorbereitet werden. Die bisherige Sitzung und ihre Belege werden weder überschrieben noch automatisch gestoppt; sie kann weiterhin Empfänge erhalten. Erneute Passwort-/E-Mail-OTP-Bestätigung, Kanalgeheimnis und ausdrückliche Zustimmung sind für die neue Sitzung erforderlich. Der Originalvergleich mit Mesh Health Check (Commit `8ac330b8`, `scheduleSessionRetarget()` → `createSession()`) ist in REST-03 dokumentiert. Kein unlizenzierter Fremdcode, keine neue öffentliche Schnittstelle. Neue Playwright-Prüfung umfasst Auswahl, zwei getrennte Starts mit frischer Bestätigung, unterschiedliche Marker und unveränderte vorherige Sitzung; Ausführung steht aus.
+
+
+### REST-02 – Geschützte zentrale Schnellsuche (28.12.2026)
+
+Der vorhandene serverseitige Empfangsfilter (MariaDB, gebundene Parameter, Zeitfenster) wird funktional erweitert und für eine kompakte, nur innerhalb des authentifizierten Adminbereichs aufrufbare Schnellsuche wiederverwendet. Paketfingerabdruck, Observer/Region, Node-Pseudonym und signaturgeprüfte ADVERT-Namen sind suchbar; 25 Empfangsbelege pro Seite, exakte Dezimal-IDs und Cursor auch oberhalb der JavaScript-Präzisionsgrenze. Vorhandene Paket-, Node- und Observer-Detailmodule öffnen über eindeutige serverseitige IDs. Unverifizierte ADVERT-Namen, falsche/verwechselbare Kurz-IDs, private Nachrichten und Rohdaten sind ausgeschlossen. Die Suche nutzt die bestehende REST-Schnittstelle mit Admin-Rollenprüfung; eine explizite Anfrage benötigt keine zusätzlichen Zeitreihenaggregate. Bei aktiver Textsuche sind die REST-Treffer maßgeblich; unvollständige Live-Event-Metadaten werden nicht als zusätzliche Treffer eingefügt. Neue MariaDB-, Unit- und Browser-Regressionen hinzugefügt; Ausführung des neuen Stands ausstehend.
+
+REST-03 – **Prüfnachweis**: Commit `a016d30bb6020d29c0a49f08c3022474d1a2ac56`, [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842511) mit 384 Unit-, 164 Playwright- und vier TLS-Live-Backend-Tests erfolgreich, [Designlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842510) mit 51 PNGs erfolgreich, [Paketbau](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52348842518) mit fünf verifizierten Installationspaketen erfolgreich. Keine vollständige manuelle oder reale Funkabnahme.
+
+
+### Nachprüfung der zentralen Suche und visueller Feinschliff
+
+Der erste Prüfstand `5e9352600c7bb95daf96044e414426d32642a3c1` ([CI 52350124950](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52350124950)) bestand die Go-/MariaDB-Prüfung sowie 387/387 Unit-Tests; in zwei Browserprüfungen war der neue Paket-Link-Selektor nicht eindeutig (Paket-, Node- und Observer-Aktion enthalten dieselbe Empfangs-ID). Der gesonderte Compose-TLS-Job brach beim ersten Host-Health-GET mit einem Verbindungsreset ab. Korrektur: exakte Testauswahl, streng begrenzte Wiederholungen ausschließlich des idempotenten Health-GET; kein Überspringen der TLS-/Datenbank-/Browserprüfung. Die visuelle Stichprobe der tatsächlich gerenderten MHC-Zielauswahl und des Ersatztests zeigte zu große Formularabstände und ungünstige Wortumbrüche in der Nachweistabelle. Kompakte responsive Formulare, lesbare Tabellenüberschriften, horizontaler Überlauf nur im Tabellencontainer, korrekt ausgerichtete Einwilligungsfelder und eindeutige kompakte Aktionen sind nachgebessert. Die drei neuen Analyseansichten werden jetzt in beiden Bildschirmgrößen sowie hell/dunkel gerendert. Neue technische und visuelle Prüfung ausstehend.
+
+
+**Visuelle Nachkontrolle:** Eine mobile Dunkelaufnahme zeigte den außerhalb des Viewports positionierten Sprunglink innerhalb der langformatigen Elementaufnahme; zudem brachen Katalogüberschriften Buchstaben um. Der Sprunglink ist ohne Fokus nun explizit transparent und nicht anklickbar, bleibt bei Tastaturfokus sichtbar und aktiviert weiterhin den Hauptinhalt. Der Observer-Zielkatalog erhält eine lesbare Mindesttabellenbreite und scrollt im eigenen Container. Neue Tastatur-/Fokusregression ergänzt. Erneute Design- und Gesamtprüfung erforderlich.
+
+
+## Aktueller technischer Prüfstand – 28.12.2026
+
+Quellcommit `a144806f2700c4738453034febda84ace24dc8ac`. [R1-Verifikation 52351838815](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838815): **387 von 387 Unit-Tests (86 Dateien), 168 von 168 Playwright-Desktop-/Mobiltests, 4 von 4 echte Compose-TLS-Backend-Browserprüfungen**. Go-Race, Vet und govulncheck ohne Befund; npm audit meldet 0 Schwachstellen. Die Compose-Prüfung bestätigte MariaDB-TLS, Migrationen, Grants, Negativfälle und echten REST-/WebSocket-Datenweg. [Designprüfung 52351838797](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838797) erfolgreich; 61 reale Chromium-Testaufnahmen in der [Galerie](images/design-20261228/README.md), einschließlich aller vier Desktop-/Mobil-/Hell-/Dunkel-Varianten für MHC-Zielkatalog, MHC-Ersatztest und zentrale Suche. [Paketbau 52351838880](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52351838880): läuft noch; der letzte vollständig gebaute Quellstand `13d507b7b36041134708bcbc7ead285b299eeb44` ist erfolgreich (fünf ZIP-Archive und SHA-256-Prüfsummen; [Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52350830695/artifacts/18074885512)).
+
+REST-02 und REST-03 sind im beschriebenen freigegebenen Umfang tatsächlich implementiert und technisch geprüft. Der MHC-Ersatztest bleibt eine neue Sitzung mit neuer Bestätigung; der frühere Test und dessen Empfangsbelege werden nicht automatisch gestoppt oder verändert. Die zentrale Suche verknüpft tatsächlich gespeicherte Empfangsbelege, nicht eine frei erfundene Node-/Observer-Liste. Offene Anforderungen, Daten-/Protokollvoraussetzungen und Abnahmegrenzen sind in [RESTLUECKEN_R1.md](RESTLUECKEN_R1.md) einzeln beschrieben. Keine vollständige manuelle visuelle Abnahme, reale Funkhardware-, SMTP-/Produktivlast- oder Zielserverabnahme behauptet; PR #7 bleibt Draft.
+
+
+## Entwicklungsfortsetzung 29.12.2026 – konkrete Codeintegration
+
+Auf dem bestehenden Draft-PR #7 implementiert und eingecheckt:
+
+| Referenz / Restlücke | Verbundene Implementierung | Verbleibende Voraussetzung |
+| --- | --- | --- |
+| CoreScope – REST-01 | `ObserverScopeAudit.tsx`, `observerScopeAudit.ts`, geschützter `observer_scope_candidates.go` und vorhandene Einzelbeleg-API; explizite Deklaration, zentrale Kandidatensuche, Zeit-/Suchfilter, eindeutige historische Präfixauflösung und JSON-Bericht | Keine automatisch verifizierte Regions-/Wildcard-Deklarationsquelle, keine vollständige netzweite Erfassung/Weiterleitungsbestätigung |
+| CoreScope / Beacon – REST-04 | `ObserverRfFleet.tsx`, `observerRfFleet.ts`; exakt zugeordnete, bestätigte RF-Parameter und tatsächlich gemessene TX-Zeiten, Profilfilter, Detailverknüpfung und JSON | Keine freigegebene automatisierte zentrale RF-/TX-Zählerquelle; keine erfundene Airtime/Messung |
+| MHC – REST-05 | `ObserverGeoTargets.tsx`, `observerGeoTargets.ts`, bestehender geschützter Zielkatalog und MHC-Formular; bestätigte temporäre Standortdaten, Luftlinie, Punktkarte und ausdrückliche Zielauswahl | Reale freigegebene Koordinaten und automatisch befüllter zentraler Standortkatalog |
+| HopRadar – Karte | `traceReplay.ts`, bestehende `Map.tsx`; gerichteter grüner Impuls, Wiedergabe/Schrittwechsel/Follow-Modus nach neuer tatsächlich korrelierter Antwort, reduzierte Bewegung | Rekonstruiertes Zeitmaß, keine echte Hop-Laufzeit; Hardware- und vollständige Sichtabnahme offen |
+| SDK / HOP-15 | Polyline bleibt sicher unsupported (offizielle Firmware/SDK ohne vollständigen Decoder); automatische Funkwiederholung bleibt aufgrund der bindenden Einzeltestregel nicht umgesetzt | Dokumentierte Protokollkodierung bzw. separate Betreiberfreigabe |
+
+Die Codeänderungen sind durch gezielte neue Unit-/Go-/Browser-Regressionen ergänzt. Die bisherigen Vorläufe mit Build, 400 Unit-Tests, Go/MariaDB und Compose-TLS sowie die dokumentierten Browserkorrekturen sind im [Fortsetzungsprotokoll](RESTLUECKEN_R1.md) nachvollziehbar. Vollständige aktuelle Gesamtprüfung und tatsächliche Sichtabnahme werden erst nach erfolgreicher Ausführung als bestanden dokumentiert. Keine Änderung der MIT-Projektlizenz, keine ungenehmigte Fremdcodekopie, keine Aktivierung produktiver Observer oder Funkgeräte.
+
+
+### 29.12.2026 – gemeinsamer zentraler Analysedatenkatalog
+
+MariaDB-Migration 024 (`observer_evidence_catalog`) ergänzt die drei ausdrücklich vom Betreiber freigegebenen Referenzdatensätze Scope-Deklarationen, RF-/TX-Messintervalle und Observerstandorte. Geschützte HTTPS-API und React-Adminverwaltung mit aktueller Rolle, CSRF, einmaliger Passwort-/E-Mail-Code-Step-up, Rate-Limits, Revisionskontrolle, AES-GCM mit separatem Kontext, atomarem Audit und expliziter zeitlicher Freigabe; Ablauf und Entfernung von Daten berücksichtigt. Die Fachmodule nutzen denselben optionalen Katalog, lokale Eingaben bleiben möglich. Keine automatische Funkaktion, automatische MQTT-Statussammlung, unbestätigte Standorte oder Fremdcodekopie. Der Originalfunktionsvergleich und die tatsächlich noch fehlenden Datenquellen stehen in [RESTLUECKEN_R1.md](RESTLUECKEN_R1.md). Tests im Quellcode ergänzt; die Ergebnisse des neuen Quellstands sind gesondert nachzuweisen. Die zuvor vollständige technische Prüfung auf `56a7bdd8` ([52463078665](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52463078665)) war erfolgreich: 400/400 Units, 174/174 Browser und 4/4 Compose-TLS; Sicherheitsprüfungen erfolgreich.
+
+
+## 31.12.2026 – verbindlicher Fortsetzungsstand
+
+Die bisher fehlenden verbindlichen `main`-Vorgaben vom 28.12. einschließlich Betreiberentscheidung, konkreter Restarbeitsliste und Quellenlizenzprüfung wurden mit dem neueren PR-#7-Code zusammengeführt (`d2fed0c348fa07d1b3b89ad22b4ceaf2466cc8f3`, beide Parents im Commit). Gegenüber `main` fehlten anschließend keine Commits mehr. Keine Rücksetzung von Implementierung, Projektlizenz oder Schutzgrenzen; `main`, Produktionsserver, Pi und Testbot unverändert.
+
+| Referenz / Restarbeit | Tatsächlich im Programm verbunden | Verbleibender Nachweis / Rest |
+| --- | --- | --- |
+| CoreScope / liteScope | Historische MIT-CoreScope-Header-/Pfad-Originalvektoren `592061ec` in `fixtures/corescope-public-original.json` praktisch gegen Go-Ingest und TypeScript-Decoder geprüft; bewusst strengere Pfadgrenzprüfung. Bereits integrierte VCR-Wiedergabe, Paketdetails und liteScope-MIT-Bausteine erhalten. Lokale geografische Stationsanalyse, eigene Paketdecoder-, RF- und Hashmatrix-Arbeitsbereiche. | Vollständiger Vergleich aller zulässigen Originaltestfälle und Bedienabläufe, insbesondere vollständige Langzeit-VCR-Aufzeichnung. Kein unklar lizenzierter liteScope-Go-Decoder. |
+| CoreScope / Beacon – RF, REST-04/05 | `d896b0bb`: rollierende gemeldete TX-Anteile aus durchgehend plausiblen kumulativen MQTT-Zählern (30–60 Minuten), getrennt pro autorisierter Brokerquelle, Staleness, Neustart/Profilwechsel/Grenzen; exakte geografische Verknüpfung eines eindeutigen gültigen Intervalls mit bestätigtem Standort. | Reale flächendeckende RF- und Standortdaten, tatsächliche Mehrbroker-Last-/Reconnect-/Ausfallabnahme; kein regulatorischer Duty-Cycle-Nachweis, keine Geräteauthentizität allein aus Topic. |
+| CoreScope / MHC – REST-01 | `ac0a7d8f`: Vergleich exakter öffentlicher Scope-Namen pro Repeater, Zeitfenster, Konflikte zwischen Quellen und getrennte Wildcard-Auswertung. Keine Zuordnung nicht belegter historischer Groß-/Kleinschreibung. | Selbstdeklaration ist kein signierter Repeater-Konfigurations- oder Weiterleitungsnachweis; reale autorisierte Deklarations- und Empfangsdaten. Vorhandene MHC-Sitzungen, HMAC-Testkanal, Zielkatalog, Pfadkorrelation und Berichte bleiben erhalten; reale Testkanal-/Hardwareabnahme und kompletter historischer MIT-Funktionsabgleich fehlen. |
+| SDKs / REST-06 | `7ccde80e`: LPP Typ 122 (vorzeichenbehafteter 24-Bit-Wert/1000) und vorzeichenlose Helligkeit Typ 101; dieselben MIT-Referenzvektoren mit tatsächlichem `meshcore_py` und TypeScript geprüft. | Polyline 240 ohne vollständig belegte Kodierung weiterhin unsupported; keine Behauptung vollständiger Protokollparität. |
+| Raspberry Pi / Gateway | `ac0a7d8f` und `03373a72`: tatsächliche SDK-RX-Ereignisse über isolierten `MessageReader` und `EventDispatcher`, explizite Subscription/Stop/Fehlerstopp und gemeinsamer synthetischer MQTT-Ingest-Vertrag zum tatsächlichen Go/MariaDB-Empfangspfad. Standardmäßig kein Abonnement. | Externer eigenständiger Gateway-Prozess mit administrierter, serverseitig widerrufbarer Aktivierung, geprüftem TLS-Transport und realem USB-Gerät fehlt; keine Änderung des produktiven Pi/Testbots. Keine automatische Funkaktion. |
+| HopRadar / HessenMesh Analyzer | Lokaler RX-, Hop-/Trace-, Geräte-/Nachbar-/Telemetrie-, Karten- und Verlaufscode erhalten; getrennte Analysearbeitsbereiche und geografische Auswertung. | Vollständiger tatsächlicher Live-Ansichten-Abgleich (HessenMesh: https://analyzer.hessenmesh.de/), keine bestätigte Quellcodefreigabe. Live-Inspektion unter der ausschließlich GitHub-basierten Arbeitsvorgabe nicht ausgeführt. Reale USB/BLE-/Funkmessung offen. REST-07 automatische Wiederholung nicht freigegeben. |
+| Admin | Geschützte vorhandene MQTT/Observer-Konfiguration und Analysearbeitsbereiche behalten; Statusaufnahme nur mit bestehender expliziter Autorisierung, keine öffentliche Aktivierung. | Vollständiger individueller Aktivierungs-/Abschalt-/Statusnachweis für alle zentralen Module einschließlich späterem Gateway; keine Produktivaktivierung erfolgt. |
+| Design / Screenshots | `221a065e`: kompakte und gruppierte Desktop-Icon-Navigation, fest positionierter Kurzstatus, 4-/3-spaltige Mobilnavigation ohne horizontales Scrollen; Tabellenlayout für RF-/Scope-Berichte; Hell/Dunkel und Original-Logos. [163 Chromium-PNGs](images/design-20261231/README.md) aus exakt diesem UI-Quellstand, synthetische Quellen. Die sieben folgenden Ansichten wurden zusätzlich einzeln geöffnet: Dashboard mobil hell und Desktop dunkel, Netzkarte Desktop hell, RF-Analyse mobil dunkel, RF-Status Desktop, Scope-Selbstberichte Desktop dunkel und manueller Decoder mobil dunkel. | Vollständige manuelle Einzelabnahme aller Bilder und alle noch nicht gesondert aufgenommenen Unterdialoge. Keine tatsächlichen Funkdaten in den Aufnahmen. |
+| Abnahme | [R1-Verifikation 52950846220](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52950846220), Quellcommit `03373a72f3fab774b479a6b576cddd3080ff8683`: 447/447 Unit-Tests (101 Dateien), 211/211 ausgeführte Playwright-Tests (drei bewusst ausgelassene doppelte Mobil-Projektläufe der gezielt auf 320/390/700 px gesetzten Desktop-Viewport-Tests), 4/4 Compose-TLS- und 4/4 isolierte offizielle Python-SDK-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit (0 Schwachstellen) und echter MariaDB-Backup/Restore (19 Tabellen, Schema 25) erfolgreich. | Reale Hardware, echte SMTP-Zustellung, produktive Mehrbroker-/Last-/Ausfall- sowie KeyHelp-/XAMPP-Serverabnahme und vollständiger Einzelfunktions-Paritätsnachweis offen. PR #7 bleibt Draft. |
+
+`main`-Pflichtenheft und die alten Nachweise bleiben nachvollziehbar erhalten. Aktuelle offene Punkte sind nicht allein aus einer fehlenden Hardwareabnahme abzuleiten; fehlende Implementierung und externe Prüfung werden getrennt geführt. Keine vollständige Fertigmeldung.
+
+
+### 01.01.2027 – weitere Integration und aktueller Nachweis
+
+Direkter geschützter HTTPS-Observer-Gateway-Datenweg (ohne MQTT), unabhängiges zentrales Node-/Observer-/Regionsverzeichnis, tatsächliche gerichtete Pfadfolgen, gemeinsame regionsübergreifende Pfadabschnitte, absolute UTC-VCR-Zeitbereiche, offizielle TRACE-Ziel-/SNR-Trennung und regionale Signal-/Empfangsverteilungen in der Anwendung ergänzt. Ausschließlich freigegebene Metadaten; keine Änderung des laufenden Pi/Testbots. Keine tatsächliche Funk-/Hardwareabnahme.
+
+[R1-Verifikation 53200476962](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476962), Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`: 468/468 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests (3 begründete Viewport-Doppelungen ausgelassen), 4/4 Compose-TLS- und 6/6 isolierte SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit (0 Schwachstellen) und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[185 Chromium-Aufnahmen](images/design-20270101/README.md) aus [Designworkflow 53200476967](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53200476967), Quellcommit `d5aa0d2e40f27451c42b8b6dd5adc6d05c8d9aeb`. Synthetische Daten oder leere Ansichten; keine vollständige manuelle Einzelabnahme. Die Regionsansicht wurde zwar im Workflow getestet, aber ihr PNG-Glob fehlte bei der Archivierung; im nächsten Lauf wird dieser ausdrücklich mitgesichert.
+
+Die nächsten Codeänderungen ergänzen historische MIT-Originalvektoren und die regionale Pfadtyp-/Hashbreitenverteilung; externe Abnahmen und vollständige Funktionsparität bleiben getrennt offen.
+
+
+### 01.01.2027 – regionaler Pfad-/Verkehrsvergleich
+
+Zusätzliche historische MIT-CoreScope-Originalvektoren, ein gemeinsamer TRACE-Byteabschnittsvertrag, regionale Hashbreiten-/Pfadlängen- und Mehrbyteanteile, regionsübergreifende UTC-Zeitreihe/Heatmap, begrenzte Regionalvergleiche und CSV sowie mobile TRACE-Karten vollständig technisch geprüft.
+
+[R1-Verifikation 53202019249](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019249), Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`: 478/478 Unit-Tests (105 Dateien), 217/217 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore erfolgreich.
+
+[193 Chromium-Aufnahmen](images/design-20270101-traffic/README.md) aus [Designworkflow 53202019266](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202019266), exakt Quellcommit `128485583fe3abfa9b10ae2aa07b2e09cb29676b`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Serverweite ADVERT-Rangliste mit Region und getrennten Routingarten wird im nächsten Codeprüflauf nachgewiesen. Keine vollständige Gesamtparitäts- oder externe Abnahme.
+
+
+### 01.01.2027 – exakte ADVERT-Rangliste und Scope-Verknüpfung
+
+Serverweite, nach Flood/Direkt/Gesamt sortierte signaturgeprüfte ADVERT-Empfangsrangliste mit Regionsfilter, Raten/CSV und Node-Drilldown. Repeater-Detail bindet die bereits vorhandenen autorisierten MQTT-Selbstdeklarationen über exakten Repeater-Filter ein; beide Wildcard-Schreibweisen unterstützt. Keine private Nachrichtenauswertung.
+
+[R1-Verifikation 53202954802](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954802), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`: 479/479 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[197 Chromium-Aufnahmen](images/design-20270101-rankings/README.md) aus [Designworkflow 53202954800](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53202954800), Quellcommit `cf02cd8ca284f6727796e151a67ec9283480f979`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Weitere globale Signal- und Node-Rollenstatistik im folgenden Stand. Keine vollständige Gesamtparität oder externe Funkabnahme.
+
+
+### 01.01.2027 – globale Signal- und Rollenstatistik
+
+Globale und einzelne regionale RSSI-/SNR-Verteilungen, echte Stundenstichproben/-mittel, Lückenanzeige und CSV, globale exakt deduplizierte Frame-/Observer-/Regionsgruppen und Node-Rollen nach jüngstem signaturgeprüftem ADVERT. Mobile UTC-Heatmap vollständig technisch geprüft.
+
+[R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+
+[201 Chromium-Aufnahmen](images/design-20270101-signals/README.md) aus [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+Observer-Rangliste über alle Regionen und weitere historische MIT-ADVERT-Decoder-Testvektoren werden im folgenden Stand geprüft; vollständige Gesamtparität und externe Abnahme nicht behauptet.
+
+**Fortsetzung 01.01.2027 – liteScope Kartenbedienung:** Die geschützte ADVERT-Karte nutzt Rollenfarben, gruppiert nahe dargestellte Punkte dynamisch nach Zoomstufe, zeigt tatsächliche Mitglieder mit öffentlichem Schlüsselpräfix, ermöglicht rollen-/präfixbezogene Filterung und verknüpft bestehende Knotendetails in beide Richtungen. Keine abgeleiteten Standorte, keine erfundene Hashbreite, keine unaufgeforderten externen Kacheln. Originalvergleich und Tests im [Upstream-Inventar](UPSTREAM_VOLLINVENTAR_2026-10-30.md); neuer Prüflauf noch erforderlich.
+
+Die historische Paketkarte im geschützten Empfangsvergleich zeigt ausschließlich vor dem Anker gespeicherte signierte ADVERT-Orte eindeutiger vollständiger Präfixkandidaten und verknüpft diese mit dem exakten Empfangsbeleg. Keine TRACE-Zielpunkte als tatsächlich durchlaufene Route, keine Funkstreckenbehauptung. Prüfregressionen in Go, TypeScript und Chromium hinzugefügt.
+
+Die lokale VCR-Aufzeichnung kann als eigener, ausdrücklich gestarteter Recorder bis zu 20.000 neue Companion-Ereignisse bzw. 12 MB technischer Metadaten über Ansichtswechsel hinweg sammeln, an der Grenze kontrolliert stoppen, als separates JSON-Archiv exportieren und vollständig innerhalb der Grenze wiedergeben. Der normale Monitorpuffer bleibt getrennt; keine Speicherung ohne bewussten Export, keine privaten Inhalte oder automatische Funkaktion. Unit- und Browserregressionen hinzugefügt.
+
+
+## 02.01.2027 – Sicherheitsnachtrag und erste Administration
+
+[Verbindlicher Prüfnachweis](SICHERHEIT_2027-01-02_NACHWEIS.md) zum Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`: einmalige, auditierte CLI-Erstanlage; versteckte öffentliche Admin-Navigation; getrennte Transport-/WebSocket-Limits; SMTP- und CodeQL-Korrekturen; aktuelle Secret-Inventur. 498/498 Unit-, 225/225 Browser-, 4/4 Compose-TLS- und 6/6 SDK-Tests erfolgreich, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore und CodeQL erfolgreich. [217 neue Screenshots](images/design-20270102-security/README.md). Produktive Edge-/DDoS-/KeyHelp-/SMTP-/Hardware- und unabhängige Sicherheitsabnahme bleiben ausdrücklich offen.
+
+
+## Passkeys und WAF (02.01.2027)
+
+Quellcommit `0787fd23b0c98aa3e1578d6786b428946b31f384`. [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114964): **500/500 Unit-Tests** in 110 Dateien, **227/227 ausgeführte Playwright-Tests** (drei weitere übersprungen), 4/4 Compose-TLS- und 6/6 SDK-Gateway-Tests. Go-Race, Vet, govulncheck, npm-Audit, Secret-Scan und MariaDB-Backup/Restore (21 Tabellen, Schema 28) erfolgreich. [CodeQL](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114958): 0 Befunde für Go und JavaScript/TypeScript. [Isolierte WAF-Prüfung](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114987): offizielles OWASP CRS-Containerimage, festgeschriebener SHA-256-Digest, harmlose GET-/PUT-Anfragen durchgelassen, nicht erlaubtes PATCH mit 403 blockiert.
+
+Backend: echter kryptografischer WebAuthn-Test mit synthetischem P-256-Schlüssel, MariaDB, registrierten öffentlichen Schlüsseln, Pflichtprüfung nach E-Mail-OTP, falscher UV, falscher Signatur, fremder RP/Origin, Wiederholungsversuch, Sitzungswiderruf und expliziter Offline-Recovery. Frontend: tatsächliche Chromium-WebAuthn-Registrierung und Signatur mit virtuellem CTAP2-Authenticator auf Desktop und Smartphone, separat mit simulierten REST-Antworten; kein gemeinsamer physischer Schlüssel-/Produktiv-SMTP-Test. [Einrichtungs- und Betriebsdokumentation](PASSKEYS_UND_WAF.md).
+
+Passkey-Unterstützung ist integriert; vor produktivem Betrieb alle Admin-Konten mit je zwei Schlüsseln ausstatten. Die anfängliche Anmeldung ohne registrierte Schlüssel bleibt für die Erstanlage/Wiederherstellung erforderlich. WAF-/Origin-Konfigurationsmuster sind im Repository, nicht auf realem KeyHelp/Contabo aktiviert. Vorgelagerter volumetrischer DDoS-Schutz, reale Hardware-/SMTP-/Hosting-Abnahme und unabhängige Sicherheits-/Lastprüfung bleiben offen. Kein Eingriff am Testbot oder Pi.
+
+[225 aktuelle echte Chromium-Aufnahmen](images/design-20270102-passkeys/README.md): 217 aus dem [vollständigen Designlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114943), acht Passkey-Aufnahmen aus dem [gezielten zweiten Browserlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282868312), zwei Tests erfolgreich; unveränderter Anwendungscode, lediglich Screenshot-Test mit reduzierten Animationen. Acht Passkey-Aufnahmen und aktualisierte Adminübersicht visuell kontrolliert; übrige 216 Aufnahmen nicht einzeln erneut manuell abgenommen.

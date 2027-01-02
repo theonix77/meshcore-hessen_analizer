@@ -1,0 +1,166 @@
+name: R1 Integrations-Releasekandidat (nur nach vollständiger Prüfung)
+on:
+  push:
+    branches:
+      - assist/observer-complete-integration-20261028
+    paths:
+      - release/RC_VERSION
+      - .github/workflows/release-candidate.yml
+      - deploy/downloads/build-packages.ps1
+      - backend/go.mod
+      - backend/go.sum
+permissions:
+  contents: write
+concurrency:
+  group: r1-verified-release-candidate
+  cancel-in-progress: true
+jobs:
+  verified-prerelease:
+    name: Vollständiger Gate, fünf Archive und dauerhaftes GitHub-Pre-Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: integration_only
+          MARIADB_DATABASE: analyzer_test
+        ports:
+          - 3306:3306
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: analyzer_test
+      DB_USER: root
+      DB_PASSWORD: integration_only
+      DB_TLS_MODE: disabled
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Nur der eindeutige neue Release-Tag und der tatsächliche Commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tag="$(tr -d '\r\n' < release/RC_VERSION)"
+          if [[ ! "$tag" =~ ^r1-rc-[0-9]{8}-[a-z0-9-]+$ ]]; then
+            echo "Ungültige RC-Kennung" >&2
+            exit 1
+          fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache-dependency-path: backend/go.sum
+      - name: Kein eingechecktes Secret zulassen
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, sys
+          names = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          bad = []
+          for name in filter(None, names):
+              base = pathlib.PurePosixPath(name).name.lower()
+              if base in {"id_rsa", "id_ed25519", "server.key", "private.key"} or (base == ".env" or (base.startswith(".env.") and not base.endswith(".example"))):
+                  bad.append(name)
+          if bad:
+              print("Verbotene sensible Dateien: " + ", ".join(bad), file=sys.stderr)
+              sys.exit(1)
+          PY
+      - name: Frontend-Build, 362+-Unit-Tests und Sicherheits-Audit
+        run: |
+          npm ci
+          npm run build
+          npm run build -- --mode xampp
+          grep -Fq '/meshcore-analyzer/assets/' dist/index.html
+          ANALYZER_XAMPP_FOLDER='MeshCore Hessen Analizer' npm run build -- --mode xampp
+          grep -Fq '/MeshCore%20Hessen%20Analizer/assets/' dist/index.html
+          npm test
+          npm audit --audit-level=high
+      - name: Chromium für unabhängige Browser- und Live-Integrationstests
+        run: npx playwright install --with-deps chromium
+      - name: Komplette reguläre Desktop-/Mobil-Browsersuite
+        run: npm run test:e2e
+      - name: Isolierte MariaDB-Testinstanz bereit
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 40); do
+            if docker exec "${{ job.services.mariadb.id }}" healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MariaDB nicht bereit" >&2
+          exit 1
+      - name: Backend-Race, Go-Vet und erreichbare Vulnerabilities
+        working-directory: backend
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go test -race -count=1 ./...
+          go vet ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+      - name: Echter TLS-Backendstart und Browser-REST-/WebSocket-Test ohne Mocks
+        run: bash deploy/compose/ci-tls-test.sh
+      - name: Fünf Installationsarchive mit verbindlicher Quellkennung bauen
+        shell: pwsh
+        run: ./deploy/downloads/build-packages.ps1 -SourceCommit '${{ github.sha }}'
+      - name: Archiv-Matrix, Webroot-Sicherheit und SHA256 prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test "$(find . -maxdepth 1 -type f -name '*.zip' | wc -l)" -eq 5
+          sha256sum -c SHA256SUMS.txt
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/index.html'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Fx 'meshcore-analyzer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/index.html'
+          unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Fx 'MeshCore Hessen Analizer/htaccess.fullmode.example'
+          unzip -Z1 MeshCore-Analyzer-KeyHelp-Frontend.zip | grep -Fx 'index.html'
+          unzip -Z1 MeshCore-Analyzer-Backend-Linux-amd64.zip | grep -Fx 'backend-linux/analyzer'
+          unzip -Z1 MeshCore-Analyzer-Backend-Windows-amd64.zip | grep -Fx 'backend-windows/analyzer.exe'
+          ! unzip -Z1 MeshCore-Analyzer-XAMPP-Standard.zip | grep -Eq '(^|/)\.htaccess$'
+          ! unzip -Z1 MeshCore-Analyzer-XAMPP-Bestehender-Ordner.zip | grep -Eq '(^|/)\.htaccess$'
+          grep -Fq "$GITHUB_SHA" BITTE-LESEN.txt
+      - name: Geprüfte Pakete auch als Actions-Artefakt aufheben
+        uses: actions/upload-artifact@v4
+        with:
+          name: MeshCore-Analyzer-R1-Integrations-RC
+          path: |
+            release-assets/*.zip
+            release-assets/*.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Dauerhaftes GitHub-Pre-Release ausschließlich nach ALLEN Gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Tag bereits veröffentlicht: kein Überschreiben erlaubt" >&2
+            exit 1
+          fi
+          {
+            cat docs/RELEASE_RC_2026-12-28.md
+            printf '\n**Exakter Quellcommit:** \x60%s\x60\n' "$GITHUB_SHA"
+          } > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "MeshCore Hessen Analyzer – Integrationskandidat 28.12.2026" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --prerelease \
+            release-assets/MeshCore-Analyzer-*.zip \
+            release-assets/SHA256SUMS.txt \
+            release-assets/BITTE-LESEN.txt
+          gh release view "$RELEASE_TAG" --json tagName,isPrerelease,assets --jq '{tagName,isPrerelease,assetNames:[.assets[].name]}'
+          actual="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')"
+          if [ "$actual" != "$GITHUB_SHA" ]; then
+            echo "Release-Tag zeigt auf einen anderen Quellstand!" >&2
+            exit 1
+          fi

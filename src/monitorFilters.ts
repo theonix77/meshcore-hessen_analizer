@@ -41,8 +41,14 @@ function searchable(event: LocalEvent): string {
   const safe=publicEventMetadata(event);
   // Query exactly the validated packet header subset also used by the display/export.
   return [event.id,safe.type,safe.source,event.detail,
-    ...(safe.packet?.hashes ?? []),safe.packet?.route ?? "",
-    ...(safe.packet?.scopes ?? []).map(String)
+    ...(safe.packet?.hashes ?? []),...(safe.packet?.traceTarget?.hashes??[]),safe.packet?.route ?? "",
+    ...(safe.packet?.scopes ?? []).map(String),
+    ...(safe.datagram ? [
+      String(safe.datagram.channelIndex),
+      "0x"+safe.datagram.dataType.toString(16).padStart(4,"0"),
+      String(safe.datagram.payloadBytes),
+      safe.datagram.route
+    ] : [])
   ].filter(x=>typeof x==="string").join(" ").toLocaleLowerCase("de-DE");
 }
 /**

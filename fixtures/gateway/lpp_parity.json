@@ -1,0 +1,26 @@
+[
+  {
+    "hex": "017affeac8",
+    "value": -5.432,
+    "type": 122,
+    "sdkType": "load",
+    "name": "Last (LPP)",
+    "unit": ""
+  },
+  {
+    "hex": "017a0274db",
+    "value": 160.987,
+    "type": 122,
+    "sdkType": "load",
+    "name": "Last (LPP)",
+    "unit": ""
+  },
+  {
+    "hex": "0165ffff",
+    "value": 65535,
+    "type": 101,
+    "sdkType": "illuminance",
+    "name": "Helligkeit",
+    "unit": "lx"
+  }
+]

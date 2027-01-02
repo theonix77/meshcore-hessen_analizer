@@ -131,8 +131,8 @@ try {
   if (!$FrontendOnly) {
     if (!(Get-Command go -ErrorAction SilentlyContinue)) { throw "Go fehlt; ggf. -FrontendOnly verwenden" }
     $goVersion = (& go version)
-    if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch "go1\.26\.9(?:\s|$)") {
-      throw "Go 1.26.9 ist fuer reproduzierbare Backendpakete erforderlich (gefunden: $goVersion)"
+    if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch "go1\.26\.12(?:\s|$)") {
+      throw "Go 1.26.12 ist fuer reproduzierbare Backendpakete erforderlich (gefunden: $goVersion)"
     }
     if (!$env:DB_NAME -or $env:DB_NAME -notmatch "_test$") {
       throw "DB_NAME muss fuer den Release-Gate auf eine isolierte *_test-Datenbank zeigen."
