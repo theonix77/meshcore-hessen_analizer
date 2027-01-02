@@ -571,3 +571,14 @@ select[multiple] option { padding: 5px 8px; }
   .observer-rf-report-table { min-width: 890px; }
   .observer-scope-report-table { min-width: 540px; }
 }
+
+/* Passkey records remain readable without squeezing four table columns
+   into a phone viewport. The same theme variables serve both themes. */
+.passkey-key-list { list-style: none; padding: 0; margin: 12px 0 20px; display: grid; gap: 8px; }
+.passkey-key { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--button); }
+.passkey-key > div { min-width: 0; overflow-wrap: anywhere; }
+.passkey-key-caption { display: block; font-size: .78rem; color: var(--muted); font-weight: 650; margin-bottom: 3px; }
+@media (max-width: 720px) {
+  .passkey-key { grid-template-columns: 1fr; gap: 9px; }
+  .passkey-key > button { justify-self: stretch; }
+}

@@ -247,7 +247,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         const result = await api<{ challenge: string }>("login", {
           method: "POST", body: JSON.stringify({ email, password }),
         });
-        setPassword("");
+        setPassword(""); setAccountNotice("");
         setChallenge(result.challenge);
         setPhase("code");
       } else {
@@ -542,9 +542,14 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         <h3>Passkeys und Sicherheitsschlüssel</h3>
         <p>Registrierte Passkeys sind zusätzlich zu Passwort und E-Mail-Code bei jeder Anmeldung erforderlich. Lege zur Sicherheit einen zweiten Passkey an. Der letzte Passkey kann nur über eine ausdrücklich bestätigte Offline-Wiederherstellung entfernt werden.</p>
         {!passkeyCatalog?<p>Passkey-Status wird geladen.</p>:!passkeyCatalog.available?<p role="status">Für diese Origin sind Passkeys nicht verfügbar. Verwende HTTPS mit einem DNS-Namen oder localhost.</p>:<>
-          {passkeyCatalog.keys.length===0?<p>Keine Passkeys registriert.</p>:<div className="table-scroll"><table><thead><tr><th>Bezeichnung</th><th>Registriert</th><th>Zuletzt verwendet</th><th>Aktion</th></tr></thead><tbody>
-            {passkeyCatalog.keys.map(key=><tr key={key.id}><td>{key.label}</td><td>{new Date(key.created).toLocaleString("de-DE")}</td><td>{key.last_used?new Date(key.last_used).toLocaleString("de-DE"):"Noch nicht verwendet"}</td><td><button disabled={busy||passkeyCatalog.keys.length<2||stepUpPhase!=="confirmed"} onClick={()=>void revokePasskey(key.id)}>Widerrufen</button></td></tr>)}
-          </tbody></table></div>}
+          {passkeyCatalog.keys.length===0?<p>Keine Passkeys registriert.</p>:<ul className="passkey-key-list">
+            {passkeyCatalog.keys.map(key=><li className="passkey-key" key={key.id}>
+              <div><span className="passkey-key-caption">Bezeichnung</span><strong>{key.label}</strong></div>
+              <div><span className="passkey-key-caption">Registriert</span>{new Date(key.created).toLocaleString("de-DE")}</div>
+              <div><span className="passkey-key-caption">Zuletzt verwendet</span>{key.last_used?new Date(key.last_used).toLocaleString("de-DE"):"Noch nicht verwendet"}</div>
+              <button disabled={busy||passkeyCatalog.keys.length<2||stepUpPhase!=="confirmed"} onClick={()=>void revokePasskey(key.id)}>Widerrufen</button>
+            </li>)}
+          </ul>}
           {passkeyRegistration?<div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>void finishPasskeyRegistration()}>Passkey auf diesem Gerät erstellen</button><button type="button" disabled={busy} onClick={()=>setPasskeyRegistration(undefined)}>Abbrechen</button></div>:<>
             {stepUpPhase==="password"&&<form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}><label>Mein Passwort erneut eingeben<input required type="password" autoComplete="current-password" value={stepUpPassword} onChange={event=>setStepUpPassword(event.target.value)}/></label><button className="primary" disabled={busy} type="submit">Bestätigungscode an meine E-Mail senden</button></form>}
             {stepUpPhase==="code"&&<form className="admin-form" onSubmit={event=>void verifyStepUp(event)}><label>Bestätigungscode für Passkeys<input required inputMode="numeric" pattern="[0-9]{8}" autoComplete="one-time-code" value={stepUpCode} onChange={event=>setStepUpCode(event.target.value)}/></label><button disabled={busy} className="primary" type="submit">Berechtigung bestätigen</button></form>}

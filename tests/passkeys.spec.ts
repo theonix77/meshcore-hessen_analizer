@@ -25,7 +25,7 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
       case "step-up/request": data={challenge:"a".repeat(64)};break;
       case "step-up/verify": data={status:"confirmed"};break;
       case "passkeys":
-        data={available:true,keys:registered?[{id:"synthetic-id",label:"Virtueller Testschlüssel",created:"2027-01-02T09:00:00Z"}]:[]};break;
+        data={available:true,keys:registered?[{id:"synthetic-id",label:"Virtueller Testschlüssel",created:"2027-01-02T09:00:00Z",last_used:assertionReceived?"2027-01-02T09:01:00Z":undefined}]:[]};break;
       case "passkeys/register/begin":
         data={status:"register",ceremony:"a".repeat(64),options:{publicKey:{challenge:createChallenge,rp:{id:"localhost",name:"Analyzer Test"},user:{id:user,name:"test@example.invalid",displayName:"Test account"},pubKeyCredParams:[{type:"public-key",alg:-7}],authenticatorSelection:{residentKey:"required",requireResidentKey:true,userVerification:"required"},attestation:"none",timeout:60000}}};break;
       case "passkeys/register/finish":{
@@ -71,7 +71,11 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await passwordAndCode();
     await expect(page.getByRole("heading",{name:"Passkey-Bestätigung"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toHaveCount(0);
+    await expect(page.getByText("Passkey gespeichert. Bitte erneut",{exact:false})).toHaveCount(0);
     await page.screenshot({path:`test-results/passkey-login-${info.project.name}.png`,fullPage:true});
+    await page.getByRole("button",{name:"Dunkel",exact:false}).click();
+    await page.screenshot({path:`test-results/passkey-login-${info.project.name}-dark.png`,fullPage:true});
+    await page.getByRole("button",{name:"Hell",exact:false}).click();
     await page.getByRole("button",{name:"Mit Passkey bestätigen"}).click();
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toBeVisible();
     expect(assertionReceived).toBe(true);
@@ -79,5 +83,7 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await expect(page.getByText("Virtueller Testschlüssel")).toBeVisible();
     await expect(page.getByRole("button",{name:"Widerrufen"})).toBeDisabled();
     await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}.png`,fullPage:true});
+    await page.getByRole("button",{name:"Dunkel",exact:false}).click();
+    await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}-dark.png`,fullPage:true});
   }finally{await devtools.send("WebAuthn.removeVirtualAuthenticator",{authenticatorId});await devtools.detach();}
 });
