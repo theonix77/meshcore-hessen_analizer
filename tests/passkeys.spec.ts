@@ -73,9 +73,10 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toHaveCount(0);
     await expect(page.getByText("Passkey gespeichert. Bitte erneut",{exact:false})).toHaveCount(0);
     await page.screenshot({path:`test-results/passkey-login-${info.project.name}.png`,fullPage:true});
-    await page.getByRole("button",{name:"Dunkel",exact:false}).click();
+    await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
     await page.screenshot({path:`test-results/passkey-login-${info.project.name}-dark.png`,fullPage:true});
-    await page.getByRole("button",{name:"Hell",exact:false}).click();
+    await page.getByRole("button",{name:"Farbschema umschalten"}).click();
     await page.getByRole("button",{name:"Mit Passkey bestätigen"}).click();
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toBeVisible();
     expect(assertionReceived).toBe(true);
@@ -83,7 +84,8 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await expect(page.getByText("Virtueller Testschlüssel")).toBeVisible();
     await expect(page.getByRole("button",{name:"Widerrufen"})).toBeDisabled();
     await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}.png`,fullPage:true});
-    await page.getByRole("button",{name:"Dunkel",exact:false}).click();
+    await page.getByRole("button",{name:"Farbschema umschalten"}).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
     await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}-dark.png`,fullPage:true});
   }finally{await devtools.send("WebAuthn.removeVirtualAuthenticator",{authenticatorId});await devtools.detach();}
 });
