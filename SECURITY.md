@@ -38,3 +38,7 @@ Sicherheitsquellen: [OWASP Session Management](https://cheatsheetseries.owasp.or
 [Passkeys, Offline-Recovery, KeyHelp-WAF und Origin-Sperre](docs/PASSKEYS_UND_WAF.md). Eine echte Hosting-/Edge-Freigabe ersetzt keine Repository-Konfiguration.
 
 **Passkey-/WAF-Prüfnachweis:** [Aktueller dokumentierter Stand](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114964); [Detailnachweis](docs/PASSKEYS_WAF_PRUEFNACHWEIS_2027-01-02.md), [isolierte WAF](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114987), [CodeQL](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114958) ohne Befunde. Kein produktiver Schutzstatus abgeleitet.
+
+## Anbieter-Grundschutz und produktiver WAF-Status (02.01.2027)
+
+Contabo stellt laut [offizieller Anbieter-Dokumentation](https://help.contabo.com/de/support/solutions/articles/103000269957-verf%C3%BCgt-mein-server-%C3%BCber-einen-ddos-schutz-) den vorgelagerten DDoS-Grundschutz für alle Server und Webspace-Pakete automatisch und kostenfrei bereit (geprüft am 02.01.2027). Das bestätigt die allgemeine Anbieterleistung, nicht die individuelle Betriebsabnahme oder eine Garantie gegen sämtliche Angriffe. Ein zusätzlicher HTTP-Edge-Dienst ist davon zu unterscheiden. Die produktive WAF-/Origin-Konfiguration auf KeyHelp und die Prüfung der konkreten Analyzer-Installation bleiben offen.

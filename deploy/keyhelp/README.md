@@ -50,3 +50,21 @@ Primärquelle: [MariaDB-Dokumentation zu mariadb-dump](https://mariadb.com/docs/
 ## Passkeys und WAF
 
 [Passkeys einrichten, Offline-Recovery und Schutzmaßnahmen](../../docs/PASSKEYS_UND_WAF.md). Nach der lokalen Erstanlage im geschützten Adminbereich Passkeys registrieren. Die zusätzlich erforderliche Anmeldung mit Passkey setzt einen unterstützten Browser und eine konfigurierte HTTPS-Origin mit DNS-Hostname (oder localhost) voraus. Für die tatsächliche öffentlich erreichbare Installation sind die WAF-/Edge-/Origin-Muster separat zu konfigurieren und abzunehmen; keine automatische Aktivierung.
+
+
+### Produktive WAF: Voraussetzungen und Bestandsprüfung
+
+Contabo stellt laut [offizieller Anbieter-Dokumentation](https://help.contabo.com/de/support/solutions/articles/103000269957-verf%C3%BCgt-mein-server-%C3%BCber-einen-ddos-schutz-) den vorgelagerten DDoS-Grundschutz für alle Server und Webspace-Pakete automatisch und kostenfrei bereit (geprüft am 02.01.2027). Das bestätigt die allgemeine Anbieterleistung, nicht die individuelle Betriebsabnahme oder eine Garantie gegen sämtliche Angriffe. Ein zusätzlicher HTTP-Edge-Dienst ist davon zu unterscheiden. Die produktive WAF-/Origin-Konfiguration auf KeyHelp und die Prüfung der konkreten Analyzer-Installation bleiben offen.
+
+Vor serverseitigen Änderungen auf einem Debian-/Ubuntu-KeyHelp-Host über die autorisierte Betreiberkonsole nur den Ist-Zustand feststellen:
+
+```bash
+cat /etc/os-release
+sudo apache2ctl -t
+sudo apache2ctl -M | grep -E 'security2_module|remoteip_module|ssl_module'
+sudo apache2ctl -S
+dpkg-query -W libapache2-mod-security2 modsecurity-crs
+```
+Die Befehle installieren keine Pakete und ändern keine Konfiguration. Fehlende Module/Pakete sind ein Bestandsbefund, keine Freigabe zur Installation. Apache-Ausgaben können Hostnamen/Pfade enthalten; nur erforderliche, bereinigte Angaben weitergeben. Vor der Aktivierung sind die echte Analyzer-Subdomain, CRS-Version, vorhandene VHost-Konfiguration und ein Wartungs-/Rollback-Fenster zu bestätigen. Zunächst DetectionOnly auf isoliertem Staging, dann Blocking für die dedizierte Analyzer-Subdomain. Kein globaler Apache-Neustart, keine DNS- oder Firewall-Änderung ohne gesonderte Freigabe. Die übrigen Websites, SMTP und der Testbot bleiben unangetastet.
+
+Quellen: [Apache 2.4 Programmreferenz](https://httpd.apache.org/docs/2.4/programs/httpd.html), [KeyHelp-Herstellerforum (Keyweb)](https://community.keyhelp.de/viewtopic.php?p=59548).
