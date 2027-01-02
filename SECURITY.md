@@ -17,8 +17,18 @@ Bitte keine Zugangsdaten, Passwörter, einmaligen E-Mail-Codes, privaten Funknac
 
 ## Prüfungen und bekannte Grenzen
 
-GitHub Actions führt Go-Tests mit Race Detector, `go vet`, `govulncheck`, MariaDB-11.4-Integration, isolierten Backup-/Restore-Test mit begrenztem Benutzer, Frontend-Unit-Tests, `npm audit`, Chromium Desktop/Mobil und Asset-Builds für XAMPP aus. Die CI-Dateinamenprüfung verhindert versehentlich getrackte Standard-`.env`-/Private-Key-Dateien; sie ist **kein vollständiger Secret-Scanner**.
+GitHub Actions führt Go-Tests mit Race Detector, `go vet`, `govulncheck`, MariaDB-11.4-Integration, isolierten Backup-/Restore-Test mit begrenztem Benutzer, Frontend-Unit-Tests, `npm audit`, Chromium Desktop/Mobil und Asset-Builds für XAMPP aus. Zusätzlich sind ein redigierter Gitleaks-Scan des aktuellen Quellbaums und CodeQL-Analysen für Go und JavaScript/TypeScript im CI konfiguriert. Ergebnisse erst nach erfolgreichem Prüflauf als Nachweis werten. Historische Secrets müssen gesondert geprüft und gegebenenfalls widerrufen werden.
 
 Weiterhin zwingend vor öffentlicher Nutzung: reale PC-USB-/BLE- und Trace-Hardwaretests; SMTP-Mailboxzustellung; überprüfte KeyHelp/Apache-TLS-/Origin-/Proxy-Konfiguration; minimaler produktiver DB-User; echte Restore-/Recovery-Prozedur und SEC-/DB-Abnahme. Keine Freigabe von `main` oder Produktivservern allein durch diese Tests.
 
 Sicherheitsquellen: [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [MariaDB GRANT](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant).
+
+## Erweiterte Härtung und Erstanlage (02.01.2027)
+
+- Die öffentliche Navigation enthält keinen Administrationslink. Der direkte Einstieg `/#Administration` ist **keine Sicherheitsgrenze**; erst das Backend autorisiert nach Passwort und E-Mail-Code. Keine öffentliche Erstanlage.
+- Der einmalige lokale CLI-Bootstrap sperrt die Datenbanktransaktion und lehnt weitere Konten ab, auch wenn ein vorhandenes Konto deaktiviert wurde. Mindestlänge beim Erstpasswort: 15 Bytes; die Erstanlage wird atomar auditiert. Weitere Konten nur über die geschützte Einladung. Keine Standard-Zugangsdaten.
+- Getrennte, begrenzte HTTP-/WebSocket-Anfragebudgets je Client und Funktionsbereich, IPv6-/64-Gruppierung, begrenzte gleichzeitige Verarbeitung und Verbindungen, begrenzter Speicher für IP-Zähler. Die persistenten Konto-/IP-Anmeldelimits bleiben zusätzlich wirksam. Die Limits sind pro Backend-Instanz; ein Neustart setzt die nichtpersistent gespeicherten Transportlimits zurück.
+- Anwendungslimits ersetzen keine vorgelagerte DDoS-Abwehr. Ein erschöpftes Netz, Apache-Prozesslimit oder gemeinsame Datenbank kann weiterhin mehrere Bereiche betreffen. Nur eine vom Betreiber verifizierte Edge-/WAF-/Origin-Konfiguration kann die Betriebsfreigabe ergänzen.
+- OWASP ASVS 5.0 ist der Prüfmaßstab für die weitere Abnahme; diese Änderungen sind keine ASVS-Zertifizierung. Die vorgeschriebene Passwort-/E-Mail-Code-Anmeldung bleibt unverändert und ist nicht phishing-resistent. Passkeys oder Hardware-Schlüssel erfordern eine zusätzliche gesondert getestete Authentifizierungsintegration.
+
+[Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md).

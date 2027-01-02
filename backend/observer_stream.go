@@ -109,13 +109,7 @@ func (s *server) observerStream(w http.ResponseWriter, r *http.Request) {
 		}
 		cursor = requested
 	}
-	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
-	default:
-		http.Error(w, "Zu viele Verbindungen", http.StatusTooManyRequests)
-		return
-	}
+
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		// The exact application Origin was already checked above.
 		InsecureSkipVerify: true,

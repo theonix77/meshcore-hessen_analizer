@@ -13,8 +13,9 @@ for (const [view, filename] of views) {
       await expect(page.getByRole("heading", { name: view, exact: true })).toBeVisible();
       if (theme === "dark") await page.getByRole("button", { name: "Farbschema umschalten" }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.getByRole("navigation").getByRole("link", { name: view, exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(page.getByRole("navigation").locator("svg")).toHaveCount(views.length);
+      if (view !== "Administration") await expect(page.getByRole("navigation").getByRole("link", { name: view, exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("navigation").getByRole("link", { name: "Administration", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("navigation").locator("svg")).toHaveCount(views.length - 1);
       await expect(page.locator(".brand-version")).toHaveText(/^v\d+\.\d+\.\d+/);
       const logo=page.getByRole("img",{name:"MeshCore Hessen",exact:true});
       await expect(logo).toBeVisible();
@@ -86,9 +87,10 @@ for(const width of [320,390,700]) {
   await page.setViewportSize({width,height:900});
   await page.goto("/#Dashboard");
   const nav=page.getByRole("navigation");
-  await expect(nav.getByRole("link")).toHaveCount(views.length);
+  await expect(nav.getByRole("link")).toHaveCount(views.length - 1);
   expect(await nav.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   for(const [name] of views) {
+   if (name === "Administration") continue;
    const box=await nav.getByRole("link",{name,exact:true}).boundingBox();
    expect(box).not.toBeNull();
    expect(box!.x).toBeGreaterThanOrEqual(0);

@@ -12,7 +12,7 @@ Der ursprüngliche Auftrag verlangt einen einzigen Analyzer, dessen vorhandene O
 
 Helles Design als Standard, optionaler persistenter Dunkelmodus, Original-Logo je Farbschema, einheitliche Icon-Navigation, kompakte Verbindungs- und Statuszeilen, Karten und analytische Arbeitsbereiche sowie responsive Desktop- und Mobilansichten. Die browserlokale Schnellsuche über die Kopfleiste oder Strg+K verbindet Kontakte, öffentliche Paketmetadaten und Testhistorie mit gezielten Trefferansichten. Im geschützten Adminbereich verbindet eine zentrale Schnellsuche die serverseitig paginierten Empfangsbelege, signaturgeprüfte Node-Namen und exakte Paket-, Node- und Observer-Detailansichten.
 
-Die Navigation ist in zwölf kompakte Arbeitsbereiche gegliedert (Übersicht, Funk und Pakete, Routen und Diagnose, System). Alle Bereiche bleiben auch auf Mobilgeräten ohne horizontales Scrollen der Navigation erreichbar. Der Desktop-Kurzstatus ist getrennt von der scrollbaren Navigation. Karten, Tabellen, Filter und technische Messwerte stehen im Mittelpunkt.
+Die öffentliche Navigation ist in elf kompakte Arbeitsbereiche gegliedert (Übersicht, Funk und Pakete, Routen und Diagnose, System). Alle öffentlichen Bereiche bleiben auch auf Mobilgeräten ohne horizontales Scrollen der Navigation erreichbar. Der Desktop-Kurzstatus ist getrennt von der scrollbaren Navigation. Karten, Tabellen, Filter und technische Messwerte stehen im Mittelpunkt.
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
@@ -238,3 +238,7 @@ Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Ziel
 **Historische Paketkarte:** Im geschützten Empfangsvergleich lassen sich vor dem jeweiligen Paketempfang gespeicherte signierte ADVERT-Standorte eindeutiger Präfixkandidaten separat öffnen. Zeit, Hashposition und ADVERT-Empfangs-ID bleiben nachvollziehbar und exportierbar; keine aus Hashes abgeleitete Funkstrecke oder späterer Standort.
 
 **Lokale VCR-Langzeitaufzeichnung:** Bewusst gestartete Aufzeichnung neuer Companion-Metadaten über bis zu 20.000 Ereignisse bzw. 12 MB, getrennt vom 1.000er-Monitorpuffer, auch beim Wechsel der Ansicht. Export/Import im separaten JSON-Langzeitformat und vollständige chronologische Wiedergabe innerhalb der ausgewiesenen Grenze. Kein unbemerkter Export, keine Rohdaten, keine automatische Funkaktion; vor erneutem Laden des Browser-Tabs sichern.
+
+## Administration und Sicherheits-Härtung
+
+Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die älteren Designbilder zeigen den Stand vor Entfernung des Admin-Links; neue Renderings sind nach dem geänderten Designlauf zu prüfen. Vorgelagerter DDoS-Schutz und produktive Sicherheitsabnahme bleiben betreiberseitig erforderlich.

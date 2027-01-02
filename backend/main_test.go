@@ -90,10 +90,12 @@ func TestWebSocket(t *testing.T) {
 }
 func TestRateLimit(t *testing.T) {
 	_, s := fixture(t)
-	s.window = time.Now()
-	s.requests = 600
+	h := s.handler()
+	for i := 0; i < guardPolicies[0].perIP; i++ {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/health", nil))
+	}
 	w := httptest.NewRecorder()
-	s.handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/health", nil))
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/health", nil))
 	if w.Code != 429 {
 		t.Fatal(w.Code)
 	}

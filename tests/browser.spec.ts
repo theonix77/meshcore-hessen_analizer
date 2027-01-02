@@ -41,6 +41,7 @@ test("Navigation, ehrliche Leerzustände, keine Datenuploads", async ({
     ).toBeVisible();
     expect(await page.locator("body").innerText()).not.toMatch(/observer/i);
   }
+  await expect(page.getByRole("navigation").getByRole("link", {name:"Administration", exact:true})).toHaveCount(0);
   expect(uploads).toEqual([]);
   expect(
     await page.evaluate(
@@ -311,12 +312,12 @@ test("Admin-Passwortwechsel erzwingt nach Step-up eine neue Anmeldung (synthetis
   expect(authenticated).toBe(false);
 });
 
-test("Mobile Navigation zeigt den tatsächlich aktiven Adminbereich ohne irreführenden Node-Button", async ({ page }) => {
+test("Mobile Navigation verbirgt Admin-Einstieg auch beim direkten Aufruf", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#Administration");
   const active = page.getByRole("link", {name:/Administration/});
-  await expect(active).toHaveAttribute("aria-current", "page");
-  await expect(active).toBeInViewport();
+  await expect(active).toHaveCount(0);
+  await expect(page.getByRole("heading", {name:"Administrationszugang"})).toBeVisible();
   await expect(page.getByRole("link", {name:"Node verbinden ↗"})).toHaveCount(0);
 });
 

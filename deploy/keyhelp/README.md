@@ -43,3 +43,5 @@ Wiederherstellung ist absichtlich nur in einer **eigens vorbereiteten isolierten
 **Abnahme offen:** Es wurden noch keine tatsächlich erfolgreichen Dump-/Restore-Durchläufe mit realem MariaDB-Client dieses Entwicklungsbranches nachgewiesen. Die automatisierten CLI-Sicherheitstests prüfen derzeit nur Schutzbedingungen und Dateiberechtigungen.
 
 Primärquelle: [MariaDB-Dokumentation zu mariadb-dump](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump).
+
+**Erstkonto:** [Einmalige Anlage unter Linux und Windows sowie Sicherheits- und DDoS-Betriebscheckliste](../../docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Kein öffentlicher Registrierungsweg; alle weiteren Konten nur per Admin-Einladung.

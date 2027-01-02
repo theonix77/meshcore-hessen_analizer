@@ -78,9 +78,9 @@ const navigationGroups = [
   {label:"Übersicht", pages:["Dashboard", "Netzkarte", "Mein Node"]},
   {label:"Funk & Pakete", pages:["Paketmonitor", "Paketdecoder", "RF-Analyse"]},
   {label:"Routen & Diagnose", pages:["Regionen & Routing", "Hashmatrix", "Hop-Test", "Testhistorie"]},
-  {label:"System", pages:["Administration", "Hilfe"]},
+  {label:"System", pages:["Hilfe"]},
 ];
-const pages = navigationGroups.flatMap(group => group.pages);
+const pages = [...navigationGroups.flatMap(group => group.pages), "Administration"];
 function pageFromHash(): string {
   try { return decodeURIComponent(location.hash.slice(1)) || "Dashboard"; }
   catch { return "Dashboard"; }

@@ -122,19 +122,52 @@ func newCode() (string, error) {
 	}
 	return fmt.Sprintf("%08d", n.Int64()), nil
 }
-func bootstrapAdmin(db *sql.DB, email, password string) error {
+// The first account may be installed only through the offline CLI. Lock a
+// stable migration row to serialize concurrent bootstrap invocations even
+// when admin_accounts is empty. Later accounts require the authenticated
+// invitation workflow; deleting or disabling a single account is no bypass.
+func bootstrapFirstAdmin(db *sql.DB, email, password string) error {
 	validated, ok := invitationEmail(email)
 	if !ok {
 		return errors.New("gültige Admin-E-Mail erforderlich")
 	}
-	email = validated
-	hash, e := makePassword(password)
-	if e != nil {
-		return e
+	if len(password) < 15 {
+		return errors.New("Erstpasswort muss mindestens 15 Bytes haben")
 	}
-	// Explicit CLI only. Does not reset existing accounts.
-	_, e = db.Exec("INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)", email, hash, "admin")
-	return e
+	hash, err := makePassword(password)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err = tx.QueryRowContext(ctx, "SELECT version FROM schema_version WHERE version=1 FOR UPDATE").Scan(&version); err != nil {
+		return err
+	}
+	var count int
+	if err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_accounts").Scan(&count); err != nil {
+		return err
+	}
+	if count != 0 {
+		return errors.New("Erstanlage gesperrt: Ein Konto existiert bereits; Einladungsfunktion oder Offline-Recovery verwenden")
+	}
+	result, err := tx.ExecContext(ctx, "INSERT INTO admin_accounts(email,password_hash,role) VALUES (?,?,?)", validated, hash, "admin")
+	if err != nil {
+		return err
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		return err
+	}
+	if err = auditTx(ctx, tx, id, "admin_bootstrap"); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 func (s *server) audit(ctx context.Context, id any, event string) {
 	if db := s.adminDB(); db != nil {

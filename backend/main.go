@@ -25,9 +25,8 @@ type server struct {
 	origin       string
 	started      time.Time
 	slots        chan struct{}
-	mu           sync.Mutex
-	requests     int
-	window       time.Time
+	guardOnce sync.Once
+	guard *requestGuard
 }
 
 func (s *server) status(ctx context.Context) (map[string]any, error) {
@@ -65,13 +64,7 @@ func (s *server) handler() http.Handler {
 			http.Error(w, "Origin nicht erlaubt", 403)
 			return
 		}
-		select {
-		case s.slots <- struct{}{}:
-			defer func() { <-s.slots }()
-		default:
-			http.Error(w, "Zu viele Verbindungen", 429)
-			return
-		}
+
 		c, e := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 		if e != nil {
 			return
@@ -110,19 +103,15 @@ func (s *server) handler() http.Handler {
 			http.Error(w, "Origin nicht erlaubt", 403)
 			return
 		}
-		s.mu.Lock()
-		if time.Since(s.window) > time.Minute {
-			s.window = time.Now()
-			s.requests = 0
-		}
-		s.requests++
-		allowed := s.requests <= 600
-		s.mu.Unlock()
-		if !allowed {
+		s.guardOnce.Do(func() { s.guard = newRequestGuard() })
+		lane := requestLane(r.URL.Path)
+		release, status := s.guard.acquire(lane, clientIP(r), time.Now())
+		if status != 0 {
 			w.Header().Set("Retry-After", "60")
-			http.Error(w, "Anfragelimit erreicht", 429)
+			http.Error(w, "Anfragelimit erreicht", status)
 			return
 		}
+		defer release()
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -148,7 +137,7 @@ func main() {
 
 	addr := flag.String("listen", "127.0.0.1:8081", "Loopback-Adresse")
 	origin := flag.String("origin", "http://localhost:5173", "Exakte öffentliche Origin")
-	bootstrapEmail := flag.String("bootstrap-admin", "", "Admin per CLI anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
+	bootstrapEmail := flag.String("bootstrap-admin", "", "Erstes Admin-Konto einmalig anlegen; Passwort aus ADMIN_BOOTSTRAP_PASSWORD")
 	backupFile := flag.String("backup-db", "", "MariaDB-SQL-Backup in eine neue private Datei schreiben")
 	restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
 	confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
@@ -161,6 +150,9 @@ func main() {
 	}
 	if !validOrigin(*origin) {
 		log.Fatal("HTTPS-Origin erforderlich (localhost für Entwicklung)")
+	}
+	if *bootstrapEmail != "" && (*backupFile != "" || *restoreFile != "" || *confirmTestRestore || *recoverEmail != "" || *confirmRecovery) {
+		log.Fatal("Erstanlage nicht mit anderen Verwaltungsaktionen kombinieren")
 	}
 	if *backupFile != "" && *restoreFile != "" {
 		log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")
@@ -188,7 +180,7 @@ func main() {
 	}
 	defer store.db.Close()
 	if *bootstrapEmail != "" {
-		if e = bootstrapAdmin(store.db, *bootstrapEmail, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD")); e != nil {
+		if e = bootstrapFirstAdmin(store.db, *bootstrapEmail, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD")); e != nil {
 			log.Fatal(e)
 		}
 		log.Println("Admin-Konto angelegt; Passwort wurde nicht ausgegeben.")

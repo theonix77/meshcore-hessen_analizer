@@ -19,3 +19,13 @@ Header always set Content-Security-Policy "default-src 'self'; script-src 'self'
 # Ausschließlich im SSL-VHost aktivieren, niemals im HTTP-VHost:
 # RequestHeader set X-Forwarded-Proto "https"
 # Backend TRUSTED_PROXY_IPS nur auf tatsächliche unmittelbare Proxy-IP setzen.
+
+# Nur im Analyzer-VHost, nach Prüfung der installierten Apache-Module:
+# mod_reqtimeout: langsame Header/Body-Verbindungen früh begrenzen.
+# RequestReadTimeout header=10-20,MinRate=500 body=10,MinRate=500
+# LimitRequestFields 50
+# LimitRequestFieldSize 8190
+# Nur im TLS-VHost nach Prüfung der HTTPS-Erreichbarkeit:
+# Header always set Strict-Transport-Security "max-age=31536000"
+# mod_security + OWASP CRS und vorgelagerten DDoS-Schutz separat einrichten.
+# Kein Schutz gegen volumetrische Angriffe durch diese Direktiven allein.
