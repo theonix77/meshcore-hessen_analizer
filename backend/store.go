@@ -94,6 +94,9 @@ var migration26 string
 //go:embed migrations/027.sql
 var migration27 string
 
+//go:embed migrations/028.sql
+var migration28 string
+
 // Store exposes only backend metadata. Private companion data remains browser-local.
 type Store interface {
 	Ping(context.Context) error
@@ -195,7 +198,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	for _, step := range []struct {
 		version int
 		sql     string
-	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}, {11, migration11}, {12, migration12}, {13, migration13}, {14, migration14}, {15, migration15}, {16, migration16}, {17, migration17}, {18, migration18}, {19, migration19}, {20, migration20}, {21, migration21}, {22, migration22}, {23, migration23}, {24, migration24}, {25, migration25}, {26, migration26}, {27, migration27}} {
+	}{{1, migration}, {2, migration2}, {3, migration3}, {4, migration4}, {5, migration5}, {6, migration6}, {7, migration7}, {8, migration8}, {9, migration9}, {10, migration10}, {11, migration11}, {12, migration12}, {13, migration13}, {14, migration14}, {15, migration15}, {16, migration16}, {17, migration17}, {18, migration18}, {19, migration19}, {20, migration20}, {21, migration21}, {22, migration22}, {23, migration23}, {24, migration24}, {25, migration25}, {26, migration26}, {27, migration27}, {28, migration28}} {
 		if current >= step.version {
 			continue
 		}
@@ -237,11 +240,14 @@ func migrate(ctx context.Context, db *sql.DB) error {
                 return fmt.Errorf("MariaDB-Migration 024: %w",err)
             }
         }
+		if step.version==28 {
+            if err:=validatePasskeyTables(ctx,db);err!=nil{return fmt.Errorf("MariaDB-Migration 028: %w",err)}
+        }
 		if _, err := db.ExecContext(ctx, "INSERT INTO schema_version(version,installed_at) VALUES (?,UTC_TIMESTAMP(6))", step.version); err != nil {
 			return err
 		}
 	}
-	return nil
+	return validatePasskeyTables(ctx,db)
 }
 func (s *MariaDB) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
 func (s *MariaDB) Starts(ctx context.Context) (int, error) {
@@ -259,6 +265,7 @@ func (s *MariaDB) start() error {
 	for _, stmt := range []string{
 		"DELETE FROM admin_sessions WHERE expires_at<UTC_TIMESTAMP(6)",
 		"DELETE FROM otp_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
+		"DELETE FROM admin_passkey_ceremonies WHERE expires_at<UTC_TIMESTAMP(6)",
 		"DELETE FROM admin_stepup_challenges WHERE expires_at<UTC_TIMESTAMP(6)",
 		"DELETE FROM admin_stepup_grants WHERE expires_at<UTC_TIMESTAMP(6)",
 		"DELETE FROM admin_invitations WHERE expires_at<UTC_TIMESTAMP(6)",

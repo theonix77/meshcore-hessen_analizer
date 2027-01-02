@@ -48,7 +48,7 @@ func TestComposeDatabaseTLSLive(t *testing.T) {
  }
  if !strings.EqualFold(value,"ON"){t.Fatalf("MariaDB require_secure_transport not enabled: %q",value)}
  var schemaVersion int
- if e=checkedDB.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&schemaVersion);e!=nil || schemaVersion!=27{
+ if e=checkedDB.QueryRowContext(ctx,"SELECT COALESCE(MAX(version),0) FROM schema_version").Scan(&schemaVersion);e!=nil || schemaVersion!=28{
   t.Fatalf("restricted DB user has not completed migrations 001..026: version %d, err %v",schemaVersion,e)
  }
  rows,e:=checkedDB.QueryContext(ctx,"SHOW GRANTS")

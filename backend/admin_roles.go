@@ -96,6 +96,10 @@ func (s *server) changeAccountRole(w http.ResponseWriter,r *http.Request,sess ad
   http.Error(w,"Dienst nicht verfügbar",503);return
  }
  if _,err=tx.ExecContext(r.Context(),
+  "DELETE FROM admin_passkey_ceremonies WHERE admin_id=?",targetID);err!=nil{
+  http.Error(w,"Dienst nicht verfügbar",503);return
+ }
+ if _,err=tx.ExecContext(r.Context(),
   "INSERT INTO security_audit(admin_id,event_type,at) VALUES (?,'admin_role_changed',UTC_TIMESTAMP(6))",sess.id);err!=nil{
   http.Error(w,"Dienst nicht verfügbar",503);return
  }

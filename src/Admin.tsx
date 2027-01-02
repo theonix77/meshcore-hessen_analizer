@@ -1,3 +1,4 @@
+import {authenticatePasskey,registerPasskey,type PasskeyLogin,type PasskeyRegistration,type PasskeyCatalog} from "./passkeys";
 import {GatewayAdmin} from "./GatewayAdmin";
 import {fetchObserverReplayHistory} from "./observerReplayHistory";
 import { PacketHistoryReplay, observerReplayEntries, appendPausedObserverEntry, type PausedObserverReplay } from "./PacketHistoryReplay";
@@ -43,7 +44,12 @@ type ObserverObservation = { id:string; observer_id:string; source_id:string; re
   packet_fingerprint:string; packet_version?:number; packet_type?:number; route_type?:number; transport_code1?:string;transport_code2?:string;scope_state:string;hash_size?:number; hop_count?:number; trace_tag?:number;path_hashes?:string[];advert_node_id?:string;advert_role?:number;rssi?:number; snr?:number; raw_bytes:number; seen_by:number };
 type ObserverSeriesPoint = { bucket:string; packets:number; observers:number; average_rssi?:number; average_snr?:number };
 export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepeater}:{localTraces?:LocalTraceCandidate[];node?:NodeClient;demo?:boolean;onChooseObservedRepeater?:(key:string)=>void}) {
-  const [phase, setPhase] = useState<"login" | "code" | "session" | "activation">("login");
+  const [phase, setPhase] = useState<"login" | "code" | "passkey" | "session" | "activation">("login");
+  const [pendingPasskey,setPendingPasskey]=useState<PasskeyLogin>();
+  const [passkeyCatalog,setPasskeyCatalog]=useState<PasskeyCatalog>();
+  const [passkeyLabel,setPasskeyLabel]=useState("");
+  const [passkeyRegistration,setPasskeyRegistration]=useState<PasskeyRegistration>();
+  const [passkeyNotice,setPasskeyNotice]=useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState("");
@@ -130,7 +136,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   const [activationCode, setActivationCode] = useState("");
   const [activationPassword, setActivationPassword] = useState("");
   const [activationRepeat, setActivationRepeat] = useState("");
-  const [active, setActive] = useState<"status" | "integrations" | "security" | "accounts" | "smtp" | "sessions" | "backups">("status");
+  const [active, setActive] = useState<"status" | "integrations" | "security" | "accounts" | "smtp" | "sessions" | "backups" | "passkeys">("status");
   const [observerView,setObserverView]=useState<"all"|"config"|"packets"|"statistics"|"network"|"health"|"catalog"|"search">("all");
   const showObserver=(view:typeof observerView)=>observerView==="all"||observerView===view;
   const observerWorkspaces=[["config","MQTT-Konfiguration"],["packets","MeshCore Beacon · Empfang"],["statistics","CoreScope · RF & Scope"],["network","liteScope · Nodes & Routing"],["health","Mesh Health Check"],["catalog","Standort- und Messkatalog"],["search","Zentrale Suche"]] as const;
@@ -141,6 +147,7 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
   useEffect(() => {
     const expired = (event:Event) => {
       setPhase("login");
+      setPendingPasskey(undefined);setPasskeyCatalog(undefined);setPasskeyRegistration(undefined);setPasskeyLabel("");setPasskeyNotice("");
       setActive("status");
       setCsrf("");
       setProfileEmail(""); setEmail("");
@@ -244,14 +251,57 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         setChallenge(result.challenge);
         setPhase("code");
       } else {
-        const result = await api<{ csrf: string; role?: "admin"|"auditor" }>("verify", {
+        const result = await api<{ csrf: string; role?: "admin"|"auditor";status?:string } | PasskeyLogin>("verify", {
           method: "POST", body: JSON.stringify({ challenge, code }),
         });
+        if(result.status==="passkey_required"&&"ceremony" in result){setPendingPasskey(result);setCode("");setChallenge("");setPhase("passkey");return;}
+        if(!("csrf" in result)||!result.csrf)throw Error("Anmeldung nicht bestätigt.");
         acceptAdminSession(); if(result.role) setProfileRole(result.role); setCsrf(result.csrf); setCode(""); setPhase("session");
       }
     } catch (error) {
       reportError(error);
     } finally { setBusy(false); }
+  }
+  async function finishPasskeyLogin(){
+    if(!pendingPasskey)return;
+    setBusy(true);setError("");
+    try{
+      const payload=await authenticatePasskey(pendingPasskey);
+      const result=await api<{status:string;csrf:string;role:"admin"|"auditor"}>("passkeys/login",{method:"POST",body:JSON.stringify(payload)});
+      if(result.status!=="authenticated"||!result.csrf)throw Error("Anmeldung nicht bestätigt.");
+      acceptAdminSession();setPendingPasskey(undefined);setProfileRole(result.role);setCsrf(result.csrf);setPhase("session");
+    }catch(error){reportError(error);setPendingPasskey(undefined);setPhase("login");}
+    finally{setBusy(false);}
+  }
+  async function refreshPasskeys(){
+    setPasskeyNotice("");setError("");
+    try{setPasskeyCatalog(await api<PasskeyCatalog>("passkeys"));}catch(error){reportError(error);}
+  }
+  async function startPasskeyRegistration(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();setBusy(true);setError("");
+    try{
+      const result=await api<PasskeyRegistration>("passkeys/register/begin",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({label:passkeyLabel})});
+      setPasskeyRegistration(result);setStepUpPhase("password");
+    }catch(error){reportError(error);}
+    finally{setBusy(false);}
+  }
+  async function finishPasskeyRegistration(){
+    if(!passkeyRegistration)return;
+    setBusy(true);setError("");
+    try{
+      const payload=await registerPasskey(passkeyRegistration);
+      await api("passkeys/register/finish",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+      endAdminSession("logout");setAccountNotice("Passkey gespeichert. Bitte erneut mit Passwort, E-Mail-Code und Passkey anmelden.");
+    }catch(error){reportError(error);}
+    finally{setPasskeyRegistration(undefined);setStepUpPhase("password");setBusy(false);}
+  }
+  async function revokePasskey(id:string){
+    setBusy(true);setError("");
+    try{
+      await api("passkeys/revoke",{method:"POST",headers:{"X-CSRF-Token":csrf},body:JSON.stringify({id})});
+      endAdminSession("logout");setAccountNotice("Passkey widerrufen. Bitte erneut anmelden.");
+    }catch(error){reportError(error);}
+    finally{setStepUpPhase("password");setBusy(false);}
   }
   async function refreshBackupCatalog() {
     setBackupError("");
@@ -482,10 +532,26 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
         {profileRole==="admin" && <button aria-pressed={active === "integrations"&&observerView==="all"} onClick={() => chooseObserverView("all")}>MQTT &amp; Observer</button>}
         {profileRole==="admin" && <button aria-pressed={active === "smtp"} onClick={() => setActive("smtp")}>E-Mail-Test</button>}
         {profileRole==="admin" && <button aria-pressed={active === "backups"} onClick={() => {setActive("backups");void refreshBackupCatalog();}}>Datensicherungen</button>}
+        {profileRole==="admin" && <button aria-pressed={active === "passkeys"} onClick={()=>{setActive("passkeys");setStepUpPhase("password");setPasskeyRegistration(undefined);void refreshPasskeys();}}>Passkeys</button>}
         {profileRole==="admin" && <button aria-pressed={active === "sessions"} onClick={() => {setActive("sessions");void refreshSessions();}}>Sitzungen</button>}
       </div>
       {profileRole==="admin"&&<div className="admin-workspaces" role="group" aria-label="Geschützte Analysebereiche">
         {observerWorkspaces.map(([view,label])=><button type="button" key={view} aria-pressed={active==="integrations"&&observerView===view} onClick={()=>chooseObserverView(view)}>{label}</button>)}
+      </div>}
+      {active==="passkeys"&&profileRole==="admin"&&<div>
+        <h3>Passkeys und Sicherheitsschlüssel</h3>
+        <p>Registrierte Passkeys sind zusätzlich zu Passwort und E-Mail-Code bei jeder Anmeldung erforderlich. Lege zur Sicherheit einen zweiten Passkey an. Der letzte Passkey kann nur über eine ausdrücklich bestätigte Offline-Wiederherstellung entfernt werden.</p>
+        {!passkeyCatalog?<p>Passkey-Status wird geladen.</p>:!passkeyCatalog.available?<p role="status">Für diese Origin sind Passkeys nicht verfügbar. Verwende HTTPS mit einem DNS-Namen oder localhost.</p>:<>
+          {passkeyCatalog.keys.length===0?<p>Keine Passkeys registriert.</p>:<div className="table-scroll"><table><thead><tr><th>Bezeichnung</th><th>Registriert</th><th>Zuletzt verwendet</th><th>Aktion</th></tr></thead><tbody>
+            {passkeyCatalog.keys.map(key=><tr key={key.id}><td>{key.label}</td><td>{new Date(key.created).toLocaleString("de-DE")}</td><td>{key.last_used?new Date(key.last_used).toLocaleString("de-DE"):"Noch nicht verwendet"}</td><td><button disabled={busy||passkeyCatalog.keys.length<2||stepUpPhase!=="confirmed"} onClick={()=>void revokePasskey(key.id)}>Widerrufen</button></td></tr>)}
+          </tbody></table></div>}
+          {passkeyRegistration?<div className="actions"><button type="button" className="primary" disabled={busy} onClick={()=>void finishPasskeyRegistration()}>Passkey auf diesem Gerät erstellen</button><button type="button" disabled={busy} onClick={()=>setPasskeyRegistration(undefined)}>Abbrechen</button></div>:<>
+            {stepUpPhase==="password"&&<form className="admin-form" onSubmit={(event)=>void requestStepUp(event)}><label>Mein Passwort erneut eingeben<input required type="password" autoComplete="current-password" value={stepUpPassword} onChange={event=>setStepUpPassword(event.target.value)}/></label><button className="primary" disabled={busy} type="submit">Bestätigungscode an meine E-Mail senden</button></form>}
+            {stepUpPhase==="code"&&<form className="admin-form" onSubmit={event=>void verifyStepUp(event)}><label>Bestätigungscode für Passkeys<input required inputMode="numeric" pattern="[0-9]{8}" autoComplete="one-time-code" value={stepUpCode} onChange={event=>setStepUpCode(event.target.value)}/></label><button disabled={busy} className="primary" type="submit">Berechtigung bestätigen</button></form>}
+            {stepUpPhase==="confirmed"&&<form className="admin-form" onSubmit={event=>void startPasskeyRegistration(event)}><label>Passkey-Bezeichnung<input required maxLength={80} value={passkeyLabel} onChange={event=>setPasskeyLabel(event.target.value)} placeholder="z. B. Sicherheitsschlüssel"/></label><button disabled={busy||passkeyCatalog.keys.length>=10} className="primary" type="submit">Passkey registrieren</button></form>}
+          </>}
+        </>}
+        {passkeyNotice&&<p role="status">{passkeyNotice}</p>}
       </div>}
       {active === "status" && <div>
         <h3>Backend und Datenbank</h3>
@@ -760,6 +826,9 @@ export function AdminPanel({localTraces=[],node,demo=false,onChooseObservedRepea
           <tbody>{audit.map((e,i) => <tr key={i}><td>{new Date(e.at).toLocaleString("de-DE")}</td><td>{e.type}</td></tr>)}</tbody>
         </table></div>}
       </div>}
+    </> : phase === "passkey" ? <>
+      <h2>Passkey-Bestätigung</h2><p>Passwort und E-Mail-Code wurden geprüft. Bestätige jetzt die Anmeldung mit deinem registrierten Passkey oder Sicherheitsschlüssel.</p>
+      <div className="actions"><button className="primary" type="button" disabled={busy} onClick={()=>void finishPasskeyLogin()}>Mit Passkey bestätigen</button><button disabled={busy} type="button" onClick={()=>{setPendingPasskey(undefined);beginAdminLogin();setPhase("login");}}>Anmeldung abbrechen</button></div>
     </> : phase === "activation" ? <>
       <h2>Admin-Einladung annehmen</h2>
       <p>Gib die Einladungskennung und den achtstelligen Code aus der E-Mail ein. Die Einladung läuft nach zehn Minuten ab. Es wird kein Passwort per E-Mail versendet.</p>

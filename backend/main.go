@@ -142,6 +142,7 @@ func main() {
 	restoreFile := flag.String("restore-db", "", "SQL-Datei nur in eine separate *_test / *_restore DB einspielen")
 	confirmTestRestore := flag.Bool("confirm-test-restore", false, "Nur Test-DB-Restore explizit erlauben")
 	recoverEmail := flag.String("recover-admin", "", "Nur offline: bestehendes Adminpasswort zuruecksetzen")
+	resetPasskeys := flag.Bool("reset-admin-passkeys", false, "Nur bei bestaetigter Offline-Passwort-Recovery alle Passkeys widerrufen")
 	confirmRecovery := flag.Bool("confirm-admin-recovery", false, "Offline-Wiederherstellung ausdruecklich bestaetigen")
 	flag.Parse()
 	host, _, e := net.SplitHostPort(*addr)
@@ -157,6 +158,7 @@ func main() {
 	if *backupFile != "" && *restoreFile != "" {
 		log.Fatal("Backup und Restore dürfen nicht gleichzeitig verwendet werden")
 	}
+	if *resetPasskeys && (*recoverEmail == "" || !*confirmRecovery) { log.Fatal("Passkey-Reset erfordert bestaetigte Offline-Recovery") }
 	if *confirmRecovery && *recoverEmail == "" {
 		log.Fatal("Bestaetigung ohne -recover-admin ist ungueltig")
 	}
@@ -189,10 +191,11 @@ func main() {
 	if *recoverEmail != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if e = recoverAdminAccount(ctx, store.db, *recoverEmail, os.Getenv("ADMIN_RECOVERY_NEW_PASSWORD"), *confirmRecovery); e != nil {
+		if e = recoverAdminAccountWithPasskeys(ctx, store.db, *recoverEmail, os.Getenv("ADMIN_RECOVERY_NEW_PASSWORD"), *confirmRecovery, *resetPasskeys); e != nil {
 			log.Fatal(e)
 		}
 		log.Println("Offline-Recovery abgeschlossen; bisherige Sitzungen und Einmalcodes sind widerrufen. E-Mail-Code bleibt fuer die Anmeldung erforderlich.")
+		if *resetPasskeys { log.Println("Passkeys explizit widerrufen; neue Registrierung erforderlich.") }
 		return
 	}
 	if e = store.start(); e != nil {

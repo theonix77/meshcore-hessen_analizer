@@ -1,0 +1,18 @@
+# Optional additional dedicated Analyzer HTTPS vhost protection.
+# DO NOT enable the example documentation address. Replace with the
+# verified actual source networks of the chosen edge/WAF provider,
+# including its IPv6 ranges and a separately verified operator path.
+# If the edge supports authenticated origin pulls, configure its verified
+# TLS/mTLS instructions as well. Never reduce TLS verification.
+#
+# CONN_REMOTE_ADDR remains the actual TCP peer even when mod_remoteip
+# rewrites REMOTE_ADDR to the end-user address.
+#
+# <Location "/">
+#   Require expr "%{CONN_REMOTE_ADDR} -ipmatch '192.0.2.0/24' || %{CONN_REMOTE_ADDR} -ipmatch '2001:db8::/32'"
+# </Location>
+#
+# Preserve required ACME challenges via a separately tested renewal method.
+# Restrict the dedicated origin at the provider/network level where possible;
+# this per-vhost control is not a volumetric protection and does not change
+# other KeyHelp domains. No direct backend/DB/MQTT ports may be public.

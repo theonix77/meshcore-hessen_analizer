@@ -541,6 +541,21 @@ func (s *server) verify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Code ungültig oder abgelaufen", 401)
 		return
 	}
+	// The existing password and OTP checks are still mandatory. Once a key
+	// is registered, no full session is issued until its assertion verifies.
+	pending, passkeyErr := s.preparePasskeyLogin(r.Context(), tx, id)
+	if passkeyErr != nil {
+		http.Error(w, "Passkey-Anmeldedienst nicht verfügbar", 503)
+		return
+	}
+	if pending != nil {
+		if _, e = tx.Exec("DELETE FROM otp_challenges WHERE id=?", input.Challenge); e != nil {
+			http.Error(w, "Dienst nicht verfügbar", 503); return
+		}
+		if e = tx.Commit(); e != nil { http.Error(w, "Dienst nicht verfügbar", 503); return }
+		writeJSON(w, pending)
+		return
+	}
 	token, e := randomHex(32)
 	if e != nil {
 		http.Error(w, "Dienst nicht verfügbar", 503)
@@ -756,6 +771,7 @@ func (s *server) adminRoutes(mux *http.ServeMux) {
 	s.registerAdminMetrics(mux)
 	s.registerSecurityAlertRoutes(mux)
 	s.registerStepUpRoutes(mux)
+	s.registerPasskeyRoutes(mux)
 	mux.HandleFunc("POST /api/admin/logout", s.protected(func(w http.ResponseWriter, r *http.Request, sess adminSession) {
 		cookie, _ := r.Cookie(adminCookie)
 		if e := revokeAdminSession(r.Context(), s.adminDB(), digest(cookie.Value)); e != nil {
