@@ -33,3 +33,28 @@ jobs:
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           category: "/language:${{ matrix.language }}"
+          output: ${{ runner.temp }}/analyzer-codeql
+      - name: Review security findings
+        run: |
+          python3 - "$RUNNER_TEMP/analyzer-codeql" <<'PY'
+          import json, pathlib, sys
+          files = sorted(pathlib.Path(sys.argv[1]).glob("*.sarif"))
+          if not files:
+              sys.exit("CodeQL did not produce an inspectable SARIF report")
+          count = critical = 0
+          for file in files:
+              for run in json.loads(file.read_text()).get("runs", []):
+                  rules = {rule["id"]: rule for rule in run.get("tool", {}).get("driver", {}).get("rules", [])}
+                  for result in run.get("results", []):
+                      ruleid = result.get("ruleId", "unknown")
+                      rule = rules.get(ruleid, {})
+                      severity = float(rule.get("properties", {}).get("security-severity", 0) or 0)
+                      count += 1
+                      critical += severity >= 7
+                      for location in result.get("locations", [])[:1]:
+                          physical = location.get("physicalLocation", {})
+                          print("CodeQL finding:", ruleid, "security-severity:", severity, physical.get("artifactLocation", {}).get("uri"), physical.get("region", {}).get("startLine"))
+          print("CodeQL findings:", count, "high or critical:", critical)
+          if critical:
+              sys.exit("High or critical security findings require review")
+          PY

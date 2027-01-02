@@ -17,7 +17,7 @@ Bitte keine Zugangsdaten, Passwörter, einmaligen E-Mail-Codes, privaten Funknac
 
 ## Prüfungen und bekannte Grenzen
 
-GitHub Actions führt Go-Tests mit Race Detector, `go vet`, `govulncheck`, MariaDB-11.4-Integration, isolierten Backup-/Restore-Test mit begrenztem Benutzer, Frontend-Unit-Tests, `npm audit`, Chromium Desktop/Mobil und Asset-Builds für XAMPP aus. Zusätzlich sind ein redigierter Gitleaks-Scan des aktuellen Quellbaums und CodeQL-Analysen für Go und JavaScript/TypeScript im CI konfiguriert. Ergebnisse erst nach erfolgreichem Prüflauf als Nachweis werten. Historische Secrets müssen gesondert geprüft und gegebenenfalls widerrufen werden.
+GitHub Actions führt Go-Tests mit Race Detector, `go vet`, `govulncheck`, MariaDB-11.4-Integration, isolierten Backup-/Restore-Test mit begrenztem Benutzer, Frontend-Unit-Tests, `npm audit`, Chromium Desktop/Mobil und Asset-Builds für XAMPP aus. Zusätzlich sind ein redigierter Gitleaks-Scan des aktuellen Quellbaums und CodeQL-Analysen für Go und JavaScript/TypeScript im CI konfiguriert. Ergebnisse erst nach erfolgreichem Prüflauf als Nachweis werten. Die CI erstellt zudem eine redigierte historische Fundstelleninventur; historische Funde werden einzeln eingeordnet und tatsächliche Geheimnisse müssen widerrufen werden. CodeQL protokolliert Regel und Fundstelle ohne Quellinhalte; hohe/kritische Befunde verhindern einen grünen Prüflauf.
 
 Weiterhin zwingend vor öffentlicher Nutzung: reale PC-USB-/BLE- und Trace-Hardwaretests; SMTP-Mailboxzustellung; überprüfte KeyHelp/Apache-TLS-/Origin-/Proxy-Konfiguration; minimaler produktiver DB-User; echte Restore-/Recovery-Prozedur und SEC-/DB-Abnahme. Keine Freigabe von `main` oder Produktivservern allein durch diese Tests.
 

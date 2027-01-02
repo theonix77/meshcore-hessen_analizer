@@ -45,6 +45,21 @@ jobs:
               path.unlink()
           PY
           exit "$result"
+      - name: Redacted historical secret inventory
+        if: always()
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --log-opts="--all" --redact=100 --no-banner --exit-code 0 --report-format json --report-path "$RUNNER_TEMP/gitleaks-history.json" .
+          python3 - "$RUNNER_TEMP/gitleaks-history.json" <<'PY'
+          import collections, json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.exists():
+              sys.exit("Missing historical secret scan report")
+          results = json.loads(path.read_text())
+          for (rule, file), count in sorted(collections.Counter((r.get("RuleID"), r.get("File")) for r in results).items()):
+              print("Historical finding:", rule, file, "count:", count)
+          print("Historical findings requiring inventory:", len(results))
+          path.unlink()
+          PY
   frontend:
     runs-on: ubuntu-24.04
     steps:
