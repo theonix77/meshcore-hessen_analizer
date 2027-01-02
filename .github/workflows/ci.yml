@@ -34,7 +34,17 @@ jobs:
       - name: Redacted secret scan of tracked source
         run: |
           go install github.com/zricethezav/gitleaks/v8@v8.24.3
-          "$(go env GOPATH)/bin/gitleaks" dir --redact=100 --no-banner .
+          result=0
+          "$(go env GOPATH)/bin/gitleaks" dir --redact=100 --no-banner --report-format json --report-path "$RUNNER_TEMP/gitleaks.json" . || result=$?
+          python3 - "$RUNNER_TEMP/gitleaks.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if path.exists():
+              for item in json.loads(path.read_text()):
+                  print("Secret scan finding:", item.get("RuleID"), item.get("File"), item.get("StartLine"))
+              path.unlink()
+          PY
+          exit "$result"
   frontend:
     runs-on: ubuntu-24.04
     steps:
