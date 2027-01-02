@@ -45,3 +45,8 @@ Wiederherstellung ist absichtlich nur in einer **eigens vorbereiteten isolierten
 Primärquelle: [MariaDB-Dokumentation zu mariadb-dump](https://mariadb.com/docs/server/clients-and-utilities/backup-restore-and-import-clients/mariadb-dump).
 
 **Erstkonto:** [Einmalige Anlage unter Linux und Windows sowie Sicherheits- und DDoS-Betriebscheckliste](../../docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Kein öffentlicher Registrierungsweg; alle weiteren Konten nur per Admin-Einladung.
+
+
+## Passkeys und WAF
+
+[Passkeys einrichten, Offline-Recovery und Schutzmaßnahmen](../../docs/PASSKEYS_UND_WAF.md). Nach der lokalen Erstanlage im geschützten Adminbereich Passkeys registrieren. Die zusätzlich erforderliche Anmeldung mit Passkey setzt einen unterstützten Browser und eine konfigurierte HTTPS-Origin mit DNS-Hostname (oder localhost) voraus. Für die tatsächliche öffentlich erreichbare Installation sind die WAF-/Edge-/Origin-Muster separat zu konfigurieren und abzunehmen; keine automatische Aktivierung.

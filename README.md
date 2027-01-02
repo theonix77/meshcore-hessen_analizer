@@ -16,55 +16,56 @@ Die öffentliche Navigation ist in elf kompakte Arbeitsbereiche gegliedert (Übe
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
-| [![Dashboard – hell](docs/images/design-20270102-security/design/dashboard-desktop-light.png)](docs/images/design-20270102-security/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-security/design/dashboard-desktop-dark.png)](docs/images/design-20270102-security/design/dashboard-desktop-dark.png) |
+| [![Dashboard – hell](docs/images/design-20270102-passkeys/design/dashboard-desktop-light.png)](docs/images/design-20270102-passkeys/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-passkeys/design/dashboard-desktop-dark.png)](docs/images/design-20270102-passkeys/design/dashboard-desktop-dark.png) |
 
 | Netzkarte – dunkel | Mobile Navigation – hell |
 | --- | --- |
-| [![Netzkarte – dunkel](docs/images/design-20270102-security/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-security/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-security/design/dashboard-mobile-light.png)](docs/images/design-20270102-security/design/dashboard-mobile-light.png) |
+| [![Netzkarte – dunkel](docs/images/design-20270102-passkeys/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-passkeys/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-passkeys/design/dashboard-mobile-light.png)](docs/images/design-20270102-passkeys/design/dashboard-mobile-light.png) |
 
 | Hop-Test | RF-Analyse |
 | --- | --- |
-| [![Hop-Test](docs/images/design-20270102-security/design/hop-test-desktop-light.png)](docs/images/design-20270102-security/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-security/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-security/design/rf-analyse-desktop-dark.png) |
+| [![Hop-Test](docs/images/design-20270102-passkeys/design/hop-test-desktop-light.png)](docs/images/design-20270102-passkeys/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-passkeys/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-passkeys/design/rf-analyse-desktop-dark.png) |
 
 | Paketmonitor (Testdaten) | Paketdecoder (Testdaten) |
 | --- | --- |
-| [![Paketmonitor (Testdaten)](docs/images/design-20270102-security/monitor-filter-desktop.png)](docs/images/design-20270102-security/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-security/manual-decoder-desktop-dark.png)](docs/images/design-20270102-security/manual-decoder-desktop-dark.png) |
+| [![Paketmonitor (Testdaten)](docs/images/design-20270102-passkeys/monitor-filter-desktop.png)](docs/images/design-20270102-passkeys/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-passkeys/manual-decoder-desktop-dark.png)](docs/images/design-20270102-passkeys/manual-decoder-desktop-dark.png) |
 
 | Hashmatrix – lokal | Regionen und Routing |
 | --- | --- |
-| [![Hashmatrix – lokal](docs/images/design-20270102-security/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-security/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-security/design/routing-desktop-light.png)](docs/images/design-20270102-security/design/routing-desktop-light.png) |
+| [![Hashmatrix – lokal](docs/images/design-20270102-passkeys/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-passkeys/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-passkeys/design/routing-desktop-light.png)](docs/images/design-20270102-passkeys/design/routing-desktop-light.png) |
 
 | Observer-Analyse (Testdaten) | Netz-Explorer (Testdaten) |
 | --- | --- |
-| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-security/observer-summary-desktop-light.png)](docs/images/design-20270102-security/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-security/observer-network-desktop-dark.png)](docs/images/design-20270102-security/observer-network-desktop-dark.png) |
+| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-passkeys/observer-summary-desktop-light.png)](docs/images/design-20270102-passkeys/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-passkeys/observer-network-desktop-dark.png)](docs/images/design-20270102-passkeys/observer-network-desktop-dark.png) |
 
 | Rollierender RF-Status (Testdaten) | Regionsdeklarationen (Testdaten) |
 | --- | --- |
-| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-security/rf-status-desktop.png)](docs/images/design-20270102-security/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-security/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-security/scope-selbstberichte-desktop-dark.png) |
+| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-passkeys/rf-status-desktop.png)](docs/images/design-20270102-passkeys/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-passkeys/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-passkeys/scope-selbstberichte-desktop-dark.png) |
 
 | MHC-Zielauswahl (Testdaten) | Administration (Testdaten) |
 | --- | --- |
-| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-security/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-security/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-security/admin-synthetisch-desktop.png)](docs/images/design-20270102-security/admin-synthetisch-desktop.png) |
+| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-passkeys/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-passkeys/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-passkeys/admin-synthetisch-desktop.png)](docs/images/design-20270102-passkeys/admin-synthetisch-desktop.png) |
 
 | Live-Hop-Wiedergabe – dunkel (Testdaten) | Trace-Parallelvergleich – hell (Testdaten) |
 | --- | --- |
-| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-security/trace-replay-desktop-dark.png)](docs/images/design-20270102-security/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-security/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-security/trace-replay-vergleich-desktop-light.png) |
+| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-passkeys/trace-replay-desktop-dark.png)](docs/images/design-20270102-passkeys/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-passkeys/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-passkeys/trace-replay-vergleich-desktop-light.png) |
 
 | Rollenbasierte Observer-Karte (Testdaten) | Historische Paketkarte (Testdaten) |
 | --- | --- |
-| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-security/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-security/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-security/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-security/historical-packet-geo-desktop-light.png) |
+| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-passkeys/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-passkeys/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-passkeys/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-passkeys/historical-packet-geo-desktop-light.png) |
 
 | VCR-Langzeitaufzeichnung (Testdaten) | Manuelle ADVERT-Analyse (Testdaten) |
 | --- | --- |
-| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-security/local-long-vcr-desktop-light.png)](docs/images/design-20270102-security/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-security/manual-advert-desktop-dark.png)](docs/images/design-20270102-security/manual-advert-desktop-dark.png) |
+| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-passkeys/local-long-vcr-desktop-light.png)](docs/images/design-20270102-passkeys/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-passkeys/manual-advert-desktop-dark.png)](docs/images/design-20270102-passkeys/manual-advert-desktop-dark.png) |
 
 | Regionsvergleich – Verkehr (Testdaten) | Regionsvergleich – Signal (Testdaten) |
 | --- | --- |
-| [![Regionsvergleich – Verkehr](docs/images/design-20270102-security/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-security/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-security/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-security/beacon-region-signal-desktop-dark.png) |
+| [![Regionsvergleich – Verkehr](docs/images/design-20270102-passkeys/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-passkeys/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-passkeys/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-passkeys/beacon-region-signal-desktop-dark.png) |
+| [![Passkey-Bestätigung (Desktop, dunkel)](docs/images/design-20270102-passkeys/passkey-login-desktop-dark.png)](docs/images/design-20270102-passkeys/passkey-login-desktop-dark.png) | [![Passkey-Verwaltung (Mobil, hell)](docs/images/design-20270102-passkeys/passkey-verwaltung-mobile.png)](docs/images/design-20270102-passkeys/passkey-verwaltung-mobile.png) |
 
-**[Alle 217 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-security/README.md)**. [Designworkflow 53277592422](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592422), UI-Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
+**[Alle 225 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-passkeys/README.md)**. [Designworkflow 53282114943](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114943), UI-Quellcommit `0787fd23b0c98aa3e1578d6786b428946b31f384`, [acht erneut aufgenommene Passkey-Ansichten ohne laufende Animationen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282868312). Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Die acht neuen Passkey-Aufnahmen und die veränderte Adminübersicht wurden visuell kontrolliert; vollständige manuelle Einzelabnahme der übrigen Aufnahmen bleibt offen.
 
-**Aktuelle technische Prüfung:** [R1-Verifikation 53207145679](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145679), Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`: 498/498 Unit-Tests (109 Dateien), 225/225 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+**Aktuelle technische Prüfung:** [R1-Verifikation 53282114964](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114964), Quellcommit `0787fd23b0c98aa3e1578d6786b428946b31f384`: 500/500 Unit-Tests (110 Dateien), 227/227 ausgeführte Playwright-Tests (3 übersprungen), 4/4 Compose-TLS- sowie 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (21 Tabellen, Schema 28) erfolgreich. [CodeQL](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53282114958): 0 Befunde. [Passkey-/WAF-Prüfnachweis](docs/PASSKEYS_WAF_PRUEFNACHWEIS_2027-01-02.md).
 
 **Aktualisierte Observer-VCR-Ansichten:** [Vier Desktop-/Mobilaufnahmen in Hell/Dunkel](docs/images/design-20261231-vcr/README.md), einzeln visuell geprüft. [Vollständiger neuer Designlauf mit 163 gerenderten Bildern](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620223/artifacts/18326547071); übrige Bilder dieses Laufs nicht einzeln visuell geprüft.
 
@@ -241,6 +242,6 @@ Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Ziel
 
 ## Administration und Sicherheits-Härtung
 
-[Abnahme- und Sicherheitsnachweis für den aktuellen Programmstand](docs/SICHERHEIT_2027-01-02_NACHWEIS.md): 498 Unit-Tests, 225 Browserprüfungen, vier TLS-Browsertests, sechs SDK-Gateway-Tests, CodeQL ohne Befund, Gitleaks-Inventur, MariaDB-Erstanlage und Backup/Restore bestanden.
+[Vorheriger Abnahme- und Sicherheitsnachweis (vor Passkey-Erweiterung)](docs/SICHERHEIT_2027-01-02_NACHWEIS.md): 498 Unit-Tests, 225 Browserprüfungen, vier TLS-Browsertests, sechs SDK-Gateway-Tests, CodeQL ohne Befund, Gitleaks-Inventur, MariaDB-Erstanlage und Backup/Restore bestanden.
 
-Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die aktuelle Galerie zeigt die Navigation ohne Admin-Link; ältere Galerien bleiben als Entwicklungsnachweis erhalten. Vorgelagerter DDoS-Schutz und produktive Sicherheitsabnahme bleiben betreiberseitig erforderlich.
+Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die aktuelle Galerie zeigt die Navigation ohne Admin-Link; ältere Galerien bleiben als Entwicklungsnachweis erhalten. Passkeys können nach der Erstanlage im geschützten Adminbereich registriert werden. Für registrierte Konten sind sie bei jeder weiteren Anmeldung zusätzlich zu Passwort und E-Mail-Code verbindlich. [Passkey-Einrichtung, Offline-Wiederherstellung und WAF-/Edge-Muster](docs/PASSKEYS_UND_WAF.md). Vorgelagerter DDoS-Schutz und produktive Sicherheitsabnahme bleiben betreiberseitig erforderlich.

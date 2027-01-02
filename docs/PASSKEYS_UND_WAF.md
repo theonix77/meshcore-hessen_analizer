@@ -6,7 +6,7 @@ Der Erstadministrator wird unverändert offline angelegt. Nach Passwort und E-Ma
 
 Nach erfolgreicher Registrierung werden sämtliche bisherigen Admin-Sitzungen und ausstehenden Login-Codes des Kontos widerrufen. Jede nächste Anmeldung erfordert Passwort, E-Mail-Code und eine gültige Passkey-Signatur (Benutzerverifikation erforderlich). Keine Ausweichanmeldung bei einem falschen, fehlenden oder an einer anderen Origin registrierten Passkey. Challenge-Zustand bleibt im Backend, ist zeitlich begrenzt und einmalig verwendbar. Die RP-ID wird aus der exakt konfigurierten Backend-Origin ermittelt, nie aus ungeprüften Forwarding-Headern. HTTPS mit DNS-Hostname oder localhost erforderlich; eine IP-Adresse als Host wird nicht als Passkey-RP verwendet.
 
-Für ein zweites Gerät einen weiteren Passkey registrieren. Maximal zehn Passkeys pro Konto. Geschützter Widerruf einzelner Schlüssel verlangt erneute Passwort-/E-Mail-Bestätigung und beendet alle alten Sitzungen. Der letzte Schlüssel einer RP-ID kann online nicht entfernt werden.
+Vor produktiver Freigabe für jedes Admin-Konto zwei unabhängige Geräte/Schlüssel registrieren. Die anfängliche Anmeldung ohne registrierte Passkeys bleibt für die Erstanlage und ausdrücklich bestätigte Offline-Recovery verfügbar. Maximal zehn Passkeys pro Konto. Geschützter Widerruf einzelner Schlüssel verlangt erneute Passwort-/E-Mail-Bestätigung und beendet alle alten Sitzungen. Der letzte Schlüssel einer RP-ID kann online nicht entfernt werden.
 
 ### Offline-Wiederherstellung
 
@@ -21,10 +21,12 @@ Danach Passwortvariable entfernen. Der Befehl widerruft Schlüssel, Sitzungen un
 ## WAF und vorgelagerter DDoS-Schutz
 
 - [KeyHelp-WAF-Muster](../deploy/keyhelp/apache-waf.conf.example): ausschließlich in der separaten Analyzer-Subdomain einsetzen. ModSecurity und OWASP CRS vorab durch den Betreiber installieren und warten. CRS 4.31+; Regeln nicht doppelt laden. Zunächst DetectionOnly in einer isolierten Installation, Fehlalarme nur eng begrenzt korrigieren, anschließend Blocking-Modus On und erneut testen. Keine globale Änderung anderer KeyHelp-Websites.
-- Der CI-Test nutzt die offizielle Apache-CRS-Docker-Ausgabe in einem isolierten Docker-Netz und prüft, dass harmlose GET-/PUT-Anfragen durchgelassen, ein nicht erlaubtes HTTP-Verfahren aber blockiert wird. Die echte KeyHelp-VHost-Konfiguration ist damit noch nicht produktiv abgenommen.
+- Der CI-Test nutzt die offizielle Apache-CRS-Docker-Ausgabe in einem isolierten Docker-Netz und prüft, dass harmlose GET-/PUT-Anfragen durchgelassen, ein nicht erlaubtes HTTP-Verfahren aber blockiert wird. Das verifizierte CRS-Containerimage ist per SHA-256-Digest fixiert; bei Sicherheitsupdates muss der Digest nach erneuter Prüfung aktualisiert werden. Die echte KeyHelp-VHost-Konfiguration ist damit noch nicht produktiv abgenommen.
 - [Origin-Sperren-Muster](../deploy/keyhelp/apache-edge-origin.conf.example): ausschließlich echte Netze eines durch den Betreiber ausgewählten vorgelagerten Dienstes eintragen. Prüfen, ob direkte Origin-Zugriffe durch Netz-/Host-Firewall und die eigene Subdomain-Beschränkung wirksam verhindert sind. Zertifikatserneuerung, Edge-Client-IP-Vertrauen, HTTPS, WebSockets und Gateway-Zugänge zuvor verifizieren.
 - Vorgelagerter DDoS-Schutz muss tatsächlich beim Hosting-/Edge-Anbieter aktiv und durch dessen Betreiber verifiziert sein; eine lokale WAF kann keine gesättigte Internetanbindung freihalten. Keine realen Änderungen an Contabo, KeyHelp, laufenden Websites oder Raspberry Pi ohne gesonderte Freigabe.
 - WAF- und Apache-Logs können sicherheitsrelevante Daten enthalten. Kein öffentliches Logging, keine kompletten Request-/Response-Bodies, private Zugriffsrechte, kurze Aufbewahrung, tatsächliche Logausgabe vor Freigabe kontrollieren. Keine pauschalen CRS-Ausnahmen für Admin- oder Passkey-Anfragen.
 - Unabhängige Sicherheits- und Lastprüfung im isolierten Staging sowie vollständige OWASP-ASVS-Abnahme bleiben Pflicht.
 
 Primärquellen: [go-webauthn v0.18.2](https://github.com/go-webauthn/webauthn/tree/v0.18.2), [OWASP CRS Docker](https://github.com/coreruleset/modsecurity-crs-docker/tree/release/20261229), [Apache-Ausdrücke](https://httpd.apache.org/docs/2.4/expr.html).
+
+Ergänzende Primärquellen: [W3C Web Authentication Level 3, insbesondere Origin-Prüfung](https://www.w3.org/TR/2026/REC-webauthn-3-20260825/), [OWASP CRS Dokumentation](https://coreruleset.org/docs/).

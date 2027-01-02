@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht — 02.01.2027: Passkeys und WAF
+
+- WebAuthn-Passkey-Registrierung mit zusätzlicher Passwort-/E-Mail-Bestätigung, verbindlicher dritter Anmeldestufe für registrierte Konten und geschütztem Widerruf. Letzter Passkey nur per ausdrücklich bestätigter Offline-Recovery zurücksetzbar.
+- MariaDB-Migration 028 für öffentliche Credential-Daten und kurzlebige, einmalige WebAuthn-Ceremonies; atomare Sitzungswiderrufe bei Änderungen.
+- KeyHelp-Muster für ModSecurity/OWASP CRS und vorgelagerten Edge-/Origin-Schutz; isolierter CI-WAF-Test mit festgeschriebenem Image-Digest. Reale Edge-/Hosting-Aktivierung weiterhin separat erforderlich.
+- Responsive Passkey-Verwaltung im geschützten Adminbereich, Desktop/Mobil und Hell/Dunkel; virtuelle Chromium-WebAuthn-Prüfung.
+
 ## Unveröffentlicht — Integrationsbranch 28.10.2026
 
 - Verbindliche Datenbank auf MariaDB/MySQL umgestellt; Adminlogin mit Passwort und E-Mail-Einmalcode, sichere Sessions, Rollen, Step-up, Audit, Backupverwaltung und verschlüsselte Integrationsgeheimnisse.
