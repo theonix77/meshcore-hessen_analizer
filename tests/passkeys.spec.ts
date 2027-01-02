@@ -3,6 +3,7 @@ import {test,expect} from "@playwright/test";
 // Browser ceremony uses Chromium's virtual CTAP2 authenticator, not a stub of
 // navigator.credentials. The independently tested Go endpoints are simulated here.
 test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenticator",async({page},info)=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
   const devtools=await page.context().newCDPSession(page);
   await devtools.send("WebAuthn.enable");
   const {authenticatorId}=await devtools.send("WebAuthn.addVirtualAuthenticator",{options:{protocol:"ctap2",transport:"internal",hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
@@ -72,10 +73,10 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await expect(page.getByRole("heading",{name:"Passkey-Bestätigung"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toHaveCount(0);
     await expect(page.getByText("Passkey gespeichert. Bitte erneut",{exact:false})).toHaveCount(0);
-    await page.screenshot({path:`test-results/passkey-login-${info.project.name}.png`,fullPage:true});
+    await page.screenshot({path:`test-results/passkey-login-${info.project.name}.png`,fullPage:true,animations:"disabled"});
     await page.getByRole("button",{name:"Farbschema umschalten"}).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
-    await page.screenshot({path:`test-results/passkey-login-${info.project.name}-dark.png`,fullPage:true});
+    await page.screenshot({path:`test-results/passkey-login-${info.project.name}-dark.png`,fullPage:true,animations:"disabled"});
     await page.getByRole("button",{name:"Farbschema umschalten"}).click();
     await page.getByRole("button",{name:"Mit Passkey bestätigen"}).click();
     await expect(page.getByRole("heading",{name:"Systemverwaltung"})).toBeVisible();
@@ -83,9 +84,9 @@ test("Passkeys: Registrierung und zusätzliche Anmeldung mit virtuellem Authenti
     await page.getByRole("button",{name:"Passkeys",exact:true}).click();
     await expect(page.getByText("Virtueller Testschlüssel")).toBeVisible();
     await expect(page.getByRole("button",{name:"Widerrufen"})).toBeDisabled();
-    await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}.png`,fullPage:true});
+    await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}.png`,fullPage:true,animations:"disabled"});
     await page.getByRole("button",{name:"Farbschema umschalten"}).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
-    await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}-dark.png`,fullPage:true});
+    await page.screenshot({path:`test-results/passkey-verwaltung-${info.project.name}-dark.png`,fullPage:true,animations:"disabled"});
   }finally{await devtools.send("WebAuthn.removeVirtualAuthenticator",{authenticatorId});await devtools.detach();}
 });
