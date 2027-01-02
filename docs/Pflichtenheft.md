@@ -623,3 +623,8 @@ Observer-Rangliste über alle Regionen und weitere historische MIT-ADVERT-Decode
 Die historische Paketkarte im geschützten Empfangsvergleich zeigt ausschließlich vor dem Anker gespeicherte signierte ADVERT-Orte eindeutiger vollständiger Präfixkandidaten und verknüpft diese mit dem exakten Empfangsbeleg. Keine TRACE-Zielpunkte als tatsächlich durchlaufene Route, keine Funkstreckenbehauptung. Prüfregressionen in Go, TypeScript und Chromium hinzugefügt.
 
 Die lokale VCR-Aufzeichnung kann als eigener, ausdrücklich gestarteter Recorder bis zu 20.000 neue Companion-Ereignisse bzw. 12 MB technischer Metadaten über Ansichtswechsel hinweg sammeln, an der Grenze kontrolliert stoppen, als separates JSON-Archiv exportieren und vollständig innerhalb der Grenze wiedergeben. Der normale Monitorpuffer bleibt getrennt; keine Speicherung ohne bewussten Export, keine privaten Inhalte oder automatische Funkaktion. Unit- und Browserregressionen hinzugefügt.
+
+
+## 02.01.2027 – Sicherheitsnachtrag und erste Administration
+
+[Verbindlicher Prüfnachweis](SICHERHEIT_2027-01-02_NACHWEIS.md) zum Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`: einmalige, auditierte CLI-Erstanlage; versteckte öffentliche Admin-Navigation; getrennte Transport-/WebSocket-Limits; SMTP- und CodeQL-Korrekturen; aktuelle Secret-Inventur. 498/498 Unit-, 225/225 Browser-, 4/4 Compose-TLS- und 6/6 SDK-Tests erfolgreich, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore und CodeQL erfolgreich. [217 neue Screenshots](images/design-20270102-security/README.md). Produktive Edge-/DDoS-/KeyHelp-/SMTP-/Hardware- und unabhängige Sicherheitsabnahme bleiben ausdrücklich offen.

@@ -32,3 +32,5 @@ Sicherheitsquellen: [OWASP Session Management](https://cheatsheetseries.owasp.or
 - OWASP ASVS 5.0 ist der Prüfmaßstab für die weitere Abnahme; diese Änderungen sind keine ASVS-Zertifizierung. Die vorgeschriebene Passwort-/E-Mail-Code-Anmeldung bleibt unverändert und ist nicht phishing-resistent. Passkeys oder Hardware-Schlüssel erfordern eine zusätzliche gesondert getestete Authentifizierungsintegration.
 
 [Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md).
+
+**Ausgeführte Verifikation am 02.01.2027:** [Prüfnachweis für `4d868e79`](docs/SICHERHEIT_2027-01-02_NACHWEIS.md), einschließlich CodeQL 0 Befunde, Gitleaks-Inventur und echter CLI-Erstanlage. Keine produktive Sicherheitsfreigabe.

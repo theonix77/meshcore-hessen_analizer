@@ -407,3 +407,8 @@ Die GitHub-Repository-Suchen `HessenMesh analyzer`, `HopRadar MeshCore` und `Hes
 [R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
 
 [201 Chromium-Aufnahmen](images/design-20270101-signals/README.md) aus [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Daten oder leere Ansichten; vollständige manuelle Einzelabnahme ausstehend.
+
+
+## 02.01.2027 – Sicherheitsnachtrag und erste Administration
+
+[Verbindlicher Prüfnachweis](SICHERHEIT_2027-01-02_NACHWEIS.md) zum Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`: einmalige, auditierte CLI-Erstanlage; versteckte öffentliche Admin-Navigation; getrennte Transport-/WebSocket-Limits; SMTP- und CodeQL-Korrekturen; aktuelle Secret-Inventur. 498/498 Unit-, 225/225 Browser-, 4/4 Compose-TLS- und 6/6 SDK-Tests erfolgreich, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore und CodeQL erfolgreich. [217 neue Screenshots](images/design-20270102-security/README.md). Produktive Edge-/DDoS-/KeyHelp-/SMTP-/Hardware- und unabhängige Sicherheitsabnahme bleiben ausdrücklich offen.

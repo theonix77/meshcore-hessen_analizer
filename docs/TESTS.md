@@ -691,3 +691,10 @@ Die nächsten Observer-Ranglisten- und ADVERT-Decoder-Ergänzungen sind noch nic
 ## 02.01.2027 – aktueller geprüfter Programmstand
 
 Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`; [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145679) erfolgreich: 498 Unit-Tests in 109 Dateien, 225 Playwright-Tests, 4 Compose-TLS-Browsertests, 6 SDK-Gateway-Tests; Go-Race/Vet/govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) bestanden. [217 Designaufnahmen](images/design-20270102-vcr/README.md) aus [dem erfolgreichen Designlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145737). [Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688/artifacts/18428449890) erfolgreich gebaut. Vollständige visuelle Einzelabnahme sowie reale Hardware-, Hosting- und SMTP-Abnahme bleiben offen.
+
+
+## 02.01.2027 – Sicherheitsnachtrag und erste Administration
+
+[Verbindlicher Prüfnachweis](SICHERHEIT_2027-01-02_NACHWEIS.md) zum Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`: einmalige, auditierte CLI-Erstanlage; versteckte öffentliche Admin-Navigation; getrennte Transport-/WebSocket-Limits; SMTP- und CodeQL-Korrekturen; aktuelle Secret-Inventur. 498/498 Unit-, 225/225 Browser-, 4/4 Compose-TLS- und 6/6 SDK-Tests erfolgreich, Go-Race/Vet/govulncheck, MariaDB-Backup/Restore und CodeQL erfolgreich. [217 neue Screenshots](images/design-20270102-security/README.md). Produktive Edge-/DDoS-/KeyHelp-/SMTP-/Hardware- und unabhängige Sicherheitsabnahme bleiben ausdrücklich offen.
+
+[Paketworkflow 53277592385](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385): fünf ZIP-Archive (Linux-/Windows-Backend, KeyHelp-Frontend sowie XAMPP-Standard und bestehender XAMPP-Ordner) erstellt und alle fünf SHA-256-Prüfsummen erfolgreich verifiziert. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385/artifacts/18457368495) (befristet bis 16.01.2027, 10:29 Uhr MEZ). Kein Produktivdeployment.

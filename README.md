@@ -16,53 +16,53 @@ Die öffentliche Navigation ist in elf kompakte Arbeitsbereiche gegliedert (Übe
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
-| [![Dashboard – hell](docs/images/design-20270102-vcr/design/dashboard-desktop-light.png)](docs/images/design-20270102-vcr/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-vcr/design/dashboard-desktop-dark.png)](docs/images/design-20270102-vcr/design/dashboard-desktop-dark.png) |
+| [![Dashboard – hell](docs/images/design-20270102-security/design/dashboard-desktop-light.png)](docs/images/design-20270102-security/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-security/design/dashboard-desktop-dark.png)](docs/images/design-20270102-security/design/dashboard-desktop-dark.png) |
 
 | Netzkarte – dunkel | Mobile Navigation – hell |
 | --- | --- |
-| [![Netzkarte – dunkel](docs/images/design-20270102-vcr/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-vcr/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-vcr/design/dashboard-mobile-light.png)](docs/images/design-20270102-vcr/design/dashboard-mobile-light.png) |
+| [![Netzkarte – dunkel](docs/images/design-20270102-security/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-security/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-security/design/dashboard-mobile-light.png)](docs/images/design-20270102-security/design/dashboard-mobile-light.png) |
 
 | Hop-Test | RF-Analyse |
 | --- | --- |
-| [![Hop-Test](docs/images/design-20270102-vcr/design/hop-test-desktop-light.png)](docs/images/design-20270102-vcr/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-vcr/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-vcr/design/rf-analyse-desktop-dark.png) |
+| [![Hop-Test](docs/images/design-20270102-security/design/hop-test-desktop-light.png)](docs/images/design-20270102-security/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-security/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-security/design/rf-analyse-desktop-dark.png) |
 
 | Paketmonitor (Testdaten) | Paketdecoder (Testdaten) |
 | --- | --- |
-| [![Paketmonitor (Testdaten)](docs/images/design-20270102-vcr/monitor-filter-desktop.png)](docs/images/design-20270102-vcr/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-vcr/manual-decoder-desktop-dark.png)](docs/images/design-20270102-vcr/manual-decoder-desktop-dark.png) |
+| [![Paketmonitor (Testdaten)](docs/images/design-20270102-security/monitor-filter-desktop.png)](docs/images/design-20270102-security/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-security/manual-decoder-desktop-dark.png)](docs/images/design-20270102-security/manual-decoder-desktop-dark.png) |
 
 | Hashmatrix – lokal | Regionen und Routing |
 | --- | --- |
-| [![Hashmatrix – lokal](docs/images/design-20270102-vcr/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-vcr/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-vcr/design/routing-desktop-light.png)](docs/images/design-20270102-vcr/design/routing-desktop-light.png) |
+| [![Hashmatrix – lokal](docs/images/design-20270102-security/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-security/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-security/design/routing-desktop-light.png)](docs/images/design-20270102-security/design/routing-desktop-light.png) |
 
 | Observer-Analyse (Testdaten) | Netz-Explorer (Testdaten) |
 | --- | --- |
-| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-vcr/observer-summary-desktop-light.png)](docs/images/design-20270102-vcr/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-vcr/observer-network-desktop-dark.png)](docs/images/design-20270102-vcr/observer-network-desktop-dark.png) |
+| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-security/observer-summary-desktop-light.png)](docs/images/design-20270102-security/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-security/observer-network-desktop-dark.png)](docs/images/design-20270102-security/observer-network-desktop-dark.png) |
 
 | Rollierender RF-Status (Testdaten) | Regionsdeklarationen (Testdaten) |
 | --- | --- |
-| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-vcr/rf-status-desktop.png)](docs/images/design-20270102-vcr/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-vcr/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-vcr/scope-selbstberichte-desktop-dark.png) |
+| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-security/rf-status-desktop.png)](docs/images/design-20270102-security/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-security/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-security/scope-selbstberichte-desktop-dark.png) |
 
 | MHC-Zielauswahl (Testdaten) | Administration (Testdaten) |
 | --- | --- |
-| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-vcr/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-vcr/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-vcr/admin-synthetisch-desktop.png)](docs/images/design-20270102-vcr/admin-synthetisch-desktop.png) |
+| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-security/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-security/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-security/admin-synthetisch-desktop.png)](docs/images/design-20270102-security/admin-synthetisch-desktop.png) |
 
 | Live-Hop-Wiedergabe – dunkel (Testdaten) | Trace-Parallelvergleich – hell (Testdaten) |
 | --- | --- |
-| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-vcr/trace-replay-desktop-dark.png)](docs/images/design-20270102-vcr/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-vcr/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-vcr/trace-replay-vergleich-desktop-light.png) |
+| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-security/trace-replay-desktop-dark.png)](docs/images/design-20270102-security/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-security/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-security/trace-replay-vergleich-desktop-light.png) |
 
 | Rollenbasierte Observer-Karte (Testdaten) | Historische Paketkarte (Testdaten) |
 | --- | --- |
-| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-vcr/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-vcr/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-vcr/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-vcr/historical-packet-geo-desktop-light.png) |
+| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-security/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-security/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-security/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-security/historical-packet-geo-desktop-light.png) |
 
 | VCR-Langzeitaufzeichnung (Testdaten) | Manuelle ADVERT-Analyse (Testdaten) |
 | --- | --- |
-| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-vcr/local-long-vcr-desktop-light.png)](docs/images/design-20270102-vcr/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-vcr/manual-advert-desktop-dark.png)](docs/images/design-20270102-vcr/manual-advert-desktop-dark.png) |
+| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-security/local-long-vcr-desktop-light.png)](docs/images/design-20270102-security/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-security/manual-advert-desktop-dark.png)](docs/images/design-20270102-security/manual-advert-desktop-dark.png) |
 
 | Regionsvergleich – Verkehr (Testdaten) | Regionsvergleich – Signal (Testdaten) |
 | --- | --- |
-| [![Regionsvergleich – Verkehr](docs/images/design-20270102-vcr/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-vcr/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-vcr/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-vcr/beacon-region-signal-desktop-dark.png) |
+| [![Regionsvergleich – Verkehr](docs/images/design-20270102-security/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-security/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-security/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-security/beacon-region-signal-desktop-dark.png) |
 
-**[Alle 217 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-vcr/README.md)**. [Designworkflow 53207145737](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145737), UI-Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
+**[Alle 217 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-security/README.md)**. [Designworkflow 53277592422](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592422), UI-Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
 
 **Aktuelle technische Prüfung:** [R1-Verifikation 53207145679](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145679), Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`: 498/498 Unit-Tests (109 Dateien), 225/225 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
 
@@ -126,7 +126,7 @@ Vor eigener Entwicklung sind vorhandene Analyzer-Module, Originalquelle, Quellco
 
 ## Installation und Downloads
 
-**Aktuelle geprüfte Vorabpakete (02.01.2027):** Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`. [Paketworkflow 53207145688](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688/artifacts/18428449890) (befristet bis 15.01.2027, 23:17 Uhr MEZ). Kein Produktivdeployment.
+**Aktuelle geprüfte Vorabpakete (02.01.2027):** Quellcommit `4d868e792fbbf2bdb054271b45fe99de0f602b3c`. [Paketworkflow 53277592385](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385): fünf ZIP-Archive (Linux-/Windows-Backend, KeyHelp-Frontend sowie XAMPP-Standard und bestehender XAMPP-Ordner) erstellt und alle fünf SHA-256-Prüfsummen erfolgreich verifiziert. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53277592385/artifacts/18457368495) (befristet bis 16.01.2027, 10:29 Uhr MEZ). Kein Produktivdeployment.
 
 Der zuletzt vollständig durch das Release-Gate geprüfte [dauerhafte R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261228-routingvergleich-sicherheitsupdate) basiert auf `2354bec355bf74df09fd7c7d4244c70d37339428`. Er enthält fünf ZIP-Installationsvarianten, SHA256SUMS.txt und BITTE-LESEN.txt. Er ist **nicht** das Installationspaket der späteren Design-Commits.
 
@@ -241,4 +241,6 @@ Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Ziel
 
 ## Administration und Sicherheits-Härtung
 
-Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die älteren Designbilder zeigen den Stand vor Entfernung des Admin-Links; neue Renderings sind nach dem geänderten Designlauf zu prüfen. Vorgelagerter DDoS-Schutz und produktive Sicherheitsabnahme bleiben betreiberseitig erforderlich.
+[Abnahme- und Sicherheitsnachweis für den aktuellen Programmstand](docs/SICHERHEIT_2027-01-02_NACHWEIS.md): 498 Unit-Tests, 225 Browserprüfungen, vier TLS-Browsertests, sechs SDK-Gateway-Tests, CodeQL ohne Befund, Gitleaks-Inventur, MariaDB-Erstanlage und Backup/Restore bestanden.
+
+Kein öffentlich sichtbarer Admin-Menüpunkt und keine Standard-Zugangsdaten. Die Erstanlage erfolgt einmalig über das Backend, anschließend sind weitere Konten ausschließlich über die geschützte Einladung möglich. [Vollständige Einrichtung und Betriebscheckliste](docs/ADMIN_ERSTANLAGE_UND_HAERTUNG.md). Die aktuelle Galerie zeigt die Navigation ohne Admin-Link; ältere Galerien bleiben als Entwicklungsnachweis erhalten. Vorgelagerter DDoS-Schutz und produktive Sicherheitsabnahme bleiben betreiberseitig erforderlich.
