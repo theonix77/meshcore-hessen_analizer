@@ -17,6 +17,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/smtp"
 	"os"
 	"strings"
@@ -245,7 +246,24 @@ func (s *server) limit(ctx context.Context, key string, max int, increment bool)
 	}
 	return n < max, err
 }
+// Require a bare RFC mailbox before any mock or real SMTP call. Do not
+// interpolate recipient-controlled text into RFC 5322 headers.
+func smtpMailbox(raw string) (*mail.Address, error) {
+	if len(raw) > 254 || strings.ContainsAny(raw, "\x00\r\n") {
+		return nil, errors.New("ungültige E-Mail")
+	}
+	address, err := mail.ParseAddress(raw)
+	if err != nil || address.Address != raw || address.Name != "" {
+		return nil, errors.New("ungültige E-Mail")
+	}
+	return address, nil
+}
+
 func (s *server) mailCode(email, code string) error {
+	recipient, err := smtpMailbox(email)
+	if err != nil {
+		return err
+	}
 	if s.smtpSender != nil {
 		return s.smtpSender(email, code)
 	}
@@ -257,11 +275,19 @@ func (s *server) mailCode(email, code string) error {
 	if host == "" || port == "" || user == "" || password == "" || from == "" {
 		return errors.New("SMTP unvollständig")
 	}
+	sender, err := smtpMailbox(from)
+	if err != nil {
+		return err
+	}
+	mode := os.Getenv("SMTP_TLS_MODE")
+	if mode == "" { mode = "starttls" }
+	if mode != "starttls" && mode != "implicit" {
+		return errors.New("ungültiger SMTP-TLS-Modus")
+	}
 	addr := net.JoinHostPort(host, port)
 	var conn net.Conn
-	var err error
 	dial := &net.Dialer{Timeout: 8 * time.Second}
-	if os.Getenv("SMTP_TLS_MODE") == "implicit" {
+	if mode == "implicit" {
 		conn, err = tls.DialWithDialer(dial, "tcp", addr, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})
 	} else {
 		conn, err = dial.Dial("tcp", addr)
@@ -270,12 +296,14 @@ func (s *server) mailCode(email, code string) error {
 		return err
 	}
 	defer conn.Close()
+	// Bound greeting, TLS negotiation, authentication and message delivery.
+	if err = conn.SetDeadline(time.Now().Add(8*time.Second)); err != nil { return err }
 	client, err := smtp.NewClient(conn, host)
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-	if os.Getenv("SMTP_TLS_MODE") != "implicit" {
+	if mode != "implicit" {
 		supported, _ := client.Extension("STARTTLS")
 		if !supported {
 			return errors.New("SMTP-Server unterstützt kein STARTTLS")
@@ -287,13 +315,10 @@ func (s *server) mailCode(email, code string) error {
 	if err = client.Auth(smtp.PlainAuth("", user, password, host)); err != nil {
 		return err
 	}
-	if strings.ContainsAny(from, "\r\n") || strings.ContainsAny(email, "\r\n") {
-		return errors.New("ungültige E-Mail")
-	}
-	if err = client.Mail(from); err != nil {
+	if err = client.Mail(sender.Address); err != nil {
 		return err
 	}
-	if err = client.Rcpt(email); err != nil {
+	if err = client.Rcpt(recipient.Address); err != nil {
 		return err
 	}
 	writer, err := client.Data()
@@ -354,7 +379,7 @@ func (s *server) mailCode(email, code string) error {
 		subject = "MeshCore Hessen - Adminpasswort geändert"
 		body = "Das Passwort Ihres Administratorkontos wurde nach erneuter Bestätigung geändert. Alle Sitzungen wurden beendet. Falls Sie diese Änderung nicht veranlasst haben, prüfen Sie unverzüglich den Zugang zu Ihrem Konto und Ihrer Mailbox.\r\n"
 	}
-	text := "From: " + from + "\r\nTo: " + email + "\r\nSubject: " + subject + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + body
+	text := "From: " + sender.String() + "\r\nTo: undisclosed-recipients:;\r\nSubject: " + subject + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + body
 	if _, err = io.WriteString(writer, text); err != nil {
 		writer.Close()
 		return err

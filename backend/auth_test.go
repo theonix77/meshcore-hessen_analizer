@@ -447,3 +447,13 @@ func TestSessionRefreshRejectsStaleAdminRole(t *testing.T) {
 		t.Fatalf("inactive account still refreshed: %v", e)
 	}
 }
+
+func TestSMTPRejectsMalformedMailboxesBeforeSend(t *testing.T) {
+	calls := 0
+	s := &server{smtpSender: func(string, string) error { calls++; return nil }}
+	for _, input := range []string{"a@example.invalid\r\nBcc: other@example.invalid", "Name <a@example.invalid>", "a@example.invalid\x00", ""} {
+		if err := s.mailCode(input, "12345678"); err == nil { t.Fatalf("invalid recipient accepted: %q", input) }
+	}
+	if calls != 0 { t.Fatal("invalid address reached SMTP") }
+	if err := s.mailCode("a@example.invalid", "12345678"); err != nil || calls != 1 { t.Fatal(err, calls) }
+}
