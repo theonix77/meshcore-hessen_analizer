@@ -687,3 +687,7 @@ Die nächsten globalen Signal-/Rollenstatistiken sind noch nicht Bestandteil die
 **Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. [Paketworkflow 53203943708](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708/artifacts/18427342923) (befristet bis 15.01.2027, 22:51 Uhr MEZ). Kein Produktivdeployment.
 
 Die nächsten Observer-Ranglisten- und ADVERT-Decoder-Ergänzungen sind noch nicht Bestandteil dieses Nachweises. Keine Produktiv- oder Hardwareabnahme.
+
+## 02.01.2027 – aktueller geprüfter Programmstand
+
+Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`; [R1-Verifikation](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145679) erfolgreich: 498 Unit-Tests in 109 Dateien, 225 Playwright-Tests, 4 Compose-TLS-Browsertests, 6 SDK-Gateway-Tests; Go-Race/Vet/govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) bestanden. [217 Designaufnahmen](images/design-20270102-vcr/README.md) aus [dem erfolgreichen Designlauf](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145737). [Vorabpakete](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688/artifacts/18428449890) erfolgreich gebaut. Vollständige visuelle Einzelabnahme sowie reale Hardware-, Hosting- und SMTP-Abnahme bleiben offen.

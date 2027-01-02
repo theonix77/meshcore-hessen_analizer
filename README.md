@@ -16,39 +16,55 @@ Die Navigation ist in zwölf kompakte Arbeitsbereiche gegliedert (Übersicht, Fu
 
 | Dashboard – hell | Dashboard – dunkel |
 | --- | --- |
-| [![Dashboard – hell](docs/images/design-20270101-signals/design/dashboard-desktop-light.png)](docs/images/design-20270101-signals/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270101-signals/design/dashboard-desktop-dark.png)](docs/images/design-20270101-signals/design/dashboard-desktop-dark.png) |
+| [![Dashboard – hell](docs/images/design-20270102-vcr/design/dashboard-desktop-light.png)](docs/images/design-20270102-vcr/design/dashboard-desktop-light.png) | [![Dashboard – dunkel](docs/images/design-20270102-vcr/design/dashboard-desktop-dark.png)](docs/images/design-20270102-vcr/design/dashboard-desktop-dark.png) |
 
 | Netzkarte – dunkel | Mobile Navigation – hell |
 | --- | --- |
-| [![Netzkarte – dunkel](docs/images/design-20270101-signals/design/netzkarte-desktop-dark.png)](docs/images/design-20270101-signals/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270101-signals/design/dashboard-mobile-light.png)](docs/images/design-20270101-signals/design/dashboard-mobile-light.png) |
+| [![Netzkarte – dunkel](docs/images/design-20270102-vcr/design/netzkarte-desktop-dark.png)](docs/images/design-20270102-vcr/design/netzkarte-desktop-dark.png) | [![Mobile Navigation – hell](docs/images/design-20270102-vcr/design/dashboard-mobile-light.png)](docs/images/design-20270102-vcr/design/dashboard-mobile-light.png) |
 
 | Hop-Test | RF-Analyse |
 | --- | --- |
-| [![Hop-Test](docs/images/design-20270101-signals/design/hop-test-desktop-light.png)](docs/images/design-20270101-signals/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270101-signals/design/rf-analyse-desktop-dark.png)](docs/images/design-20270101-signals/design/rf-analyse-desktop-dark.png) |
+| [![Hop-Test](docs/images/design-20270102-vcr/design/hop-test-desktop-light.png)](docs/images/design-20270102-vcr/design/hop-test-desktop-light.png) | [![RF-Analyse](docs/images/design-20270102-vcr/design/rf-analyse-desktop-dark.png)](docs/images/design-20270102-vcr/design/rf-analyse-desktop-dark.png) |
 
 | Paketmonitor (Testdaten) | Paketdecoder (Testdaten) |
 | --- | --- |
-| [![Paketmonitor (Testdaten)](docs/images/design-20270101-signals/monitor-filter-desktop.png)](docs/images/design-20270101-signals/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270101-signals/manual-decoder-desktop-dark.png)](docs/images/design-20270101-signals/manual-decoder-desktop-dark.png) |
+| [![Paketmonitor (Testdaten)](docs/images/design-20270102-vcr/monitor-filter-desktop.png)](docs/images/design-20270102-vcr/monitor-filter-desktop.png) | [![Paketdecoder (Testdaten)](docs/images/design-20270102-vcr/manual-decoder-desktop-dark.png)](docs/images/design-20270102-vcr/manual-decoder-desktop-dark.png) |
 
 | Hashmatrix – lokal | Regionen und Routing |
 | --- | --- |
-| [![Hashmatrix – lokal](docs/images/design-20270101-signals/design/hashmatrix-desktop-light.png)](docs/images/design-20270101-signals/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270101-signals/design/routing-desktop-light.png)](docs/images/design-20270101-signals/design/routing-desktop-light.png) |
+| [![Hashmatrix – lokal](docs/images/design-20270102-vcr/design/hashmatrix-desktop-light.png)](docs/images/design-20270102-vcr/design/hashmatrix-desktop-light.png) | [![Regionen und Routing](docs/images/design-20270102-vcr/design/routing-desktop-light.png)](docs/images/design-20270102-vcr/design/routing-desktop-light.png) |
 
 | Observer-Analyse (Testdaten) | Netz-Explorer (Testdaten) |
 | --- | --- |
-| [![Observer-Analyse (Testdaten)](docs/images/design-20270101-signals/observer-summary-desktop-light.png)](docs/images/design-20270101-signals/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270101-signals/observer-network-desktop-dark.png)](docs/images/design-20270101-signals/observer-network-desktop-dark.png) |
+| [![Observer-Analyse (Testdaten)](docs/images/design-20270102-vcr/observer-summary-desktop-light.png)](docs/images/design-20270102-vcr/observer-summary-desktop-light.png) | [![Netz-Explorer (Testdaten)](docs/images/design-20270102-vcr/observer-network-desktop-dark.png)](docs/images/design-20270102-vcr/observer-network-desktop-dark.png) |
 
 | Rollierender RF-Status (Testdaten) | Regionsdeklarationen (Testdaten) |
 | --- | --- |
-| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270101-signals/rf-status-desktop.png)](docs/images/design-20270101-signals/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270101-signals/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270101-signals/scope-selbstberichte-desktop-dark.png) |
+| [![Rollierender RF-Status (Testdaten)](docs/images/design-20270102-vcr/rf-status-desktop.png)](docs/images/design-20270102-vcr/rf-status-desktop.png) | [![Regionsdeklarationen (Testdaten)](docs/images/design-20270102-vcr/scope-selbstberichte-desktop-dark.png)](docs/images/design-20270102-vcr/scope-selbstberichte-desktop-dark.png) |
 
 | MHC-Zielauswahl (Testdaten) | Administration (Testdaten) |
 | --- | --- |
-| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270101-signals/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270101-signals/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270101-signals/admin-synthetisch-desktop.png)](docs/images/design-20270101-signals/admin-synthetisch-desktop.png) |
+| [![MHC-Zielauswahl (Testdaten)](docs/images/design-20270102-vcr/mhc-geo-zielauswahl-desktop.png)](docs/images/design-20270102-vcr/mhc-geo-zielauswahl-desktop.png) | [![Administration (Testdaten)](docs/images/design-20270102-vcr/admin-synthetisch-desktop.png)](docs/images/design-20270102-vcr/admin-synthetisch-desktop.png) |
 
-**[Alle 201 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270101-signals/README.md)**. [Designworkflow 53203943755](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943755), UI-Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
+| Live-Hop-Wiedergabe – dunkel (Testdaten) | Trace-Parallelvergleich – hell (Testdaten) |
+| --- | --- |
+| [![Live-Hop-Wiedergabe – dunkel](docs/images/design-20270102-vcr/trace-replay-desktop-dark.png)](docs/images/design-20270102-vcr/trace-replay-desktop-dark.png) | [![Trace-Parallelvergleich – hell](docs/images/design-20270102-vcr/trace-replay-vergleich-desktop-light.png)](docs/images/design-20270102-vcr/trace-replay-vergleich-desktop-light.png) |
 
-**Aktuelle technische Prüfung:** [R1-Verifikation 53203943729](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943729), Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`: 480/480 Unit-Tests (106 Dateien), 219/219 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
+| Rollenbasierte Observer-Karte (Testdaten) | Historische Paketkarte (Testdaten) |
+| --- | --- |
+| [![Rollenbasierte Observer-Karte](docs/images/design-20270102-vcr/litescope-observer-map-desktop-dark.png)](docs/images/design-20270102-vcr/litescope-observer-map-desktop-dark.png) | [![Historische Paketkarte](docs/images/design-20270102-vcr/historical-packet-geo-desktop-light.png)](docs/images/design-20270102-vcr/historical-packet-geo-desktop-light.png) |
+
+| VCR-Langzeitaufzeichnung (Testdaten) | Manuelle ADVERT-Analyse (Testdaten) |
+| --- | --- |
+| [![VCR-Langzeitaufzeichnung](docs/images/design-20270102-vcr/local-long-vcr-desktop-light.png)](docs/images/design-20270102-vcr/local-long-vcr-desktop-light.png) | [![Manuelle ADVERT-Analyse](docs/images/design-20270102-vcr/manual-advert-desktop-dark.png)](docs/images/design-20270102-vcr/manual-advert-desktop-dark.png) |
+
+| Regionsvergleich – Verkehr (Testdaten) | Regionsvergleich – Signal (Testdaten) |
+| --- | --- |
+| [![Regionsvergleich – Verkehr](docs/images/design-20270102-vcr/beacon-region-traffic-desktop-light.png)](docs/images/design-20270102-vcr/beacon-region-traffic-desktop-light.png) | [![Regionsvergleich – Signal](docs/images/design-20270102-vcr/beacon-region-signal-desktop-dark.png)](docs/images/design-20270102-vcr/beacon-region-signal-desktop-dark.png) |
+
+**[Alle 217 aktuellen Chromium-Aufnahmen – Desktop, Tablet, Mobil, Hell und Dunkel](docs/images/design-20270102-vcr/README.md)**. [Designworkflow 53207145737](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145737), UI-Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`. Synthetische Test-Fixtures oder leere Ansichten; keine tatsächlichen Funkmessungen. Vollständige manuelle Einzelabnahme bleibt offen.
+
+**Aktuelle technische Prüfung:** [R1-Verifikation 53207145679](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145679), Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`: 498/498 Unit-Tests (109 Dateien), 225/225 ausgeführte Playwright-Tests, 4/4 Compose-TLS- und 6/6 SDK-/HTTPS-Gateway-Tests erfolgreich. TypeScript/Vite, XAMPP-Build, Go-Race, Vet, govulncheck, npm-Audit und MariaDB-Backup/Restore (19 Tabellen, Schema 27) erfolgreich.
 
 **Aktualisierte Observer-VCR-Ansichten:** [Vier Desktop-/Mobilaufnahmen in Hell/Dunkel](docs/images/design-20261231-vcr/README.md), einzeln visuell geprüft. [Vollständiger neuer Designlauf mit 163 gerenderten Bildern](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/52957620223/artifacts/18326547071); übrige Bilder dieses Laufs nicht einzeln visuell geprüft.
 
@@ -65,7 +81,7 @@ Die weiterentwickelte Navigation nutzt die tatsächliche Paketversion, vorhanden
 | Gerätestatistik | Manuelles Lesen belegter Core-/Radio-/Paketzähler einschließlich Laufzeit, Warteschlangen, Fehler, Noise-Floor, RSSI/SNR und Sende-/Empfangsairtime |
 | Repeater-/Nachbaranalyse | Manuell bestätigte Status- und Telemetrieabfragen; offiziell unterstützte Cayenne-LPP-Sensordaten einschließlich vorzeichenkorrekter Last (122) und Helligkeit (101); GetNeighbours-Seiten, Zusammenführung, Suche, Filter, Widersprüche, fehlende Positionen und Präfixkollisionen; CSV/JSON; freiwillige Übernahme ausschließlich eindeutig belegter vollständiger lokaler Repeaterkennungen in die Route |
 | Lokaler Hop-Test | Geordnete manuelle Route, Routenvorprüfung, bestätigte Hashbreiten, gespeicherte Routenvorlagen, Kartenansicht, Trace-Anfrage über eigenen Companion, Tag-/Auth-/Pfadkorrelation, echte Hop-/End-SNR soweit geliefert, Laufzeit, Timeout, Abbruch und Fehlerdiagnose |
-| Paketmonitor | Browserlokale RX-, Advert-, Trace-, Status-, Kontakt-, Steuer- und Kanal-Datagramm-Ereignisse; öffentliche Header-/Paketstrukturdekodierung, manueller browserlokaler Hex-Paketdecoder mit strukturellem Ergebnis und Metadatenexport; Pause/Fortsetzen, Zeit-, Typ-, Herkunfts- und Suchfilter, Details, bewusst ausgelöster Import und CSV-/JSON-Export der sichtbaren Metadaten; chronologische Paketwiedergabe mit Zeitregler, Pause, Geschwindigkeit und begrenzter Nachholung |
+| Paketmonitor | Browserlokale RX-, Advert-, Trace-, Status-, Kontakt-, Steuer- und Kanal-Datagramm-Ereignisse; öffentliche Header-/Paketstrukturdekodierung, manueller browserlokaler Hex-Paketdecoder mit strukturellem Ergebnis und Metadatenexport; Pause/Fortsetzen, Zeit-, Typ-, Herkunfts- und Suchfilter, Details, bewusst ausgelöster Import und CSV-/JSON-Export der sichtbaren Metadaten; chronologische Paketwiedergabe mit Zeitregler, Pause, Geschwindigkeit und begrenzter Nachholung; ausdrücklich gestartete Langzeitaufzeichnung bis 20.000 Ereignisse bzw. 12 MB, JSON-Archivimport/-export und Wiedergabe |
 | RF-Diagnose | RSSI-/SNR-Verteilungen mit getrennter Datenherkunft; lokaler RX-Pfadradar mit Zeitfenstern, letzten öffentlichen Pfad-Hashes, konservativer Kontaktzuordnung/Kollisionen, SNR-/RSSI-Mittelwerten, Min/Max und Stichprobengröße, Hash-/Kontakt-/Breiten-/Zuordnungsfiltern, sortierten Einzelbelegen sowie sichtbarem CSV-/JSON-Export |
 | Regionen & Routing | Paket-/Routingtyp, Scope-/Transportcodes, öffentliche Hashbreiten und Pfadfolgen, Kollisionen, belegbare Herkunft; separat erfasster Soll-Ist-Vergleich berechtigt vorliegender Konfiguration mit bewusst ausgewähltem Paket, JSON-Bericht |
 | Hashmatrix | MIT-adaptierte liteScope-Hashmatrix für lokale Kontakte; belegte Präfixe, Mehrdeutigkeiten und Detailverknüpfungen, keine Senderverifikation durch Hash allein |
@@ -83,7 +99,7 @@ Die folgenden zentralen Module stehen nur im dafür berechtigten Adminbereich zu
 | --- | --- |
 | Ingest | Mehrbroker-MQTT über TLS, zugelassene Quellen, Schema-/Paketvalidierung, dedizierte Brokerkennung, serverseitige Persistenz; QoS-1-Bestätigung erst nach erfolgreicher Speicherung bzw. permanenter Validierungsablehnung; Empfangsbelege bleiben getrennt |
 | Live-Pakete | Admin-geschützter WebSocket, begrenztes Nachladen, Paginierung, zentrale Schnellsuche und Filter (einschließlich Mindestzahl verschiedener Observer), Datenherkunft, Paketdetail, Empfangsperspektiven und Verknüpfungen zu Node, Observer, Pfad und Health Check ; zentrale getrennte Empfangs-, Node- und Observer-Verzeichnissuche |
-| Nodes und Observer | Signaturgeprüfte ADVERT-Metadaten, pseudonyme Kennungen, Typ/Rolle, Aktivitäts-/Signalzeitreihen, ADVERT-Uhrdrift, Profile, Heatmap, Paket- und Pfadbelege, Beobachtervergleich und Empfangsregionen |
+| Nodes und Observer | Signaturgeprüfte ADVERT-Metadaten, pseudonyme Kennungen, Typ/Rolle, Aktivitäts-/Signalzeitreihen, ADVERT-Uhrdrift, Profile, Heatmap, Paket- und Pfadbelege, Beobachtervergleich und Empfangsregionen; rollenbasierte Punktgruppen und Präfixfilter, historische ADVERT-Kandidatenkarte im Paketvergleich mit exakten Belegverknüpfungen |
 | Netz-Explorer | Empfangs-Reach an belegten Observern/Regionen, bestätigte Stationspunkte, belegbasierte Pfad-/Nachbarschaftsansichten, Kollisionen/Mehrdeutigkeiten, Hash-/Hop-Analysen, Datensatzgrenzen und sichere Rückverknüpfung zum lokalen Hop-Test |
 | Statistik und Scope-Audit | Traffic, RSSI/SNR, Paket-/Routingtypen, Scope, Pfadlänge/Hashbreite, Empfangsvergleich und konservative Wiederholungskandidaten; Routenkatalog, Präfixmatrix, Clock-Diagnose, CSV-Exporte, geschützter Regionsdeklarationsvergleich, rollierende gemeldete TX-Anteile (30–60 Minuten aus aktuellen gültigen Meldungen), RF-Profilvergleich mit autorisiertem Standortbezug ; gerichtete serverseitige Pfadabschnittssuche, Empfangsregionsvergleich und CSV |
 | Mesh Health Check | Freiwillig korrelierte lokale Trace-Tags und autorisierte HMAC-verifizierte Testmarker, Testsitzungen, geschützter regionaler Ziel-Observer-Katalog (auch im HMAC-Formular) mit expliziter Aktivitätsmarkierung und lokaler geografischer Auswahl über Kartenmitte oder Browserstandort, unabhängiger Ersatztest mit neuer Sicherheitsbestätigung und unverändertem bisherigen Empfangsnachweis, Regionen, Empfangsbelege, Zeit-/Signal-/Pfadvergleich, Historie, CSV/HTML-Berichte; integrierte Routingdiagnose für fehlende Zielgruppenbelege mit optional freiwillig zugeordnetem lokalem Trace, aggregiertem TXT-/JSON-Bericht und gezielten Prüfhinweisen; fehlende Beobachtung ist kein Zustell- oder Fehlerbeweis |
@@ -110,7 +126,7 @@ Vor eigener Entwicklung sind vorhandene Analyzer-Module, Originalquelle, Quellco
 
 ## Installation und Downloads
 
-**Aktuelle geprüfte Vorabpakete (01.01.2027):** Quellcommit `7586031adde4bf82efc145a7f4841f84654fbbab`. [Paketworkflow 53203943708](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53203943708/artifacts/18427342923) (befristet bis 15.01.2027, 22:51 Uhr MEZ). Kein Produktivdeployment.
+**Aktuelle geprüfte Vorabpakete (02.01.2027):** Quellcommit `ea0a11aa085a6d90ef648e642bd83670dbff0f52`. [Paketworkflow 53207145688](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688) erfolgreich. [Installationspakete herunterladen](https://github.com/theonix77/meshcore-hessen_analizer/actions/runs/53207145688/artifacts/18428449890) (befristet bis 15.01.2027, 23:17 Uhr MEZ). Kein Produktivdeployment.
 
 Der zuletzt vollständig durch das Release-Gate geprüfte [dauerhafte R1-Pre-Release](https://github.com/theonix77/meshcore-hessen_analizer/releases/tag/r1-rc-20261228-routingvergleich-sicherheitsupdate) basiert auf `2354bec355bf74df09fd7c7d4244c70d37339428`. Er enthält fünf ZIP-Installationsvarianten, SHA256SUMS.txt und BITTE-LESEN.txt. Er ist **nicht** das Installationspaket der späteren Design-Commits.
 
@@ -217,7 +233,7 @@ Die geschützte TRACE-Detailansicht trennt den vollständigen angeforderten Ziel
 
 [Aktuelle Chromium-Aufnahmen der erweiterten Verzeichnissuche, MHC-Gebietsauswahl, gerichteten Pfadsuche, Historienzeitfenster und Gateway-Verwaltung](docs/images/design-20261231-integration/README.md) – verifizierter Vorläuferstand `092d04a9` (synthetische Daten).
 
-**Kartenbedienung (liteScope-Funktionsvergleich):** Die geschützte Karte öffentlicher signierter ADVERT-Standorte bietet Rollenfarben, zoomabhängige Punktgruppen mit tatsächlichen Mitgliedern, Filter für Rollen und belegte Präfixbreiten, Präfixsuche und den direkten Sprung vom Knotendetail zur Karte. Standortsignaturen beweisen keine aktuelle Funkerreichbarkeit. Externe Kacheln bleiben freiwillig; der neue Stand wird durch die Browserprüfung verifiziert.
+**Kartenbedienung (liteScope-Funktionsvergleich):** Die geschützte Karte öffentlicher signierter ADVERT-Standorte bietet Rollenfarben, zoomabhängige Punktgruppen mit tatsächlichen Mitgliedern, Filter für Rollen und belegte Präfixbreiten, Präfixsuche und den direkten Sprung vom Knotendetail zur Karte. Standortsignaturen beweisen keine aktuelle Funkerreichbarkeit. Externe Kacheln bleiben freiwillig; Der neue Stand wurde im verlinkten Gesamtprüflauf erfolgreich verifiziert.
 
 **Historische Paketkarte:** Im geschützten Empfangsvergleich lassen sich vor dem jeweiligen Paketempfang gespeicherte signierte ADVERT-Standorte eindeutiger Präfixkandidaten separat öffnen. Zeit, Hashposition und ADVERT-Empfangs-ID bleiben nachvollziehbar und exportierbar; keine aus Hashes abgeleitete Funkstrecke oder späterer Standort.
 
